@@ -33,6 +33,7 @@
     []
   []
   [MFEMPeriodicMesh]
+    design = 'syntax/Problem/index.md'
     issues = '#32075'
     type = XMLDiff
     input = periodic_mesh.i
@@ -45,6 +46,7 @@
     recover = false
   []
   [MFEMPeriodicVector3D]
+    design = 'syntax/Problem/index.md'
     issues = '#32075'
     type = XMLDiff
     input = periodic_cube_vector.i
@@ -57,6 +59,7 @@
     recover = false
   []
   [MFEMPeriodicVector2D]
+    design = 'syntax/Problem/index.md'
     issues = '#32075'
     type = XMLDiff
     input = periodic_square_vector.i
