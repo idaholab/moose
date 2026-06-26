@@ -13,6 +13,7 @@
 
 #include "Executioner.h"
 #include "MFEMProblemSolve.h"
+#include "MFEMFixedPointSolve.h"
 
 class MFEMSteady : public Executioner
 {
