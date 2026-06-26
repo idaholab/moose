@@ -11,11 +11,10 @@
 
 #pragma once
 
-#include "Executioner.h"
+#include "SteadyBase.h"
 #include "MFEMProblemSolve.h"
-#include "MFEMFixedPointSolve.h"
 
-class MFEMSteady : public Executioner
+class MFEMSteady : public SteadyBase
 {
 public:
   static InputParameters validParams();
@@ -23,23 +22,10 @@ public:
   explicit MFEMSteady(const InputParameters & params);
 
   virtual void init() override;
-  virtual void execute() override;
-
-  /// Check if last solve converged.
-  virtual bool lastSolveConverged() const override { return _last_solve_converged; };
 
 private:
   MFEMProblem & _mfem_problem;
   MFEMProblemSolve _mfem_problem_solve;
-
-  // Time variables used for consistency with MOOSE, needed for outputs.
-  // Important for future synchronisation of solves in MultiApps
-  Real _system_time;
-  int & _time_step;
-  Real & _time;
-
-  /// Flag showing if the last solve converged
-  bool _last_solve_converged;
 };
 
 #endif
