@@ -197,6 +197,8 @@ CylinderComponent::addMeshGenerators()
     ext_params.set<BoundaryName>("top_boundary") = name() + "_top_boundary";
     if (isParamValid("end_radius"))
     {
+      // avoid computing the radial extent from the mesh and suffering from polygonization
+      ext_params.set<Real>("start_radial_extent") = _radius;
       ext_params.set<Real>("end_radial_extent") = getParam<Real>("end_radius");
       ext_params.set<MooseEnum>("radial_growth_method") =
           getParam<MooseEnum>("radial_growth_method");
