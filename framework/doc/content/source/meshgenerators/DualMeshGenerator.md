@@ -19,7 +19,8 @@ The [!param](/Mesh/DualMeshGenerator/preserve_subdomain_interfaces) parameter tr
 
 The [!param](/Mesh/DualMeshGenerator/preserve_primal_subdomains) parameter copies selected primal subdomains to the output mesh while dualizing the rest of the mesh. Preserved primal subdomains are only supported for barycentric duals. Because their elements are copied rather than dualized, they keep all of their boundary ids, interior sidesets included, and the values of every extra element integer of the input mesh. Dual elements have no primal element to inherit from, so their extra element integers are left unset.
 
-Sidesets and nodesets on the external boundary of the primal mesh are transferred to the dual mesh.
+Sidesets and nodesets on the external boundary of the primal mesh are transferred to the dual mesh,
+and their names are retained.
 Each dual element side takes the boundary ids of the primal side containing it, and a nodeset that
 covers a whole primal side is extended to the dual nodes introduced along that side. Sidesets on a
 subdomain interface are transferred in the same way when
