@@ -43,7 +43,7 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
-  [MFEMPeriodicVector3D]
+  [MFEMPeriodicTranslation3D]
     design = 'syntax/Problem/index.md'
     issues = '#32075'
     type = CSVDiff
@@ -54,7 +54,7 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
-  [MFEMPeriodicVector2D]
+  [MFEMPeriodicTranslation2D]
     design = 'syntax/Problem/index.md'
     issues = '#32075'
     type = CSVDiff
@@ -65,4 +65,15 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
+  [MFEMPeriodicRotation3DMagnetostatic]
+    design = 'syntax/Problem/index.md'
+    issues = '#32075'
+    type = CSVDiff
+    input = curlcurl_sector_aform.i
+    csvdiff = 'curlcurl_sector_aform_out.csv'
+    requirement = 'The system shall have the ability to solve a magnetostatic problem containing rotationally periodic boundary conditions using MFEM.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []  
 []
