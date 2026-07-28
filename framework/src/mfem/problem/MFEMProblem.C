@@ -782,6 +782,16 @@ MFEMProblem::addMFEMFESpaceFromMOOSEVariable(InputParameters & parameters)
   return variable_params;
 }
 
+Real
+MFEMProblem::computeResidualL2Norm()
+{
+  mfem::real_t totalResidualNorm = 0.0;
+  for (const auto & problem_operator : getProblemOperators())
+    totalResidualNorm += problem_operator->computeResidualL2Norm();
+  // Evaluate residual (Ax-b)
+  return totalResidualNorm;
+}
+
 void
 MFEMProblem::displaceMesh()
 {
