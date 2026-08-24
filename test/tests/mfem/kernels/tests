@@ -9,7 +9,6 @@
     requirement = 'The system shall have the ability to solve a definite Maxwell problem with Nedelec elements of the first kind using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMCurlCurlPartial]
     type = CSVDiff
@@ -22,7 +21,6 @@
     requirement = 'The system shall have the ability to solve a partially assembled definite Maxwell problem with Nedelec elements of the first kind using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMDiffusion]
     type = CSVDiff
@@ -31,7 +29,6 @@
     requirement = 'The system shall have the ability to solve a diffusion problem using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     expect_out = 'Parallel Type:.*distributed.*Mesh Dimension.*3.*Spatial Dimension.*3.*Elems.*2476.*Num Subdomains.*1.*Solver.*MFEMHypreGMRES'
   []
   [MFEMDiffusion1D]
@@ -48,7 +45,6 @@
     requirement = 'The system shall have the ability to solve a 1D diffusion problem using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     expect_out = 'Parallel Type:.*distributed.*Mesh Dimension.*1.*Spatial Dimension.*1.*Elems.*32.*Num Subdomains.*1.*Solver.*MFEMHypreGMRES'
   []
   [MFEMDiffusionAMR]
@@ -61,7 +57,6 @@
       csvdiff = 'OutputData/DiffusionHRefinement.csv'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
       detail = 'h-refinement, '
     []
     [pRefinement]
@@ -87,7 +82,6 @@
       csvdiff = 'OutputData/ElasticityAMR.csv'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
       max_parallel = 7 # mfem/mfem#5797
       detail = 'the stress of a linear elasticity kernel in 3D,'
     []
@@ -97,7 +91,6 @@
       csvdiff = 'OutputData/CurlCurlAMR.csv'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
       detail = 'the curl of a curl-curl kernel in 2D,'
     []
     [curlcurl_3d]
@@ -119,7 +112,6 @@
       csvdiff = 'OutputData/CurlCurl3DAMR.csv'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
       detail = 'and the curl of a curl-curl kernel in 3D.'
     []
   []
@@ -133,7 +125,6 @@
     requirement = 'The system shall have the ability to solve a diffusion problem with partial assembly using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMDiffusionMatFree]
     type = CSVDiff
@@ -146,7 +137,6 @@
     compute_devices = 'ceed-cpu'
     requirement = 'The system shall have the ability to solve a diffusion problem with matrix-free assembly using MFEM.'
     capabilities = 'mfem'
-    recover = false
   []
   [MFEMDiffusionPartialMultiGPUAwareMPI]
     type = CSVDiff
@@ -163,7 +153,6 @@
     capabilities = 'mfem'
     compute_devices = 'cuda'
     min_parallel = 2
-    recover = false
   []
   [MFEMDiffusionPartialMultiGPUNoAwareMPI]
     type = CSVDiff
@@ -180,7 +169,6 @@
     capabilities = 'mfem'
     compute_devices = 'cuda'
     min_parallel = 2
-    recover = false
   []
   [MFEMDiffusionDG]
     type = XMLDiff
@@ -191,7 +179,6 @@
     capabilities = 'mfem'
     compute_devices = 'cpu'
     max_parallel = 1 # schemadiff with multiple ranks
-    recover = false
   []
   [MFEMGradDiv]
     type = CSVDiff
@@ -201,7 +188,6 @@
     requirement = 'The system shall have the ability to solve a grad-div problem with Raviart-Thomas elements using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     errors = 'foobarbaz' # allow cuda errors I guess?
   []
   [MFEMHeatConduction]
@@ -258,7 +244,6 @@
     requirement = 'The system shall have the ability to solve a transient heat conduction problem with matrix-free assembly using MFEM.'
     capabilities = 'mfem'
     valgrind = none
-    recover = false
     restep = false
   []
   [MFEMHeatTransfer]
@@ -270,7 +255,6 @@
     requirement = 'The system shall have the ability to solve a transient heat conduction problem with a heat transfer coefficient on one boundary using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMTransientScheme]
@@ -294,7 +278,6 @@
     requirement = 'The system shall have the ability to solve a transient heat conduction problem solved using the mixed form of the heat equation using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMLinearElasticityByComponentAMG]
@@ -307,7 +290,6 @@
                   'as a separate unknown.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMLinearElasticityRigidBodyModesAMG]
     type = CSVDiff
@@ -319,7 +301,6 @@
                   'displacement space.'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMBoomerAMGVectorTreatmentErrors]
     requirement = 'The system shall report an error when a BoomerAMG treatment for vector '
@@ -358,7 +339,6 @@
     requirement = 'The system shall have the ability to solve a linear elasticity problem for a beam deformed under gravitational loads using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMGravityQuadratureFunction]
     type = CSVDiff
@@ -368,7 +348,6 @@
     requirement = 'The system shall have the ability to precompute a vector coefficient at quadrature points and reuse the stored values in place of the original coefficient.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMIrrotational]
     type = CSVDiff
@@ -379,7 +358,6 @@
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     valgrind = heavy
-    recover = false
   []
   [MFEMDarcy]
     type = CSVDiff
@@ -388,7 +366,6 @@
     requirement = 'The system shall have the ability to solve a mixed Darcy problem in two dimensions using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMDiffusionEigenproblem]
     type = CSVDiff
@@ -397,7 +374,6 @@
     requirement = 'The system shall have the ability to solve a scalar eigenproblem with Dirichlet BCs using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMMaxwellEigenproblem]
     type = CSVDiff
@@ -406,7 +382,6 @@
     requirement = 'The system shall have the ability to solve a vector-valued eigenproblem with Dirichlet BCs using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMMaxwellAnisotropicEigenproblem]
     type = CSVDiff
@@ -415,7 +390,6 @@
     requirement = 'The system shall have the ability to solve an anisotropic vector-valued eigenproblem with a matrix right-hand-side coefficient and Dirichlet BCs using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMRejectsUnknownRestriction]
     design = 'MFEMBlockRestrictable.md MFEMBoundaryRestrictable.md'
@@ -464,7 +438,6 @@
     issues = '#34193'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMElasticityEigenproblemMatrixRHS]
     type = CSVDiff
@@ -478,7 +451,6 @@
     issues = '#34193'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMEigenproblemMatrixRHSWrongSize]
     type = RunException
@@ -491,7 +463,6 @@
     issues = '#34193'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMAnisotropicDiffusion]
     type = CSVDiff
@@ -500,7 +471,6 @@
     requirement = 'The system shall have the ability to solve anisotropic diffusion problems with a given coefficient matrix, using MFEM.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     issues = '#33986'
   []
   [MFEMConflictingCoefficientsError]
@@ -511,7 +481,6 @@
     requirement = 'The system shall error given a user specifies a scalar and matrix coefficient in an MFEM kernel.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     issues = '#33986'
   []
 []

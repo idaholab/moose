@@ -11,7 +11,6 @@
       detail = 'a real-valued steady problem,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
     []
     [complex]
       type = CSVDiff
@@ -20,7 +19,6 @@
       detail = 'a complex-valued steady problem,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
     []
     [eigenproblem]
       type = CSVDiff
@@ -29,7 +27,6 @@
       detail = 'and an eigenproblem.'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
     []
   []
 []
