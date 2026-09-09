@@ -52,3 +52,20 @@ LinearWCNSFV2PDriftFluxBase::setupFaceData(const FaceInfo * face_info)
   LinearFVFluxKernel::setupFaceData(face_info);
   _boundary_normal_factor = (_current_face_type == FaceInfo::VarFaceNeighbors::ELEM) ? 1.0 : -1.0;
 }
+
+Moose::FaceArg
+LinearWCNSFV2PDriftFluxBase::currentFaceArg() const
+{
+  if (!Moose::FV::onBoundary(*this, *_current_face_info))
+    return makeCDFace(*_current_face_info);
+
+  // The boundary is determined by this kernel's blocks, which may be fewer than the velocity
+  // variable's, so the face is sided by this kernel's blocks rather than by the variable.
+  const bool elem_is_inside = hasBlocks(_current_face_info->elemPtr()->subdomain_id());
+  return {_current_face_info,
+          Moose::FV::LimiterType::CentralDifference,
+          elem_is_inside,
+          false,
+          elem_is_inside ? _current_face_info->elemPtr() : _current_face_info->neighborPtr(),
+          nullptr};
+}
