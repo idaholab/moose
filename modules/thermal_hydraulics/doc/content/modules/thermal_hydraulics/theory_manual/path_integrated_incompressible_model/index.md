@@ -209,3 +209,30 @@ Since the outer boundary of the wall may be subject to a number of boundary cond
 - Applied heat flux: [ADPipeOuterWallHeatFluxScalarKernel.md]
 
 An optional standalone term for radiative heat transfer [ADPipeOuterWallRadiationScalarKernel.md] may also be added to any of the base outer wall temperature kernels (but it really only makes sense for the ambient and coupled convection kernels).
+
+## Magnetohydrodynamic losses
+
+A [functor material](/FunctorMaterials/index.md) is provided to compute additional momentum losses occurring from magnetohydrodynamic (MHD) effects, [ADMHDFormLossFunctorMaterial](/FunctorMaterials/ADMHDFormLossFunctorMaterial.md). The formulation is based on the ATHENA/RELAP MHD loss model [!citep](tolli1993) as implemented by McCarthy [!citep](mccarthy1991):
+
+!equation id=mhd_loss
+K_{MHD} = \frac{2 L \sigma_f B^2}{G} \left( \frac{1}{M-1} + \frac{\phi}{1 + \phi} \right)
+
+where
+
+- $\sigma_f$ is the fluid electrical conductivity, and
+- $B$ is the magnetic field strength.
+
+The nondimensional parameter $M$ is the Hartmann number, defined as:
+
+!equation id=hartmann_number
+M = \frac{B D_h}{2} \sqrt{\frac{\sigma_f}{\mu_f}}
+
+The nondimensional parameter $\phi$ is the conductance ratio, defined as:
+
+!equation id=conductance_ratio
+\phi = \frac{2 \sigma_w t_w}{\sigma_f D_h}
+
+where
+
+- $\sigma_w$ is the wall electrical conductivity, and
+- $t_w$ is the wall thickness.
