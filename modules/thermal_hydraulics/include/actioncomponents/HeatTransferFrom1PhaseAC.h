@@ -13,7 +13,9 @@
 #include "NamingInterface.h"
 #include "HeatTransferClosuresInterface.h"
 #include "MooseTypes.h"
+#include "THMNames.h"
 
+class FlowChannel1PhaseAC;
 class FlowChannel1PhasePhysics;
 
 /// Registers a HeatTransferFrom1PhaseAC-derived component to all the tasks it acts on
@@ -72,19 +74,36 @@ public:
 protected:
   virtual void actOnAdditionalTasks() override;
   virtual void addMaterials() override;
-  virtual void checkIntegrity() override;
 
   /// Whether this connection specifies a wall temperature (true) or a wall heat flux (false).
   /// Mirrors HeatTransferBase::isTemperatureType(); drives the flow channel's temperature mode.
   virtual bool isTemperatureType() const = 0;
+
+  /// Name of the wall temperature variable of a temperature-type connection
+  virtual VariableName wallTemperatureName() const { return THM::TEMPERATURE_WALL; }
 
   /// Physics of the connected flow channel component, looked up by name lazily so that
   /// 'flow_channel' may name a component declared before or after this one (mirrors
   /// FlowBoundary1PhaseAC::connectedPhysics()).
   const FlowChannel1PhasePhysics & connectedPhysics() const;
 
-  /// Blocks of the connected flow channel component
-  const std::vector<SubdomainName> & connectedBlocks() const;
+  /// Physics of all the flow channels this component connects to. Derived classes that connect
+  /// several flow channels override this; the tasks of this class are applied to each of them.
+  virtual std::vector<const FlowChannel1PhasePhysics *> connectedPhysicsList() const
+  {
+    return {&connectedPhysics()};
+  }
+  /// Flow channel components this component connects to. Derived classes that connect several flow
+  /// channels override this.
+  virtual std::vector<const FlowChannel1PhaseAC *> connectedFlowChannels() const;
+  /// Union of the blocks of all the connected flow channels
+  std::vector<SubdomainName> connectedBlocks() const;
+  /// Requests a finite element auxiliary variable on the blocks of the connected flow channels from
+  /// the PhysicsVariableCoordinator, so that it may be shared with the other heat transfer
+  /// components and flow channels
+  void requestFlowChannelAuxVariable(const VariableName & var_name,
+                                     const std::string & family,
+                                     const std::string & order);
 
   // Source-specific hooks for leaves (all no-ops by default) ----
   /// Add source-specific variables (e.g. the wall temperature variable)

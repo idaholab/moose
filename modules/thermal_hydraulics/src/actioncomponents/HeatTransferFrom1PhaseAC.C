@@ -14,6 +14,7 @@
 #include "ClosuresBase.h"
 #include "ClosuresRegistry.h"
 #include "THMNames.h"
+#include "PhysicsVariableCoordinator.h"
 #include "MooseUtils.h"
 
 InputParameters
@@ -52,17 +53,44 @@ HeatTransferFrom1PhaseAC::connectedPhysics() const
   return _awh.getAction<FlowChannel1PhaseAC>(getParam<std::string>("flow_channel")).getPhysics();
 }
 
-const std::vector<SubdomainName> &
+std::vector<const FlowChannel1PhaseAC *>
+HeatTransferFrom1PhaseAC::connectedFlowChannels() const
+{
+  return {&_awh.getAction<FlowChannel1PhaseAC>(getParam<std::string>("flow_channel"))};
+}
+
+std::vector<SubdomainName>
 HeatTransferFrom1PhaseAC::connectedBlocks() const
 {
-  return _awh.getAction<FlowChannel1PhaseAC>(getParam<std::string>("flow_channel")).blocks();
+  std::vector<SubdomainName> blocks;
+  for (const auto * fch : connectedFlowChannels())
+    for (const auto & block : fch->blocks())
+      if (std::find(blocks.begin(), blocks.end(), block) == blocks.end())
+        blocks.push_back(block);
+  return blocks;
+}
+
+void
+HeatTransferFrom1PhaseAC::requestFlowChannelAuxVariable(const VariableName & var_name,
+                                                        const std::string & family,
+                                                        const std::string & order)
+{
+  const std::string var_type = "MooseVariable";
+  InputParameters params = _factory.getValidParams(var_type);
+  params.set<MooseEnum>("family") = family;
+  params.set<MooseEnum>("order") = order;
+  PhysicsVariableCoordinator::findOrCreate(_awh, _action_factory)
+      .requestVariable(false, var_type, var_name, params, connectedBlocks(), name());
 }
 
 void
 HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
 {
   if (_current_task == "THM:add_heat_transfers")
-    connectedPhysics().addHeatTransferName(name(), isTemperatureType());
+  {
+    for (const auto * physics : connectedPhysicsList())
+      physics->addHeatTransferName(name(), isTemperatureType(), wallTemperatureName());
+  }
   else if (_current_task == "add_function")
   {
     // Build the default (circular) heated perimeter function only if 'P_hf' was not provided;
@@ -77,12 +105,8 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
   }
   else if (_current_task == "add_aux_variable")
   {
-    const std::string class_name = "MooseVariable";
-    InputParameters params = getFactory().getValidParams(class_name);
-    params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
-    params.set<MooseEnum>("family") = "MONOMIAL";
-    params.set<MooseEnum>("order") = "CONSTANT";
-    getProblem().addAuxVariable(class_name, THM::HEAT_FLUX_PERIMETER, params);
+    // Shared by all the heat transfer components, each on its own flow channel
+    requestFlowChannelAuxVariable(THM::HEAT_FLUX_PERIMETER, "MONOMIAL", "CONSTANT");
 
     addHeatTransferVariables();
   }
@@ -118,23 +142,19 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
 void
 HeatTransferFrom1PhaseAC::addMaterials()
 {
-  const FlowChannel1PhasePhysics & physics = connectedPhysics();
+  // The closures check comes first: the closures read parameters (e.g. 'Hw') that the check reports
+  // as missing, and the materials are added before the 'check_integrity' task
+  ClosuresRegistry & registry = ClosuresRegistry::findOrCreate(_awh, _action_factory);
+  for (const auto * physics : connectedPhysicsList())
+    for (const auto & closures : physics->getClosuresObjects())
+      closures->checkHeatTransfer(*this, *physics);
+  registry.emitLoggedMessages();
 
   // The wall heat transfer coefficient material is supplied by the flow channel's closures objects,
   // reused here exactly as classic HeatTransferBase reuses its flow channel's closures.
-  for (const auto & closures : physics.getClosuresObjects())
-    closures->addMooseObjectsHeatTransfer(*this, physics);
+  for (const auto * physics : connectedPhysicsList())
+    for (const auto & closures : physics->getClosuresObjects())
+      closures->addMooseObjectsHeatTransfer(*this, *physics);
 
   addHeatTransferMaterials();
-}
-
-void
-HeatTransferFrom1PhaseAC::checkIntegrity()
-{
-  const FlowChannel1PhasePhysics & physics = connectedPhysics();
-
-  ClosuresRegistry & registry = ClosuresRegistry::findOrCreate(_awh, _action_factory);
-  for (const auto & closures : physics.getClosuresObjects())
-    closures->checkHeatTransfer(*this, physics);
-  registry.emitLoggedMessages();
 }

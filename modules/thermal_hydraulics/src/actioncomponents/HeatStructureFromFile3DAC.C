@@ -90,6 +90,15 @@ HeatStructureFromFile3DAC::HeatStructureFromFile3DAC(const InputParameters & par
   createPhysics(params, /*second_order=*/false);
 }
 
+bool
+HeatStructureFromFile3DAC::hasBoundary(const BoundaryName & boundary) const
+{
+  for (const auto & file_boundary_name : _file_boundary_names)
+    if (boundary == genName(name(), file_boundary_name))
+      return true;
+  return false;
+}
+
 void
 HeatStructureFromFile3DAC::addMeshGenerators()
 {
