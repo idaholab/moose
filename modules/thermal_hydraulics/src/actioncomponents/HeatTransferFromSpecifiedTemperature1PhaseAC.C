@@ -42,12 +42,8 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferVariables()
 {
   const bool nodal = getParam<MooseEnum>("var_type") == "nodal";
 
-  const std::string class_name = "MooseVariable";
-  InputParameters params = getFactory().getValidParams(class_name);
-  params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
-  params.set<MooseEnum>("family") = nodal ? "LAGRANGE" : "MONOMIAL";
-  params.set<MooseEnum>("order") = nodal ? "FIRST" : "CONSTANT";
-  getProblem().addAuxVariable(class_name, THM::TEMPERATURE_WALL, params);
+  requestFlowChannelAuxVariable(
+      THM::TEMPERATURE_WALL, nodal ? "LAGRANGE" : "MONOMIAL", nodal ? "FIRST" : "CONSTANT");
 }
 
 void

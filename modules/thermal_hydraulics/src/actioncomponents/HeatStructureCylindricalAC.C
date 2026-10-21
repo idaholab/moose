@@ -73,6 +73,18 @@ HeatStructureCylindricalAC::getUnitPerimeter(ExteriorBoundaryType side) const
   mooseError(name(), ": Unknown exterior boundary type.");
 }
 
+Real
+HeatStructureCylindricalAC::computeRadialBoundaryArea(Real length, Real y) const
+{
+  return length * 2 * libMesh::pi * (_inner_radius + y);
+}
+
+Real
+HeatStructureCylindricalAC::computeAxialBoundaryArea(Real y_min, Real y_max) const
+{
+  return libMesh::pi * (std::pow(_inner_radius + y_max, 2) - std::pow(_inner_radius + y_min, 2));
+}
+
 void
 HeatStructureCylindricalAC::setupComponent()
 {
