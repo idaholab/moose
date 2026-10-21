@@ -1,0 +1,56 @@
+[Tests]
+  issues = '#19830 #32558'
+  design = 'HeatStructurePlateAC.md'
+
+  [mesh]
+    type = Exodiff
+    input = 'mesh.i'
+    mesh_mode = REPLICATED # Heat structure with multiple radial or axial regions does not support distributed mesh
+    exodiff = 'mesh_in.e'
+    cli_args = '--mesh-only mesh_in.e'
+    requirement = 'The system shall be able to generate the multi-region 2D mesh of a plate heat '
+                  'structure action component, with named inner, outer, start, and end boundaries.'
+    recover = false
+  []
+  [jacobian]
+    type = 'PetscJacobianTester'
+    input = 'jacobian.i'
+    mesh_mode = REPLICATED # Heat structure with multiple radial or axial regions does not support distributed mesh
+    ratio_tol = 7e-8
+    difference_tol = 15
+    cli_args = 'Debug/check_jacobian=true'
+    max_threads = 1
+    max_parallel = 1
+    requirement = 'The system shall have correct Jacobians for the heat conduction physics that a '
+                  'plate heat structure action component creates and attaches to itself.'
+  []
+  [transient]
+    type = CSVDiff
+    input = 'transient.i'
+    mesh_mode = REPLICATED # Heat structure with multiple radial or axial regions does not support distributed mesh
+    csvdiff = 'transient_out.csv'
+    requirement = 'The system shall conserve energy when solving transient heat conduction in a '
+                  'plate heat structure defined as an action component with a non-uniform initial '
+                  'temperature and insulated boundaries.'
+  []
+
+  [physics]
+    requirement = 'The system shall be able to model heat conduction in a 2-D plate heat structure action component'
+
+    [by_materials]
+      type = Exodiff
+      input = 'by_materials.i'
+      exodiff = 'transient.e'
+      gold_dir = '../../components/heat_structure_plate/gold'
+      detail = 'with properties defined by Materials and'
+    []
+    [by_solid_properties]
+      type = Exodiff
+      input = 'by_solid_properties.i'
+      exodiff = 'transient.e'
+      gold_dir = '../../components/heat_structure_plate/gold'
+      prereq = 'physics/by_materials'
+      detail = 'with properties defined by SolidProperties.'
+    []
+  []
+[]

@@ -75,10 +75,16 @@ AugmentSparsityBetweenElements::operator()(const MeshBase::const_element_iterato
     auto it = _elem_map.find(elem->id());
     if (it != _elem_map.end())
     {
+      // With a distributed mesh, the partner element may not be known on this rank. The map is
+      // symmetric, so ensure that the partner's owner also receives this element, without needing
+      // the partner's processor id.
+      if (elem->processor_id() != p)
+        coupled_elements.insert(std::make_pair(elem, null_mat));
+
       for (auto & coupled_elem_id : it->second)
       {
-        auto coupled_elem = _moose_mesh->elemPtr(coupled_elem_id);
-        if (coupled_elem->processor_id() != p)
+        const Elem * coupled_elem = _moose_mesh->queryElemPtr(coupled_elem_id);
+        if (coupled_elem && coupled_elem->processor_id() != p)
           coupled_elements.insert(std::make_pair(coupled_elem, null_mat));
       }
     }
