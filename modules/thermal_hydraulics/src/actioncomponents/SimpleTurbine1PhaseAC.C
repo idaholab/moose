@@ -69,7 +69,7 @@ SimpleTurbine1PhaseAC::actOnAdditionalTasks()
   JunctionParallelChannels1PhaseAC::actOnAdditionalTasks();
 
   if (_current_task == "add_aux_variable")
-    _coordinator.requestVariable(false, _W_dot_var_name, "MONOMIAL", "CONSTANT", 1.0, _blocks);
+    requestJunctionVariable(false, _W_dot_var_name, 1.0);
   else if (_current_task == "add_aux_kernel")
     addPowerAuxKernel();
 }

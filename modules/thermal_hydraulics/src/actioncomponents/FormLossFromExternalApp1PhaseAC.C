@@ -9,7 +9,7 @@
 
 #include "FormLossFromExternalApp1PhaseAC.h"
 #include "FlowChannel1PhasePhysics.h"
-#include "THMVariableCoordinator.h"
+#include "PhysicsVariableCoordinator.h"
 
 // Registered under the classic Component's name ('FormLossFromExternalApp1Phase'); see
 // FlowChannel1PhaseAC.C for why.
@@ -46,13 +46,17 @@ FormLossFromExternalApp1PhaseAC::FormLossFromExternalApp1PhaseAC(const InputPara
 void
 FormLossFromExternalApp1PhaseAC::addFormLossVariables()
 {
-  THMVariableCoordinator::findOrCreate(_awh, _action_factory)
+  const std::string var_type = "MooseVariable";
+  InputParameters params = _factory.getValidParams(var_type);
+  params.set<MooseEnum>("family") = "LAGRANGE";
+  params.set<MooseEnum>("order") = "FIRST";
+  PhysicsVariableCoordinator::findOrCreate(_awh, _action_factory)
       .requestVariable(false,
+                       var_type,
                        _K_prime_var_name,
-                       "LAGRANGE",
-                       "FIRST",
-                       1.0,
-                       connectedPhysics().getClosuresBlocks());
+                       params,
+                       connectedPhysics().getClosuresBlocks(),
+                       name());
 }
 
 void

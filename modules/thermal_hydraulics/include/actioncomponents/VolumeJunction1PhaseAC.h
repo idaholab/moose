@@ -136,6 +136,8 @@ protected:
   /// addUserObjects() (once the mesh exists) and consumed by AugmentSparsityBetweenElements. Maps
   /// the junction's own element to every connected flow channel element, and vice versa.
   std::map<dof_id_type, std::vector<dof_id_type>> _elem_map;
+  /// Processor ID owning each connected flow channel element, populated with _elem_map
+  std::vector<processor_id_type> _processor_ids;
   /// Whether the AugmentSparsityBetweenElements relationship manager has already been added
   bool _rm_added;
 
