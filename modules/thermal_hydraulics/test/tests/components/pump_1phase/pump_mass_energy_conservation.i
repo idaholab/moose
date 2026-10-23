@@ -1,39 +1,7 @@
-# This test tests that mass and energy are conserved.
-
-dt = 1.e-2
-head = 95.
-volume = 1.
-A = 1.
-g = 9.81
-
-[GlobalParams]
-  initial_T = 393.15
-  initial_vel = 0
-  f = 0
-  fp = fp
-  scaling_factor_1phase = '0.04 0.04 0.04e-5'
-  closures = simple_closures
-  A = ${A}
-[]
-
-[FluidProperties]
-  [fp]
-    type = StiffenedGasFluidProperties
-    gamma = 2.35
-    q = -1167e3
-    q_prime = 0
-    p_inf = 1.e9
-    cv = 1816
-  []
-[]
-
-[Closures]
-  [simple_closures]
-    type = Closures1PhaseSimple
-  []
-[]
+!include pump_mass_energy_conservation.common.i
 
 [Components]
+<<<<<<< HEAD
   [wall_in]
     type = SolidWall1Phase
     input = 'pipe1:in'
@@ -213,4 +181,7 @@ g = 9.81
     execute_on = 'FINAL'
     show = 'mass_tot_change E_conservation'
   []
+=======
+  !include pump_mass_energy_conservation.components.i
+>>>>>>> cf5bdf729d2 (Implemented pump and shaft ActionComponents)
 []
