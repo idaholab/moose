@@ -309,7 +309,6 @@ VolumeJunction1PhaseAC::addUserObjects()
   // Build the element-adjacency map for AugmentSparsityBetweenElements now that the mesh exists:
   // the junction's own NodeElem needs coupling to every connected flow channel's end element (but
   // those end elements do not need coupling to each other - see the class documentation).
-  std::vector<processor_id_type> processor_ids;
   {
     dof_id_type junction_elem_id = libMesh::DofObject::invalid_id;
     for (const auto & elem : mesh.getMesh().active_element_ptr_range())
@@ -327,7 +326,7 @@ VolumeJunction1PhaseAC::addUserObjects()
     {
       _elem_map[junction_elem_id].push_back(connected._elem_id);
       _elem_map[connected._elem_id].push_back(junction_elem_id);
-      processor_ids.push_back(connected._processor_id);
+      _processor_ids.push_back(connected._processor_id);
     }
   }
 
@@ -360,7 +359,7 @@ VolumeJunction1PhaseAC::junctionUserObjectParameters(const std::string & class_n
   params.set<subdomain_id_type>("junction_subdomain_id") = junctionSubdomainID();
   params.set<std::vector<BoundaryName>>("boundary") = _connections;
   params.set<std::vector<Real>>("normals") = _normals;
-  params.set<std::vector<processor_id_type>>("processor_ids") = processor_ids;
+  params.set<std::vector<processor_id_type>>("processor_ids") = _processor_ids;
   params.set<std::vector<UserObjectName>>("numerical_flux_names") = numerical_flux_names;
   params.set<Real>("volume") = _volume;
   params.set<std::vector<VariableName>>("A") = {THM::AREA};

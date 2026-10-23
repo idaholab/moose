@@ -11,7 +11,6 @@
 #include "ShaftAC.h"
 #include "THMNames.h"
 #include "THMUtils.h"
-#include "THMVariableCoordinator.h"
 
 InputParameters
 ShaftConnectedJunction1PhaseAC::validParams()
@@ -87,7 +86,7 @@ ShaftConnectedJunction1PhaseAC::omegaVariableName() const
 void
 ShaftConnectedJunction1PhaseAC::addConstantJunctionVariable(const VariableName & var)
 {
-  _coordinator.requestVariable(false, var, "MONOMIAL", "CONSTANT", 1.0, _blocks);
+  requestJunctionVariable(false, var, 1.0);
 }
 
 void

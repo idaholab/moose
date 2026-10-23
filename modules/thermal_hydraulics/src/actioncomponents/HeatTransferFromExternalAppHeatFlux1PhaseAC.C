@@ -36,7 +36,7 @@ HeatTransferFromExternalAppHeatFlux1PhaseAC::HeatTransferFromExternalAppHeatFlux
 void
 HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferVariables()
 {
-  requestFlowChannelAuxVariable(THM::HEAT_FLUX_WALL, "MONOMIAL", "CONSTANT");
+  requestFlowChannelAuxVariable(wallHeatFluxName(), "MONOMIAL", "CONSTANT");
 }
 
 void
@@ -44,7 +44,7 @@ HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferICs()
 {
   const std::string class_name = "ConstantIC";
   InputParameters params = getFactory().getValidParams(class_name);
-  params.set<VariableName>("variable") = THM::HEAT_FLUX_WALL;
+  params.set<VariableName>("variable") = wallHeatFluxName();
   params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
   params.set<Real>("value") = 0;
   getProblem().addInitialCondition(class_name, genName(name(), "q_wall_ic"), params);
@@ -56,8 +56,8 @@ HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferMaterials()
   const std::string class_name = "ADCoupledVariableValueMaterial";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
-  params.set<MaterialPropertyName>("prop_name") = THM::HEAT_FLUX_WALL;
-  params.set<std::vector<VariableName>>("coupled_variable") = {THM::HEAT_FLUX_WALL};
+  params.set<MaterialPropertyName>("prop_name") = wallHeatFluxName();
+  params.set<std::vector<VariableName>>("coupled_variable") = {wallHeatFluxName()};
   getProblem().addMaterial(class_name, genName(name(), "q_wall_material"), params);
 }
 
@@ -68,7 +68,7 @@ HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferKernels()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = THM::RHOEA;
   params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
-  params.set<MaterialPropertyName>("q_wall") = THM::HEAT_FLUX_WALL;
-  params.set<std::vector<VariableName>>("P_hf") = {THM::HEAT_FLUX_PERIMETER};
+  params.set<MaterialPropertyName>("q_wall") = wallHeatFluxName();
+  params.set<std::vector<VariableName>>("P_hf") = {heatedPerimeterName()};
   getProblem().addKernel(class_name, genName(name(), "wall_heat"), params);
 }

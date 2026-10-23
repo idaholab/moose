@@ -45,6 +45,8 @@ protected:
 
   /// Returns the physics of the i-th connected flow channel component (looked up by name, lazily)
   const FlowChannel1PhasePhysics & connectedPhysics(unsigned int i) const;
+  /// Adds a sideset named after the junction with the sides at the connected flow channel ends
+  void addJunctionSideset();
   /// Adds one boundary condition per solution variable per connected boundary
   void addWeakBCs();
   /// Adds the junction's user object, after the sparsity map has been built. Derived classes with
@@ -66,6 +68,8 @@ protected:
   /// Map of element ID -> connected element IDs on the other side of the junction, populated in
   /// addUserObjects() (once the mesh exists) and consumed by AugmentSparsityBetweenElements
   std::map<dof_id_type, std::vector<dof_id_type>> _elem_map;
+  /// Processor ID owning each connected flow channel element, populated with _elem_map
+  std::vector<processor_id_type> _processor_ids;
   /// Whether the AugmentSparsityBetweenElements relationship manager has already been added
   bool _rm_added;
 };
