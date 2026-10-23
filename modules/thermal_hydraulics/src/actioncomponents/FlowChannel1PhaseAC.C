@@ -8,6 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "FlowChannel1PhaseAC.h"
+#include "SlopeReconstruction1DInterface.h"
 #include "FlowBoundary1PhaseAC.h"
 #include "THMUtils.h"
 #include "FlowChannel1PhasePhysics.h"
@@ -92,6 +93,8 @@ FlowChannel1PhaseAC::FlowChannel1PhaseAC(const InputParameters & params)
     physics_params.set<FunctionName>("D_h") = getParam<FunctionName>("D_h");
   physics_params.set<Real>("roughness") = getParam<Real>("roughness");
   physics_params.set<Real>("PoD") = getParam<Real>("PoD");
+  physics_params.set<MooseEnum>("rdg_slope_reconstruction") =
+      getParam<MooseEnum>("rdg_slope_reconstruction");
 
   auto physics_action = _action_factory.create(physics_type, name() + "_physics", physics_params);
   _physics = dynamic_cast<FlowChannel1PhasePhysics *>(physics_action.get());
@@ -124,6 +127,8 @@ FlowChannel1PhaseAC::addMeshGenerators()
   _app.getMeshGeneratorSystem().addMeshGenerator(
       "RenameBoundaryGenerator", name() + "_renamed", rename_params);
   _mg_names.push_back(name() + "_renamed");
+
+  addShapeMeshGenerators();
 
   // Classic THM boundary components create a sideset named after themselves at the end of the flow
   // channel they connect to, which inputs use to refer to the boundary (e.g. in postprocessors that
