@@ -117,12 +117,14 @@ struct ConnectedElement
   dof_id_type _elem_id;
   /// ID of the processor that owns the element
   processor_id_type _processor_id;
+  /// ID of the element that neighbors the element, which is invalid if there is none
+  dof_id_type _neighbor_elem_id;
 };
 
 /**
- * Finds an element on each connection boundary of an ActionComponent, such as a junction, and the
- * processor that owns it. This must be called on all processors, since they agree on the results
- * with parallel communication. The mesh may be distributed.
+ * Finds an element on each connection boundary of an ActionComponent, such as a junction, the
+ * processor that owns it, and its neighbor. This must be called on all processors, since they agree
+ * on the results with parallel communication. The mesh may be distributed.
  *
  * @param[in] mesh  The mesh
  * @param[in] connections  The boundaries to find an element on

@@ -55,4 +55,16 @@
     expect_err = "GateValve1Phase cannot perform slope reconstruction"
     requirement = 'The system shall warn if slope reconstruction is used on a flow channel connected by a gate valve ActionComponent.'
   []
+
+  [variable_area_conservation]
+    type = CSVDiff
+    input = 'variable_area_conservation.i'
+    csvdiff = 'variable_area_conservation_out.csv'
+    gold_dir = '../../components/gate_valve_1phase/gold'
+    # The difference is relative and limited by the nonlinear tolerance
+    abs_zero = 1e-7
+    restep = false # Test is prescribed to abort on failed timestep
+    issues = '#34097'
+    requirement = 'The system shall conserve mass across a gate valve ActionComponent when the area of a connected flow channel varies within the element at the connection.'
+  []
 []

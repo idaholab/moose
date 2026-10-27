@@ -82,4 +82,17 @@
     max_parallel = 1
     requirement = 'The system shall have correct Jacobians for a pump ActionComponent.'
   []
+
+  [phy:pump_energy_input]
+    type = 'CSVDiff'
+    input = 'pump_energy_input.i'
+    csvdiff = 'pump_energy_input_out.csv'
+    gold_dir = '../../components/pump_1phase/gold'
+    # The difference is relative and limited by the remaining transient at the end time
+    abs_zero = 2e-4
+    max_time = 600 # long debug testing
+    restep = false # Test is prescribed to abort on failed timestep
+    issues = '#34089'
+    requirement = 'The system shall add the work of an ideal pump, the mass flow rate times the gravitational acceleration times the head, to the energy of the flow passing through a pump ActionComponent in 1D single phase flow.'
+  []
 []

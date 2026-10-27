@@ -88,4 +88,25 @@
     difference_tol = 0.1
     requirement = 'The system shall have correct Jacobians for a parallel junction ActionComponent.'
   []
+
+  [phy:expansion]
+    type = 'CSVDiff'
+    input = 'phy.expansion.i'
+    csvdiff = 'phy.expansion_out.csv'
+    gold_dir = '../../components/junction_parallel_channels_1phase/gold'
+    # The difference is relative; at the inlet Mach number of 0.47 compressibility gives about 2e-4
+    abs_zero = 1e-3
+    restep = false # Test is prescribed to abort on failed timestep
+    issues = '#34247'
+    requirement = "The system shall compute the pressure rise across an abrupt flow area expansion in a junction ActionComponent between parallel channels consistent with the Borda-Carnot sudden-expansion model."
+  []
+
+  [hydrostatic_column]
+    type = 'CSVDiff'
+    issues = '#34298'
+    input = 'hydrostatic_column.i'
+    csvdiff = 'hydrostatic_column_out.csv'
+    gold_dir = '../../components/junction_parallel_channels_1phase/gold'
+    requirement = 'The system shall keep a fluid at rest under gravity when the hydrostatic correction of the junction ActionComponent of parallel channels is used and the connected channels have different flow areas.'
+  []
 []

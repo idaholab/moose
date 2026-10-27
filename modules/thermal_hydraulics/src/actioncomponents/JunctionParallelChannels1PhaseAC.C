@@ -51,6 +51,7 @@ JunctionParallelChannels1PhaseAC::buildVolumeJunctionUserObject()
   params.set<std::string>("component_name") = name();
   params.set<RealVectorValue>("dir_c0") = connectedDirection(0);
   params.set<bool>("apply_velocity_scaling") = _apply_velocity_scaling;
+  setHydrostaticCorrectionParameters(params);
   setJunctionUserObjectParameters(params);
   getProblem().addUserObject(class_name, _junction_uo_name, params);
   THM::connectComponentControllableParam(*this, "K", class_name, _junction_uo_name);
