@@ -11,6 +11,7 @@
 
 #include "ActionComponent.h"
 #include "NamingInterface.h"
+#include "GravityInterface.h"
 #include "FlowChannel1PhasePhysics.h"
 
 /**
@@ -37,7 +38,9 @@
  * - this mirrors classic THM's VolumeJunction1Phase::setupMesh(), which likewise only calls
  * Simulation::augmentSparsity() between each connected element and the junction's NodeElem.
  */
-class VolumeJunction1PhaseAC : public virtual ActionComponent, public NamingInterface
+class VolumeJunction1PhaseAC : public virtual ActionComponent,
+                               public NamingInterface,
+                               public GravityInterface
 {
 public:
   static InputParameters validParams();
@@ -82,6 +85,8 @@ protected:
   virtual void buildVolumeJunctionUserObject();
   /// Parameters shared by the junction user objects: everything but the class-specific ones
   InputParameters junctionUserObjectParameters(const std::string & class_name) const;
+  /// Sets the parameters of the junction user object for the hydrostatic correction, if it is used
+  void setHydrostaticCorrectionParameters(InputParameters & params) const;
   /// Execution flags of the junction user objects
   static ExecFlagEnum junctionUserObjectExecFlags();
   /// Name of the junction's own subdomain's ID, once the mesh exists
@@ -128,6 +133,8 @@ protected:
   const Real _A_ref;
   /// Whether to apply the velocity scaling; see ADVolumeJunction1PhaseUserObject
   const bool _apply_velocity_scaling;
+  /// Whether to use the hydrostatic correction; see ADVolumeJunction1PhaseUserObject
+  const bool _use_hydrostatic_correction;
 
   /// Name of the junction's flux/residual UserObject
   const UserObjectName _junction_uo_name;

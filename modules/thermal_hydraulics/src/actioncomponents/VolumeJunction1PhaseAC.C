@@ -67,6 +67,7 @@ InputParameters
 VolumeJunction1PhaseAC::validParams()
 {
   InputParameters params = ActionComponent::validParams();
+  params += GravityInterface::validParams();
 
   params.addParam<std::vector<BoundaryName>>(
       "connections",
@@ -97,6 +98,14 @@ VolumeJunction1PhaseAC::validParams()
                         "Set to true to apply the scaling to the normal velocity. See "
                         "documentation for more information.");
 
+  params.addParam<bool>("use_hydrostatic_correction",
+                        false,
+                        "Set to true to use the slope reconstruction of the flow channel "
+                        "solution at the junction faces, with the junction as the missing "
+                        "neighbor, and to move the junction solution hydrostatically to the "
+                        "faces, so that a fluid at rest stays at rest under gravity. This is an "
+                        "experimental feature. See documentation for more information.");
+
   params.addClassDescription(
       "Junction with a non-zero volume connecting an arbitrary number of flow channels for "
       "1-phase flow.");
@@ -106,6 +115,7 @@ VolumeJunction1PhaseAC::validParams()
 
 VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
   : ActionComponent(params),
+    GravityInterface(params),
     _connections(isParamValid("connections") ? getParam<std::vector<BoundaryName>>("connections")
                                              : std::vector<BoundaryName>()),
     _volume(getParam<Real>("volume")),
@@ -118,6 +128,7 @@ VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
     _K(getParam<Real>("K")),
     _A_ref(getParam<Real>("A_ref")),
     _apply_velocity_scaling(getParam<bool>("apply_velocity_scaling")),
+    _use_hydrostatic_correction(getParam<bool>("use_hydrostatic_correction")),
     _junction_uo_name(genName(name(), "junction_uo")),
     _rm_added(false),
     _rhoV_var_name("rhoV"),
@@ -150,6 +161,10 @@ VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
       paramError("initial_p", "The following initial condition parameters are missing:", oss.str());
   }
 
+  if (_use_hydrostatic_correction && processor_id() == 0)
+    mooseInfo("The hydrostatic correction of the volume junctions ('use_hydrostatic_correction') "
+              "is an experimental feature.");
+
   _dimension = 0;
   _blocks = {name()};
 
@@ -171,7 +186,8 @@ VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
 RealVectorValue
 VolumeJunction1PhaseAC::connectedDirection(unsigned int i) const
 {
-  const auto & fch = _awh.getAction<FlowChannel1PhaseAC>(_connected_component_names[i]);
+  const auto & fch =
+      FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_names[i], name());
   return fch.isParamValid("orientation") ? fch.direction() : RealVectorValue(1, 0, 0);
 }
 
@@ -193,7 +209,8 @@ VolumeJunction1PhaseAC::setupConnections()
 const FlowChannel1PhasePhysics &
 VolumeJunction1PhaseAC::connectedPhysics(unsigned int i) const
 {
-  return _awh.getAction<FlowChannel1PhaseAC>(_connected_component_names[i]).getPhysics();
+  return FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_names[i], name())
+      .getPhysics();
 }
 
 UserObjectName
@@ -303,6 +320,10 @@ VolumeJunction1PhaseAC::addInitialConditions()
 void
 VolumeJunction1PhaseAC::addUserObjects()
 {
+  for (const auto i : index_range(_connected_component_names))
+    if (!connectedPhysics(i).passiveTransportSolutionVariableNames().empty())
+      paramError("connections", "This Component type does not support passive transport.");
+
   auto & mesh = getProblem().mesh();
   const subdomain_id_type junction_subdomain_id = mesh.getSubdomainID(name());
 
@@ -327,6 +348,15 @@ VolumeJunction1PhaseAC::addUserObjects()
       _elem_map[junction_elem_id].push_back(connected._elem_id);
       _elem_map[connected._elem_id].push_back(junction_elem_id);
       _processor_ids.push_back(connected._processor_id);
+
+      // With the hydrostatic correction, the slope reconstruction at the junction faces also uses
+      // the neighbors of the end elements, so they are coupled to the junction as well
+      if (_use_hydrostatic_correction &&
+          connected._neighbor_elem_id != libMesh::DofObject::invalid_id)
+      {
+        _elem_map[junction_elem_id].push_back(connected._neighbor_elem_id);
+        _elem_map[connected._neighbor_elem_id].push_back(junction_elem_id);
+      }
     }
   }
 
@@ -380,10 +410,44 @@ VolumeJunction1PhaseAC::junctionUserObjectParameters(const std::string & class_n
 }
 
 void
+VolumeJunction1PhaseAC::setHydrostaticCorrectionParameters(InputParameters & params) const
+{
+  params.set<bool>("use_hydrostatic_correction") = _use_hydrostatic_correction;
+  if (!_use_hydrostatic_correction)
+    return;
+
+  // The hydrostatic correction uses the slope reconstruction scheme and gravity of the connected
+  // flow channels, so all of them must have the same ones
+  const auto scheme = connectedPhysics(0).getParam<MooseEnum>("rdg_slope_reconstruction");
+  for (const auto i : index_range(_connected_component_names))
+  {
+    const auto & physics = connectedPhysics(i);
+    if (!physics.getParam<MooseEnum>("rdg_slope_reconstruction").compareCurrent(scheme))
+      paramError("use_hydrostatic_correction",
+                 "The hydrostatic correction requires the same 'rdg_slope_reconstruction' in all "
+                 "connected flow channels, but '",
+                 _connected_component_names[i],
+                 "' has a different one.");
+    if (!THM::absoluteFuzzyEqualVectors(physics.getParam<RealVectorValue>("gravity_vector"),
+                                        _gravity_vector))
+      paramError("use_hydrostatic_correction",
+                 "The hydrostatic correction requires the same 'gravity_vector' in all connected "
+                 "flow channels, but '",
+                 _connected_component_names[i],
+                 "' has a different one.");
+  }
+
+  params.set<MooseEnum>("scheme") = scheme;
+  params.set<RealVectorValue>("gravity_vector") = _gravity_vector;
+  params.set<Point>("position") = _position;
+}
+
+void
 VolumeJunction1PhaseAC::buildVolumeJunctionUserObject()
 {
   const std::string class_name = "ADVolumeJunction1PhaseUserObject";
   InputParameters params = junctionUserObjectParameters(class_name);
+  setHydrostaticCorrectionParameters(params);
   params.set<bool>("apply_velocity_scaling") = _apply_velocity_scaling;
   getProblem().addUserObject(class_name, _junction_uo_name, params);
   THM::connectComponentControllableParam(*this, "K", class_name, _junction_uo_name);

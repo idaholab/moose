@@ -83,6 +83,14 @@
     cli_args = 'Executioner/nl_abs_tol=1e-3'
     requirement = 'The system shall transfer the temperature of a heat structure ActionComponent onto a flow channel with the opposite orientation, along y.'
   []
+  [phy:T_wall_transfer_3eqn_z]
+    type = Exodiff
+    input = 'phy.T_wall_transfer_3eqn_z.i'
+    exodiff = 'phy.T_wall_transfer_3eqn_z_out.e'
+    gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
+    custom_cmp = 'T_wall_transfer.exodiff'
+    requirement = 'The system shall transfer the temperature of a heat structure ActionComponent onto a flow channel with the opposite orientation, along z, with the heat structure rotated about its axis.'
+  []
   [fin_enhancement]
     type = CSVDiff
     input = 'fin_enhancement.i'
@@ -182,5 +190,25 @@
     recover = false
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall conserve energy when a flow channel ActionComponent is coupled to several heat structure ActionComponents.'
+  []
+
+  [phy:T_wall_transfer_3eqn_x_lengths]
+    type = Exodiff
+    input = 'phy.T_wall_transfer_3eqn_x.i'
+    exodiff = 'phy.T_wall_transfer_3eqn_x_lengths.e'
+    # The solution is the same as that of the classic component's gold file; this one differs only in
+    # having a block for each axial section of the flow channel
+    cli_args = "
+      ActionComponents/pipe1/length='0.6 0.3 0.1'
+      ActionComponents/pipe1/n_elems='36 18 6'
+      ActionComponents/pipe1/axial_region_names='1 2 3'
+      ActionComponents/hs/length='0.1 0.3 0.6'
+      ActionComponents/hs/n_elems='6 18 36'
+      ActionComponents/hs/axial_region_names='1 3 6'
+      Outputs/file_base=phy.T_wall_transfer_3eqn_x_lengths"
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = "The system shall be able to couple a flow channel ActionComponent and heat structure ActionComponent with non-uniform meshes and opposite directions."
+    issues = '#19754'
   []
 []
