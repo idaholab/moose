@@ -514,4 +514,13 @@
     recover = false
     issues = '#33986'
   []
+  [MFEMVariableAnisotropicDiffusion]
+    type = CSVDiff
+    input = variable_anisotropic_diffusion.i
+    csvdiff = 'OutputData/VariableAnisotropicDiffusion.csv'
+    requirement = 'The system shall solve anisotropic diffusion on an embedded surface using a non-symmetric matrix assembled from spatially varying scalar functions and numeric literals.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
 []
