@@ -21,19 +21,21 @@ class MFEMMatrixCoefficientFunction : public Function
 public:
   static InputParameters validParams();
   MFEMMatrixCoefficientFunction(const InputParameters & parameters);
-  virtual ~MFEMMatrixCoefficientFunction() = default;
   void initialSetup() override;
 
-protected:
+private:
   /// Scalar names or literals, stored in row-major order.
   const std::vector<std::vector<MFEMScalarCoefficientName>> & _entries;
   /// Problem owning both the matrix and its borrowed scalar coefficients.
   MFEMProblem & _mfem_problem;
 
-private:
   /// Validate the parsed `matrix` parameter. It must be non-empty & square.
   /// Raise a `paramError` if the matrix is not valid.
   void raiseOnInvalidMatrix(const std::vector<std::vector<MFEMScalarCoefficientName>> & mat) const;
+
+  /// Safely retrieve the underlying MFEM problem.
+  /// Throw a moose error if this class is being used with a non-MFEM problem.
+  MFEMProblem & getMFEMProblem(const InputParameters & params) const;
 };
 
 #endif
