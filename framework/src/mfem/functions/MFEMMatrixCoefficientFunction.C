@@ -10,8 +10,8 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMMatrixCoefficientFunction.h"
-#include "MooseError.h"
 #include "MFEMProblem.h"
+#include "MooseUtils.h"
 
 registerMooseObject("MooseApp", MFEMMatrixCoefficientFunction);
 
@@ -32,10 +32,14 @@ MFEMMatrixCoefficientFunction::validParams()
 MFEMMatrixCoefficientFunction::MFEMMatrixCoefficientFunction(const InputParameters & parameters)
   : Function(parameters),
     _entries(getParam<std::vector<std::vector<MFEMScalarCoefficientName>>>("matrix")),
-    _mfem_problem(
-        cast_ref<MFEMProblem &>(*parameters.getCheckedPointerParam<SubProblem *>("_subproblem")))
+    _mfem_problem(getMFEMProblem())
 {
-  raiseOnInvalidMatrix(_entries);
+  if (_entries.empty())
+    paramError("matrix", "Must not be empty.");
+  for (const auto & row : _entries)
+    if (row.size() != _entries.size())
+      paramError("matrix", "All rows must have ", _entries.size(), " entries");
+
   _mfem_problem.getCoefficients().declareMatrix<mfem::MatrixArrayCoefficient>(name(),
                                                                               _entries.size());
 }
@@ -50,40 +54,14 @@ MFEMMatrixCoefficientFunction::initialSetup()
       matrix.Set(i, j, &manager.getScalarCoefficient(_entries[i][j]), /*own=*/false);
 }
 
-void
-MFEMMatrixCoefficientFunction::raiseOnInvalidMatrix(
-    const std::vector<std::vector<MFEMScalarCoefficientName>> & mat) const
+MFEMProblem &
+MFEMMatrixCoefficientFunction::getMFEMProblem() const
 {
-  if (mat.empty())
-  {
-    paramError("matrix", "Matrix must not be empty.");
-  }
-
-  for (const auto i : index_range(mat))
-  {
-    if (mat[i].empty())
-    {
-      paramError("matrix", "Row ", i + 1, " is empty (row indices are one-based).");
-    }
-    if (mat[i].size() != mat.front().size())
-    {
-      paramError("matrix",
-                 "Row ",
-                 i + 1,
-                 " has ",
-                 mat[i].size(),
-                 " entries, expected ",
-                 mat.front().size(),
-                 " (row indices are one-based).");
-    }
-  }
-  if (mat.size() != mat.front().size())
-    paramError("matrix",
-               "Matrix must be square, got ",
-               mat.size(),
-               " rows and ",
-               mat.front().size(),
-               " columns.");
+  auto * const problem =
+      dynamic_cast<MFEMProblem *>(getCheckedPointerParam<SubProblem *>("_subproblem"));
+  if (!problem)
+    mooseError("MFEMMatrixCoefficientFunction requires an MFEMProblem.");
+  return *problem;
 }
 
 #endif
