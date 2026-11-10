@@ -56,9 +56,6 @@ TangentialMortarMechanicalContact::initialSetup()
 {
   ADMortarLagrangeConstraint::initialSetup();
 
-  if (!_weighted_velocities_uo.usesNodalNormalDerivatives())
-    return;
-
   if (secondarySubdomain() != _weighted_velocities_uo.secondarySubdomain() ||
       primarySubdomain() != _weighted_velocities_uo.primarySubdomain())
     paramError("weighted_velocities_uo",

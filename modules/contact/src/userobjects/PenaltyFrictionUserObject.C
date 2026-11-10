@@ -15,6 +15,7 @@
 #include "MathUtils.h"
 #include "MortarContactUtils.h"
 #include "ADReal.h"
+#include "MortarCohesiveZoneModelBase.h"
 
 #include <Eigen/Core>
 
@@ -33,6 +34,11 @@ PenaltyFrictionUserObject::validParams()
                         "penalty factor is also used for the frictional problem.");
   params.addRequiredParam<Real>("friction_coefficient",
                                 "The friction coefficient ruling Coulomb friction equations.");
+  params.addParam<UserObjectName>(
+      "cohesive_zone_uo",
+      "A mortar cohesive zone model on the same interface. When given, the Coulomb limit is "
+      "multiplied by its nodal damage, so that friction acts on the debonded part of the interface "
+      "only.");
   params.addRangeCheckedParam<Real>(
       "slip_tolerance",
       "slip_tolerance > 0",
@@ -79,6 +85,9 @@ PenaltyFrictionUserObject::PenaltyFrictionUserObject(const InputParameters & par
                                                        : getParam<Real>("penalty")),
     _slip_tolerance(isParamValid("slip_tolerance") ? getParam<Real>("slip_tolerance") : 0.0),
     _friction_coefficient(getParam<Real>("friction_coefficient")),
+    _cohesive_zone_uo(isParamValid("cohesive_zone_uo")
+                          ? &getUserObject<MortarCohesiveZoneModelBase>("cohesive_zone_uo")
+                          : nullptr),
     _dof_to_step_slip(
         declareRestartableData<std::unordered_map<dof_id_type, std::pair<TwoVector, TwoVector>>>(
             "dof_to_step_slip")),
@@ -99,6 +108,13 @@ PenaltyFrictionUserObject::PenaltyFrictionUserObject(const InputParameters & par
     _t_step_old_friction(declareRestartableData<int>("t_step_old_friction", 0))
 
 {
+  // The damage is looked up by node id, which identifies the same secondary node on both meshes
+  if (_cohesive_zone_uo && (secondarySubdomain() != _cohesive_zone_uo->secondarySubdomain() ||
+                            primarySubdomain() != _cohesive_zone_uo->primarySubdomain()))
+    paramError("cohesive_zone_uo",
+               "'cohesive_zone_uo' must be defined on the same secondary/primary subdomain pair as "
+               "this user object.");
+
   if (!_augmented_lagrange_problem == isParamValid("slip_tolerance"))
     paramError("slip_tolerance",
                "This parameter must be supplied if and only if an augmented Lagrange problem "
@@ -121,6 +137,14 @@ const ADVariableValue &
 PenaltyFrictionUserObject::contactTangentialPressureDirTwo() const
 {
   return _frictional_contact_traction_two;
+}
+
+ADReal
+PenaltyFrictionUserObject::frictionCoefficient(const dof_id_type node_id) const
+{
+  // Friction on the damaged fraction of the interface (Venzal et al. 2020, linear in the damage)
+  return _cohesive_zone_uo ? _cohesive_zone_uo->nodalDamage(node_id) * _friction_coefficient
+                           : ADReal(_friction_coefficient);
 }
 
 void
@@ -308,7 +332,8 @@ PenaltyFrictionUserObject::reinit()
 
       // Nonlinearity below
       ADReal tangential_trial_traction_norm = tangential_trial_traction.norm();
-      ADReal phi_trial = tangential_trial_traction_norm - _friction_coefficient * normal_pressure;
+      ADReal phi_trial =
+          tangential_trial_traction_norm - frictionCoefficient(node->id()) * normal_pressure;
       tangential_traction = tangential_trial_traction;
 
       // Simo considers this a 'return mapping'; we are just capping friction to the Coulomb limit.
@@ -384,7 +409,8 @@ PenaltyFrictionUserObject::isAugmentedLagrangianConverged()
     }
 
     // Check slip/stick
-    if (_friction_coefficient * normal_pressure < tangential_traction.norm() * (1 + TOLERANCE))
+    if (MetaPhysicL::raw_value(frictionCoefficient(node_id)) * normal_pressure <
+        tangential_traction.norm() * (1 + TOLERANCE))
     {
       // If it's slipping, any slip distance is physical.
     }
@@ -452,7 +478,8 @@ PenaltyFrictionUserObject::updateAugmentedLagrangianMultipliers()
     const Real tangential_trial_traction_norm = tangential_trial_traction.norm();
 
     // Augment
-    if (tangential_trial_traction_norm * (1 + TOLERANCE) <= abs(_friction_coefficient * normal_lm))
+    const Real friction_coefficient = MetaPhysicL::raw_value(frictionCoefficient(node_id));
+    if (tangential_trial_traction_norm * (1 + TOLERANCE) <= abs(friction_coefficient * normal_lm))
     {
       tangential_lm += penalty_friction * slip_velocity * _dt;
     }
@@ -460,7 +487,7 @@ PenaltyFrictionUserObject::updateAugmentedLagrangianMultipliers()
     {
       // Project the total tangential traction onto the Coulomb cone
       tangential_lm = tangential_trial_traction / tangential_trial_traction_norm *
-                          abs(_friction_coefficient * normal_lm) -
+                          abs(friction_coefficient * normal_lm) -
                       old_tangential_traction;
     }
 
@@ -482,7 +509,7 @@ PenaltyFrictionUserObject::updateAugmentedLagrangianMultipliers()
           _slip_tolerance < _dt * slip_velocity.norm())
       {
         penalty_friction =
-            (_friction_coefficient * abs(normal_lm)) / 2 / (_dt * slip_velocity.norm());
+            (friction_coefficient * abs(normal_lm)) / 2 / (_dt * slip_velocity.norm());
         // Alternative: accumulated_slip.norm() - old_accumulated_slip.norm()
       }
       // Change of direction: Reduce penalty factor to avoid lack of convergence

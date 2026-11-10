@@ -11,7 +11,7 @@
 
 #include "ADMortarLagrangeConstraint.h"
 
-class CohesiveZoneModelBase;
+class MortarCohesiveZoneModelBase;
 
 class MortarGenericTraction : public ADMortarLagrangeConstraint
 {
@@ -27,5 +27,5 @@ protected:
   const MooseEnum _component;
 
   /// The cohesive zone user object that provides the surface traction
-  const CohesiveZoneModelBase & _cohesize_zone_uo;
+  const MortarCohesiveZoneModelBase & _cohesize_zone_uo;
 };
