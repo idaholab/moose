@@ -83,6 +83,16 @@ protected:
   bool interpolateNormals() const { return _interpolate_normals; }
 
   /**
+   * @return The AD shape function values of \p fe_type at the mortar segment quadrature points for
+   * the data of \p element_type (Element: secondary interior face, Neighbor: primary interior
+   * face, Lower: secondary lower-dimensional face). They carry the motion of the quadrature
+   * points and are only filled when \p _ad_segment_geometry is true.
+   */
+  const MooseArray<std::vector<ADReal>> & adMortarTest(Moose::ElementType element_type,
+                                                       const libMesh::FEType & fe_type,
+                                                       bool use_dual = false) const;
+
+  /**
    * Report an error if Petrov-Galerkin weights the gap of a SECOND order dual Lagrange multiplier
    * with the standard basis on QUAD8 or TRI6 secondary faces. libMesh builds the dual basis on
    * these faces against a transformed basis, and the nodal integrals of the standard basis are not
@@ -92,15 +102,6 @@ protected:
    */
   void checkPetrovGalerkinQuadraticFaces(const MooseObject & moose_object,
                                          const MooseVariableFieldBase & lm_var) const;
-
-  /**
-   * @return The AD shape function values of \p fe_type at the mortar segment quadrature points for
-   * the data of \p element_type (Element: secondary interior face, Neighbor: primary interior
-   * face, Lower: secondary lower-dimensional face). They carry the motion of the quadrature
-   * points and are only filled when \p _ad_segment_geometry is true.
-   */
-  const MooseArray<std::vector<ADReal>> & adMortarTest(Moose::ElementType element_type,
-                                                       const libMesh::FEType & fe_type) const;
 
   /**
    * Get rid of AD derivative entries by dof index

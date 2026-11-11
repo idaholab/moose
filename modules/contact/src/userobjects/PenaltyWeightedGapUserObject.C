@@ -104,12 +104,11 @@ PenaltyWeightedGapUserObject::PenaltyWeightedGapUserObject(const InputParameters
   if (_has_disp_z)
     check_type(*_disp_z_var, "disp_z");
 
-  // The dual basis coefficients depend on the segment geometry, and their derivatives are not
-  // computed
+  // The auxiliary penalty traction is not an unknown in the nonlinear system. Its dual
+  // interpolation introduces displacement derivatives without corresponding residual columns.
   if (getParam<bool>("segment_geometry_derivatives") && _aux_lm_var && _aux_lm_var->useDual())
     paramError("segment_geometry_derivatives",
-               "Segment geometry derivatives are not available with dual Lagrange multiplier "
-               "bases.");
+               "Segment geometry derivatives are not available with dual penalty traction bases.");
 
   if (!_augmented_lagrange_problem == isParamValid("penetration_tolerance"))
     paramError("penetration_tolerance",
