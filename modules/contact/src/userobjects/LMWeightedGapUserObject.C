@@ -73,14 +73,6 @@ LMWeightedGapUserObject::LMWeightedGapUserObject(const InputParameters & paramet
   if (_use_petrov_galerkin)
     checkPetrovGalerkinQuadraticFaces(*this, *_lm_var);
 
-  // The dual basis coefficients depend on the segment geometry, and their derivatives are not
-  // computed
-  if (getParam<bool>("segment_geometry_derivatives") &&
-      (_lm_var->useDual() || _use_petrov_galerkin))
-    paramError("segment_geometry_derivatives",
-               "Segment geometry derivatives are not available with dual Lagrange multiplier bases "
-               "or the Petrov-Galerkin approach.");
-
   if (_use_nodal_scaling)
   {
     // kappa_j's denominator int_e N_j is zero at TRI6 and TET10 vertices and negative at QUAD8 and
