@@ -32,7 +32,22 @@ LevelSetProblem::computeMarkers()
   FEProblem::computeMarkers();
   setCurrentExecuteOnFlag(LevelSet::EXEC_COMPUTE_MARKERS);
   execMultiAppTransfers(LevelSet::EXEC_COMPUTE_MARKERS, MultiAppTransfer::TO_MULTIAPP);
+
+  // initialAdaptMesh skips adaptMesh, so refine the sub-applications here, after the marker copy
+  if (_initial_adapt_mesh)
+  {
+    setCurrentExecuteOnFlag(LevelSet::EXEC_INITIAL_ADAPT_MESH);
+    execMultiAppTransfers(LevelSet::EXEC_INITIAL_ADAPT_MESH, MultiAppTransfer::TO_MULTIAPP);
+  }
   setCurrentExecuteOnFlag(EXEC_NONE);
+}
+
+void
+LevelSetProblem::initialAdaptMesh()
+{
+  _initial_adapt_mesh = true;
+  FEProblem::initialAdaptMesh();
+  _initial_adapt_mesh = false;
 }
 
 bool

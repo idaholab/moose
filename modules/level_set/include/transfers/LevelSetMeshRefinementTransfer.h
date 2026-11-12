@@ -23,4 +23,8 @@ public:
 
   virtual void initialSetup() override;
   virtual void execute() override;
+
+private:
+  /// Configures the adaptivity of each local sub-application to follow the transferred marker
+  void setupSubAdaptivity();
 };
