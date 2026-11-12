@@ -87,6 +87,12 @@ public:
    */
   virtual void postStep() {}
 
+  /**
+   * Callback to the TimeIntegrator called after adaptivity changes the mesh, to recompute data
+   * the projection does not carry over; the solution and time are still those of the last step
+   */
+  virtual void meshChanged() {}
+
   virtual int order() = 0;
 
   /**

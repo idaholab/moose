@@ -24,4 +24,24 @@
       detail = "without mesh adaptivity."
     []
   []
+
+  [adapt_old_residual]
+    type = 'CSVDiff'
+    input = 'cranic_adapt_linear.i'
+    issues = '#14909'
+    csvdiff = 'cranic_adapt_linear_out.csv'
+    requirement = "The system shall recompute the old residual of the Crank-Nicolson method when "
+                  "mesh adaptivity changes the mesh, so that a solution linear in time is "
+                  "integrated exactly across the change."
+  []
+
+  [reexecute_old_residual]
+    type = 'CSVDiff'
+    input = 'cranic_reexecute.i'
+    issues = '#14909'
+    csvdiff = 'cranic_reexecute_out.csv'
+    requirement = "The system shall compute the old residual of the Crank-Nicolson method from the "
+                  "current solution alone when a transient is executed again on a system that has "
+                  "already solved, as a sub-application run in full at each time step is."
+  []
 []

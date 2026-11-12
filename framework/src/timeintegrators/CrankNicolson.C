@@ -78,20 +78,32 @@ CrankNicolson::init()
   u_dot.zero();
   computeDuDotDu();
 
+  // compute residual for the initial time step
+  // Note: Objects executed on initial have been executed by FEProblem,
+  //       so we can and should directly call NonlinearSystem residual evaluation.
   if (_nl)
-  {
-    // compute residual for the initial time step
-    // Note: we can not directly pass _residual_old in computeResidualTag because
-    //       the function will call postResidual, which will cause _residual_old
-    //       to be added on top of itself prohibited by PETSc.
-    //       Objects executed on initial have been executed by FEProblem,
-    //       so we can and should directly call NonlinearSystem residual evaluation.
-    _fe_problem.setCurrentResidualVectorTags({_nl->nonTimeVectorTag()});
-    _nl->computeResidualTag(_nl->RHS(), _nl->nonTimeVectorTag());
-    _fe_problem.clearCurrentResidualVectorTags();
+    computeResidualOld();
+}
 
-    copyVector(_nl->RHS(), *_residual_old);
-  }
+void
+CrankNicolson::meshChanged()
+{
+  // _residual_old is zeroed rather than projected on a mesh change, so recompute it
+  if (_nl)
+    computeResidualOld();
+}
+
+void
+CrankNicolson::computeResidualOld()
+{
+  // Note: we can not directly pass _residual_old in computeResidualTag because
+  //       the function will call postResidual, which will cause _residual_old
+  //       to be added on top of itself prohibited by PETSc.
+  _fe_problem.setCurrentResidualVectorTags({_nl->nonTimeVectorTag()});
+  _nl->computeResidualTag(_nl->RHS(), _nl->nonTimeVectorTag());
+  _fe_problem.clearCurrentResidualVectorTags();
+
+  copyVector(*_Re_non_time, *_residual_old);
 }
 
 void

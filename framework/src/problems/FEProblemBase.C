@@ -9343,7 +9343,13 @@ FEProblemBase::adaptMesh()
   // We're done with all intermediate changes; now get systems ready
   // for real if necessary.
   if (mesh_changed)
+  {
     es().reinit_systems();
+
+    for (auto & sys : _solver_systems)
+      for (auto & ti : sys->getTimeIntegrators())
+        ti->meshChanged();
+  }
 
   // Execute multi-apps that need to run after adaptivity, but before the next timestep.
   execMultiApps(EXEC_POST_ADAPTIVITY);
