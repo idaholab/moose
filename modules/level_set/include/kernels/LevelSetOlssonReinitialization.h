@@ -13,7 +13,8 @@
 #include "ADKernelGrad.h"
 
 /**
- * Implements the re-initialization equation proposed by Olsson et. al. (2007).
+ * Implements the conservative re-initialization equation proposed by Olsson et. al. (2005), or
+ * the modified form of Olsson et. al. (2007).
  */
 class LevelSetOlssonReinitialization : public ADKernelGrad
 {

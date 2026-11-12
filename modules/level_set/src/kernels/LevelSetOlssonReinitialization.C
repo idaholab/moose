@@ -16,9 +16,12 @@ InputParameters
 LevelSetOlssonReinitialization::validParams()
 {
   InputParameters params = ADKernelGrad::validParams();
-  params.addClassDescription("The re-initialization equation defined by Olsson et. al. (2007).");
+  params.addClassDescription(
+      "The conservative re-initialization equation defined by Olsson et. al. (2005, 2007).");
   params.addRequiredCoupledVar(
-      "phi_0", "The level set variable to be reinitialized as signed distance function.");
+      "phi_0",
+      "The level set variable at the start of the re-initialization, from which the normal is "
+      "computed.");
   params.addParam<bool>(
       "use_modified_reinitilization_formulation",
       false,
