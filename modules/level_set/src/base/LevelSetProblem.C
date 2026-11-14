@@ -53,9 +53,13 @@ LevelSetProblem::initialAdaptMesh()
 bool
 LevelSetProblem::adaptMesh()
 {
+  // Refine the sub-applications only when the parent's mesh changed, so their meshes match it
   bool adapt = FEProblem::adaptMesh();
-  setCurrentExecuteOnFlag(LevelSet::EXEC_ADAPT_MESH);
-  execMultiAppTransfers(LevelSet::EXEC_ADAPT_MESH, MultiAppTransfer::TO_MULTIAPP);
-  setCurrentExecuteOnFlag(EXEC_NONE);
+  if (adapt)
+  {
+    setCurrentExecuteOnFlag(LevelSet::EXEC_ADAPT_MESH);
+    execMultiAppTransfers(LevelSet::EXEC_ADAPT_MESH, MultiAppTransfer::TO_MULTIAPP);
+    setCurrentExecuteOnFlag(EXEC_NONE);
+  }
   return adapt;
 }
