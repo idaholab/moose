@@ -22,7 +22,9 @@ CrankNicolson::validParams()
 }
 
 CrankNicolson::CrankNicolson(const InputParameters & parameters)
-  : TimeIntegrator(parameters), _residual_old(addVector("residual_old", false, libMesh::GHOSTED))
+  : TimeIntegrator(parameters),
+    _residual_old(addVector("residual_old", false, libMesh::GHOSTED)),
+    _solution_changed(false)
 {
 }
 
@@ -152,7 +154,18 @@ CrankNicolson::postResidual(NumericVector<Number> & residual)
 void
 CrankNicolson::postStep()
 {
-  copyVector(*_Re_non_time, *_residual_old);
+  // The last residual evaluation predates any transfer that changed the solution
+  if (_solution_changed && _nl)
+    computeResidualOld();
+  else
+    copyVector(*_Re_non_time, *_residual_old);
+  _solution_changed = false;
+}
+
+void
+CrankNicolson::solutionChanged()
+{
+  _solution_changed = true;
 }
 
 Real

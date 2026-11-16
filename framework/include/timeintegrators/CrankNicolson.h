@@ -35,6 +35,7 @@ public:
   virtual void postResidual(NumericVector<Number> & residual) override;
   virtual void postStep() override;
   virtual void meshChanged() override;
+  virtual void solutionChanged() override;
   virtual bool overridesSolve() const override { return false; }
 
 protected:
@@ -52,6 +53,9 @@ protected:
   virtual Real duDotDuCoeff() const override;
 
   NumericVector<Number> * _residual_old;
+
+  /// Whether a post-solve transfer changed the solution, so postStep() recomputes _residual_old
+  bool _solution_changed;
 };
 
 template <typename T, typename T2>

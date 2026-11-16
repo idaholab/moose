@@ -93,6 +93,12 @@ public:
    */
   virtual void meshChanged() {}
 
+  /**
+   * Callback to the TimeIntegrator called when a transfer after the solve (e.g. from a MultiApp on
+   * TIMESTEP_END) changes the solution, so postStep() can recompute data derived from it
+   */
+  virtual void solutionChanged() {}
+
   virtual int order() = 0;
 
   /**
