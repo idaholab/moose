@@ -44,3 +44,32 @@
     target_element_volume = 4
   []
 []
+
+[Problem]
+  solve = false
+[]
+
+[Executioner]
+  type = Steady
+[]
+
+# The tetrahedralization itself cannot be golded: NetGen's tie-breaks, and hence the
+# tets it returns, depend on the order the boundary nodes reach it, which varies with
+# the platform. The subdomains and sidesets the cavity creates, and their volumes and
+# areas, are set by the geometry and survive any retetrahedralization.
+[Reporters]
+  [mesh_info]
+    type = MeshInfo
+    items = 'subdomains sidesets'
+    subdomain_items = 'volume'
+    sideset_items = 'volume'
+  []
+[]
+
+[Outputs]
+  file_base = '3D_cavity_out'
+  [json]
+    type = JSON
+    execute_system_information_on = 'NONE'
+  []
+[]
