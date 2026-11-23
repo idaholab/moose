@@ -1,0 +1,20 @@
+[Tests]
+  design = 'CSGBase.md'
+  issues = '#34532'
+
+  [construct]
+    type = GoogleTest
+    unit_test = CSGMaterialTest.testConstruct
+    requirement = 'The system shall create a constructive solid geometry (CSG) material from either an integer material ID or a material name, and report an error when the material ID or name that is requested was not provided.'
+  []
+  [equality]
+    type = GoogleTest
+    unit_test = CSGMaterialTest.testEquality
+    requirement = 'The system shall compare CSG materials for equality using their material ID and name, treating a material ID and a material name with the same text as different materials.'
+  []
+  [to_json]
+    type = GoogleTest
+    unit_test = CSGMaterialTest.testToJSON
+    requirement = 'The system shall output a CSG material, or a list of CSG materials, in JSON format with only the material ID and name that the material has.'
+  []
+[]

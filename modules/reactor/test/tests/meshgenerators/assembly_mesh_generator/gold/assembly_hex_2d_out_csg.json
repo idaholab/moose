@@ -1,7 +1,9 @@
 {
   "cells": {
     "amg_duct_cell_radial_0": {
-      "fill": "rgmb_region_5",
+      "fill": {
+        "name": "rgmb_region_5"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -149,7 +151,9 @@
       ]
     },
     "pin1_ducted_pin_unit_cell_radial_1": {
-      "fill": "rgmb_region_3",
+      "fill": {
+        "name": "rgmb_region_3"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -189,7 +193,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_1",
+      "fill": {
+        "name": "rgmb_region_1"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_radial_ring_0"
@@ -200,7 +206,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_cell_radial_1": {
-      "fill": "rgmb_region_2",
+      "fill": {
+        "name": "rgmb_region_2"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -222,7 +230,9 @@
         "nrow": 3,
         "pitch": 0.7
       },
-      "outer": "rgmb_region_4",
+      "outer": {
+        "name": "rgmb_region_4"
+      },
       "outertype": "CSG_MATERIAL",
       "transformations": [
         [

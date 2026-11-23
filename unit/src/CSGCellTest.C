@@ -79,6 +79,21 @@ TEST(CSGCellTest, testMaterialCell)
   ASSERT_EQ(reg_str_postfix, cell.getRegion().toPostfixStringList());
 }
 
+TEST(CSGCellTest, testMaterialIDCell)
+{
+  auto [region1, region2, reg_str_infix, reg_str_postfix] = setupRegions();
+  std::string name = "mat_id_cell";
+  CSGCell cell(name, CSGMaterial(3), region1);
+
+  // check expected attributes; without a material name, the fill name is the material ID
+  ASSERT_EQ(name, cell.getName());
+  ASSERT_EQ("CSG_MATERIAL", cell.getFillType());
+  ASSERT_EQ("3", cell.getFillName());
+  ASSERT_TRUE(cell.getFillMaterial().hasID());
+  ASSERT_EQ(3u, cell.getFillMaterial().getID());
+  ASSERT_FALSE(cell.getFillMaterial().hasName());
+}
+
 TEST(CSGCellTest, testUniverseCell)
 {
   auto [region1, region2, reg_str_infix, reg_str_postfix] = setupRegions();
@@ -116,7 +131,7 @@ TEST(CSGCellTest, testGetFill)
     std::string matname = "matname";
     CSGCell cell(cellname, matname, region1);
 
-    ASSERT_EQ(matname, cell.getFillMaterial());
+    ASSERT_EQ(CSGMaterial(matname), cell.getFillMaterial());
 
     // expect error if trying to get universe fill from a material cell
     Moose::UnitUtils::assertThrows([&cell]() { cell.getFillUniverse(); },
@@ -156,6 +171,13 @@ TEST(CSGCellTest, testCellEquality)
   CSGCell mcdiff2("mat_cell2", "matname", region1);
   CSGCell mcdiff3("mat_cell", "matname2", region1);
 
+  // identical material ID cells
+  CSGCell micell1("mat_cell", CSGMaterial(1), region1);
+  CSGCell micell2("mat_cell", CSGMaterial(1), region1);
+  // material ID cells that differ by 1 attribute: the ID, and an ID versus a name of the same text
+  CSGCell micdiff1("mat_cell", CSGMaterial(2), region1);
+  CSGCell micdiff2("mat_cell", "1", region1);
+
   // identical universe cells
   const CSGUniverse univ("new_univ");
   CSGCell ucell1("univ_cell", &univ, region1);
@@ -170,6 +192,7 @@ TEST(CSGCellTest, testCellEquality)
   {
     ASSERT_TRUE(vcell1 == vcell2);
     ASSERT_TRUE(mcell1 == mcell2);
+    ASSERT_TRUE(micell1 == micell2);
     ASSERT_TRUE(ucell1 == ucell2);
   }
   // check inequality
@@ -183,6 +206,9 @@ TEST(CSGCellTest, testCellEquality)
                                          mcdiff1,
                                          mcdiff2,
                                          mcdiff3,
+                                         micell1,
+                                         micdiff1,
+                                         micdiff2,
                                          ucell1,
                                          ucdiff1,
                                          ucdiff2,
@@ -234,7 +260,12 @@ TEST(CSGCellTest, testUpdateFill)
   // Set cell fill to material
   cell.updateCellFill(mname);
   ASSERT_EQ(cell.getFillType(), "CSG_MATERIAL");
-  ASSERT_EQ(cell.getFillMaterial(), mname);
+  ASSERT_EQ(cell.getFillMaterial(), CSGMaterial(mname));
+
+  // Set cell fill to material by ID
+  cell.updateCellFill(CSGMaterial(5));
+  ASSERT_EQ(cell.getFillType(), "CSG_MATERIAL");
+  ASSERT_EQ(cell.getFillMaterial(), CSGMaterial(5));
 
   // Set cell fill to universe
   cell.updateCellFill(&fill_univ);

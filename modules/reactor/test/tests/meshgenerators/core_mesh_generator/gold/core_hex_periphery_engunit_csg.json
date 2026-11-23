@@ -7,7 +7,9 @@
       "region_postfix": []
     },
     "amg1_lattice_outer_axial_0": {
-      "fill": "rgmb_region_10",
+      "fill": {
+        "name": "rgmb_region_10"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -19,7 +21,9 @@
       "region_postfix": []
     },
     "amg2_lattice_outer_axial_0": {
-      "fill": "rgmb_region_20",
+      "fill": {
+        "name": "rgmb_region_20"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -123,7 +127,9 @@
         "nrow": 3,
         "pitch": 7.10315
       },
-      "outer": "rgmb_region_30",
+      "outer": {
+        "name": "rgmb_region_30"
+      },
       "outertype": "CSG_MATERIAL",
       "type": "CSG::CSGHexagonalLattice",
       "universes": [

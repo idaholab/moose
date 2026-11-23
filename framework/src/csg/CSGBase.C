@@ -154,8 +154,7 @@ CSGBase::addCellToList(const CSGCell & cell)
     return _cell_list.addVoidCell(name, region);
   else if (fill_type == "CSG_MATERIAL")
   {
-    const auto mat_name = cell.getFillMaterial();
-    return _cell_list.addMaterialCell(name, mat_name, region);
+    return _cell_list.addMaterialCell(name, cell.getFillMaterial(), region);
   }
   else if (fill_type == "LATTICE")
   {
@@ -262,17 +261,26 @@ CSGBase::deleteLattice(const CSGLattice & lattice)
 
 const CSGCell &
 CSGBase::createCell(const std::string & name,
-                    const std::string & mat_name,
+                    const CSGMaterial & material,
                     const CSGRegion & region,
                     const CSGUniverse * add_to_univ)
 {
   checkRegionSurfaces(region);
-  auto & cell = _cell_list.addMaterialCell(name, mat_name, region);
+  auto & cell = _cell_list.addMaterialCell(name, material, region);
   if (add_to_univ)
     addCellToUniverse(*add_to_univ, cell);
   else
     addCellToUniverse(getRootUniverse(), cell);
   return cell;
+}
+
+const CSGCell &
+CSGBase::createCell(const std::string & name,
+                    const std::string & mat_name,
+                    const CSGRegion & region,
+                    const CSGUniverse * add_to_univ)
+{
+  return createCell(name, CSGMaterial(mat_name), region, add_to_univ);
 }
 
 const CSGCell &
@@ -407,7 +415,7 @@ CSGBase::resetCellFill(const CSGCell & cell)
 }
 
 void
-CSGBase::updateCellFill(const CSGCell & cell, const std::string & mat_name)
+CSGBase::updateCellFill(const CSGCell & cell, const CSGMaterial & material)
 {
   // cannot update region for a cell that is actually an engineering unit
   if (cellToEngUnit(cell))
@@ -419,7 +427,13 @@ CSGBase::updateCellFill(const CSGCell & cell, const std::string & mat_name)
                " that is being updated is different " +
                "from the cell of the same name in the CSGBase instance.");
   auto & list_cell = _cell_list.getCell(cell.getName());
-  list_cell.updateCellFill(mat_name);
+  list_cell.updateCellFill(material);
+}
+
+void
+CSGBase::updateCellFill(const CSGCell & cell, const std::string & mat_name)
+{
+  updateCellFill(cell, CSGMaterial(mat_name));
 }
 
 void
@@ -580,14 +594,20 @@ CSGBase::removeCellsFromUniverse(const CSGUniverse & universe,
 }
 
 void
-CSGBase::setLatticeOuter(const CSGLattice & lattice, const std::string & outer_name)
+CSGBase::setLatticeOuter(const CSGLattice & lattice, const CSGMaterial & outer_material)
 {
   auto name = lattice.getName();
   if (!checkLatticeInBase(lattice))
     mooseError("Cannot set outer for lattice " + name +
                ". Lattice is different from the lattice of the same name in the "
                "CSGBase instance.");
-  _lattice_list.getLattice(name).updateOuter(outer_name);
+  _lattice_list.getLattice(name).updateOuter(outer_material);
+}
+
+void
+CSGBase::setLatticeOuter(const CSGLattice & lattice, const std::string & outer_name)
+{
+  setLatticeOuter(lattice, CSGMaterial(outer_name));
 }
 
 void
@@ -1684,11 +1704,13 @@ CSGBase::generateOutput() const
     const auto & cell_region_infix = c.getRegion().toInfixJSON();
     const auto & cell_region_postfix = c.getRegion().toPostfixStringList();
     const auto & cell_filltype = c.getFillType();
-    const auto & fill_name = c.getFillName();
     csg_json["cells"][cell_name]["filltype"] = cell_filltype;
     csg_json["cells"][cell_name]["region_infix"] = cell_region_infix;
     csg_json["cells"][cell_name]["region_postfix"] = cell_region_postfix;
-    csg_json["cells"][cell_name]["fill"] = fill_name;
+    if (cell_filltype == "CSG_MATERIAL")
+      csg_json["cells"][cell_name]["fill"] = c.getFillMaterial();
+    else
+      csg_json["cells"][cell_name]["fill"] = c.getFillName();
     // include any information about transformations if present
     if (c.getTransformations().size())
       csg_json["cells"][cell_name]["transformations"] = c.getTransformationsAsStrings();

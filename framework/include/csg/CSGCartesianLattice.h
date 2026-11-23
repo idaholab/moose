@@ -30,7 +30,7 @@ public:
    * @param name unique identifying name of lattice
    * @param pitch pitch of lattice elements
    * @param universes list of list of universes to set as the lattice map
-   * @param outer optional outer universe or material name that fills space around lattice elements.
+   * @param outer optional outer universe or material that fills space around lattice elements.
    *              If not provided, outer is assumed to be VOID.
    */
   CSGCartesianLattice(const std::string & name,
@@ -44,7 +44,7 @@ public:
    *
    * @param name unique identifying name of lattice
    * @param pitch pitch of lattice elements
-   * @param outer optional outer universe or material name that fills space around lattice elements.
+   * @param outer optional outer universe or material that fills space around lattice elements.
    *              If not provided, outer is assumed to be VOID.
    */
   CSGCartesianLattice(const std::string & name,

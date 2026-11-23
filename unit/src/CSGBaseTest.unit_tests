@@ -58,7 +58,8 @@
   [update_cell_fill]
     type = GoogleTest
     unit_test = CSGBaseTest.testUpdateCellFill
-    requirement = 'The system shall change the fill of a cell of a CSG object to a material, a universe, or a lattice and reset it to void.'
+    issues = '#29095 #34532'
+    requirement = 'The system shall change the fill of a cell of a CSG object to a material given by name or integer material ID, a universe, or a lattice and reset it to void.'
   []
   [delete_cell]
     type = GoogleTest
@@ -102,8 +103,8 @@
   [lattice_outer]
     type = GoogleTest
     unit_test = CSGBaseTest.testLatticeOuter
-    issues = '#29095 #31889'
-    requirement = 'The system shall set the outer fill of a lattice of a CSG object to a material or universe and reset it to void, and report an error if the outer universe is not in the CSG object.'
+    issues = '#29095 #31889 #34532'
+    requirement = 'The system shall set the outer fill of a lattice of a CSG object to a material given by name or integer material ID or to a universe and reset it to void, and report an error if the outer universe is not in the CSG object.'
   []
   [add_lattice]
     type = GoogleTest

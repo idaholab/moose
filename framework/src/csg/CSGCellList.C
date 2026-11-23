@@ -57,10 +57,10 @@ CSGCellList::addVoidCell(const std::string & name, const CSGRegion & region)
 
 CSGCell &
 CSGCellList::addMaterialCell(const std::string & name,
-                             const std::string & mat_name,
+                             const CSGMaterial & material,
                              const CSGRegion & region)
 {
-  return addCell(std::make_unique<CSGCell>(name, mat_name, region));
+  return addCell(std::make_unique<CSGCell>(name, material, region));
 }
 
 CSGCell &

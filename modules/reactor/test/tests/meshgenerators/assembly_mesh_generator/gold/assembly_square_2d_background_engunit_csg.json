@@ -25,7 +25,9 @@
         "nrow": 2,
         "pitch": 1.25
       },
-      "outer": "rgmb_region_6",
+      "outer": {
+        "name": "rgmb_region_6"
+      },
       "outertype": "CSG_MATERIAL",
       "type": "CSG::CSGCartesianLattice",
       "universes": [

@@ -1,7 +1,9 @@
 {
   "cells": {
     "tri_prism_poly_cell": {
-      "fill": "poly_material",
+      "fill": {
+        "name": "poly_material"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-tri_prism_poly_surf"

@@ -34,13 +34,13 @@ protected:
    * @brief Add a Material Cell object to cell list
    *
    * @param name unique cell name
-   * @param mat_name material name
+   * @param material material fill
    * @param region cell region
    * @return reference to CSGCell with material fill that was created and
    * added to this CSGCellList
    */
   CSGCell &
-  addMaterialCell(const std::string & name, const std::string & mat_name, const CSGRegion & region);
+  addMaterialCell(const std::string & name, const CSGMaterial & material, const CSGRegion & region);
 
   /**
    * @brief Add a Void Cell object cell list

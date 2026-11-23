@@ -12,6 +12,12 @@
     unit_test = CSGCellTest.testMaterialCell
     requirement = 'The system shall create a CSG cell filled with a named material.'
   []
+  [material_id_cell]
+    type = GoogleTest
+    unit_test = CSGCellTest.testMaterialIDCell
+    issues = '#29095 #34532'
+    requirement = 'The system shall create a CSG cell filled with a material given by an integer material ID, and report the material ID as the fill name when the material has no name.'
+  []
   [universe_cell]
     type = GoogleTest
     unit_test = CSGCellTest.testUniverseCell
@@ -40,6 +46,7 @@
   [update_fill]
     type = GoogleTest
     unit_test = CSGCellTest.testUpdateFill
-    requirement = 'The system shall change the fill of a CSG cell to void, a material, a universe, or a lattice.'
+    issues = '#29095 #34532'
+    requirement = 'The system shall change the fill of a CSG cell to void, a material given by name or integer material ID, a universe, or a lattice.'
   []
 []
