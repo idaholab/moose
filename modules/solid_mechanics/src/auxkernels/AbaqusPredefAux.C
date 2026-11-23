@@ -57,6 +57,26 @@ AbaqusPredefAux::AbaqusPredefAux(const InputParameters & parameters)
 void
 AbaqusPredefAux::initialSetup()
 {
+  // get the function of every amplitude that a *Field option assigns to this field
+  _amplitude_functions.clear();
+  if (_step_uo)
+  {
+    const auto addAmplitudeFunctions = [this](const Abaqus::Step & step)
+    {
+      const auto it = step._field_var_node_value_map.find(_var_id);
+      if (it == step._field_var_node_value_map.end())
+        return;
+      for (const auto & [_, assignment] : it->second)
+        if (!assignment._amplitude.empty() && !_amplitude_functions.count(assignment._amplitude))
+          _amplitude_functions[assignment._amplitude] =
+              &getFunctionByName(Abaqus::amplitudeFunctionName(assignment._amplitude));
+    };
+
+    addAmplitudeFunctions(_uel_mesh->getModel());
+    for (const auto & step : _uel_mesh->getSteps())
+      addAmplitudeFunctions(step);
+  }
+
   _ic_data.clear();
 
   for (const auto & ic : _uel_mesh->getFieldICs())
@@ -92,9 +112,7 @@ AbaqusPredefAux::computeValue()
   if (!assignment._amplitude.empty())
   {
     // amplitude(t) scaled by the value given on the *Field line
-    auto & function = _amplitude_functions[assignment._amplitude];
-    if (!function)
-      function = &getFunctionByName(Abaqus::amplitudeFunctionName(assignment._amplitude));
+    const auto function = libmesh_map_find(_amplitude_functions, assignment._amplitude);
     return function->value(_t, Point()) * assignment._value;
   }
 

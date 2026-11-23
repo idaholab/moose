@@ -34,9 +34,8 @@ AbaqusUELMeshUserElement::validParams()
   params.addRequiredParam<std::vector<std::string>>("element_sets",
                                                     "Abaqus element sets this object applies to.");
 
-  // DLOAD interpolator (provides per-element arrays); default to 'dload_uo'
-  params.addParam<UserObjectName>(
-      "dload_interpolator", "dload_uo", "DLOAD interpolator user object");
+  // DLOAD interpolator (provides per-element arrays)
+  params.addRequiredParam<UserObjectName>("dload_interpolator", "DLOAD interpolator user object");
 
   params.addRelationshipManager("AbaqusUELRelationshipManager",
                                 Moose::RelationshipManagerType::GEOMETRIC |

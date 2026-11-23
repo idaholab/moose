@@ -21,15 +21,20 @@
 
 namespace Abaqus
 {
-// convert a list-valued data line, skipping empty fields
+// convert a list-valued data line. An empty field before the last value is zero, as in Abaqus, so
+// that the values after it keep their positions. Empty fields after the last value are dropped.
 template <typename T>
 std::vector<T>
 vecTo(const std::vector<std::string> & in)
 {
-  std::vector<T> out;
-  for (const auto & str : in)
-    if (!str.empty())
-      out.push_back(MooseUtils::convert<T>(str));
+  auto n = in.size();
+  while (n > 0 && in[n - 1].empty())
+    --n;
+
+  std::vector<T> out(n, 0);
+  for (const auto i : make_range(n))
+    if (!in[i].empty())
+      out[i] = MooseUtils::convert<T>(in[i]);
   return out;
 }
 
@@ -190,6 +195,14 @@ Part::optionFunc(const std::string & key, const OptionNode & option)
       // check number of nodes
       if (col.size() - 1 != uel._n_nodes)
         mooseError("Wrong number of nodes for user element of type '", type, "' in Abaqus input.");
+
+      // an element or node number has no default
+      for (const auto i : index_range(col))
+        if (data[i].empty())
+          mooseError("Empty element or node number in an *Element data line for user element of "
+                     "type '",
+                     type,
+                     "' in Abaqus input.");
 
       // prepare empty element
       const auto id = col[0];

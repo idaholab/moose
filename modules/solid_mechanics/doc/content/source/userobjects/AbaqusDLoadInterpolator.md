@@ -17,7 +17,7 @@ standard `NDLOAD/JDLTYP/ADLMAG/MDLOAD` interface.
   the current step state and DLOAD definitions.
 
 This user object executes on `INITIAL` and `TIMESTEP_BEGIN` and is intended to be referenced by
-`AbaqusUELMeshUserElement` via its [!param](/UserObjects/AbaqusUELMeshUserElement/dload_interpolator) parameter (default: `dload_uo`).
+`AbaqusUELMeshUserElement` via its [!param](/UserObjects/AbaqusUELMeshUserElement/dload_interpolator) parameter.
 
 !syntax parameters /UserObjects/AbaqusDLoadInterpolator
 

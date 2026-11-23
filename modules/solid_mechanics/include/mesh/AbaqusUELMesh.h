@@ -10,11 +10,8 @@
 #pragma once
 
 #include "MooseMesh.h"
-#include "MoosePassKey.h"
 #include "AbaqusInputParser.h"
 #include "AbaqusInputObjects.h"
-
-class AbaqusUELMeshUserElement;
 
 /**
  * Mesh that reads an Abaqus input with user elements and builds one NodeElem per UEL node
@@ -40,9 +37,6 @@ public:
 
   /// get a vector of all user elements
   const auto & getElements() const { return _model->_elements; }
-
-  /// privileged write access
-  auto & getElements(Moose::PassKey<AbaqusUELMeshUserElement>) { return _model->_elements; }
 
   /// get a vector of all nodes
   const auto & getNodes() const { return _model->_nodes; }

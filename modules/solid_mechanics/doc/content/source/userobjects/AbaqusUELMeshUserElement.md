@@ -40,8 +40,7 @@ internally and persisted across time steps.
   the specified `uel_type`.
 - [!param](/UserObjects/AbaqusUELMeshUserElement/plugin): path to the compiled UEL plugin; the loader appends a method suffix and `.plugin`.
 - [!param](/UserObjects/AbaqusUELMeshUserElement/dload_interpolator): name of the [AbaqusDLoadInterpolator](AbaqusDLoadInterpolator.md) that
-  provides per-element `NDLOAD`/`JDLTYP`/`ADLMAG` arrays at the beginning of the timestep. Defaults
-  to `dload_uo`.
+  provides per-element `NDLOAD`/`JDLTYP`/`ADLMAG` arrays at the beginning of the timestep.
 - [!param](/UserObjects/AbaqusUELMeshUserElement/external_fields): optional list of AuxVariables to pass as PREDEF fields to the UEL. Values are
   typically supplied by [AbaqusPredefAux](auxkernels/AbaqusPredefAux.md).
 - [!param](/UserObjects/AbaqusUELMeshUserElement/use_energy): set to true if the UEL writes energy quantities.

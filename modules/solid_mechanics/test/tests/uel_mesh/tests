@@ -4,21 +4,13 @@
 
   capabilities = 'installation_type=in_tree'
 
-  [build_uel_plugin_opt]
+  [build_uel_plugin]
     type = RunCommand
     command = "cd elasticity_uel; make"
     use_shell = True
-    requirement = "The elastic UEL test plugin shall be built in opt."
+    requirement = "The elastic UEL test plugin shall be built."
     # skip test if test is being run out-of-tree. Issue Ref: #25279
-    capabilities = 'installation_type=in_tree & method=opt'
-  []
-  [build_uel_plugin_dbg]
-    type = RunCommand
-    command = "cd elasticity_uel; make METHOD=dbg"
-    use_shell = True
-    requirement = "The elastic UEL test plugin shall be built in dbg."
-    # skip test if test is being run out-of-tree. Issue Ref: #25279
-    capabilities = 'installation_type=in_tree & method=dbg'
+    capabilities = 'installation_type=in_tree'
   []
 
   [mesh_only]
@@ -36,6 +28,7 @@
     input = test.i
     exodiff = test_out.e
     requirement = 'The system shall be able to run a larger Abaqus UEL simulation with space filling curve partitioning.'
+    prereq = 'build_uel_plugin'
   []
 
   [elastic_bc]
@@ -60,6 +53,7 @@
     exodiff = PATCH_UEL_out.e
     cli_args = 'Outputs/file_base=PATCH_UEL_out'
     requirement = 'The system shall be able to load an Abaqus input file with a UEL user element applied to multiple mesh elements and apply displacement boundary conditions.'
+    prereq = 'build_uel_plugin'
   []
   [patch_uel_csv]
     type = CSVDiff
@@ -77,6 +71,7 @@
     exodiff = CUBE_UEL_BCS_out.e
     cli_args = 'Outputs/file_base=CUBE_UEL_BCS_out Mesh/file=CUBE_UEL_BCS.inp Executioner/dt=0.5 Executioner/end_time=3.0'
     requirement = 'The system shall be able to load an Abaqus input file with a UEL user element and apply distributed loads that vary over multiple steps.'
+    prereq = 'build_uel_plugin'
   []
   [multistep_uel_csv]
     type = CSVDiff
@@ -93,6 +88,7 @@
     csvdiff = amplitude_field_out.csv
     design = 'AddUELFunctions.md AbaqusPredefAux.md'
     requirement = 'The system shall create a function for each Abaqus amplitude table and apply a predefined field that follows that amplitude.'
+    prereq = 'build_uel_plugin'
   []
   [cube_uel_bcs]
     type = CSVDiff
@@ -100,5 +96,14 @@
     csvdiff = per_variable_bcs_statev_0030.csv
     cli_args = 'Outputs/file_base=per_variable_bcs Outputs/exodus=false'
     requirement = 'The system shall apply Abaqus boundary conditions that are defined for each variable in a single step to a UEL mesh.'
+    prereq = 'build_uel_plugin'
+  []
+  [instances]
+    type = CSVDiff
+    input = abaqus_uel_read.i
+    csvdiff = CUBE_UEL_INSTANCES_out_statev_0010.csv
+    cli_args = 'Outputs/file_base=CUBE_UEL_INSTANCES_out Outputs/exodus=false Mesh/file=CUBE_UEL_INSTANCES.inp'
+    requirement = 'The system shall output the UEL state variables of several instances of an Abaqus part in an order that does not depend on the number of processes.'
+    prereq = 'build_uel_plugin'
   []
 []

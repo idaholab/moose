@@ -60,6 +60,7 @@ void
 AbaqusUELStateVariables::initialize()
 {
   _id_vector.clear();
+  _elem_index.clear();
   if (_split_vector)
     _split_vector->clear();
   for (auto & vec : _value_vectors)
@@ -81,6 +82,7 @@ AbaqusUELStateVariables::execute()
       for (const auto p : make_range(_split))
       {
         _id_vector.push_back(abaqus_elem_id);
+        _elem_index.push_back(i);
         if (_split_vector)
           _split_vector->push_back(p + 1);
         for (const auto j : make_range(nbatch))
@@ -99,14 +101,17 @@ AbaqusUELStateVariables::finalize()
   // contains all elements. All vectors are gathered in the same (rank) order, so the columns stay
   // row-aligned.
   _communicator.gather(0, _id_vector);
+  _communicator.gather(0, _elem_index);
   if (_split_vector)
     _communicator.gather(0, *_split_vector);
   for (auto & vec : _value_vectors)
     _communicator.gather(0, *vec);
 
   // The gather concatenates rows in processor order, which depends on the partitioning. Reorder the
-  // rows into a deterministic order (by element id, then integration point) so the output is
-  // independent of the partitioning and matches a serial run.
+  // rows into a deterministic order (by Abaqus element id, then model element index, then
+  // integration point) so the output is independent of the partitioning and matches a serial run.
+  // Instances of the same part share their Abaqus element ids, so the model element index orders
+  // the rows of those instances.
   const auto n = _id_vector.size();
   std::vector<std::size_t> perm(n);
   std::iota(perm.begin(), perm.end(), 0);
@@ -116,6 +121,8 @@ AbaqusUELStateVariables::finalize()
                    {
                      if (_id_vector[a] != _id_vector[b])
                        return _id_vector[a] < _id_vector[b];
+                     if (_elem_index[a] != _elem_index[b])
+                       return _elem_index[a] < _elem_index[b];
                      if (_split_vector)
                        return (*_split_vector)[a] < (*_split_vector)[b];
                      return false;

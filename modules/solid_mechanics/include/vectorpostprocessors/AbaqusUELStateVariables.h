@@ -33,6 +33,8 @@ protected:
   const std::vector<Abaqus::Index> _active_elements;
   const std::vector<Abaqus::Element> & _uel_elements;
   VectorPostprocessorValue & _id_vector;
+  /// model element index of each output row
+  std::vector<Abaqus::Index> _elem_index;
   std::vector<VectorPostprocessorValue *> _value_vectors;
   const unsigned int _split;
   VectorPostprocessorValue * const _split_vector;

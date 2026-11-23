@@ -1,0 +1,113 @@
+*Heading
+*Preprint, echo=NO, model=NO, history=NO, contact=NO
+**
+** PARTS
+**
+*Part, name=Cube
+*Node
+      1,          -1.,          -1.
+      2,           1.,          -1.
+      3,           1.,           1.
+      4,          -1.,           1.
+      5,           0.,          -1.
+      6,           1.,           0.
+      7,           0.,           1.
+      8,          -1.,           0.
+      9,           0.,           0.
+*User Element, Type=U1, Coordinates=2, Nodes=9, Variables=90, Properties=9, Unsymm
+1, 2, 8
+2, 1, 2, 8
+3, 1, 2, 8
+4, 1, 2, 8
+5, 1, 2
+6, 1, 2
+7, 1, 2
+8, 1, 2
+9, 4
+*Element, Type=U1, Elset=CUBE
+1, 1, 2, 3, 4, 5, 6, 7, 8, 9
+*UEL PROPERTY, elset=CUBE
+1.0E+07, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0
+1.0
+*Nset, nset=ALL
+ 1, 2, 3, 4, 5, 6, 7, 8
+ 9
+*Nset, nset=XSYMM
+ 1, 4, 8
+*Nset, nset=YSYMM
+ 1, 2, 5
+*End Part
+**
+**
+** ASSEMBLY
+**
+*Assembly, name=Assembly
+**
+*Instance, name=Cube-1, part=Cube
+0., 0., 0.
+*End Instance
+**
+*Instance, name=Cube-2, part=Cube
+3., 0., 0.
+*End Instance
+**
+*Instance, name=Cube-3, part=Cube
+6., 0., 0.
+*End Instance
+**
+*Instance, name=Cube-4, part=Cube
+9., 0., 0.
+*End Instance
+**
+*Instance, name=Cube-5, part=Cube
+12., 0., 0.
+*End Instance
+**
+*Instance, name=Cube-6, part=Cube
+15., 0., 0.
+*End Instance
+**
+*End Assembly
+**
+**
+** BOUNDARY CONDITIONS
+**
+*Boundary
+XSYMM, 1, 1
+*Boundary
+YSYMM, 2, 2
+**
+** INITIAL CONDITIONS
+*Initial Conditions, type=FIELD, variable=1
+ALL, 70.0
+*Initial Conditions, type=FIELD, variable=2
+ALL, 0.0
+** ----------------------------------------------------------------
+**
+** STEP: Step-1
+**
+*Step, name=Step-1, nlgeom=NO, unsymm=YES
+*Static
+0.1, 1., 1e-05, 0.1
+**
+** BOUNDARY CONDITIONS
+*Boundary
+Cube-1.2, 1, 1, -0.02
+Cube-1.3, 1, 1, +0.02
+Cube-1.6, 1, 1, +0.00
+Cube-2.2, 1, 1, -0.04
+Cube-2.3, 1, 1, +0.04
+Cube-2.6, 1, 1, +0.00
+Cube-3.2, 1, 1, -0.06
+Cube-3.3, 1, 1, +0.06
+Cube-3.6, 1, 1, +0.00
+Cube-4.2, 1, 1, -0.08
+Cube-4.3, 1, 1, +0.08
+Cube-4.6, 1, 1, +0.00
+Cube-5.2, 1, 1, -0.10
+Cube-5.3, 1, 1, +0.10
+Cube-5.6, 1, 1, +0.00
+Cube-6.2, 1, 1, -0.12
+Cube-6.3, 1, 1, +0.12
+Cube-6.6, 1, 1, +0.00
+*End Step

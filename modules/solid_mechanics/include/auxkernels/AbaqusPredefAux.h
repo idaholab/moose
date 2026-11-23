@@ -44,6 +44,7 @@ protected:
   // prepare data in a map for easy retrieval
   std::unordered_map<Abaqus::Index, Real> _ic_data;
 
-  /// amplitude functions looked up so far, keyed by Abaqus amplitude name
+  /// functions of the amplitudes that *Field options assign to this field, keyed by Abaqus
+  /// amplitude name
   std::map<std::string, const Function *> _amplitude_functions;
 };

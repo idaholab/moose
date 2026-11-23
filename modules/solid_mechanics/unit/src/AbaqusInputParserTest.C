@@ -15,6 +15,7 @@
 
 #include "AbaqusInputParser.h"
 #include "AbaqusInputObjects.h"
+#include "MooseUnitUtils.h"
 
 using namespace Abaqus;
 
@@ -940,4 +941,60 @@ TEST(AbaqusInputParserTest, EmptyPositionalFields)
   ASSERT_EQ(node_value.size(), 2u);
   EXPECT_DOUBLE_EQ(node_value.at(model.getNodeIndex("1")), 0.5);
   EXPECT_DOUBLE_EQ(node_value.at(model.getNodeIndex("2")), 0.5);
+}
+
+TEST(AbaqusInputParserTest, EmptyListFields)
+{
+  // An empty field before the last value of a list-valued data line is zero, so the values after
+  // it keep their positions. An empty field after the last value of a line adds no value.
+  std::istringstream in("*Node\n"
+                        "1, 0., 0.\n"
+                        "2, 1., 0.\n"
+                        "*User Element, Type=U1, Coordinates=2, Nodes=2, Variables=1, Properties=4\n"
+                        "1, 2\n"
+                        "*Element, Type=U1, Elset=EALL\n"
+                        "1, 1, 2\n"
+                        "*Uel Property, elset=EALL\n"
+                        "1.0, , 3.0, \n"
+                        "4.0\n"
+                        "*Amplitude, name=AMP1\n"
+                        "0.0, , 1.0, 2.0\n");
+
+  Abaqus::InputParser parser;
+  parser.parse(in);
+
+  Abaqus::FlatModel model;
+  model.parse(parser);
+
+  ASSERT_EQ(model._properties.size(), 1u);
+  const auto & props = model._properties.front().first;
+  ASSERT_EQ(props.size(), 4u);
+  EXPECT_DOUBLE_EQ(props[0], 1.0);
+  EXPECT_DOUBLE_EQ(props[1], 0.0);
+  EXPECT_DOUBLE_EQ(props[2], 3.0);
+  EXPECT_DOUBLE_EQ(props[3], 4.0);
+
+  const auto & amp = libmesh_map_find(model._amplitudes, "AMP1");
+  ASSERT_EQ(amp._time.size(), 2u);
+  EXPECT_DOUBLE_EQ(amp._time[0], 0.0);
+  EXPECT_DOUBLE_EQ(amp._value[0], 0.0);
+  EXPECT_DOUBLE_EQ(amp._time[1], 1.0);
+  EXPECT_DOUBLE_EQ(amp._value[1], 2.0);
+}
+
+TEST(AbaqusInputParserTest, EmptyElementNodeNumberErrors)
+{
+  std::istringstream in("*Node\n"
+                        "1, 0., 0.\n"
+                        "2, 1., 0.\n"
+                        "*User Element, Type=U1, Coordinates=2, Nodes=2, Variables=1\n"
+                        "1, 2\n"
+                        "*Element, Type=U1, Elset=EALL\n"
+                        "1, , 2\n");
+
+  Abaqus::InputParser parser;
+  parser.parse(in);
+
+  Abaqus::FlatModel model;
+  EXPECT_MOOSEERROR_MSG_CONTAINS(model.parse(parser), "Empty element or node number");
 }
