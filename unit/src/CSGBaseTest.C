@@ -22,6 +22,8 @@
 
 #include "MooseUnitUtils.h"
 
+#include "libmesh/utility.h"
+
 namespace CSG
 {
 
@@ -2026,6 +2028,89 @@ TEST(CSGBaseTest, testExpandAllMulti)
   // trigger the repetition error that checks for cyclic behavior because the TestCellEngUnits are
   // both unique and do not cycle.
   ASSERT_NO_THROW(csg_obj->expandAllEngUnits());
+}
+
+/// tests CSGBase::applyMaterialNames() for cell fills and lattice outers, and that the material
+/// IDs and names are kept when the cells and lattices are joined into another base
+TEST(CSGBaseTest, testApplyMaterialNames)
+{
+  auto csg_obj = std::make_unique<CSG::CSGBase>();
+  const auto & sph = csg_obj->addSurface(std::make_unique<CSGSphere>("sph", 1.0));
+  const auto & c1 = csg_obj->createCell("c1", CSGMaterial(1), -sph);
+  const auto & c2 = csg_obj->createCell("c2", CSGMaterial(2), +sph);
+  const auto & c3 = csg_obj->createCell("c3", CSGMaterial(3), -sph); // no entry in the map
+  const auto & c4 = csg_obj->createCell("c4", "fuel", +sph);         // name only
+  std::unique_ptr<CSGCartesianLattice> lat_ptr = std::make_unique<CSGCartesianLattice>("lat", 1.0);
+  const auto & lat = csg_obj->addLattice<CSGCartesianLattice>(std::move(lat_ptr));
+  csg_obj->setLatticeOuter(lat, CSGMaterial(1));
+
+  // map ID 9 matches no material, and ID 3 has no entry in the map
+  const auto [unused_ids, unmapped_ids] =
+      csg_obj->applyMaterialNames({{1, "UO2"}, {2, "water"}, {9, "unused"}});
+  ASSERT_EQ(std::set<unsigned int>({9}), unused_ids);
+  ASSERT_EQ(std::set<unsigned int>({3}), unmapped_ids);
+
+  // mapped materials keep their ID and gain their name
+  ASSERT_EQ(1u, c1.getFillMaterial().getID());
+  ASSERT_EQ("UO2", c1.getFillMaterial().getName());
+  ASSERT_EQ(2u, c2.getFillMaterial().getID());
+  ASSERT_EQ("water", c2.getFillMaterial().getName());
+  ASSERT_EQ(1u, lat.getOuterMaterial().getID());
+  ASSERT_EQ("UO2", lat.getOuterMaterial().getName());
+  // the unmapped material still has its ID and no name, and the name-only material is unchanged
+  ASSERT_EQ(3u, c3.getFillMaterial().getID());
+  ASSERT_FALSE(c3.getFillMaterial().hasName());
+  ASSERT_EQ(CSGMaterial("fuel"), c4.getFillMaterial());
+  // the fill name of a mapped material is its name
+  ASSERT_EQ("UO2", c1.getFillName());
+
+  // the JSON representation of a mapped material includes both the ID and the name
+  const nlohmann::json mat_json = c1.getFillMaterial();
+  ASSERT_EQ(nlohmann::json({{"id", 1}, {"name", "UO2"}}), mat_json);
+
+  // the ID and name are kept when the cells and lattice are joined into another base
+  auto other_obj = std::make_unique<CSG::CSGBase>();
+  other_obj->joinOtherBase(std::move(csg_obj), false);
+  const auto & joined_mat = other_obj->getCellByName("c1").getFillMaterial();
+  ASSERT_EQ(1u, joined_mat.getID());
+  ASSERT_EQ("UO2", joined_mat.getName());
+  const auto & joined_outer = other_obj->getLatticeByName("lat").getOuterMaterial();
+  ASSERT_EQ(1u, joined_outer.getID());
+  ASSERT_EQ("UO2", joined_outer.getName());
+}
+
+/// tests that CSGBase::applyMaterialNames() assigns names to the materials of an engineering unit,
+/// and that the cells created by expanding the unit carry the material IDs and names
+TEST(CSGBaseTest, testApplyMaterialNamesEngUnit)
+{
+  auto csg_obj = std::make_unique<CSG::CSGBase>();
+  const auto & unit =
+      csg_obj->addEngUnit<TestMaterialUnivEngUnit>(std::make_unique<TestMaterialUnivEngUnit>(
+          "mat_unit", std::vector<CSGMaterial>{CSGMaterial(1), CSGMaterial(2)}));
+  const auto & sph = csg_obj->addSurface(std::make_unique<CSGSphere>("sph", 3.0));
+  csg_obj->createCell("unit_cell", unit, -sph);
+
+  const auto [unused_ids, unmapped_ids] = csg_obj->applyMaterialNames({{1, "UO2"}});
+  ASSERT_TRUE(unused_ids.empty());
+  ASSERT_EQ(std::set<unsigned int>({2}), unmapped_ids);
+
+  // the unit attributes hold the material IDs and the mapped name
+  const auto attrs = unit.getAttributes();
+  const auto & fill_mats = std::get<std::vector<CSGMaterial>>(libmesh_map_find(attrs, "fill_mats"));
+  ASSERT_EQ(2u, fill_mats.size());
+  ASSERT_EQ(1u, fill_mats[0].getID());
+  ASSERT_EQ("UO2", fill_mats[0].getName());
+  ASSERT_EQ(2u, fill_mats[1].getID());
+  ASSERT_FALSE(fill_mats[1].hasName());
+
+  // the cells created by expansion carry the material IDs and the mapped name
+  csg_obj->expandAllEngUnits();
+  const auto & inner_mat = csg_obj->getCellByName("mat_unit_inner").getFillMaterial();
+  ASSERT_EQ(1u, inner_mat.getID());
+  ASSERT_EQ("UO2", inner_mat.getName());
+  const auto & outer_mat = csg_obj->getCellByName("mat_unit_outer").getFillMaterial();
+  ASSERT_EQ(2u, outer_mat.getID());
+  ASSERT_FALSE(outer_mat.hasName());
 }
 
 /// tests that expanding a surface engineering unit reuses an existing surface identical to one it

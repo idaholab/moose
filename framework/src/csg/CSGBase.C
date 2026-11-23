@@ -1371,6 +1371,44 @@ CSGBase::expandAllEngUnits()
   expandAllEngUnitsCycle(all_type_sets);
 }
 
+std::pair<std::set<unsigned int>, std::set<unsigned int>>
+CSGBase::applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name)
+{
+  std::set<unsigned int> found_ids;
+  std::set<unsigned int> unmapped_ids;
+  const auto apply_name = [&id_to_name, &found_ids, &unmapped_ids](CSGMaterial & material)
+  {
+    // materials given only by name are not part of the ID-to-name map
+    if (!material.hasID())
+      return;
+    const auto id = material.getID();
+    found_ids.insert(id);
+    if (const auto it = id_to_name.find(id); it != id_to_name.end())
+      material.setName(it->second);
+    else
+      unmapped_ids.insert(id);
+  };
+
+  // Engineering unit cells are always VOID, so their materials come only from getMaterials()
+  for (auto & [_, cell] : _cell_list.getCellListMap())
+    if (cell->getFillType() == "CSG_MATERIAL")
+      apply_name(*cell->_fill_material);
+  for (auto & [_, lattice] : _lattice_list.getLatticeListMap())
+    if (lattice->getOuterType() == "CSG_MATERIAL")
+      apply_name(*lattice->_outer_material);
+  // Units have no internal objects until they are expanded, so getMaterials() covers all of their
+  // materials
+  for (auto * unit : _eng_unit_list._eng_units)
+    for (CSGMaterial & material : unit->getMaterials())
+      apply_name(material);
+
+  std::set<unsigned int> unused_ids;
+  for (const auto & [id, _] : id_to_name)
+    if (!found_ids.count(id))
+      unused_ids.insert(id);
+  return {unused_ids, unmapped_ids};
+}
+
 void
 CSGBase::expandAllEngUnitsCycle(std::set<std::set<std::string>> & all_type_sets)
 {
