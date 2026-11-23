@@ -400,7 +400,12 @@ TEST(CSGBaseTest, testUpdateCellFill)
   // successfully update cell fill to a new material name
   {
     csg_obj->updateCellFill(c1, "new_mat");
-    ASSERT_EQ("new_mat", c1.getFillMaterial());
+    ASSERT_EQ(CSG::CSGMaterial("new_mat"), c1.getFillMaterial());
+  }
+  // successfully update cell fill to a material ID
+  {
+    csg_obj->updateCellFill(c1, CSG::CSGMaterial(2));
+    ASSERT_EQ(CSG::CSGMaterial(2), c1.getFillMaterial());
   }
   {
     // successfully update cell fill to a universe
@@ -752,7 +757,13 @@ TEST(CSGBaseTest, testLatticeOuter)
   {
     csg_obj->setLatticeOuter(lat, "mat_outer");
     ASSERT_TRUE(lat.getOuterType() == "CSG_MATERIAL");
-    ASSERT_TRUE(lat.getOuterMaterial() == "mat_outer");
+    ASSERT_TRUE(lat.getOuterMaterial() == CSG::CSGMaterial("mat_outer"));
+  }
+  // update to CSG_MATERIAL type with a material ID
+  {
+    csg_obj->setLatticeOuter(lat, CSG::CSGMaterial(7));
+    ASSERT_TRUE(lat.getOuterType() == "CSG_MATERIAL");
+    ASSERT_TRUE(lat.getOuterMaterial() == CSG::CSGMaterial(7));
   }
   // update to UNIVERSE type
   {

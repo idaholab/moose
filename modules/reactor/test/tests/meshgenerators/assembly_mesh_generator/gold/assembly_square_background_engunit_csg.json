@@ -7,7 +7,9 @@
       "region_postfix": []
     },
     "amg_lattice_outer_axial_0": {
-      "fill": "rgmb_region_6",
+      "fill": {
+        "name": "rgmb_region_6"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -18,7 +20,9 @@
       ]
     },
     "amg_lattice_outer_axial_1": {
-      "fill": "rgmb_region_16",
+      "fill": {
+        "name": "rgmb_region_16"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"

@@ -22,7 +22,9 @@
       ]
     },
     "amg2_duct_radial_0_axial_0": {
-      "fill": "rgmb_region_7",
+      "fill": {
+        "name": "rgmb_region_7"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -39,7 +41,9 @@
       ]
     },
     "amg2_lattice_outer_axial_0": {
-      "fill": "rgmb_region_6",
+      "fill": {
+        "name": "rgmb_region_6"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []

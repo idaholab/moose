@@ -23,7 +23,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_0": {
-      "fill": "rgmb_region_1",
+      "fill": {
+        "name": "rgmb_region_1"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_0_radial_ring_0"
@@ -34,7 +36,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_1": {
-      "fill": "rgmb_region_2",
+      "fill": {
+        "name": "rgmb_region_2"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_0_radial_ring_1",
@@ -54,7 +58,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_2": {
-      "fill": "rgmb_region_3",
+      "fill": {
+        "name": "rgmb_region_3"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_0_radial_ring_2",
@@ -74,7 +80,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_3": {
-      "fill": "rgmb_region_4",
+      "fill": {
+        "name": "rgmb_region_4"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -89,7 +97,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_0": {
-      "fill": "rgmb_region_5",
+      "fill": {
+        "name": "rgmb_region_5"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_1_radial_ring_0"
@@ -100,7 +110,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_1": {
-      "fill": "rgmb_region_6",
+      "fill": {
+        "name": "rgmb_region_6"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_1_radial_ring_1",
@@ -120,7 +132,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_2": {
-      "fill": "rgmb_region_7",
+      "fill": {
+        "name": "rgmb_region_7"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_axial_1_radial_ring_2",
@@ -140,7 +154,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_3": {
-      "fill": "rgmb_region_8",
+      "fill": {
+        "name": "rgmb_region_8"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",

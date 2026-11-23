@@ -1,7 +1,9 @@
 {
   "cells": {
     "pin1_ducted_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_1",
+      "fill": {
+        "name": "rgmb_region_1"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []

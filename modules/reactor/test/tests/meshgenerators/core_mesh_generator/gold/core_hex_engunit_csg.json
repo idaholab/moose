@@ -7,7 +7,9 @@
       "region_postfix": []
     },
     "amg1_lattice_outer_axial_0": {
-      "fill": "rgmb_region_41",
+      "fill": {
+        "name": "rgmb_region_41"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -18,7 +20,9 @@
       ]
     },
     "amg1_lattice_outer_axial_1": {
-      "fill": "rgmb_region_141",
+      "fill": {
+        "name": "rgmb_region_141"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"
@@ -44,7 +48,9 @@
       ]
     },
     "amg2_duct_radial_0_axial_0": {
-      "fill": "rgmb_region_52",
+      "fill": {
+        "name": "rgmb_region_52"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -55,7 +61,9 @@
       ]
     },
     "amg2_duct_radial_0_axial_1": {
-      "fill": "rgmb_region_152",
+      "fill": {
+        "name": "rgmb_region_152"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"
@@ -77,7 +85,9 @@
       ]
     },
     "amg2_lattice_outer_axial_0": {
-      "fill": "rgmb_region_51",
+      "fill": {
+        "name": "rgmb_region_51"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -88,7 +98,9 @@
       ]
     },
     "amg2_lattice_outer_axial_1": {
-      "fill": "rgmb_region_151",
+      "fill": {
+        "name": "rgmb_region_151"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"

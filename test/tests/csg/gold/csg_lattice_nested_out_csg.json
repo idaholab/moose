@@ -1,7 +1,9 @@
 {
   "cells": {
     "sq1_square_cell": {
-      "fill": "square_material",
+      "fill": {
+        "name": "square_material"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+sq1_surf_plus_x",

@@ -32,7 +32,7 @@ public:
    * @param name unique identifying name of lattice
    * @param pitch flat-to-flat distance for one hexagonal lattice element
    * @param universes row-wise ragged vector of universes representing hex pattern
-   * @param outer optional outer universe or material name that fills space around lattice elements.
+   * @param outer optional outer universe or material that fills space around lattice elements.
    *              If not provided, outer is assumed to be VOID.
    */
   CSGHexagonalLattice(const std::string & name,
@@ -46,7 +46,7 @@ public:
    *
    * @param name unique identifying name of lattice
    * @param pitch flat-to-flat distance for one hexagonal lattice element
-   * @param outer optional outer universe or material name that fills space around lattice elements.
+   * @param outer optional outer universe or material that fills space around lattice elements.
    *              If not provided, outer is assumed to be VOID.
    */
   CSGHexagonalLattice(const std::string & name,
