@@ -346,6 +346,19 @@
     issues = '#29095 #33104'
     requirement = 'The system shall expand all engineering units of a CSG object without error when the expansion creates multiple units of one type that do not depend on each other cyclically.'
   []
+  [apply_material_names]
+    type = GoogleTest
+    unit_test = CSGBaseTest.testApplyMaterialNames
+    issues = '#34532'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID; report the map IDs that match no material and the material IDs that have no entry in the map; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
+  []
+  [apply_material_names_eng_unit]
+    type = GoogleTest
+    unit_test = CSGBaseTest.testApplyMaterialNamesEngUnit
+    design = 'CSGBase.md CSGEngUnit.md'
+    issues = '#34532'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the materials of the engineering units of a CSG object, and the cells created by expanding those units shall carry the material IDs and names.'
+  []
   [surface_bad_expansion]
     type = GoogleTest
     unit_test = CSGBaseTest.testSurfBadExpansion

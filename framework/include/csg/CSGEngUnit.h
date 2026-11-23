@@ -10,6 +10,7 @@
 #pragma once
 
 #include "CSGTransformationHelper.h"
+#include "CSGMaterial.h"
 #include "JsonIO.h"
 #include "MooseEnum.h"
 
@@ -108,6 +109,16 @@ protected:
    * this method returns.
    */
   virtual void expandUnit() = 0;
+
+  /**
+   * @brief Get references to every CSG material held by this engineering unit, including the
+   * materials that appear in getAttributes(). Called by CSGBase::applyMaterialNames() to assign
+   * material names. Units that hold materials must override this; the default returns no
+   * materials.
+   *
+   * @return references to the CSG materials of this unit
+   */
+  virtual std::vector<std::reference_wrapper<CSGMaterial>> getMaterials() { return {}; }
 
   /**
    * @brief Get the internal CSGBase owned by this engineering unit.

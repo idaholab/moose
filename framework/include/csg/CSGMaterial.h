@@ -17,6 +17,8 @@
 namespace CSG
 {
 
+class CSGBase;
+
 /**
  * CSGMaterial represents the fill of a CSG cell or lattice outer with a CSG material (not a MOOSE
  * material). A CSGMaterial holds an integer material ID, a material name, or both. Mesh generators
@@ -71,11 +73,21 @@ public:
   friend bool operator!=(const CSGMaterial & lhs, const CSGMaterial & rhs);
 
 private:
+  /**
+   * @brief Set the material name. Not public so that names are assigned to ID-based materials
+   * only through CSGBase::applyMaterialNames().
+   *
+   * @param name material name
+   */
+  void setName(const std::string & name) { _name = name; }
+
   /// Material ID, if any
   std::optional<unsigned int> _id;
 
   /// Material name, if any
   std::optional<std::string> _name;
+
+  friend class CSGBase; // needed for setName() access
 };
 
 /**

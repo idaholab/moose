@@ -138,6 +138,47 @@ protected:
 };
 
 /**
+ * A universe engineering unit that holds two CSG materials, for testing that material names are
+ * assigned to unit materials and carried into the cells created by expansion. Expansion creates one
+ * real surface and two cells in the expanded universe: the inside of the surface filled with the
+ * first material and the outside filled with the second.
+ */
+class TestMaterialUnivEngUnit : public CSGUniverseEngUnit
+{
+public:
+  TestMaterialUnivEngUnit(const std::string & name, const std::vector<CSGMaterial> & fill_mats)
+    : CSGUniverseEngUnit(name), _fill_mats(fill_mats)
+  {
+  }
+  std::unordered_map<std::string, AttributeVariant> getAttributes() const override
+  {
+    return {{"fill_mats", _fill_mats}};
+  }
+
+protected:
+  std::unique_ptr<CSGUniverseEngUnit> clone() const override
+  {
+    return std::make_unique<TestMaterialUnivEngUnit>(getName(), _fill_mats);
+  }
+
+  std::vector<std::reference_wrapper<CSGMaterial>> getMaterials() override
+  {
+    return {_fill_mats[0], _fill_mats[1]};
+  }
+
+  void expandUnit() override
+  {
+    std::unique_ptr<CSGSurface> s1_ptr = std::make_unique<CSGSphere>(getName() + "_s1", 1.0);
+    auto & s1 = _internal_base->addSurface(std::move(s1_ptr));
+    _internal_base->createCell(getName() + "_inner", _fill_mats[0], -s1);
+    _internal_base->createCell(getName() + "_outer", _fill_mats[1], +s1);
+  }
+
+  /// The two materials of the unit: inside and outside the surface
+  std::vector<CSGMaterial> _fill_mats;
+};
+
+/**
  * A cyclic engineering unit pair for testing that circular dependencies of engineering units are
  * caught in expandAllEngUnits(). Expanding TestCycleUnivEngUnit creates a TestCycleCellEngUnit, and
  * expanding TestCycleCellEngUnit creates a TestCycleUnivEngUnit.

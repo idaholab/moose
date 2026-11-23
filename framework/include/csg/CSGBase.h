@@ -18,6 +18,9 @@
 #include "CSGEngUnitList.h"
 #include "nlohmann/json.h"
 
+#include <map>
+#include <set>
+
 #ifdef MOOSE_UNIT_TEST
 #include "gtest/gtest.h"
 #endif
@@ -745,6 +748,19 @@ public:
    * engineering unit list is empty.
    */
   void expandAllEngUnits();
+
+  /**
+   * @brief Assign names to all ID-based CSG materials (cell fills, lattice outers, and engineering
+   * unit materials) from the provided map of material ID to material name. Each material keeps its
+   * ID, and materials without an ID are left unchanged. Must be called before engineering units
+   * are expanded so that the objects created by the expansion inherit the names.
+   *
+   * @param id_to_name map of material ID to material name
+   * @return pair of (IDs in the map that matched no material, material IDs with no entry in the
+   * map)
+   */
+  std::pair<std::set<unsigned int>, std::set<unsigned int>>
+  applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name);
 
   /**
    * @brief Check whether all universes, cells, and surfaces in this CSGBase are reachable from the
