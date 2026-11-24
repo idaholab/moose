@@ -39,6 +39,7 @@ AbaqusUELStateVariables::AbaqusUELStateVariables(const InputParameters & paramet
     _active_elements(_uel.getActiveElements()),
     _uel_elements(_uel.getElements()),
     _id_vector(declareVector("abaqus_elem_id")),
+    _index_vector(declareVector("uel_elem_index")),
     _split(getParam<unsigned int>("split")),
     _split_vector(_split > 1 ? &declareVector("IntP") : nullptr)
 {
@@ -60,7 +61,7 @@ void
 AbaqusUELStateVariables::initialize()
 {
   _id_vector.clear();
-  _elem_index.clear();
+  _index_vector.clear();
   if (_split_vector)
     _split_vector->clear();
   for (auto & vec : _value_vectors)
@@ -82,7 +83,7 @@ AbaqusUELStateVariables::execute()
       for (const auto p : make_range(_split))
       {
         _id_vector.push_back(abaqus_elem_id);
-        _elem_index.push_back(i);
+        _index_vector.push_back(i);
         if (_split_vector)
           _split_vector->push_back(p + 1);
         for (const auto j : make_range(nbatch))
@@ -101,7 +102,7 @@ AbaqusUELStateVariables::finalize()
   // contains all elements. All vectors are gathered in the same (rank) order, so the columns stay
   // row-aligned.
   _communicator.gather(0, _id_vector);
-  _communicator.gather(0, _elem_index);
+  _communicator.gather(0, _index_vector);
   if (_split_vector)
     _communicator.gather(0, *_split_vector);
   for (auto & vec : _value_vectors)
@@ -121,14 +122,15 @@ AbaqusUELStateVariables::finalize()
                    {
                      if (_id_vector[a] != _id_vector[b])
                        return _id_vector[a] < _id_vector[b];
-                     if (_elem_index[a] != _elem_index[b])
-                       return _elem_index[a] < _elem_index[b];
+                     if (_index_vector[a] != _index_vector[b])
+                       return _index_vector[a] < _index_vector[b];
                      if (_split_vector)
                        return (*_split_vector)[a] < (*_split_vector)[b];
                      return false;
                    });
 
   Moose::applyIndices(_id_vector, perm);
+  Moose::applyIndices(_index_vector, perm);
   if (_split_vector)
     Moose::applyIndices(*_split_vector, perm);
   for (auto & vec : _value_vectors)
