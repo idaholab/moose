@@ -29,6 +29,9 @@ protected:
    */
   MooseFunctorName fluidFractionScaled(const MooseFunctorName & functor);
 
+  /// The type of the kernel advecting the scalars
+  virtual std::string scalarAdvectionKernelType() const { return "LinearFVScalarAdvection"; }
+
 private:
   virtual void addSolverVariables() override;
   virtual void addFVInterpolationMethods() override;
