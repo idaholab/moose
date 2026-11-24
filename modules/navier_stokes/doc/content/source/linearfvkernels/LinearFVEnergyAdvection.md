@@ -9,9 +9,12 @@ temperature $T$. Parameter [!param](/LinearFVKernels/LinearFVEnergyAdvection/adv
 lets the user select `enthalpy` or `temperature`; the default is `enthalpy`.
 For temperature advection, $h$ is defined as $h=c_p T$ and the specific heat
 [!param](/LinearFVKernels/LinearFVEnergyAdvection/cp) may be either a constant
-or a functor, for example the specific heat of a mixture. A functor specific
-heat is evaluated on each face using the previous iterate, which keeps the
-resulting system linear in the advected variable.
+or a functor, for example the specific heat of a mixture. That definition is
+exact only for a specific heat that does not depend on the temperature: a
+mixture of phases of constant specific heat in any proportion is covered, but a
+temperature dependent specific heat should use the enthalpy formulation. A
+functor specific heat is evaluated on each face using the previous iterate,
+which keeps the resulting system linear in the advected variable.
 
 This term is described by $\nabla \cdot \left(\rho\vec{u} h \right)$ for enthalpy or $\nabla \cdot \left(\rho\vec{u} c_p T \right)$ for temperature. This term is present in the energy equation conservation for an incompressible/weakly-compressible formulation.
 
