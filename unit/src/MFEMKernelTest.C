@@ -144,6 +144,9 @@ public:
         "test_variable_name", std::make_shared<mfem::ParGridFunction>(pm, &gf));
     _mfem_problem->getProblemData().gridfunctions.Register(
         "trial_variable_name", std::make_shared<mfem::ParGridFunction>(pm, &gf));
+    // Time derivative kernels need a time derivative variable.
+    _mfem_problem->getProblemData().time_derivative_map.addTimeDerivativeAssociation(
+        "test_variable_name", "dtest_variable_name_dt");
   }
 
 protected:
@@ -350,6 +353,52 @@ TEST_F(MFEMKernelTest, MFEMMixedScalarCurlKernel)
   auto integrator = dynamic_cast<mfem::MixedScalarCurlIntegrator *>(kernel.createBFIntegrator());
   ASSERT_NE(integrator, nullptr);
   delete integrator;
+}
+
+/**
+ * Test supported kernels accept diagonal coefficients.
+ */
+TEST_F(MFEMKernelTest, DiagonalCoefficients)
+{
+  for (const auto & type : {"MFEMCurlCurlKernel",
+                            "MFEMDiffusionKernel",
+                            "MFEMMixedGradGradKernel",
+                            "MFEMMixedVectorWeakDivergenceKernel",
+                            "MFEMMixedVectorGradientKernel",
+                            "MFEMMixedVectorMassKernel",
+                            "MFEMTimeDerivativeVectorFEMassKernel",
+                            "MFEMVectorFEMassKernel"})
+  {
+    InputParameters kernel_params = _factory.getValidParams(type);
+    kernel_params.set<VariableName>("variable") = "test_variable_name";
+    kernel_params.set<MFEMVectorCoefficientName>("diagonal_coefficient") = "1. 2. 3.";
+    auto & kernel = addObject<MFEMKernel>(type, type, kernel_params);
+    auto integrator = std::unique_ptr<mfem::BilinearFormIntegrator>(kernel.createBFIntegrator());
+    ASSERT_NE(integrator.get(), nullptr);
+  }
+}
+
+/**
+ * Test supported kernels accept matrix coefficients.
+ */
+TEST_F(MFEMKernelTest, MatrixCoefficients)
+{
+  for (const auto & type : {"MFEMCurlCurlKernel",
+                            "MFEMDiffusionKernel",
+                            "MFEMMixedGradGradKernel",
+                            "MFEMMixedVectorWeakDivergenceKernel",
+                            "MFEMMixedVectorGradientKernel",
+                            "MFEMMixedVectorMassKernel",
+                            "MFEMTimeDerivativeVectorFEMassKernel",
+                            "MFEMVectorFEMassKernel"})
+  {
+    InputParameters kernel_params = _factory.getValidParams(type);
+    kernel_params.set<VariableName>("variable") = "test_variable_name";
+    kernel_params.set<MFEMMatrixCoefficientName>("matrix_coefficient") = "1 2 3; 2 5 0; 3 0 10";
+    auto & kernel = addObject<MFEMKernel>(type, type, kernel_params);
+    auto integrator = std::unique_ptr<mfem::BilinearFormIntegrator>(kernel.createBFIntegrator());
+    ASSERT_NE(integrator.get(), nullptr);
+  }
 }
 
 TEST_F(MFEMKernelTest, RejectsOffDiagonalNonlinearKernelWhenBuildingEquationSystem)
