@@ -260,7 +260,8 @@ subchannel, so the heat leaving one subchannel enters the other. The cell-center
 it is explicit in the axial direction and stable only while the conduction over a cell is small
 compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
 Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
-to the faces of the cell.
+to the faces of the cell. The explicit and implicit solvers use the same cell-center values for
+every scheme.
 
 - Conservation of mass:
 
@@ -640,6 +641,8 @@ This is the default algorithm, selected with `implicit = false` and historically
 methods, only the temperature relaxation [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) applies; the crossflow damping
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
+
+The explicit solver discretizes the equations as the implicit solver does and honors [!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme). Each cell-center term takes the inlet part, weighted by $\alpha$, from the node below and the outlet part, weighted by $1 - \alpha$, from the outlet node of the current iterate; in the enthalpy equation the outlet coefficients of the subchannel being updated are kept on the left-hand side. The temperature and pressure iterations converge this to the solution of the implicit solver. With `upwind` the cell-center values are the inlet values and the solver is the traditional marching scheme. Weights that put more of the cell-center values on the outlet node strengthen the coupling to the current iterate, and the explicit crossflow solve may then need more iterations or fail to converge.
 
 #### Implicit-Segregated
 
