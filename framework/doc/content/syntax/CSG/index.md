@@ -33,7 +33,7 @@ For example, if we wanted to use the surfaces from [!ref](fig:halfspaces) to def
 
 [Cells](source/csg/CSGBase.md#cells) are defined by two main characteristics: a region and a fill.
 The region is defined as described above and defines the domain of the cell.
-The fill can typically be set as void (i.e., nothing), a material (placeholder type for now, this will be expanded in future works), a [universe](source/csg/CSGBase.md#universes), or a [lattice](source/csg/CSGBase.md#lattices).
+The fill can typically be set as void (i.e., nothing), a material (identified by an integer material ID, a material name, or both), a [universe](source/csg/CSGBase.md#universes), or a [lattice](source/csg/CSGBase.md#lattices).
 
 ### Universes
 
@@ -115,7 +115,7 @@ The cells output contains the following information:
 - `region_infix`: the infix (human readable) string representation of the equation of boolean operators (listed below) and surface names that defines the cell region
 - `region_postfix`: list of strings representing the postfix (also known as Reverse Polish) notation of the equation of boolean operators (listed below) and surface names that defines the cell region
 - `filltype`: type of fill in the cell (`"VOID"`, `"CSG_MATERIAL"`, `"UNIVERSE"`, or `"LATTICE"`)
-- `fill`: for `"CSG_MATERIAL"`, `"UNIVERSE"`, or `"LATTICE"` `filltype`, the name of the fill object (if `"VOID"` type, then name is an empty string `""`)
+- `fill`: for `"UNIVERSE"` or `"LATTICE"` `filltype`, the name of the fill object; for `"CSG_MATERIAL"` `filltype`, an object with the material `"id"`, `"name"`, or both, for example `{"id": 1, "name": "fuel"}` (see [syntax/ConstructiveSolidGeometry/index.md#material-names]); for `"VOID"` `filltype`, an empty string `""`
 
 | Boolean Operator    | Symbol Representation in Region Output |
 |---------------------|----------------------------------------|
@@ -146,7 +146,7 @@ Lattice output contains the following information:
 - `type`: the type of lattice as defined by the class name that was used to create the lattice
 - `universes`: the array of universe names that define the lattice arrangement
 - `outertype`: the type of outer fill in the undefined space of the lattice elements (`"VOID"`, `"CSG_MATERIAL"`, or `"UNIVERSE"`)
-- `outer`: for `"CSG_MATERIAL"` or `"UNIVERSE"` `outertype`, the name of the outer fill object
+- `outer`: for `"UNIVERSE"` `outertype`, the name of the outer universe; for `"CSG_MATERIAL"` `outertype`, an object with the material `"id"`, `"name"`, or both, as for cell fills
 - any other attributes associated with the specific lattice type (e.g., pitch, number of rows, etc.)
 
 Two types of lattices are directly supported in the [source/csg/CSGBase.md] class: `CSG::CSGCartesianLattice` and `CSG::CSGHexagonalLattice`.
@@ -175,7 +175,7 @@ Each unit includes the following information:
 
 - `unit_type`: the type of units as defined by the class name that was used to create the unit
 - `behavior`: what type of component this unit behaves as, either `"SURFACE"`, `"CELL"`, or `"UNIVERSE"`.
-- `attributes`: a map of a unit-specific attribute names to their values.
+- `attributes`: a map of a unit-specific attribute names to their values. Attributes that hold materials write each material as an object with its `"id"`, `"name"`, or both, as for cell fills.
 
 If engineering units are included in a model, the name of those units may be present in other component definitions as if it were the type of object that it behaves like.
 For example, below is an N-sided polygon engineering unit (3 sides in this case) which behaves like a surface.
