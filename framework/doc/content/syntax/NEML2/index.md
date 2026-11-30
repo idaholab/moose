@@ -95,9 +95,17 @@ internal sideset along the edge between the NEML2 block and a neighboring block 
 [!param](/NEML2/boundary), not [!param](/NEML2/interface): only the side inside the NEML2 domain has
 the NEML2 model and is evaluated.
 
-A `boundary` sideset must have at least one side owned by an element inside
-[!param](/NEML2/block). It may extend beyond the NEML2 domain; sides that touch no element of the
-domain get no NEML2 output, and the action reports such a sideset in an informational message.
+A `boundary` sideset can also extend beyond the NEML2 domain. In [fig:neml2-partial-sideset], the
+sideset `bottom` spans the NEML2 block `A` and the block `B` outside it. Its sides on `A` are case 1
+and are evaluated. Its sides on `B` touch no element of the domain, so no NEML2 output is computed
+there, and `NEML2Action` prints an informational message that names the sideset. Objects on such a
+sideset must not use NEML2 outputs on the sides outside the domain. A `boundary` sideset with no side
+owned by an element in the NEML2 domain is an input error.
+
+!media media/neml2/neml2_partial_sideset.svg
+       id=fig:neml2-partial-sideset
+       caption=A `boundary` sideset that extends beyond the NEML2 domain. Only the sides of `bottom` owned by the NEML2 block `A` are evaluated.
+
 Sideset orientation matters because a sideset entry is attached to one element and one of its sides;
 that element is the owner. NEML2 `boundary` evaluation runs only on this owner side. If the owner is
 outside the NEML2 domain and its neighbor is inside (case 4), the action cannot evaluate the requested
