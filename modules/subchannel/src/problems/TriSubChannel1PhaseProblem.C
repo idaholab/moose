@@ -398,10 +398,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
         auto mdot_in = (*_mdot_soln)(node_in);
         auto h_in = (*_h_soln)(node_in); // J/kg
-        // Cell volume of the storage term, with the flow area interpolated as in the implicit
-        // branch
-        auto volume =
-            dz * computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in), 0.5);
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
         auto mdot_out = (*_mdot_soln)(node_out);
         // Weight of the inlet node in the cell-center values
         const auto alpha = alpha_ch[i_ch];
@@ -609,13 +607,13 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
-        auto volume = dz * S_interp;
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * (S_in + S_out);
         const auto alpha = alpha_ch[i_ch];
 
-        // The storage rho h stays at the outlet node for every interpolation scheme, and only the
-        // cell volume follows the scheme. Applying the upwind coefficient to rho h puts the storage
-        // on the upstream node and makes the small-timestep matrix singular in the upwind limit.
+        // Keep temporal storage independent of the spatial interpolation scheme. Applying the
+        // upwind coefficient to this term puts the storage on the upstream node and makes the
+        // small-timestep matrix singular in the upwind limit.
         PetscInt row_tt = i_ch + _n_channels * iz_ind;
         PetscInt col_tt = i_ch + _n_channels * iz_ind;
         PetscScalar value_tt = _TR * (*_rho_soln)(node_out)*volume / _dt;
