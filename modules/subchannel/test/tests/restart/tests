@@ -5,10 +5,6 @@
     type = CSVDiff
     input = steady.i
     csvdiff = 'steady_out.csv steady_out_fluid_0001.csv steady_out_pins_0001.csv'
-    # The crossflow solve keeps the previous crossflow when it fails, which happens at different
-    # iterations on different platforms, so the steady solution is not reproducible to the gold
-    # tolerance. Restore once #34306 is fixed
-    skip = 'The segregated crossflow solve does not converge reproducibly (#34306)'
     recover = false
     abs_zero = 1e-7
     max_threads = 1
@@ -19,7 +15,6 @@
   [transient]
     type = CSVDiff
     input = transient.i
-    skip = 'The segregated crossflow solve does not converge reproducibly (#34306)'
     csvdiff = 'transient_out.csv transient_out_fluid_0000.csv transient_out_fluid_0001.csv
                transient_out_fluid_0002.csv transient_out_pins_0000.csv transient_out_pins_0001.csv
                transient_out_pins_0002.csv'
