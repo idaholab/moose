@@ -69,7 +69,13 @@
       type = 'CSVDiff'
       input = 'line_sampler_chain.i'
       csvdiff = 'line_sampler_chain_out_sampler_0001.csv'
-      detail = 'for line material samplers.'
+      detail = 'for line material samplers, and'
+    []
+    [or_zero_declared]
+      type = 'CSVDiff'
+      input = 'or_zero_declared_chain.i'
+      csvdiff = 'or_zero_declared_chain_out.csv'
+      detail = 'for properties retrieved with a zero default that another material declares.'
     []
   []
 []

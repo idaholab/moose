@@ -21,6 +21,11 @@ MaterialReinitTestTempl<is_ad>::validParams()
   params.addParam<Real>("value", 0.0, "A constant contribution to the supplied property.");
   params.addParam<MaterialPropertyName>(
       "coupled_property", "An optional material property to add to the supplied property.");
+  params.addParam<bool>("or_zero_coupled_property",
+                        false,
+                        "Whether to retrieve 'coupled_property' with "
+                        "getGenericOrZeroMaterialProperty, so it is zero if no material "
+                        "declares it.");
   params.addParam<bool>(
       "error_on_face", false, "Whether to error if the face copy of this material is computed.");
   params.addParam<bool>(
@@ -38,9 +43,10 @@ MaterialReinitTestTempl<is_ad>::MaterialReinitTestTempl(const InputParameters & 
   : Material(parameters),
     _property(declareGenericProperty<Real, is_ad>("property")),
     _value(getParam<Real>("value")),
-    _coupled_property(isParamValid("coupled_property")
-                          ? &getGenericMaterialProperty<Real, is_ad>("coupled_property")
-                          : nullptr),
+    _coupled_property(!isParamValid("coupled_property") ? nullptr
+                      : getParam<bool>("or_zero_coupled_property")
+                          ? &getGenericOrZeroMaterialProperty<Real, is_ad>("coupled_property")
+                          : &getGenericMaterialProperty<Real, is_ad>("coupled_property")),
     _error_on_face(getParam<bool>("error_on_face")),
     _error_on_boundary(getParam<bool>("error_on_boundary")),
     _error_on_neighbor(getParam<bool>("error_on_neighbor")),

@@ -30,7 +30,8 @@ protected:
   /// Constant contribution to the supplied property
   const Real _value;
 
-  /// Optional material property dependency
+  /// Optional material property dependency, retrieved with getGenericOrZeroMaterialProperty if
+  /// or_zero_coupled_property is set
   const GenericMaterialProperty<Real, is_ad> * const _coupled_property;
 
   /// Whether computing the automatically-created face material is an error for this test
