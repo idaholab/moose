@@ -63,7 +63,13 @@
       type = 'CSVDiff'
       input = 'mortar_chain.i'
       csvdiff = 'mortar_chain_out.csv'
-      detail = 'on both sides of a mortar constraint.'
+      detail = 'on both sides of a mortar constraint, and'
+    []
+    [line_sampler]
+      type = 'CSVDiff'
+      input = 'line_sampler_chain.i'
+      csvdiff = 'line_sampler_chain_out_sampler_0001.csv'
+      detail = 'for line material samplers.'
     []
   []
 []
