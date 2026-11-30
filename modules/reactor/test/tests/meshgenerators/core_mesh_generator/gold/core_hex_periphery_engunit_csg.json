@@ -8,7 +8,7 @@
     },
     "amg1_lattice_outer_axial_0": {
       "fill": {
-        "name": "rgmb_region_10"
+        "id": 10
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
@@ -22,7 +22,7 @@
     },
     "amg2_lattice_outer_axial_0": {
       "fill": {
-        "name": "rgmb_region_20"
+        "id": 20
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
@@ -128,7 +128,7 @@
         "pitch": 7.10315
       },
       "outer": {
-        "name": "rgmb_region_30"
+        "id": 30
       },
       "outertype": "CSG_MATERIAL",
       "type": "CSG::CSGHexagonalLattice",
@@ -183,14 +183,20 @@
         "duct_apothems": [
           0.68
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_5"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 5
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.2
         ]
@@ -201,12 +207,14 @@
     "pin2_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_2"
+            {
+              "id": 2
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
@@ -215,13 +223,17 @@
     "pin3_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_3",
-            "rgmb_region_4"
+            {
+              "id": 3
+            },
+            {
+              "id": 4
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.3818
         ]

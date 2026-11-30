@@ -8,7 +8,7 @@
     },
     "amg_lattice_outer_axial_0": {
       "fill": {
-        "name": "rgmb_region_6"
+        "id": 6
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -21,7 +21,7 @@
     },
     "amg_lattice_outer_axial_1": {
       "fill": {
-        "name": "rgmb_region_16"
+        "id": 16
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -132,7 +132,7 @@
     },
     "pin1_ducted_pin_unit_cell_radial_1_axial_0": {
       "fill": {
-        "name": "rgmb_region_5"
+        "id": 5
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -169,7 +169,7 @@
     },
     "pin1_ducted_pin_unit_cell_radial_1_axial_1": {
       "fill": {
-        "name": "rgmb_region_15"
+        "id": 15
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -206,7 +206,7 @@
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_0": {
       "fill": {
-        "name": "rgmb_region_1"
+        "id": 1
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -219,7 +219,7 @@
     },
     "pin1_ducted_pin_unit_pin_unit_axial_0_cell_radial_1": {
       "fill": {
-        "name": "rgmb_region_2"
+        "id": 2
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -236,7 +236,7 @@
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_0": {
       "fill": {
-        "name": "rgmb_region_11"
+        "id": 11
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -249,7 +249,7 @@
     },
     "pin1_ducted_pin_unit_pin_unit_axial_1_cell_radial_1": {
       "fill": {
-        "name": "rgmb_region_12"
+        "id": 12
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -266,7 +266,7 @@
     },
     "pin2_ducted_pin_unit_cell_radial_0_axial_0": {
       "fill": {
-        "name": "rgmb_region_3"
+        "id": 3
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -279,7 +279,7 @@
     },
     "pin2_ducted_pin_unit_cell_radial_0_axial_1": {
       "fill": {
-        "name": "rgmb_region_13"
+        "id": 13
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [

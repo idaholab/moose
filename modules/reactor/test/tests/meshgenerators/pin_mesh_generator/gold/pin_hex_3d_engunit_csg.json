@@ -51,19 +51,31 @@
         "duct_apothems": [
           0.68
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            }
           ],
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.4665
         ]

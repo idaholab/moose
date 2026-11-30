@@ -16,7 +16,7 @@ namespace CSG
 
 PinUniverseEngUnit::PinUniverseEngUnit(const std::string & name,
                                        const std::vector<Real> & ring_radii,
-                                       const std::vector<std::string> & fill_mats)
+                                       const std::vector<CSGMaterial> & fill_mats)
   : CSGUniverseEngUnit(name), _ring_radii(ring_radii), _fill_mats(fill_mats)
 {
   unsigned int n_radial = _ring_radii.size();
@@ -44,6 +44,12 @@ std::unique_ptr<CSGUniverseEngUnit>
 PinUniverseEngUnit::clone() const
 {
   return std::make_unique<PinUniverseEngUnit>(_name, _ring_radii, _fill_mats);
+}
+
+std::vector<std::reference_wrapper<CSGMaterial>>
+PinUniverseEngUnit::getMaterials()
+{
+  return {_fill_mats.begin(), _fill_mats.end()};
 }
 
 void
@@ -86,8 +92,7 @@ PinUniverseEngUnit::expandUnit()
 
     // Define all cells within pin domain
     auto cell_name = _name + "_cell_radial_" + std::to_string(i);
-    const auto fill_mat = _fill_mats[i];
-    _internal_base->createCell(cell_name, fill_mat, cell_region);
+    _internal_base->createCell(cell_name, _fill_mats[i], cell_region);
   }
 }
 

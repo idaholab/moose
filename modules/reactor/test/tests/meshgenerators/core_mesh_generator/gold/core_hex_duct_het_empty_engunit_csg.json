@@ -89,13 +89,17 @@
         "duct_apothems": [
           0.5
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
@@ -106,13 +110,17 @@
         "duct_apothems": [
           0.6
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_3",
-            "rgmb_region_4"
+            {
+              "id": 3
+            },
+            {
+              "id": 4
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",

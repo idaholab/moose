@@ -53,27 +53,51 @@
           0.58,
           0.68
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13",
-            "rgmb_region_14"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            },
+            {
+              "id": 14
+            }
           ],
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13",
-            "rgmb_region_14"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            },
+            {
+              "id": 14
+            }
           ],
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13",
-            "rgmb_region_14"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            },
+            {
+              "id": 14
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.4665
         ]

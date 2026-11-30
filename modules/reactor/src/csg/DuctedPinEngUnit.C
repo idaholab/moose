@@ -20,13 +20,13 @@ DuctedPinEngUnit::DuctedPinEngUnit(const std::string & name,
                                    const std::string & geometry_type,
                                    const std::vector<Real> & ring_radii,
                                    const std::vector<Real> & duct_apothems,
-                                   const std::vector<std::vector<std::string>> & region_names,
+                                   const std::vector<std::vector<CSGMaterial>> & fill_mats,
                                    const std::vector<Real> & axial_plane_levels,
                                    const std::vector<std::string> & axial_plane_names)
   : CSGUniverseEngUnit(name),
     _ring_radii(ring_radii),
     _duct_apothems(duct_apothems),
-    _region_names(region_names),
+    _fill_mats(fill_mats),
     _axial_plane_levels(axial_plane_levels),
     _axial_plane_names(axial_plane_names)
 {
@@ -57,12 +57,12 @@ DuctedPinEngUnit::DuctedPinEngUnit(const std::string & name,
 
   // Check size of region ids
   unsigned int n_axial = _axial_plane_levels.size() + 1;
-  if (_region_names.size() != n_axial)
+  if (_fill_mats.size() != n_axial)
     mooseError("Size of region IDs must be one larger than the number of axial levels");
 
   unsigned int n_radial = _ring_radii.size() + _duct_apothems.size() + 1;
-  for (const auto & region_names_radial : _region_names)
-    if (region_names_radial.size() != n_radial)
+  for (const auto & fill_mats_radial : _fill_mats)
+    if (fill_mats_radial.size() != n_radial)
       mooseError("Size of each entry in region IDs must be one larger than the number of radial "
                  "zones in pin");
 
@@ -75,7 +75,7 @@ DuctedPinEngUnit::getAttributes() const
   std::unordered_map<std::string, AttributeVariant> attr_map{
       {"duct_apothems", _duct_apothems},
       {"ring_radii", _ring_radii},
-      {"region_names", _region_names},
+      {"fill_mats", _fill_mats},
       {"geometry_type", getGeometryTypeString()}};
   if (_axial_plane_levels.size())
     attr_map["axial_plane_levels"] = _axial_plane_levels;
@@ -89,9 +89,18 @@ DuctedPinEngUnit::clone() const
                                             getGeometryTypeString(),
                                             _ring_radii,
                                             _duct_apothems,
-                                            _region_names,
+                                            _fill_mats,
                                             _axial_plane_levels,
                                             _axial_plane_names);
+}
+
+std::vector<std::reference_wrapper<CSGMaterial>>
+DuctedPinEngUnit::getMaterials()
+{
+  std::vector<std::reference_wrapper<CSGMaterial>> materials;
+  for (auto & fill_mats_radial : _fill_mats)
+    materials.insert(materials.end(), fill_mats_radial.begin(), fill_mats_radial.end());
+  return materials;
 }
 
 void
@@ -110,9 +119,9 @@ DuctedPinEngUnit::expandUnit()
       auto unit_name = _name + "_pin_unit";
       if (has_axial_levels)
         unit_name += "_axial_" + std::to_string(i);
-      std::vector<std::string> pin_fill_mats;
+      std::vector<CSGMaterial> pin_fill_mats;
       for (const auto j : make_range(n_ring + 1))
-        pin_fill_mats.push_back(_region_names[i][j]);
+        pin_fill_mats.push_back(_fill_mats[i][j]);
       // Create a PinUniverseEngUnit engineering unit and add it to CSGBase
       std::unique_ptr<CSG::PinUniverseEngUnit> pin_ptr =
           std::make_unique<CSG::PinUniverseEngUnit>(unit_name, _ring_radii, pin_fill_mats);
@@ -215,9 +224,8 @@ DuctedPinEngUnit::expandUnit()
         _internal_base->createCell(cell_name, pin_units_by_axial_region[j], cell_region);
       else
       {
-        // Otherwise, we fill the region with a material fill based on the region name
-        const auto mat_name = _region_names[j][radial_index];
-        _internal_base->createCell(cell_name, mat_name, cell_region);
+        // Otherwise, we fill the region with the material of the region
+        _internal_base->createCell(cell_name, _fill_mats[j][radial_index], cell_region);
       }
     }
   }

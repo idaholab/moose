@@ -782,9 +782,11 @@ AssemblyMeshGenerator::generateCSG()
       std::string duct_cell_name = name() + "_duct_cell_radial_" + std::to_string(i - 1);
       if (!extruded_assembly)
       {
-        // In 2D, the cell fill will be a material
-        std::string region_name = "rgmb_region_" + std::to_string(_duct_region_ids[0][i - 1]);
-        csg_obj->createCell(duct_cell_name, region_name, radial_region, &assembly_univ);
+        // In 2D, the cell fill will be a material whose ID is the region ID
+        csg_obj->createCell(duct_cell_name,
+                            CSG::CSGMaterial(_duct_region_ids[0][i - 1]),
+                            radial_region,
+                            &assembly_univ);
       }
       else
       {
@@ -827,9 +829,8 @@ AssemblyMeshGenerator::setAssemblyLatticeOuter(
   // Define outer fill of lattice
   if (_mesh_dimensions == 2)
   {
-    // In 2D, the outer fill will be a material fill
-    std::string region_name = "rgmb_region_" + std::to_string(_background_region_id[0]);
-    csg_obj.setLatticeOuter(assembly_lattice, region_name);
+    // In 2D, the outer fill will be a material fill whose ID is the region ID
+    csg_obj.setLatticeOuter(assembly_lattice, CSG::CSGMaterial(_background_region_id[0]));
   }
   else // _mesh_dimension == 3
   {
@@ -865,8 +866,7 @@ AssemblyMeshGenerator::createDuctFillUniverse(
         axial_region &= -upper_surf;
     }
     auto cell_name = name_prefix + "_axial_" + std::to_string(i);
-    const auto mat_name = "rgmb_region_" + std::to_string(region_ids[i]);
-    csg_obj.createCell(cell_name, mat_name, axial_region, &fill_univ);
+    csg_obj.createCell(cell_name, CSG::CSGMaterial(region_ids[i]), axial_region, &fill_univ);
   }
 
   return fill_univ;
