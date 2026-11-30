@@ -125,7 +125,7 @@ At the time of calling `createCell`, a unique cell name, the cell region (`CSGRe
 The `CSGRegion` is defined by boolean combinations of `CSGSurfaces` as described below.
 Four types of cell fills are currently supported: void, material, universe, and lattice.
 If creating a void cell, no fill has to be passed to the creation method.
-To create a cell with a material fill, simply provide it with a name of a material as a string.
+To create a cell with a material fill, provide it with a `CSGMaterial`, which is constructed from either an integer material ID (`CSGMaterial(id)`) or a material name, or simply with the name of the material as a string.
 For a cell with a `CSGUniverse` fill, pass it a reference to the `CSGUniverse`.
 And for a `CSGLattice` fill, pass a reference to the `CSGLattice`.
 Some examples of creating the different types of cells are shown below:
@@ -138,10 +138,12 @@ Some examples of creating the different types of cells are shown below:
 
 !listing CSGBaseTest.C start=create a lattice-filled cell end=csg_obj include-end=true
 
-!alert! note title=Materials as Placeholders
+!alert! note title=CSG Materials
 
 A cell with a material fill is *not* connected to a MOOSE material definition at this time.
-The "material" is currently just a string to represent the name of a CSG material or other type of fill that is otherwise undefined.
+The `CSGMaterial` fill identifies the material for a downstream code by an integer material ID, a material name, or both.
+These are available from the cell through `getFillMaterial()`, which returns the `CSGMaterial` with the methods `hasID()`, `getID()`, `hasName()`, and `getName()`.
+Names are assigned to materials given by ID with `applyMaterialNames` (see [#material-names]).
 
 !alert-end!
 
@@ -151,7 +153,7 @@ The `CSGCell` objects can then be accessed or updated with the following methods
 - `getCellByName`: retrieve a const reference to the `CSGCell` object of the specified name
 - `renameCell`: change the name of the `CSGCell` object
 - `updateCellRegion`: change the region of the cell; if used, all `CSGSurface` objects used to define the new `CSGRegion` must also be a part of the current `CSGBase`
-- `updateCellFill`: change the fill of the cell - this takes in a material fill as a string, a universe fill as a pointer to a CSGUniverse instance, or a lattice fill as a pointer to a CSGLattice instance; if used, the CSGLattice and CSGUniverse instances also need to be a part of the current `CSGBase` instance
+- `updateCellFill`: change the fill of the cell - this takes in a material fill as a `CSGMaterial` or a material name string, a universe fill as a pointer to a CSGUniverse instance, or a lattice fill as a pointer to a CSGLattice instance; if used, the CSGLattice and CSGUniverse instances also need to be a part of the current `CSGBase` instance
 - `resetCellFill`: resets the fill of the cell to void
 
 ### Universes
@@ -244,10 +246,10 @@ It is _highly_ recommended that the specific `LatticeType` of the lattice object
 
 The `CSGBase` class provides support for two types of 2D lattice types (Cartesian and regular hexagonal), but any custom lattice type can also be defined by following the information in [source/csg/CSGLattice.md].
 It is assumed that both the Cartesian and hexagonal lattice types are in the $x-y$ plane (having a $+z$ normal).
-Three types of outer fill are supported: void (default), material (an `std::string` name), and [`CSGUniverse`](#universes).
+Three types of outer fill are supported: void (default), material (a `CSGMaterial` or an `std::string` name), and [`CSGUniverse`](#universes).
 For both lattice types, the lattice can be initialized minimally with a name and pitch (the flat-to-flat size of a lattice element).
 The pattern of universes can also be set at the time of initialization or updated later using the `setLatticeUniverses` method.
-And similarly, the outer fill (either a `CSGUniverse` object or an `std::string` representing the name of a material) can be set at the time of initialization or set later with the `setLatticeOuter` method; if the outer is not set, it is assumed to be `VOID`.
+And similarly, the outer fill (a `CSGUniverse` object, a `CSGMaterial`, or an `std::string` representing the name of a material) can be set at the time of initialization or set later with the `setLatticeOuter` method; if the outer is not set, it is assumed to be `VOID`.
 Some examples of initializing a lattice with the various options are shown below.
 
 !listing CSGLatticeTest.C start=initialize without universe map, outer is void, and pitch end=CSGCartesianLattice include-end=true
@@ -266,7 +268,7 @@ The `CSGLattice` objects can be accessed or updated with the following methods f
 
 - `setLatticeUniverses`: sets the vector of vectors of `CSGUniverse` objects as the lattice layout.
 - `setUniverseAtLatticeIndex`: add a `CSGUniverse` to the lattice at the specified location index (replaces the existing universe).
-- `setLatticeOuter`: sets the `CSGUniverse` (for a `CSGUniverse` outer) or the `std::string` name (for a material outer) as the outer fill.
+- `setLatticeOuter`: sets the `CSGUniverse` (for a `CSGUniverse` outer) or the `CSGMaterial` or `std::string` name (for a material outer) as the outer fill.
 - `resetLatticeOuter`: resets the outer fill to void for the lattice.
 - `renameLattice`: change the name of the `CSGLattice` object.
 - `getAllLattices`: retrieve a vector of const references to each `CSGLattice` object in the `CSGBase` instance.
@@ -425,6 +427,17 @@ It is allowable to define an expansion method for an engineering unit that creat
 If an engineering unit has [transformations](#transformations) applied to it, those transformations will be transferred to the appropriate expanded objects after expansion.
 For `CSGCellEngUnit` and `CSGUniverseEngUnit`, this means that the returned `CSGCell` and `CSGUniverse` will have the same transformations.
 For `CSGSurfaceEngUnit` types, this means that each new `CSGSurface` that is a part of the expanded `CSGRegion` will have the transformations applied.
+
+### Material Names
+
+The `applyMaterialNames` method assigns names to the materials given by ID in a `CSGBase` instance from a map of material ID to material name (`std::map<unsigned int, std::string>`).
+It updates the cell fills, lattice outer fills, and engineering unit materials in place, so each named material keeps its ID and the names are available from the `CSGBase` instance without generating [!ac](JSON) output.
+Materials given only by name are not changed, and this method is the only way to assign a name to a material given by ID.
+The method returns the IDs in the map that match no material and the material IDs that have no entry in the map, so that the caller can report them.
+Names should be assigned before engineering units are expanded so that the objects created by the expansion inherit them.
+When the [!ac](CSG) model is generated from an input file, the map is provided by the [`[ConstructiveSolidGeometry]`](syntax/ConstructiveSolidGeometry/index.md#material-names) block.
+
+!listing CSGBaseTest.C start=map ID 9 matches no material end=unmapped_ids); include-end=true
 
 ### Deletion Methods
 
