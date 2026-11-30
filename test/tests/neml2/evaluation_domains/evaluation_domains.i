@@ -88,20 +88,26 @@
     prop_values = 'y+t'
   []
   [volume_stateful]
-    type = OldMaterialProperty
-    property = unused_volume
-    coupled_property = sum
+    type = ImplicitStateful
+    prop_name = unused_volume
+    coupled_prop_name = sum
+    add_time = false
+    older = false
   []
   [boundary_stateful]
-    type = OldMaterialProperty
-    property = unused_boundary
-    coupled_property = sum
+    type = ImplicitStateful
+    prop_name = unused_boundary
+    coupled_prop_name = sum
+    add_time = false
+    older = false
     boundary = left
   []
   [interface_stateful]
-    type = OldMaterialProperty
-    property = unused_interface
-    coupled_property = sum
+    type = ImplicitStateful
+    prop_name = unused_interface
+    coupled_prop_name = sum
+    add_time = false
+    older = false
     boundary = left_block_right_block
   []
 []

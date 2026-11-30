@@ -15,7 +15,7 @@
     exodiff = 'bilinear_mixed_neml2_out.e'
     custom_cmp = 'react_xy.cmp'
     capabilities = 'libtorch & neml2'
-    requirement = 'The system shall reproduce the reaction-force history of an equivalent cohesive zone problem within the react_xy.cmp tolerances using the NEML2 traction separation law.'
+    requirement = 'The system shall reproduce the reaction-force history of an equivalent cohesive zone problem using the NEML2 traction separation law.'
   []
   [bilinear_mixed_power_law_moose]
     type = Exodiff
@@ -31,7 +31,7 @@
     exodiff = 'bilinear_mixed_power_law_neml2_out.e'
     custom_cmp = 'react_xy.cmp'
     capabilities = 'libtorch & neml2'
-    requirement = 'The system shall reproduce the power-law cohesive response within the react_xy.cmp tolerances using the NEML2 traction separation law.'
+    requirement = 'The system shall reproduce the power-law cohesive response using the NEML2 traction separation law.'
   []
   [bilinear_mixed_small_strain_moose]
     type = Exodiff
@@ -45,7 +45,7 @@
     exodiff = 'bilinear_mixed_small_strain_neml2_out.e'
     custom_cmp = 'react_y.cmp'
     capabilities = 'libtorch & neml2'
-    requirement = 'The system shall reproduce the small-strain cohesive response within the react_y.cmp tolerances using the NEML2 traction separation law.'
+    requirement = 'The system shall reproduce the small-strain cohesive response using the NEML2 traction separation law.'
   []
   [bilinear_mixed_mode_I_moose]
     type = Exodiff
@@ -63,7 +63,7 @@
     exodiff = 'bilinear_mixed_mode_I_neml2_out.e'
     custom_cmp = 'react_y.cmp'
     capabilities = 'libtorch & neml2'
-    requirement = 'The system shall reproduce the mode-I cohesive response within the react_y.cmp tolerances using the NEML2 traction separation law.'
+    requirement = 'The system shall reproduce the mode-I cohesive response using the NEML2 traction separation law.'
   []
   [bilinear_mixed_shear_moose]
     type = Exodiff
@@ -79,6 +79,6 @@
     exodiff = 'bilinear_mixed_shear_neml2_out.e'
     custom_cmp = 'react_x.cmp'
     capabilities = 'libtorch & neml2'
-    requirement = 'The system shall reproduce the shear cohesive response within the react_x.cmp tolerances using the NEML2 traction separation law.'
+    requirement = 'The system shall reproduce the shear cohesive response using the NEML2 traction separation law.'
   []
 []

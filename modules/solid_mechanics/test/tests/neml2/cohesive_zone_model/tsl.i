@@ -1,4 +1,3 @@
-# nil.
 # Bilinear mixed-mode TSL (Camanho-Davila initiation + Benzeggagh-Kenane
 # propagation) built from the NEML2 v3 traction-separation primitives and
 # wired so that the MOOSE cohesive-zone interface kernel can consume it:

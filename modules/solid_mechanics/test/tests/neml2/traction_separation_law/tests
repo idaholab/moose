@@ -7,7 +7,6 @@
     # support recovery.
     recover = false
     input = 'bilinear_mixed_moose.i'
-    # Native-MOOSE reference solution; its gold is its own output.
     exodiff = 'bilinear_mixed_moose_out.e'
     # Once the cohesive traction has fully softened, stress_yy is a cancellation residue of about
     # 1e-8 (its peak is about 3.4e4). The residue differs between platforms and Torch/BLAS builds by
