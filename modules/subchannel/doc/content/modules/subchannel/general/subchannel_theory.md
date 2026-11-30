@@ -677,8 +677,13 @@ FGMRES and the preconditioner set by
 
 - `fieldsplit_ilu`, the default, and `fieldsplit_lu` use a multiplicative field split with one
   split per field, each factored with ILU(0) or exactly;
-- `lu` factors the monolithic matrix exactly with MUMPS, so each monolithic solve converges in one FGMRES
-  iteration.
+- `lu` factors the monolithic matrix exactly with MUMPS. The factorization of each block is kept
+  across monolithic solves and time steps and preconditions the following solves, since the
+  matrix changes little between them. It is refactored when a solve needs more than
+  [!param](/Problem/TriSubChannel1PhaseProblem/lu_refactor_iterations) FGMRES iterations, after a
+  retry, when the system size changes, when a time step is rejected, and at the intervals set by
+  [!param](/Problem/TriSubChannel1PhaseProblem/lu_refactor_solves) and
+  [!param](/Problem/TriSubChannel1PhaseProblem/lu_refactor_time_steps).
 
 The exact factorization is never retried, but its cost grows faster than the system size. The
 tolerances are [!param](/Problem/TriSubChannel1PhaseProblem/rtol) and

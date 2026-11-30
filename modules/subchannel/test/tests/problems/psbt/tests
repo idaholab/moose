@@ -108,4 +108,17 @@
     issues = '#34513'
     requirement = 'The system shall allow PETSc options to override the exact factorization of a field split of the monolithic solve.'
   []
+  [psbt_regression_test_monolithic_lu]
+    type = CSVDiff
+    input = psbt_monolithic.i
+    csvdiff = psbt_monolithic_out.csv
+    cli_args = 'SubChannel/monolithic_preconditioner=lu'
+    capabilities = 'method!=dbg'
+    valgrind = NONE
+    recover = false
+    abs_zero = 1e-6
+    max_threads = 1
+    issues = '#34514'
+    requirement = 'The system shall be able to solve a PSBT-type case with the subchannel solver using a monolithic algorithm with an exact preconditioner whose factorization is kept across monolithic solves.'
+  []
 []
