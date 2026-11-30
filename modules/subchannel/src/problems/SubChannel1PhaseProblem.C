@@ -573,12 +573,10 @@ SubChannel1PhaseProblem::addTermMatrices(Mat system,
   for (const auto term : terms)
     LibmeshPetscCall(
         MatAXPY(system, 1.0, term, pattern_set ? SUBSET_NONZERO_PATTERN : first_pattern));
-  if (!pattern_set)
-  {
-    // A term can gain entries later, e.g. when a crossflow changes sign, so let the pattern grow
-    LibmeshPetscCall(MatSetOption(system, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-    pattern_set = true;
-  }
+  // The term matrices keep explicit zeros, and every coupling, including both donor columns of
+  // each gap, is inserted for either crossflow sign, so their patterns never change and the first
+  // sum fixes the system pattern. A new entry later is an assembly error, and PETSc reports it.
+  pattern_set = true;
   PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
 }
 
