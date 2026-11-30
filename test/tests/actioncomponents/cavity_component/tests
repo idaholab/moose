@@ -64,6 +64,8 @@
       ignored_items = 'part number_of_parts'
       detail = 'using the enclosing surface mesh as-is,'
       recover = false
+      # cavity creates mesh generators that do not support distributed meshes
+      mesh_mode = REPLICATED
     []
     [recenter_enclosure]
       type = JSONDiff
@@ -76,6 +78,8 @@
       ignored_items = 'part number_of_parts'
       detail = 're-centering the enclosing surface mesh on a specified point,'
       recover = false
+      # cavity creates mesh generators that do not support distributed meshes
+      mesh_mode = REPLICATED
     []
     [boundary_layer]
       type = Exodiff
@@ -90,6 +94,8 @@
                   --mesh-only 2D_cavity_boundary_layer_in.e'
       detail = 'and with extruded boundary layers between the component and the bulk cavity mesh.'
       recover = false
+      # cavity creates mesh generators that do not support distributed meshes
+      mesh_mode = REPLICATED
     []
   []
   [errors]
