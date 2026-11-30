@@ -50,7 +50,6 @@ hasOverlap(const std::vector<BoundaryName> & lhs, const std::vector<BoundaryName
 
   return false;
 }
-
 }
 
 // Register the action for various tasks in the MOOSE execution flow
