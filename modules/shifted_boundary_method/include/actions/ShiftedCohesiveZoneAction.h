@@ -54,11 +54,12 @@ protected:
   UserObjectName interfaceManagerName() const;
 
   /**
-   * Map a stress or tangent name consumed by SCZM to the property name declared in NEML2.
+   * Map a stress or tangent name consumed by SCZM to the property it is computed from.
    *
-   * When ComputeLagrangianCauchyCustomStress wraps a NEML2 Cauchy stress and tangent into PK1
-   * properties, this returns the wrapped Cauchy property name. Otherwise, it returns the input
-   * name.
+   * When ComputeLagrangianCauchyCustomStress wraps a Cauchy stress and tangent, for example from
+   * NEML2, "pk1_stress" and "stress" map to the property named by custom_cauchy_stress, while
+   * "pk1_jacobian" and "Jacobian_mult" map to the property named by custom_cauchy_jacobian. If no
+   * ComputeLagrangianCauchyCustomStress material provides the mapping, this returns the input name.
    */
   MaterialPropertyName resolveTransferredProperty(const MaterialPropertyName & property_name) const;
 

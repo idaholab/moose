@@ -261,7 +261,8 @@ ShiftedCohesiveZoneAction::act()
     const auto validate_neml2_interface =
         [this, &validated_neml2_properties](const MaterialPropertyName & property_name)
     {
-      // Trace PK1 names created by ComputeLagrangianCauchyCustomStress back to the NEML2 name
+      // Map the SCZM stress/tangent name to the NEML2 property it is computed from, so a missing
+      // interface evaluation is reported before the SCZM kernel uses unavailable data
       const auto neml2_property_name = resolveTransferredProperty(property_name);
 
       // In small strain, "stress" and "pk1_stress" can resolve to the same Cauchy stress; check
