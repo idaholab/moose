@@ -36,7 +36,7 @@ I = interface):
 The sub-block below evaluates the model `sum = A + B` in all three domains, with `A = x` taken from a
 variable and `B = y + t` taken from a material property:
 
-!listing test/tests/neml2/evaluation_domains.i block=NEML2
+!listing test/tests/neml2/evaluation_domains/evaluation_domains.i block=NEML2
 
 After the first time step ($t = 1$), the average of `sum` is 2.0 over the volume, 1.5 on the `left`
 boundary ($x = 0$), and 2.0 on the interface at $x = 0.5$. Each value is computed from inputs at that
@@ -111,7 +111,7 @@ The input below restricts the NEML2 model to `left_block` and evaluates it in th
 `left_block`, on the external boundary `left`, and on the `left_block` side of
 `left_block_right_block`:
 
-!listing test/tests/neml2/block_restricted_boundary.i block=Mesh NEML2
+!listing test/tests/neml2/evaluation_domains/block_restricted_boundary.i block=Mesh NEML2
 
 ### Selecting every sideset id=any-boundary-id
 
@@ -139,7 +139,7 @@ domain cannot be classified for the keyword:
   case 3 sides (list it by name in [!param](/NEML2/boundary) to evaluate every side on its owner);
 - for `ANY_BOUNDARY_ID`, a sideset with case 3 sides mixed with case 1, 2, or 4 sides.
 
-!listing test/tests/neml2/any_boundary_id.i block=NEML2
+!listing test/tests/neml2/evaluation_domains/sideset_keywords.i block=NEML2
 
 ### Where the inputs come from
 

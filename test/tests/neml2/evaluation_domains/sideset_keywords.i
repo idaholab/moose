@@ -33,16 +33,16 @@
 
 [NEML2]
   eager = true
-  input = 'models/custom_model.i'
-  load = 'models/test_models.py'
+  input = '../models/custom_model.i'
+  load = '../models/test_models.py'
   inputs = 'A B'
   input_types = 'VARIABLE MATERIAL'
   [domains]
     model = model
     device = cpu
     volume = true
-    boundary = left
-    interface = left_block_right_block
+    boundary = ANY_DOMAIN_BOUNDARY_ID
+    interface = ANY_BOUNDARY_ID
   []
 []
 
@@ -106,7 +106,7 @@
     type = MaterialRealAux
     variable = neml2_boundary
     property = sum
-    boundary = left
+    boundary = 'bottom right top left'
     execute_on = TIMESTEP_END
   []
   [interface]
@@ -124,9 +124,5 @@
 []
 
 [Outputs]
-  [exodus]
-    type = Exodus
-    side_discontinuous = true
-    execute_on = TIMESTEP_END
-  []
+  exodus = true
 []

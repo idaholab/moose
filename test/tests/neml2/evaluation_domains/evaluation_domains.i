@@ -38,8 +38,8 @@
 
 [NEML2]
   eager = true
-  input = 'models/custom_model.i'
-  load = 'models/test_models.py'
+  input = '../models/custom_model.i'
+  load = '../models/test_models.py'
   inputs = 'A B'
   input_types = 'VARIABLE MATERIAL'
   [domains]
