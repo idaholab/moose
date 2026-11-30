@@ -24,8 +24,6 @@ public:
   void gatherRCData(const Elem &) override;
 
 protected:
-  ADReal computeSegregatedContribution() override;
-
   /// Computes the friction coefficient which gets multiplied by the velocity
   ADReal computeFrictionWCoefficient(const Moose::ElemArg & elem_arg,
                                      const Moose::StateArg & state);

@@ -246,9 +246,3 @@ INSFVMomentumDiffusion::gatherRCData(const FaceInfo & fi)
       _face_type == FaceInfo::VarFaceNeighbors::BOTH)
     _rc_uo.addToA(fi.neighborPtr(), _index, _an * (fi.faceArea() * fi.faceCoord()));
 }
-
-ADReal
-INSFVMomentumDiffusion::computeSegregatedContribution()
-{
-  return computeStrongResidual(false);
-}

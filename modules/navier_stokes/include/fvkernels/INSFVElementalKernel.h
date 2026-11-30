@@ -26,26 +26,17 @@ public:
 
   virtual ~INSFVElementalKernel() = default;
 
-  void computeResidual() override;
-  void computeJacobian() override;
+  // Residuals and Jacobians are assembled in gatherRCData
+  void computeResidual() override {}
+  void computeJacobian() override {}
   using FVElementalKernel::computeOffDiagJacobian;
   void computeOffDiagJacobian() override final {}
-  void computeResidualAndJacobian() override;
+  void computeResidualAndJacobian() override {}
 
 protected:
   ADReal computeQpResidual() override final
   {
     mooseError("INSFVElementalKernels must implement gatherRCData and not computeQpResidual");
-  }
-
-  /// Compute the contribution which goes into the residual of the segregated system. This
-  /// needs to accomodate the different linearization approaches needed to get the suitable
-  /// system matrix contributions when the Jacobian assembly routine is called.
-  virtual ADReal computeSegregatedContribution()
-  {
-    mooseError(
-        this->type(),
-        " needs to implement computeSegregatedContribution to be usable with a segregated solver!");
   }
 
   /**

@@ -34,8 +34,6 @@ protected:
    */
   ADReal computeStrongResidual(const bool populate_a_coeffs);
 
-  virtual ADReal computeSegregatedContribution() override;
-
   /// The dimension of the simulation
   const unsigned int _dim;
 

@@ -34,10 +34,7 @@ protected:
    */
   virtual const Moose::FunctorBase<ADReal> & epsFunctor() const { return _unity_functor; }
 
-  ADReal computeSegregatedContribution() override;
-
   /// Computes the advected quantity which is then used on gatherRCData
-  /// and computeSegregatedContribution
   /// @param boundary_face The boundary face argument
   /// @param state The state (time, nonolinar iterate) argument
   ADReal computeAdvectedQuantity(const Moose::FaceArg & boundary_face,

@@ -131,12 +131,6 @@ INSFVMixingLengthReynoldsStress::computeStrongResidual(const bool populate_a_coe
   return -1 * rho * eddy_diff * norm_strain_rate;
 }
 
-ADReal
-INSFVMixingLengthReynoldsStress::computeSegregatedContribution()
-{
-  return computeStrongResidual(false);
-}
-
 void
 INSFVMixingLengthReynoldsStress::gatherRCData(const FaceInfo & fi)
 {

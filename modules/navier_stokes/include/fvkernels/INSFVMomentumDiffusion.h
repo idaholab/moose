@@ -34,8 +34,6 @@ protected:
    */
   virtual ADReal computeStrongResidual(const bool populate_a_coeffs);
 
-  virtual ADReal computeSegregatedContribution() override;
-
   /// The dynamic viscosity
   const Moose::Functor<ADReal> & _mu;
 
