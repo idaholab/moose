@@ -826,7 +826,8 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto volume = dz * (*_S_flow_soln)(node_in);
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
         auto time_term = _TR * ((*_rho_soln)(node_out)-_rho_soln->old(node_out)) * volume / _dt;
         // Wij positive out of i into j;
         auto mdot_out = (*_mdot_soln)(node_in) - (*_SumWij_soln)(node_out)-time_term;
@@ -854,7 +855,8 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto volume = dz * (*_S_flow_soln)(node_in);
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
 
         // Adding time derivative to the RHS
         auto time_term = _TR * ((*_rho_soln)(node_out)-_rho_soln->old(node_out)) * volume / _dt;
