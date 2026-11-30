@@ -43,4 +43,21 @@
     design = 'syntax/Materials/index.md'
     requirement = 'The system shall evaluate face materials required by boundary-material dependencies of user objects.'
   []
+  [upstream_producers]
+    requirement = 'The system shall evaluate the materials producing the properties read by other required materials'
+    issues = '#33918'
+    design = 'syntax/Materials/index.md'
+    [neighbor_block]
+      type = 'CSVDiff'
+      input = 'neighbor_block_chain.i'
+      csvdiff = 'neighbor_block_chain_out.csv'
+      detail = 'on the neighboring block of an interface kernel, and'
+    []
+    [uo_neighbor_block]
+      type = 'CSVDiff'
+      input = 'uo_neighbor_block_chain.i'
+      csvdiff = 'uo_neighbor_block_chain_out.csv'
+      detail = 'on the neighboring block of an interface user object.'
+    []
+  []
 []

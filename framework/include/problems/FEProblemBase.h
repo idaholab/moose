@@ -1260,6 +1260,20 @@ public:
                                             const THREAD_ID tid);
 
   /**
+   * Extend needed_mat_props, in place, with the material property dependencies of the materials
+   * active on the subdomains neighboring \p blk_id. Call this, in addition to
+   * resolveMaterialDependencies(), for a loop that reinits neighbor materials (i.e. calls
+   * reinitMaterialsNeighbor), so the producers on the neighbor side stay active too.
+   * @param needed_mat_props The set to extend; also the consumer objects' own needed properties on
+   * input
+   * @param blk_id The subdomain ID whose neighboring subdomains we are inspecting
+   * @param tid The thread ID we are preparing the requirements for
+   */
+  void resolveMaterialDependenciesNeighbor(std::unordered_set<unsigned int> & needed_mat_props,
+                                           const SubdomainID blk_id,
+                                           const THREAD_ID tid);
+
+  /**
    * Add the MooseVariables and the material properties that the current materials depend on to the
    * dependency list.
    * @param consumer_needed_mat_props The material properties needed by consumer objects (other than

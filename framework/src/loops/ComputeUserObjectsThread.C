@@ -106,6 +106,8 @@ ComputeUserObjectsThread::subdomainChanged()
 
   _fe_problem.setActiveFEVariableCoupleableVectorTags(needed_fe_var_vector_tags, _tid);
   _fe_problem.resolveMaterialDependenciesInterface(needed_mat_props, _subdomain, _tid);
+  // Internal side and interface user objects also reinit materials on the neighboring subdomains
+  _fe_problem.resolveMaterialDependenciesNeighbor(needed_mat_props, _subdomain, _tid);
   // UserObjects (e.g. Postprocessors) run after the solve has already converged, often just once
   // per timestep, so the extra breadth of a non-producer-only walk here is cheap. A material that
   // invokes a compute=false sub-model via getMaterialByName (e.g.

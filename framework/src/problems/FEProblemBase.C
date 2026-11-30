@@ -4596,6 +4596,19 @@ FEProblemBase::resolveMaterialDependenciesInterface(
 }
 
 void
+FEProblemBase::resolveMaterialDependenciesNeighbor(
+    std::unordered_set<unsigned int> & needed_mat_props,
+    const SubdomainID blk_id,
+    const THREAD_ID tid)
+{
+  // Neighbor materials share the property IDs and dependencies of their block counterparts
+  for (const auto neighbor_id : _mesh.getBlockConnectedBlocks(blk_id))
+    if (_all_materials.hasActiveBlockObjects(neighbor_id, tid))
+      _all_materials.updateBlockMatPropDependency(
+          neighbor_id, needed_mat_props, tid, /*producer_only=*/true);
+}
+
+void
 FEProblemBase::prepareMaterials(const std::unordered_set<unsigned int> & consumer_needed_mat_props,
                                 const SubdomainID blk_id,
                                 const THREAD_ID tid)
