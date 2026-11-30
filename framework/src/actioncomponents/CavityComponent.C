@@ -293,18 +293,28 @@ CavityComponent::addMeshGenerators()
   {
     // Now stitch to these components' meshes. The components may already be part of one or
     // more larger group(s) of components so we retrieve the mesh generators creating those
-    std::set<MeshGeneratorName> mgs_to_stitch;
+    std::vector<MeshGeneratorName> mgs_to_stitch;
+    mgs_to_stitch.reserve(_components_to_enclose.size());
     for (const auto & comp_name : _components_to_enclose)
-      mgs_to_stitch.insert(
-          _awh.getAction<ActionComponent>(comp_name).getCurrentTopLevelMeshGeneratorName());
+    {
+      const auto & mg_name =
+          _awh.getAction<ActionComponent>(comp_name).getCurrentTopLevelMeshGeneratorName();
+      if (std::find(mgs_to_stitch.begin(), mgs_to_stitch.end(), mg_name) == mgs_to_stitch.end())
+        mgs_to_stitch.push_back(mg_name);
+    }
+
+    // The mesh of the cavity and its boundary layers, which every component gets stitched to.
+    // It must be captured before the loop below, which appends to _mg_names
+    const auto cavity_mg = _mg_names.back();
+
+    // Rebuild it once the sidesets have been merged
+    std::vector<MeshGeneratorName> mgs_to_stitch_post_boundary_merge;
 
     // Merge all the outer boundaries into a single external boundary.
-    std::vector<MeshGeneratorName> mgs_to_stitch_vec;
-    mgs_to_stitch_vec.push_back(_mg_names.back());
     std::vector<std::vector<std::string>> final_stitching_boundaries;
     for (const auto & i_mg : index_range(mgs_to_stitch))
     {
-      const auto & final_mg = *std::next(mgs_to_stitch.begin(), i_mg);
+      const auto & final_mg = mgs_to_stitch[i_mg];
       const auto fused_boundary = final_mg + "_fused_outer_bdy";
 
       // Gather outer boundaries for all
@@ -328,12 +338,18 @@ CavityComponent::addMeshGenerators()
       // Form stitching pairs for each final mesh generator
       final_stitching_boundaries.push_back({fused_boundary, cavity_inner_boundaries[i_mg]});
       // These MGs with the fused surface serve as inputs to the stitcher
-      mgs_to_stitch_vec.insert(mgs_to_stitch_vec.begin(), _mg_names.back());
+      mgs_to_stitch_post_boundary_merge.push_back(_mg_names.back());
     }
+
+    // The stitcher pairs a boundary on its first input with one on each subsequent input, and
+    // every pair above names a component boundary first and a cavity boundary second, so the
+    // component meshes come first and the cavity closes the input list
+    mgs_to_stitch_post_boundary_merge.push_back(cavity_mg);
 
     // Stitch the (cavity + boundary) layers to the components
     InputParameters stitcher_params = _factory.getValidParams("StitchMeshGenerator");
-    stitcher_params.set<std::vector<MeshGeneratorName>>("inputs") = mgs_to_stitch_vec;
+    stitcher_params.set<std::vector<MeshGeneratorName>>("inputs") =
+        mgs_to_stitch_post_boundary_merge;
     stitcher_params.set<std::vector<std::vector<std::string>>>("stitch_boundaries_pairs") =
         final_stitching_boundaries;
     stitcher_params.set<bool>("enforce_all_nodes_match_on_boundaries") = false;
