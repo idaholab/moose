@@ -9,13 +9,13 @@
 
 #pragma once
 
-#include "KokkosKernelValue.h"
+#include "KokkosKernel.h"
 
 /**
  * Implements a source term proportional to the value of a coupled variable. Weak form: $(\\psi_i,
  * -\\sigma v)$.
  */
-class KokkosCoupledForce : public Moose::Kokkos::KernelValue
+class KokkosCoupledForce : public Moose::Kokkos::Kernel
 {
 public:
   static InputParameters validParams();
@@ -23,7 +23,8 @@ public:
   KokkosCoupledForce(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real precomputeQpResidualValue(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
 
 private:
   /// Coupled variable number
@@ -36,7 +37,7 @@ private:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledForce::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosCoupledForce::precomputeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const
 {
   return -_coef * _v(datum, qp);
 }
