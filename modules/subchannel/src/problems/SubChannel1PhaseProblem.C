@@ -2131,11 +2131,12 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
   LibmeshPetscCall(KSPGetPC(ksp, &pc));
   LibmeshPetscCall(PCSetType(pc, PCNONE));
   LibmeshPetscCall(KSPSetTolerances(ksp, _rtol, _atol, _dtol, _maxit));
-  // The crossflow Jacobian's coupling is dense and lower-block-triangular across axial levels,
-  // and GMRES stagnates at the PETSc default restart of 30. The unknown count (_block_size *
-  // _n_gaps) is at most a few hundred in the regression tests, so 1000 is effectively unrestarted
-  // GMRES rather than a tuned restart cycle; a restarted GMRES below the unknown count still
-  // fails to converge the hardest of these cases
+  // Within the block this call solves, the crossflow Jacobian's coupling is dense and
+  // lower-triangular across axial levels (the residual at level iz depends on level iz - 1's own
+  // unknown), and GMRES stagnates at the PETSc default restart of 30. The unknown count
+  // (_block_size * _n_gaps) is at most a few hundred in the regression tests, so 1000 is
+  // effectively unrestarted GMRES rather than a tuned restart cycle; a restarted GMRES below the
+  // unknown count still fails to converge the hardest of these cases
   LibmeshPetscCall(KSPSetType(ksp, KSPGMRES));
   LibmeshPetscCall(KSPGMRESSetRestart(ksp, 1000));
   // Absolute tolerance so that an already-converged crossflow is not reported as a failed line
