@@ -53,22 +53,27 @@
   []
   [2D]
     requirement = 'The system shall be able to mesh a 2D cavity around a component, with the enclosing surface mesh provided by mesh generators,'
+    # The 2D cavity is triangulated by Triangle, whose output depends on the platform,
+    # so these tests gold the subdomains and sidesets of the resulting mesh and their
+    # areas and lengths rather than the mesh itself
     [around_component]
-      type = Exodiff
+      type = JSONDiff
       input = '2D_cavity.i'
-      exodiff = '2D_cavity_in.e'
-      cli_args = '--mesh-only 2D_cavity_in.e'
+      jsondiff = '2D_cavity_out.json'
+      # The JSON output adds these keys when run on multiple ranks
+      ignored_items = 'part number_of_parts'
       detail = 'using the enclosing surface mesh as-is,'
       recover = false
     []
     [recenter_enclosure]
-      type = Exodiff
+      type = JSONDiff
       input = '2D_cavity.i'
-      exodiff = '2D_cavity_recentered_in.e'
+      jsondiff = '2D_cavity_recentered_out.json'
       # The enclosure is centered on (2, 0, 0); moving its center to (3, 0.5, 0)
       # keeps the cylinder inside it
       cli_args = "ActionComponents/cavity/recenter_surface_mesh_to='3 0.5 0'
-                  --mesh-only 2D_cavity_recentered_in.e"
+                  Outputs/file_base=2D_cavity_recentered_out"
+      ignored_items = 'part number_of_parts'
       detail = 're-centering the enclosing surface mesh on a specified point,'
       recover = false
     []

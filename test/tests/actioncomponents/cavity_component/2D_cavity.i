@@ -48,3 +48,34 @@
     block = 'cavity'
   []
 []
+
+[Problem]
+  solve = false
+[]
+
+[Executioner]
+  type = Steady
+[]
+
+# The triangulation itself cannot be golded: Triangle's tie-breaks, and hence the
+# triangles it returns, depend on the order the boundary nodes reach it, which varies
+# with the platform. The subdomains and sidesets the cavity creates, their areas and
+# lengths, and their bounding boxes are set by the geometry and survive any
+# retriangulation. The bounding boxes are what distinguish a re-centered enclosure,
+# which leaves every area and length unchanged.
+[Reporters]
+  [mesh_info]
+    type = MeshInfo
+    items = 'subdomains sidesets'
+    subdomain_items = 'volume bounding_box'
+    sideset_items = 'volume bounding_box'
+  []
+[]
+
+[Outputs]
+  file_base = '2D_cavity_out'
+  [json]
+    type = JSON
+    execute_system_information_on = 'NONE'
+  []
+[]
