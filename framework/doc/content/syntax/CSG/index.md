@@ -115,7 +115,7 @@ The cells output contains the following information:
 - `region_infix`: the infix (human readable) string representation of the equation of boolean operators (listed below) and surface names that defines the cell region
 - `region_postfix`: list of strings representing the postfix (also known as Reverse Polish) notation of the equation of boolean operators (listed below) and surface names that defines the cell region
 - `filltype`: type of fill in the cell (`"VOID"`, `"CSG_MATERIAL"`, `"UNIVERSE"`, or `"LATTICE"`)
-- `fill`: for `"UNIVERSE"` or `"LATTICE"` `filltype`, the name of the fill object; for `"CSG_MATERIAL"` `filltype`, an object with the material `"id"`, `"name"`, or both, for example `{"id": 1, "name": "fuel"}` (see [syntax/ConstructiveSolidGeometry/index.md#material-names]); for `"VOID"` `filltype`, an empty string `""`
+- `fill`: for `"UNIVERSE"` or `"LATTICE"` `filltype`, the name of the universe or lattice; for `"CSG_MATERIAL"` `filltype`, the material ID (`"id"`), the material name (`"name"`), or both, for example `{"id": 1, "name": "fuel"}` (see [syntax/ConstructiveSolidGeometry/index.md#material-names]); for `"VOID"` `filltype`, an empty string `""`
 
 | Boolean Operator    | Symbol Representation in Region Output |
 |---------------------|----------------------------------------|
@@ -146,7 +146,7 @@ Lattice output contains the following information:
 - `type`: the type of lattice as defined by the class name that was used to create the lattice
 - `universes`: the array of universe names that define the lattice arrangement
 - `outertype`: the type of outer fill in the undefined space of the lattice elements (`"VOID"`, `"CSG_MATERIAL"`, or `"UNIVERSE"`)
-- `outer`: for `"UNIVERSE"` `outertype`, the name of the outer universe; for `"CSG_MATERIAL"` `outertype`, an object with the material `"id"`, `"name"`, or both, as for cell fills
+- `outer`: for `"UNIVERSE"` `outertype`, the name of the outer universe; for `"CSG_MATERIAL"` `outertype`, the material ID (`"id"`), the material name (`"name"`), or both, in the same format as cell fills
 - any other attributes associated with the specific lattice type (e.g., pitch, number of rows, etc.)
 
 Two types of lattices are directly supported in the [source/csg/CSGBase.md] class: `CSG::CSGCartesianLattice` and `CSG::CSGHexagonalLattice`.
@@ -175,7 +175,7 @@ Each unit includes the following information:
 
 - `unit_type`: the type of units as defined by the class name that was used to create the unit
 - `behavior`: what type of component this unit behaves as, either `"SURFACE"`, `"CELL"`, or `"UNIVERSE"`.
-- `attributes`: a map of a unit-specific attribute names to their values. Attributes that hold materials write each material as an object with its `"id"`, `"name"`, or both, as for cell fills.
+- `attributes`: a map of a unit-specific attribute names to their values. Attributes that hold materials give the ID (`"id"`), the name (`"name"`), or both for each material, in the same format as cell fills.
 
 If engineering units are included in a model, the name of those units may be present in other component definitions as if it were the type of object that it behaves like.
 For example, below is an N-sided polygon engineering unit (3 sides in this case) which behaves like a surface.
