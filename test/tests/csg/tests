@@ -191,15 +191,6 @@
       mesh_mode = REPLICATED
       detail = 'writing both the material ID and the material name when a name is provided for the ID,'
     []
-    [unused_material_name]
-      type = 'RunApp'
-      input = 'csg_material_map.i'
-      cli_args = "ConstructiveSolidGeometry/material_ids='1 2' ConstructiveSolidGeometry/material_names='UO2 water' ConstructiveSolidGeometry/output_file=csg_material_unused_out_csg.json"
-      expect_out = 'No CSG material has ID\(s\) 2, so the corresponding material_names are unused.'
-      recover = false
-      mesh_mode = REPLICATED
-      detail = 'with a message listing the provided material IDs that match no CSG material, and'
-    []
     [unmapped_material_id]
       type = 'RunApp'
       input = 'csg_material_map.i'
@@ -208,7 +199,17 @@
       allow_warnings = true
       recover = false
       mesh_mode = REPLICATED
-      detail = 'with a warning listing the CSG material IDs that have no provided material name.'
+      detail = 'with a warning listing the CSG material IDs that have no provided material name, and'
+    []
+    [verbose_material_names]
+      type = 'RunApp'
+      input = 'csg_material_map.i'
+      cli_args = 'ConstructiveSolidGeometry/material_ids=2 ConstructiveSolidGeometry/material_names=water ConstructiveSolidGeometry/verbose=true ConstructiveSolidGeometry/output_file=csg_material_verbose_out_csg.json'
+      expect_out = 'CSG material names:\n  ID 2 -> water \(unused in this geometry\)\nCSG material IDs that have no corresponding name: 1'
+      allow_warnings = true
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'with the provided material names, the unused material IDs, and the CSG material IDs that have no provided material name printed when verbose output is requested.'
     []
   []
   [material_name_errors]

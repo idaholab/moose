@@ -37,7 +37,8 @@ Each named material keeps its ID, and both are written to the [!ac](JSON) output
 Without these parameters, a material given by ID is written with its ID only.
 The names are assigned to the [!ac](CSG) objects before engineering units are expanded, so they also apply to the materials of engineering units and to the cells created by expanding them.
 
-A message lists any IDs in `material_ids` that match no material, and a warning lists any material IDs that have no entry in `material_ids`.
+A warning lists any material IDs that have no entry in `material_ids`.
+Setting `verbose = true` also prints the name assigned to each material ID, marking the IDs that are unused in the geometry, and lists the material IDs that are used but have no assigned name.
 
 ## Command Line Precedence
 

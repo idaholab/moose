@@ -76,11 +76,21 @@ CSGOnlyAction::act()
     {
       const auto [unused_ids, unmapped_ids] =
           _csg_obj->applyMaterialNames(csg_block->getMaterialNames());
-      if (!unused_ids.empty())
-        csg_block->paramInfo("material_ids",
-                             "No CSG material has ID(s) ",
-                             Moose::stringify(unused_ids),
-                             ", so the corresponding material_names are unused.");
+      // Written to Moose::out because CSG-only mode exits before the console output is set up
+      if (csg_block->getParam<bool>("verbose"))
+      {
+        Moose::out << "CSG material names:\n";
+        for (const auto & [id, name] : csg_block->getMaterialNames())
+        {
+          Moose::out << "  ID " << id << " -> " << name;
+          if (unused_ids.count(id))
+            Moose::out << " (unused in this geometry)";
+          Moose::out << "\n";
+        }
+        if (!unmapped_ids.empty())
+          Moose::out << "CSG material IDs that have no corresponding name: "
+                     << Moose::stringify(unmapped_ids) << "\n";
+      }
       if (!unmapped_ids.empty())
         csg_block->paramWarning("material_ids",
                                 "CSG material ID(s) ",

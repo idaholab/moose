@@ -40,6 +40,10 @@ CSGAction::validParams()
       "material_names",
       "Names of the CSG materials, as they appear in the material definitions of the downstream "
       "code, paired with material_ids. Each material keeps its ID and gains its name.");
+  params.addParam<bool>("verbose",
+                        false,
+                        "Whether to print additional information about the CSG generation, "
+                        "including the material name assigned to each material ID.");
   return params;
 }
 
