@@ -54,8 +54,8 @@ RadialReturnBackstressStressUpdateBaseTempl<is_ad>::computeStressInitialize(
   RadialReturnStressUpdateTempl<is_ad>::computeStressInitialize(effective_trial_stress,
                                                                 elasticity_tensor);
 
-  // The backstress evolution in computeStressFinalize() reads the current value, so it has to
-  // start from the old one for the update to be independent of how many times this model runs
+  // Start each update from the old backstress, as for other stateful properties, so the result
+  // does not depend on how many times this model is evaluated
   _backstress[_qp] = _backstress_old[_qp];
 }
 

@@ -178,10 +178,10 @@ CombinedNonlinearHardeningPlasticityTempl<is_ad>::computeStressFinalize(
     const GenericRankTwoTensor<is_ad> & plastic_strain_increment)
 {
   _plastic_strain[_qp] += plastic_strain_increment;
-  this->_backstress[_qp] =
-      this->_backstress_old[_qp] +
-      (2.0 / 3.0) * _kinematic_hardening_modulus * plastic_strain_increment -
-      _gamma * this->_backstress[_qp] * this->_effective_inelastic_strain_increment;
+  // Backward Euler for d(alpha) = (2/3) C d(ep) - gamma alpha d(e), solved for alpha_new
+  this->_backstress[_qp] = (this->_backstress_old[_qp] +
+                            (2.0 / 3.0) * _kinematic_hardening_modulus * plastic_strain_increment) /
+                           (1.0 + _gamma * this->_effective_inelastic_strain_increment);
 }
 
 template <bool is_ad>
