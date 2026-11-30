@@ -42,7 +42,7 @@
     device = cpu
     volume = true
     boundary = ANY_DOMAIN_BOUNDARY_ID
-    interface = ANY_BOUNDARY_ID
+    interface = ANY_DOMAIN_INTERNAL_BOUNDARY_ID
   []
 []
 

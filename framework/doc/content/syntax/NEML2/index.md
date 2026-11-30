@@ -135,22 +135,24 @@ The input below restricts the NEML2 model to `left_block` and evaluates it in th
 
 !listing test/tests/neml2/evaluation_domains/block_restricted_boundary.i block=Mesh NEML2
 
-### Selecting every sideset id=any-boundary-id
+### Selection keywords id=selection-keywords
 
-Two keywords select sidesets by their cases relative to the sub-block's NEML2 domain:
+Each keyword is accepted only in the parameter listed below; sideset cases are those of the table
+above.
 
-- [!param](/NEML2/boundary) set to `ANY_DOMAIN_BOUNDARY_ID` selects every sideset on the boundary of
-  the NEML2 domain, i.e. every sideset whose sides touching the domain are all case 1 or 2. The domain
-  boundary is relative to the NEML2 domain, not the mesh: with [!param](/NEML2/block) set to `A`, it
-  selects the external sidesets of `A` and a sideset between `A` and another block `B` owned by `A`.
-- [!param](/NEML2/interface) set to `ANY_BOUNDARY_ID` selects every sideset whose sides are all case 3.
-  A sideset between `A` and a block outside the NEML2 domain is not an interface of the domain and is
-  not selected.
+| Keyword                           | Parameter                  | Selects                                                                  |
+| :-------------------------------- | :------------------------- | :----------------------------------------------------------------------- |
+| `ANY_BLOCK_ID`                    | [!param](/NEML2/block)     | Every block of the mesh, as when [!param](/NEML2/block) is empty         |
+| `ANY_DOMAIN_BOUNDARY_ID`          | [!param](/NEML2/boundary)  | Every sideset whose sides touching the NEML2 domain are all case 1 or 2  |
+| `ANY_DOMAIN_INTERNAL_BOUNDARY_ID` | [!param](/NEML2/interface) | Every sideset whose sides are all case 3                                 |
+| `ANY_BOUNDARY_ID`                 | None                       | Rejected, because it would suggest every sideset of the mesh             |
 
-Setting [!param](/NEML2/boundary) to `ANY_BOUNDARY_ID` or [!param](/NEML2/interface) to
-`ANY_DOMAIN_BOUNDARY_ID` is an error. The keywords may be combined with sideset names; a named sideset
-keeps the parameter it is listed under. Sidesets that do not touch the NEML2 domain are ignored, and
-the two keywords never select the same sideset.
+The sideset keywords are relative to the NEML2 domain, not the mesh. With [!param](/NEML2/block) set
+to `A`, `ANY_DOMAIN_BOUNDARY_ID` selects the external sidesets of `A` and a sideset between `A` and
+another block `B` owned by `A`. That sideset is internal to the mesh but bounds the NEML2 domain, so
+`ANY_DOMAIN_INTERNAL_BOUNDARY_ID` does not select it. The keywords may be combined with sideset names;
+a named sideset keeps the parameter it is listed under. Sidesets that do not touch the NEML2 domain
+are ignored, and the two sideset keywords never select the same sideset.
 Selection is per sideset: a side between `A` and `B` that belongs to no sideset is never selected,
 so create one with [SideSetsBetweenSubdomainsGenerator.md] as shown above.
 
@@ -159,7 +161,7 @@ domain cannot be classified for the keyword:
 
 - for `ANY_DOMAIN_BOUNDARY_ID`, a sideset with a case 4 side, or with case 1 or 2 sides mixed with
   case 3 sides (list it by name in [!param](/NEML2/boundary) to evaluate every side on its owner);
-- for `ANY_BOUNDARY_ID`, a sideset with case 3 sides mixed with case 1, 2, or 4 sides.
+- for `ANY_DOMAIN_INTERNAL_BOUNDARY_ID`, a sideset with case 3 sides mixed with case 1, 2, or 4 sides.
 
 !listing test/tests/neml2/evaluation_domains/sideset_keywords.i block=NEML2
 

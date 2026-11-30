@@ -92,9 +92,9 @@ protected:
   /// old value is requested).
   void checkStatefulConsistency(const NEML2ModelHandle &) const;
 
-  /// Expand 'ANY_DOMAIN_BOUNDARY_ID' in 'boundary' and 'ANY_BOUNDARY_ID' in 'interface', and
-  /// validate sideset topology and orientation against the NEML2 domain ('block', or all blocks
-  /// when empty).
+  /// Expand 'ANY_DOMAIN_BOUNDARY_ID' in 'boundary' and 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' in
+  /// 'interface', and validate sideset topology and orientation against the NEML2 domain ('block',
+  /// or all blocks when empty).
   void resolveAndValidateEvaluationDomains();
 
   /// Resolve a user-written parameter name to a fully-qualified NEML2 parameter name. Accepts an

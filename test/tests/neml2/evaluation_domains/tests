@@ -202,11 +202,11 @@
       capabilities = 'libtorch & neml2'
     []
     [empty_interface_expansion_error]
-      detail = 'reporting an error when ANY_BOUNDARY_ID in interface matches no sideset inside the NEML2 domain, and'
+      detail = 'reporting an error when ANY_DOMAIN_INTERNAL_BOUNDARY_ID in interface matches no sideset inside the NEML2 domain, and'
       type = RunException
       input = 'block_restricted_boundary.i'
-      cli_args = 'NEML2/domains/interface=ANY_BOUNDARY_ID'
-      expect_err = "'ANY_BOUNDARY_ID' matched no sideset whose sides all have both elements in the NEML2 domain"
+      cli_args = 'NEML2/domains/interface=ANY_DOMAIN_INTERNAL_BOUNDARY_ID'
+      expect_err = "'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' matched no sideset whose sides all have both elements in the NEML2 domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
     []
@@ -242,7 +242,7 @@
     issues = '#33198'
     design = 'NEML2/index.md NEML2Action.md MOOSEQuantityToNEML2.md NEML2BatchIndexGenerator.md'
     collections = 'SYSTEM'
-    requirement = 'The system shall expand ANY_DOMAIN_BOUNDARY_ID in the NEML2 boundary parameter and ANY_BOUNDARY_ID in the NEML2 interface parameter into the corresponding sideset lists by '
+    requirement = 'The system shall expand ANY_DOMAIN_BOUNDARY_ID in the NEML2 boundary parameter and ANY_DOMAIN_INTERNAL_BOUNDARY_ID in the NEML2 interface parameter into the corresponding sideset lists by '
     [explicit]
       detail = 'establishing the reference solution with explicit boundary and interface sideset lists, and'
       type = Exodiff
@@ -252,7 +252,7 @@
       capabilities = 'libtorch & neml2'
     []
     [keyword]
-      detail = 'reproducing the explicit-list solution when boundary is set to ANY_DOMAIN_BOUNDARY_ID and interface to ANY_BOUNDARY_ID,'
+      detail = 'reproducing the explicit-list solution when boundary is set to ANY_DOMAIN_BOUNDARY_ID and interface to ANY_DOMAIN_INTERNAL_BOUNDARY_ID,'
       type = Exodiff
       input = 'sideset_keywords.i'
       exodiff = 'sideset_keywords_out.e'
@@ -268,11 +268,11 @@
       valgrind = none
     []
     [mixed_sideset_interface_error]
-      detail = 'reporting an error when ANY_BOUNDARY_ID encounters such a sideset,'
+      detail = 'reporting an error when ANY_DOMAIN_INTERNAL_BOUNDARY_ID encounters such a sideset,'
       type = RunException
       input = 'evaluation_domains.i'
-      cli_args = 'NEML2/domains/boundary= NEML2/domains/interface=ANY_BOUNDARY_ID Postprocessors/active='
-      expect_err = "Sideset 'mixed_topology' contains both sides whose two elements are both in the NEML2 domain and sides on the boundary of the domain, so 'ANY_BOUNDARY_ID' cannot classify it"
+      cli_args = 'NEML2/domains/boundary= NEML2/domains/interface=ANY_DOMAIN_INTERNAL_BOUNDARY_ID Postprocessors/active='
+      expect_err = "Sideset 'mixed_topology' contains an external side, but interface boundaries must contain neighbors"
       capabilities = 'libtorch & neml2'
       valgrind = none
     []
@@ -302,20 +302,38 @@
       valgrind = none
     []
     [any_boundary_id_in_boundary_error]
-      detail = 'reporting an error suggesting ANY_DOMAIN_BOUNDARY_ID when boundary is set to ANY_BOUNDARY_ID, and'
+      detail = 'reporting an error suggesting ANY_DOMAIN_BOUNDARY_ID when boundary is set to ANY_BOUNDARY_ID,'
       type = RunException
       input = 'sideset_keywords.i'
       cli_args = 'NEML2/domains/boundary=ANY_BOUNDARY_ID'
-      expect_err = "use 'ANY_DOMAIN_BOUNDARY_ID' to select every such sideset"
+      expect_err = "'ANY_BOUNDARY_ID' is not accepted in 'boundary'; use 'ANY_DOMAIN_BOUNDARY_ID' to select every sideset on the boundary of the NEML2 domain"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+    [any_domain_internal_boundary_id_in_boundary_error]
+      detail = 'reporting an error suggesting ANY_DOMAIN_BOUNDARY_ID when boundary is set to ANY_DOMAIN_INTERNAL_BOUNDARY_ID,'
+      type = RunException
+      input = 'sideset_keywords.i'
+      cli_args = 'NEML2/domains/boundary=ANY_DOMAIN_INTERNAL_BOUNDARY_ID'
+      expect_err = "'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' is not accepted in 'boundary'; use 'ANY_DOMAIN_BOUNDARY_ID'"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+    [any_boundary_id_in_interface_error]
+      detail = 'reporting an error suggesting ANY_DOMAIN_INTERNAL_BOUNDARY_ID when interface is set to ANY_BOUNDARY_ID, and'
+      type = RunException
+      input = 'sideset_keywords.i'
+      cli_args = 'NEML2/domains/interface=ANY_BOUNDARY_ID'
+      expect_err = "'ANY_BOUNDARY_ID' is not accepted in 'interface'; use 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' to select every internal interface of the NEML2 domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
     []
     [any_domain_boundary_id_in_interface_error]
-      detail = 'reporting an error suggesting ANY_BOUNDARY_ID when interface is set to ANY_DOMAIN_BOUNDARY_ID.'
+      detail = 'reporting an error suggesting ANY_DOMAIN_INTERNAL_BOUNDARY_ID when interface is set to ANY_DOMAIN_BOUNDARY_ID.'
       type = RunException
       input = 'sideset_keywords.i'
       cli_args = 'NEML2/domains/interface=ANY_DOMAIN_BOUNDARY_ID'
-      expect_err = "'ANY_DOMAIN_BOUNDARY_ID' is only accepted in 'boundary'"
+      expect_err = "'ANY_DOMAIN_BOUNDARY_ID' is not accepted in 'interface'; use 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID'"
       capabilities = 'libtorch & neml2'
       valgrind = none
     []

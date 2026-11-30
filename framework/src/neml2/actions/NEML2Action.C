@@ -100,7 +100,7 @@ NEML2Action::validParams()
       {},
       "Internal interfaces where the material model is evaluated on both sides: the elements on "
       "both sides of each selected side must lie in the NEML2 domain ('block', or all blocks when "
-      "empty). Pass 'ANY_BOUNDARY_ID' to select every such sideset.");
+      "empty). Pass 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' to select every such sideset.");
   // Block materials need no hint: the same material is reinit'd as BLOCK/FACE/NEIGHBOR data and the
   // gatherer reads the store for where it is. A true InterfaceMaterial instead lives in the
   // separate INTERFACE_MATERIAL_DATA store, which the native block/face/neighbor selection never
@@ -847,7 +847,7 @@ NEML2Action::resolveAndValidateEvaluationDomains()
   const auto & mesh_base = mesh.getMesh();
   const auto & bnd_info = mesh_base.get_boundary_info();
 
-  // Determine the NEML2 domain D: 'block', or all mesh subdomains when 'block' is empty or
+  // Step 1: determine the NEML2 domain D: 'block', or all mesh subdomains when 'block' is empty or
   // contains 'ANY_BLOCK_ID'.
   std::set<SubdomainID> domain_blocks;
   if (_block.empty() || std::find(_block.begin(), _block.end(), "ANY_BLOCK_ID") != _block.end())
@@ -862,35 +862,69 @@ NEML2Action::resolveAndValidateEvaluationDomains()
   }
   const auto in_domain = [&](const SubdomainID sid) { return domain_blocks.count(sid) > 0; };
 
-  // 'boundary' selects sides on the boundary of the NEML2 domain, which can lie inside the mesh,
-  // so its keyword is 'ANY_DOMAIN_BOUNDARY_ID': 'ANY_BOUNDARY_ID' would suggest every sideset,
-  // including those between two blocks of the domain. 'interface' keeps 'ANY_BOUNDARY_ID'.
+  // Step 2: check the keywords and take them out of the parameter lists.
+  // Both keywords are relative to the NEML2 domain, whose boundary can lie inside the mesh:
+  // 'boundary' takes 'ANY_DOMAIN_BOUNDARY_ID' and 'interface' 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID'.
+  // 'ANY_BOUNDARY_ID' would suggest every sideset of the mesh, so neither parameter accepts it.
   const auto contains = [](const std::vector<BoundaryName> & names, const std::string & keyword)
   { return std::find(names.begin(), names.end(), keyword) != names.end(); };
-  if (contains(_boundary, "ANY_BOUNDARY_ID"))
-    paramError("boundary",
-               "'ANY_BOUNDARY_ID' is not accepted because 'boundary' selects sides on the boundary "
-               "of the NEML2 domain; use 'ANY_DOMAIN_BOUNDARY_ID' to select every such sideset.");
-  if (contains(_interface, "ANY_DOMAIN_BOUNDARY_ID"))
-    paramError("interface",
-               "'ANY_DOMAIN_BOUNDARY_ID' is only accepted in 'boundary'; use 'ANY_BOUNDARY_ID' to "
-               "select every internal interface of the NEML2 domain.");
-  const bool expand_boundary = contains(_boundary, "ANY_DOMAIN_BOUNDARY_ID");
-  const bool expand_interface = contains(_interface, "ANY_BOUNDARY_ID");
+  const auto reject_other_keywords = [&](const std::string & param,
+                                         const std::vector<BoundaryName> & names,
+                                         const std::string & own_keyword,
+                                         const std::string & selection)
+  {
+    for (const std::string keyword :
+         {"ANY_BOUNDARY_ID", "ANY_DOMAIN_BOUNDARY_ID", "ANY_DOMAIN_INTERNAL_BOUNDARY_ID"})
+      if (keyword != own_keyword && contains(names, keyword))
+        paramError(param,
+                   "'",
+                   keyword,
+                   "' is not accepted in '",
+                   param,
+                   "'; use '",
+                   own_keyword,
+                   "' to select every ",
+                   selection,
+                   ".");
+  };
+  reject_other_keywords("boundary",
+                        _boundary,
+                        "ANY_DOMAIN_BOUNDARY_ID",
+                        "sideset on the boundary of the NEML2 domain");
+  reject_other_keywords("interface",
+                        _interface,
+                        "ANY_DOMAIN_INTERNAL_BOUNDARY_ID",
+                        "internal interface of the NEML2 domain");
+  // A selection rule ('ANY_DOMAIN_BOUNDARY_ID' or 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID') is not a
+  // sideset name. Remove it so that '_boundary' and '_interface' hold only sideset names; the
+  // sidesets the rule selects are appended in step 5. Returns whether the rule was present.
+  const auto separate_selection_rule_from_names =
+      [](std::vector<BoundaryName> & names, const std::string & rule)
+  {
+    const auto it = std::remove(names.begin(), names.end(), rule);
+    const bool found = it != names.end();
+    names.erase(it, names.end());
+    return found;
+  };
+  const bool expand_boundary =
+      separate_selection_rule_from_names(_boundary, "ANY_DOMAIN_BOUNDARY_ID");
+  const bool expand_interface =
+      separate_selection_rule_from_names(_interface, "ANY_DOMAIN_INTERNAL_BOUNDARY_ID");
 
+  // Step 3: collect the candidate sidesets to classify. A keyword may select any sideset of the
+  // mesh, so all of them are candidates when one is present; otherwise only the named ones are.
   std::set<BoundaryID> candidate_set;
   if (expand_boundary || expand_interface)
     candidate_set = mesh.meshSidesetIds();
 
   // Sidesets listed by name keep the role they are listed under; a keyword only adds the others.
+  // Check that each named sideset exists and record it.
   std::set<BoundaryID> explicit_ids;
   const auto collect_explicit_ids =
       [&](const std::string & param, const std::vector<BoundaryName> & names)
   {
     for (const auto & bname : names)
     {
-      if (bname == "ANY_DOMAIN_BOUNDARY_ID" || bname == "ANY_BOUNDARY_ID")
-        continue;
       if (bname.empty() ||
           (!MooseUtils::isDigits(bname) && !MooseMeshUtils::hasBoundaryName(mesh_base, bname)))
         paramError(param, "Sideset '", bname, "' does not exist in the mesh.");
@@ -904,21 +938,30 @@ NEML2Action::resolveAndValidateEvaluationDomains()
   collect_explicit_ids("boundary", _boundary);
   collect_explicit_ids("interface", _interface);
 
+  // Index the candidates so per-sideset data can live in flat vectors.
   const std::vector<BoundaryID> candidate_bids(candidate_set.begin(), candidate_set.end());
   std::map<BoundaryID, std::size_t> bid_to_idx;
   for (const auto i : index_range(candidate_bids))
     bid_to_idx[candidate_bids[i]] = i;
 
-  // Per-sideset classification flags (4 entries per candidate BoundaryID, valued 0 or 1 so
-  // elementwise _communicator.max is exact logical OR across ranks):
-  //   0: ext_bnd -- side owned by an element in D with no neighbor
-  //   1: sub_bnd -- side owned by an element in D whose neighbor is outside D
-  //   2: iface   -- side whose owning and neighbor elements are both in D
-  //   3: rev     -- side owned by an element outside D whose neighbor is in D
-  std::vector<unsigned char> flat_flags(4 * candidate_bids.size(), 0);
+  // Step 4: find which cases the sides of each candidate sideset fall into.
+  // Cases of a side relative to D, numbered as in the NEML2 syntax documentation. Each is one bit
+  // so a sideset's cases combine across ranks by bitwise OR.
+  enum SideCase : unsigned char
+  {
+    EXTERNAL_BOUNDARY = 1 << 0,  // case 1: owner in D, no neighbor
+    SUBDOMAIN_BOUNDARY = 1 << 1, // case 2: owner in D, neighbor outside D
+    INTERNAL = 1 << 2,           // case 3: owner and neighbor both in D
+    REVERSED = 1 << 3            // case 4: owner outside D, neighbor in D
+  };
+  // Bitwise OR of the SideCase values found on each candidate sideset
+  std::vector<unsigned char> side_cases(candidate_bids.size(), 0);
+  // Whether a sideset needs the per-side inspection below
   std::vector<bool> needs_side_loop(candidate_bids.size(), false);
   bool any_needs_side_loop = false;
 
+  // Step 4a: classify from the blocks connected to each sideset, which the mesh already stores on
+  // every rank. 'primary' blocks own sides of the sideset; 'secondary' blocks hold their neighbors.
   for (const auto i : index_range(candidate_bids))
   {
     const auto bid = candidate_bids[i];
@@ -935,13 +978,18 @@ NEML2Action::resolveAndValidateEvaluationDomains()
       if (in_domain(sid))
         any_secondary_in_d = true;
 
-    auto * const flags = &flat_flags[4 * i];
+    // No side touches D: no cases.
     if (!any_primary_in_d && !any_secondary_in_d)
       continue;
+    // Every owner is outside D and some neighbor is inside: the sideset has a REVERSED side.
     else if (!any_primary_in_d && any_secondary_in_d)
-      flags[3] = 1;
+      side_cases[i] |= REVERSED;
+    // No side has a neighbor: the sides owned in D are EXTERNAL_BOUNDARY.
     else if (any_primary_in_d && secondary_blocks.empty())
-      flags[0] = 1;
+      side_cases[i] |= EXTERNAL_BOUNDARY;
+    // Some owner in D and some neighbor exist, but the block sets do not say which owner pairs with
+    // which neighbor, or whether some sides have no neighbor; the sides may mix
+    // EXTERNAL_BOUNDARY, SUBDOMAIN_BOUNDARY, and INTERNAL.
     else
     {
       needs_side_loop[i] = true;
@@ -949,11 +997,11 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     }
   }
 
+  // Step 4b: classify the sidesets step 4a could not by inspecting each of their sides. This
+  // completes step 4a rather than rechecking it: sidesets classified there are skipped. Each rank
+  // inspects only the sides of elements it owns, so the results are combined across ranks.
   if (any_needs_side_loop)
   {
-    // Connected-block sets classify the simple cases above. Inspect each side of the remaining
-    // sidesets to distinguish domain boundaries, internal interfaces, and reversed ownership, then
-    // combine the classifications across MPI ranks.
     for (const auto & [elem_id, side, bid] : bnd_info.build_side_list())
     {
       const auto it = bid_to_idx.find(bid);
@@ -965,11 +1013,11 @@ NEML2Action::resolveAndValidateEvaluationDomains()
 
       const bool elem_in_d = in_domain(elem->subdomain_id());
       const Elem * const neighbor = elem->neighbor_ptr(side);
-      auto * const flags = &flat_flags[4 * it->second];
+      auto & cases = side_cases[it->second];
       if (!neighbor)
       {
         if (elem_in_d)
-          flags[0] = 1;
+          cases |= EXTERNAL_BOUNDARY;
       }
       else
       {
@@ -977,14 +1025,14 @@ NEML2Action::resolveAndValidateEvaluationDomains()
                     "Active local element neighbor must be ghosted");
         const bool neighbor_in_d = in_domain(neighbor->subdomain_id());
         if (elem_in_d && !neighbor_in_d)
-          flags[1] = 1;
+          cases |= SUBDOMAIN_BOUNDARY;
         else if (elem_in_d && neighbor_in_d)
-          flags[2] = 1;
+          cases |= INTERNAL;
         else if (!elem_in_d && neighbor_in_d)
-          flags[3] = 1;
+          cases |= REVERSED;
       }
     }
-    _communicator.max(flat_flags);
+    _communicator.bitwise_or(side_cases);
   }
 
   const auto sideset_name = [&](const BoundaryID bid) -> BoundaryName
@@ -993,100 +1041,68 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     return sname.empty() ? BoundaryName(std::to_string(bid)) : BoundaryName(sname);
   };
 
-  const auto report_reversed = [&](const std::string & param, const std::string & bname)
+  // Step 5: expand the keywords by appending the sidesets they select. Sidesets listed by name
+  // keep the parameter they are listed under and are skipped. The appended sidesets are validated
+  // with the named ones in step 6, which rejects a mixed or reversed sideset.
+  const auto n_named_boundary = _boundary.size();
+  const auto n_named_interface = _interface.size();
+  for (const auto i : index_range(candidate_bids))
   {
-    paramError(
-        param,
-        "Sideset '",
-        bname,
-        "' has a side owned by an element outside the NEML2 domain while its neighbor is inside "
-        "the domain. MOOSE evaluates a boundary on the element that owns each side; use "
-        "FlipSidesetGenerator to reverse the sideset.");
-  };
-
-  if (expand_boundary || expand_interface)
-  {
-    std::vector<BoundaryName> resolved_boundary;
-    std::vector<BoundaryName> resolved_interface;
-
-    for (const auto i : index_range(candidate_bids))
-    {
-      const auto bid = candidate_bids[i];
-      if (explicit_ids.count(bid))
-        continue;
-      const auto * const flags = &flat_flags[4 * i];
-      const bool has_bnd = flags[0] || flags[1];
-      const bool has_iface = flags[2];
-      const bool has_rev = flags[3];
-
-      // The two keywords select disjoint sidesets: ANY_DOMAIN_BOUNDARY_ID takes those touching
-      // the domain boundary, ANY_BOUNDARY_ID those lying entirely inside the domain.
-      if (expand_boundary && (has_bnd || has_rev))
-      {
-        if (has_rev)
-          report_reversed("boundary", sideset_name(bid));
-        if (has_iface)
-          paramError(
-              "boundary",
-              "Sideset '",
-              sideset_name(bid),
-              "' contains both sides on the boundary of the NEML2 domain and sides whose two "
-              "elements are both in the domain, so 'ANY_DOMAIN_BOUNDARY_ID' cannot classify "
-              "it; list it explicitly in 'boundary' to evaluate every side on its owning "
-              "element only, or split it into separate sidesets.");
-        resolved_boundary.push_back(sideset_name(bid));
-      }
-      else if (expand_interface && has_iface)
-      {
-        if (has_bnd || has_rev)
-          paramError(
-              "interface",
-              "Sideset '",
-              sideset_name(bid),
-              "' contains both sides whose two elements are both in the NEML2 domain and "
-              "sides on the boundary of the domain, so 'ANY_BOUNDARY_ID' cannot classify it; "
-              "list it explicitly in 'boundary', or split it into separate sidesets.");
-        resolved_interface.push_back(sideset_name(bid));
-      }
-    }
-
-    if (expand_boundary && resolved_boundary.empty())
-      paramError("boundary",
-                 "'ANY_DOMAIN_BOUNDARY_ID' matched no sideset on the boundary of the NEML2 domain. "
-                 "Sides between a block of the domain and a block outside it are selected only if "
-                 "they belong to a sideset, such as one from SideSetsBetweenSubdomainsGenerator.");
-    if (expand_interface && resolved_interface.empty())
-      paramError("interface",
-                 "'ANY_BOUNDARY_ID' matched no sideset whose sides all have both elements in the "
-                 "NEML2 domain.");
-
-    const auto replace_keyword = [](std::vector<BoundaryName> & names,
-                                    const std::string & keyword,
-                                    const std::vector<BoundaryName> & resolved)
-    {
-      names.erase(std::remove(names.begin(), names.end(), keyword), names.end());
-      names.insert(names.end(), resolved.begin(), resolved.end());
-    };
-    if (expand_boundary)
-      replace_keyword(_boundary, "ANY_DOMAIN_BOUNDARY_ID", resolved_boundary);
-    if (expand_interface)
-      replace_keyword(_interface, "ANY_BOUNDARY_ID", resolved_interface);
+    const auto bid = candidate_bids[i];
+    if (explicit_ids.count(bid))
+      continue;
+    // ANY_DOMAIN_BOUNDARY_ID: every sideset with a side on the boundary of D. A REVERSED side is
+    // selected too, so that step 6 reports it instead of the side being skipped silently.
+    if (expand_boundary && (side_cases[i] & (EXTERNAL_BOUNDARY | SUBDOMAIN_BOUNDARY | REVERSED)))
+      _boundary.push_back(sideset_name(bid));
+    // ANY_DOMAIN_INTERNAL_BOUNDARY_ID: every remaining sideset with an INTERNAL side. 'else' keeps
+    // the two keywords from selecting the same sideset.
+    else if (expand_interface && (side_cases[i] & INTERNAL))
+      _interface.push_back(sideset_name(bid));
+    // Sidesets that do not touch D have no cases and are selected by neither keyword.
   }
+  // Nothing appended: the keyword matched no sideset.
+  if (expand_boundary && _boundary.size() == n_named_boundary)
+    paramError("boundary",
+               "'ANY_DOMAIN_BOUNDARY_ID' matched no sideset on the boundary of the NEML2 domain. "
+               "Sides between a block of the domain and a block outside it are selected only if "
+               "they belong to a sideset, such as one from SideSetsBetweenSubdomainsGenerator.");
+  if (expand_interface && _interface.size() == n_named_interface)
+    paramError("interface",
+               "'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' matched no sideset whose sides all have both "
+               "elements in the NEML2 domain.");
 
+  // Step 6: validate every selected sideset, whether named or appended by a keyword, against the
+  // cases of its sides.
   std::set<BoundaryID> selected_boundary_ids;
   for (const auto & bname : _boundary)
   {
     const auto bid = mesh.getBoundaryID(bname);
     selected_boundary_ids.insert(bid);
-    const auto * const flags = &flat_flags[4 * libmesh_map_find(bid_to_idx, bid)];
-    const bool has_bnd = flags[0] || flags[1];
-    const bool has_iface = flags[2];
-    const bool has_rev = flags[3];
+    const auto cases = side_cases[libmesh_map_find(bid_to_idx, bid)];
+    const bool has_bnd = cases & (EXTERNAL_BOUNDARY | SUBDOMAIN_BOUNDARY);
+    const bool has_iface = cases & INTERNAL;
+    const bool has_rev = cases & REVERSED;
 
-    // Sides whose two elements are both in the domain are accepted and evaluated on the owning
-    // element only, as DomainUserObject does for 'boundaries'.
     if (has_rev)
-      report_reversed("boundary", bname);
+      paramError(
+          "boundary",
+          "Sideset '",
+          bname,
+          "' has a side owned by an element outside the NEML2 domain while its neighbor is inside "
+          "the domain. MOOSE evaluates a boundary on the element that owns each side; use "
+          "FlipSidesetGenerator to reverse the sideset.");
+    // Sides whose two elements are both in the domain are accepted and evaluated on the owning
+    // element only, as DomainUserObject does for 'boundaries', but only in a sideset listed by
+    // name: the keyword selects the boundary of the domain.
+    if (has_bnd && has_iface && !explicit_ids.count(bid))
+      paramError("boundary",
+                 "Sideset '",
+                 bname,
+                 "' contains both sides on the boundary of the NEML2 domain and sides whose two "
+                 "elements are both in the domain, so 'ANY_DOMAIN_BOUNDARY_ID' cannot classify it; "
+                 "list it explicitly in 'boundary' to evaluate every side on its owning element "
+                 "only, or split it into separate sidesets.");
     if (!has_bnd && !has_iface)
       paramError("boundary",
                  "Sideset '",
@@ -1103,11 +1119,11 @@ NEML2Action::resolveAndValidateEvaluationDomains()
                  bname,
                  "' cannot be selected in both 'boundary' and 'interface'.");
 
-    const auto * const flags = &flat_flags[4 * libmesh_map_find(bid_to_idx, bid)];
-    const bool has_ext = flags[0];
-    const bool has_sub = flags[1];
-    const bool has_iface = flags[2];
-    const bool has_rev = flags[3];
+    const auto cases = side_cases[libmesh_map_find(bid_to_idx, bid)];
+    const bool has_ext = cases & EXTERNAL_BOUNDARY;
+    const bool has_sub = cases & SUBDOMAIN_BOUNDARY;
+    const bool has_iface = cases & INTERNAL;
+    const bool has_rev = cases & REVERSED;
 
     if (has_ext)
       paramError("interface",
