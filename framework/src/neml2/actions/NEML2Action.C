@@ -1006,7 +1006,7 @@ NEML2Action::resolveAndValidateEvaluationDomains()
   }
 
   // Step 4b: classify the sidesets step 4a could not by inspecting each of their sides. This
-  // completes step 4a rather than rechecking it: sidesets classified there are skipped. Each rank
+  // completes step 4a rather than rechecking it: sidesets resolved there are skipped. Each rank
   // inspects only the sides of elements it owns, so the results are combined across ranks.
   if (any_needs_side_loop)
   {
