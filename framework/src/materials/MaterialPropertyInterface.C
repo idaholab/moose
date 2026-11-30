@@ -264,6 +264,25 @@ MaterialPropertyInterface::checkExecutionStage()
                "problem.");
 }
 
+bool
+MaterialPropertyInterface::materialsAdded() const
+{
+  auto & awh = _mi_feproblem.getMooseApp().actionWarehouse();
+  auto tasks = awh.syntax().getMooseObjectTasks("MaterialBase");
+  const auto functor_tasks = awh.syntax().getMooseObjectTasks("FunctorMaterial");
+  tasks.insert(functor_tasks.begin(), functor_tasks.end());
+  // Not registered as a MaterialBase task, but actions use it to add materials that depend on
+  // materials added during add_material
+  tasks.insert("add_master_action_material");
+
+  // A task with no registered action (e.g. no Physics in this app) cannot add materials, and
+  // isTaskComplete() rejects it
+  for (const auto & task : tasks)
+    if (awh.hasTask(task) && !awh.isTaskComplete(task))
+      return false;
+  return true;
+}
+
 void
 MaterialPropertyInterface::resolveOptionalProperties()
 {

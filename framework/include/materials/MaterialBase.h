@@ -161,7 +161,16 @@ public:
    */
   template <typename T, bool is_ad>
   const GenericMaterialProperty<T, is_ad> &
+  getGenericOrZeroMaterialProperty(const std::string & name);
+  template <typename T, bool is_ad>
+  const GenericMaterialProperty<T, is_ad> &
+  getGenericOrZeroMaterialPropertyByName(const std::string & prop_name);
+
+  /// Deprecated, use getGenericOrZeroMaterialProperty()
+  template <typename T, bool is_ad>
+  const GenericMaterialProperty<T, is_ad> &
   getGenericZeroMaterialProperty(const std::string & name);
+  /// Deprecated, use getGenericOrZeroMaterialPropertyByName()
   template <typename T, bool is_ad>
   const GenericMaterialProperty<T, is_ad> &
   getGenericZeroMaterialPropertyByName(const std::string & prop_name);
@@ -173,17 +182,23 @@ public:
   const GenericMaterialProperty<T, is_ad> & getGenericZeroMaterialProperty();
 
   /// for backwards compatibility
-  template <typename T, typename... Ts>
-  const MaterialProperty<T> & getZeroMaterialProperty(Ts... args)
+  template <typename T>
+  const MaterialProperty<T> & getZeroMaterialProperty(const std::string & name)
   {
-    return getGenericZeroMaterialProperty<T, false>(args...);
+    return getGenericOrZeroMaterialProperty<T, false>(name);
+  }
+  /// for backwards compatibility
+  template <typename T>
+  const MaterialProperty<T> & getZeroMaterialProperty()
+  {
+    return getGenericZeroMaterialProperty<T, false>();
   }
 
   /// for backwards compatibility
-  template <typename T, typename... Ts>
-  const MaterialProperty<T> & getZeroMaterialPropertyByName(Ts... args)
+  template <typename T>
+  const MaterialProperty<T> & getZeroMaterialPropertyByName(const std::string & prop_name)
   {
-    return getGenericZeroMaterialPropertyByName<T, false>(args...);
+    return getGenericOrZeroMaterialPropertyByName<T, false>(prop_name);
   }
 
   /**
@@ -231,6 +246,13 @@ public:
   virtual const std::unordered_set<unsigned int> & getMatPropDependencies() const = 0;
 
   /**
+   * Record a dependency on the material property with the given ID, so that it is reflected in
+   * getMatPropDependencies() for accesses that do not go through MaterialPropertyInterface, such as
+   * getGenericOrZeroMaterialPropertyByName().
+   */
+  virtual void addMatPropDependencyById(const unsigned int prop_id) = 0;
+
+  /**
    * @return Whether this material has stateful properties
    */
   bool hasStatefulProperties() const { return _has_stateful_property; }
@@ -268,7 +290,17 @@ public:
   /**
    * Whether this material has active properties
    */
-  bool hasActiveProperties() { return _active_prop_ids.size() > 0; }
+  virtual bool hasActiveProperties() { return _active_prop_ids.size() > 0; }
+
+  /**
+   * Record that \p host retrieved this material with getMaterialByName() and may compute it
+   * directly. Whenever a property of this material is needed, \p host is the one that runs, so
+   * the inputs of \p host must be computed too.
+   */
+  void addHostMaterial(const MaterialBase & host) { _host_materials.push_back(&host); }
+
+  /// @return The materials that may compute this material directly, see addHostMaterial()
+  const std::vector<const MaterialBase *> & getHostMaterials() const { return _host_materials; }
 
   /**
    * @return Whether or not this material should forcefully call
@@ -361,6 +393,9 @@ protected:
 
   /// The ids of the current active supplied properties
   std::unordered_set<unsigned int> _active_prop_ids;
+
+  /// The materials that may compute this material directly, see addHostMaterial()
+  std::vector<const MaterialBase *> _host_materials;
 
   /// If False MOOSE does not compute this property
   const bool _compute;
@@ -461,22 +496,46 @@ MaterialBase::declareGenericPropertyByName(const std::string & prop_name)
 
 template <typename T, bool is_ad>
 const GenericMaterialProperty<T, is_ad> &
-MaterialBase::getGenericZeroMaterialProperty(const std::string & name)
+MaterialBase::getGenericOrZeroMaterialProperty(const std::string & name)
 {
   // Check if the supplied parameter is a valid input parameter key
   std::string prop_name = name;
   if (_pars.have_parameter<MaterialPropertyName>(name))
     prop_name = _pars.get<MaterialPropertyName>(name);
 
-  return getGenericZeroMaterialPropertyByName<T, is_ad>(prop_name);
+  return getGenericOrZeroMaterialPropertyByName<T, is_ad>(prop_name);
+}
+
+template <typename T, bool is_ad>
+const GenericMaterialProperty<T, is_ad> &
+MaterialBase::getGenericZeroMaterialProperty(const std::string & name)
+{
+  mooseDeprecated("getGenericZeroMaterialProperty(name) was renamed to "
+                  "getGenericOrZeroMaterialProperty(name)");
+  return getGenericOrZeroMaterialProperty<T, is_ad>(name);
 }
 
 template <typename T, bool is_ad>
 const GenericMaterialProperty<T, is_ad> &
 MaterialBase::getGenericZeroMaterialPropertyByName(const std::string & prop_name)
 {
+  mooseDeprecated("getGenericZeroMaterialPropertyByName() was renamed to "
+                  "getGenericOrZeroMaterialPropertyByName()");
+  return getGenericOrZeroMaterialPropertyByName<T, is_ad>(prop_name);
+}
+
+template <typename T, bool is_ad>
+const GenericMaterialProperty<T, is_ad> &
+MaterialBase::getGenericOrZeroMaterialPropertyByName(const std::string & prop_name)
+{
   checkExecutionStage();
+
   auto & preload_with_zero = materialData().getProperty<T, is_ad>(prop_name, 0, *this);
+
+  // Another material may declare this property (declareProperty and getProperty share the same
+  // storage), in which case it must be computed before this one. If none does, the dependency
+  // names a property no material supplies, which activates nothing.
+  addMatPropDependencyById(materialData().getPropertyId(prop_name));
 
   _requested_props.insert(prop_name);
   registerPropName(prop_name, true, 0);
