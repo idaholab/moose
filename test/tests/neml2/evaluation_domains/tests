@@ -201,6 +201,14 @@
       exodiff = 'block_restricted_boundary_any_out.e'
       capabilities = 'libtorch & neml2'
     []
+    [partial_boundary_info]
+      detail = 'reporting that no NEML2 output is computed on the sides of a boundary sideset that touch no element of the NEML2 domain, and'
+      type = RunApp
+      input = 'block_restricted_boundary.i'
+      cli_args = "NEML2/domains/boundary='left left_block_right_block bottom' Outputs/exodus=false"
+      expect_out = "Sideset 'bottom' extends beyond the NEML2 domain; no NEML2 output is computed on its sides outside the domain"
+      capabilities = 'libtorch & neml2'
+    []
     [empty_interface_expansion_error]
       detail = 'reporting an error when ANY_DOMAIN_INTERNAL_BOUNDARY_ID in interface matches no sideset inside the NEML2 domain, and'
       type = RunException

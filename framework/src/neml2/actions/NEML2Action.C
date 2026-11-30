@@ -952,7 +952,8 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     EXTERNAL_BOUNDARY = 1 << 0,  // case 1: owner in D, no neighbor
     SUBDOMAIN_BOUNDARY = 1 << 1, // case 2: owner in D, neighbor outside D
     INTERNAL = 1 << 2,           // case 3: owner and neighbor both in D
-    REVERSED = 1 << 3            // case 4: owner outside D, neighbor in D
+    REVERSED = 1 << 3,           // case 4: owner outside D, neighbor in D
+    OUTSIDE = 1 << 4             // not a case: owner outside D, neighbor absent or outside D
   };
   // Bitwise OR of the SideCase values found on each candidate sideset
   std::vector<unsigned char> side_cases(candidate_bids.size(), 0);
@@ -969,9 +970,12 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     const auto secondary_blocks = mesh.getBoundaryConnectedSecondaryBlocks(bid);
 
     bool any_primary_in_d = false;
+    bool any_primary_outside_d = false;
     for (const auto sid : primary_blocks)
       if (in_domain(sid))
         any_primary_in_d = true;
+      else
+        any_primary_outside_d = true;
 
     bool any_secondary_in_d = false;
     for (const auto sid : secondary_blocks)
@@ -984,12 +988,16 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     // Every owner is outside D and some neighbor is inside: the sideset has a REVERSED side.
     else if (!any_primary_in_d && any_secondary_in_d)
       side_cases[i] |= REVERSED;
-    // No side has a neighbor: the sides owned in D are EXTERNAL_BOUNDARY.
+    // No side has a neighbor: the sides owned in D are EXTERNAL_BOUNDARY, the others OUTSIDE.
     else if (any_primary_in_d && secondary_blocks.empty())
+    {
       side_cases[i] |= EXTERNAL_BOUNDARY;
+      if (any_primary_outside_d)
+        side_cases[i] |= OUTSIDE;
+    }
     // Some owner in D and some neighbor exist, but the block sets do not say which owner pairs with
     // which neighbor, or whether some sides have no neighbor; the sides may mix
-    // EXTERNAL_BOUNDARY, SUBDOMAIN_BOUNDARY, and INTERNAL.
+    // EXTERNAL_BOUNDARY, SUBDOMAIN_BOUNDARY, INTERNAL, and OUTSIDE.
     else
     {
       needs_side_loop[i] = true;
@@ -1015,10 +1023,7 @@ NEML2Action::resolveAndValidateEvaluationDomains()
       const Elem * const neighbor = elem->neighbor_ptr(side);
       auto & cases = side_cases[it->second];
       if (!neighbor)
-      {
-        if (elem_in_d)
-          cases |= EXTERNAL_BOUNDARY;
-      }
+        cases |= elem_in_d ? EXTERNAL_BOUNDARY : OUTSIDE;
       else
       {
         mooseAssert(neighbor != libMesh::remote_elem,
@@ -1030,6 +1035,8 @@ NEML2Action::resolveAndValidateEvaluationDomains()
           cases |= INTERNAL;
         else if (!elem_in_d && neighbor_in_d)
           cases |= REVERSED;
+        else
+          cases |= OUTSIDE;
       }
     }
     _communicator.bitwise_or(side_cases);
@@ -1108,6 +1115,14 @@ NEML2Action::resolveAndValidateEvaluationDomains()
                  "Sideset '",
                  bname,
                  "' has no sides owned by an element in the NEML2 domain.");
+    // The sideset also extends beyond the NEML2 domain. Those sides have no batch entries, so an
+    // object on the sideset reading a NEML2 output there would get no value.
+    if (cases & OUTSIDE)
+      paramInfo("boundary",
+                "Sideset '",
+                bname,
+                "' extends beyond the NEML2 domain; no NEML2 output is computed on its sides "
+                "outside the domain.");
   }
 
   for (const auto & bname : _interface)
