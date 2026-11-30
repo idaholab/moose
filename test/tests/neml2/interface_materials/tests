@@ -2,7 +2,7 @@
   issues = '#32413'
   design = 'NEML2/index.md NEML2Action.md'
   [interface_and_volume_material]
-    requirement = 'The framework shall be capable of defining NEML2 models on material interfaces'
+    requirement = 'The system shall be capable of defining NEML2 models on material interfaces'
     type = Exodiff
     input = 'interface_and_volume_material.i'
     exodiff = 'interface_and_volume_material_out.e'
@@ -11,7 +11,7 @@
     collections = 'SYSTEM'
   []
   [interface_and_volume_material_jacobian]
-    requirement = 'The framework shall compute a correct Jacobian for a NEML2 model defined on a material interface with volume (block) evaluation, using the derivative provided by the NEML2 model.'
+    requirement = 'The system shall compute a correct Jacobian for a NEML2 model defined on a material interface with volume (block) evaluation, using the derivative provided by the NEML2 model.'
     type = PetscJacobianTester
     input = 'interface_and_volume_material.i'
     run_sim = true
@@ -19,7 +19,7 @@
     collections = 'SYSTEM'
   []
   [interface_only_material]
-    requirement = 'The framework shall be capable of defining NEML2 models on material interfaces using block material properties without volume-element evaluation.'
+    requirement = 'The system shall be capable of defining NEML2 models on material interfaces using block material properties without volume-element evaluation.'
     type = Exodiff
     input = 'interface_only_material.i'
     exodiff = 'interface_only_material_out.e'
@@ -28,7 +28,7 @@
     collections = 'SYSTEM'
   []
   [interface_per_side_block_material_input]
-    requirement = 'The framework shall read a block material input to a NEML2 interface model independently on the element and neighbor sides of the interface, so that a material differing across the interface produces a different output on each side.'
+    requirement = 'The system shall read a block material input to a NEML2 interface model independently on the element and neighbor sides of the interface, so that a material differing across the interface produces a different output on each side.'
     type = Exodiff
     input = 'interface_per_side_block_material_input.i'
     exodiff = 'interface_per_side_block_material_input_out.e'
@@ -37,7 +37,7 @@
     collections = 'SYSTEM'
   []
   [interface_and_block_material_inputs]
-    requirement = 'The framework shall route each NEML2 material input to the correct material data store per input, allowing a single model to mix a true interface material input with a block material input evaluated on the interface sides.'
+    requirement = 'The system shall route each NEML2 material input to the correct material data store per input, allowing a single model to mix a true interface material input with a block material input evaluated on the interface sides.'
     type = Exodiff
     input = 'interface_and_block_material_inputs.i'
     exodiff = 'interface_and_block_material_inputs_out.e'
@@ -46,7 +46,7 @@
     collections = 'SYSTEM'
   []
   [linear_cohesive_interface]
-    requirement = 'The framework shall be capable of using a NEML2 linear cohesive interface law in a scalar Poisson problem.'
+    requirement = 'The system shall be capable of using a NEML2 linear cohesive interface law in a scalar Poisson problem.'
     type = Exodiff
     input = 'linear_cohesive_interface.i'
     exodiff = 'linear_cohesive_interface_out.e'
@@ -55,7 +55,7 @@
     collections = 'SYSTEM'
   []
   [linear_cohesive_interface_jacobian]
-    requirement = 'The framework shall compute a correct Jacobian for a NEML2 linear cohesive interface law using the derivative provided by the NEML2 model.'
+    requirement = 'The system shall compute a correct Jacobian for a NEML2 linear cohesive interface law using the derivative provided by the NEML2 model.'
     type = PetscJacobianTester
     input = 'linear_cohesive_interface.i'
     run_sim = true
@@ -64,7 +64,7 @@
   []
   [interface_material_inputs_errors]
     collections = 'SYSTEM'
-    requirement = 'The framework shall throw an error for an invalid NEML2 interface material input when '
+    requirement = 'The system shall throw an error for an invalid NEML2 interface material input when '
     [unlisted]
       detail = 'a NEML2 material input supplied by a true interface material is not listed in interface_material_inputs, because it is then validated as a block material property that no block supplies,'
       type = RunException

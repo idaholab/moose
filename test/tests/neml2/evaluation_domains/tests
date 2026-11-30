@@ -3,7 +3,7 @@
   design = 'NEML2/index.md NEML2Action.md'
   [evaluation_domains]
     collections = 'SYSTEM'
-    requirement = 'The framework shall evaluate stateful NEML2 material properties at independently selected volume, external-boundary, and internal-interface quadrature points while preserving spatially varying quadrature-point data for '
+    requirement = 'The system shall evaluate stateful NEML2 material properties at independently selected volume, external-boundary, and internal-interface quadrature points while preserving spatially varying quadrature-point data for '
     [volume]
       detail = 'volume only.'
       type = RunApp
@@ -59,7 +59,7 @@
   []
   [evaluation_domains_exodus]
     collections = 'SYSTEM'
-    requirement = 'The framework shall preserve spatially varying NEML2 outputs in Exodus volume and side fields for visualization and regression comparison when evaluating on volume, external boundaries, and internal interfaces together.'
+    requirement = 'The system shall preserve spatially varying NEML2 outputs in Exodus volume and side fields for visualization and regression comparison when evaluating on volume, external boundaries, and internal interfaces together.'
     type = Exodiff
     input = 'evaluation_domains_exodus.i'
     cli_args = 'Outputs/exodus/file_base=evaluation_domains_exodus_volume_boundary_interface'
@@ -67,7 +67,7 @@
     capabilities = 'libtorch & neml2'
   []
   [volume_stateful_internal_side]
-    requirement = 'The framework shall permit incidental internal-side reinitialization of a stateful NEML2 material property whose model is evaluated only at volume quadrature points when no side consumer requests that property.'
+    requirement = 'The system shall permit incidental internal-side reinitialization of a stateful NEML2 material property whose model is evaluated only at volume quadrature points when no side consumer requests that property.'
     type = RunApp
     input = 'volume_stateful_internal_side.i'
     capabilities = 'libtorch & neml2'
@@ -75,7 +75,7 @@
   []
   [evaluation_domain_errors]
     collections = 'SYSTEM'
-    requirement = 'The framework shall reject invalid NEML2 evaluation-domain configurations when '
+    requirement = 'The system shall reject invalid NEML2 evaluation-domain configurations when '
     [none]
       detail = 'all domains are disabled.'
       type = RunException
@@ -159,7 +159,7 @@
     issues = '#33198'
     design = 'NEML2/index.md NEML2Action.md MOOSEQuantityToNEML2.md NEML2BatchIndexGenerator.md'
     collections = 'SYSTEM'
-    requirement = 'The framework shall support and validate NEML2 boundary evaluation on a block-restricted domain by '
+    requirement = 'The system shall support and validate NEML2 boundary evaluation on a block-restricted domain by '
     [evaluate]
       detail = 'evaluating a sideset owned by the NEML2 block whose neighbor block lies outside the NEML2 domain on the side inside the domain only, and'
       type = Exodiff
@@ -242,7 +242,7 @@
     issues = '#33198'
     design = 'NEML2/index.md NEML2Action.md MOOSEQuantityToNEML2.md NEML2BatchIndexGenerator.md'
     collections = 'SYSTEM'
-    requirement = 'The framework shall expand ANY_DOMAIN_BOUNDARY_ID in the NEML2 boundary parameter and ANY_BOUNDARY_ID in the NEML2 interface parameter into the corresponding sideset lists by '
+    requirement = 'The system shall expand ANY_DOMAIN_BOUNDARY_ID in the NEML2 boundary parameter and ANY_BOUNDARY_ID in the NEML2 interface parameter into the corresponding sideset lists by '
     [explicit]
       detail = 'establishing the reference solution with explicit boundary and interface sideset lists, and'
       type = Exodiff
