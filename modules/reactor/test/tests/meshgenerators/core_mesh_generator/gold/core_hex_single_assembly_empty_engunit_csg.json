@@ -87,12 +87,14 @@
     "pin1_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_2"
+            {
+              "id": 2
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
@@ -101,12 +103,14 @@
     "pin2_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_2"
+            {
+              "id": 2
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",

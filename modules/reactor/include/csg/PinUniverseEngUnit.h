@@ -18,7 +18,7 @@ namespace CSG
 /**
  * PinUniverseEngUnit is a CSGUniverseEngUnit that represents a 2D pin universe
  * (concentric cylinders surrounded by an outer region) using basic
- * engineering-scale attrbutes, including ring radii and fill material names for each radial region
+ * engineering-scale attrbutes, including ring radii and fill materials for each radial region
  * of the pin structure.
  *
  * Implements:
@@ -35,20 +35,20 @@ public:
    * @param name unique name of the unit
    * @param ring_radii list of ring radii of cylindrical pin regions, which need to be in ascending
    *                   order
-   * @param fill_mats Vector of material names that represent the fill of each radial region
+   * @param fill_mats Vector of CSG materials that represent the fill of each radial region
    *
-   * @note The number of fill material names should be one larger than the number of ring radii in
-   * the pin. The extra material name represents the material fill that surrounds the region outside
+   * @note The number of fill materials should be one larger than the number of ring radii in
+   * the pin. The extra material represents the material fill that surrounds the region outside
    * of the outermost ring.
    *
    */
   PinUniverseEngUnit(const std::string & name,
                      const std::vector<Real> & ring_radii,
-                     const std::vector<std::string> & fill_mats);
+                     const std::vector<CSGMaterial> & fill_mats);
   /**
    * @brief Return the pin engineering unit attributes for this object.
    *
-   * @return map containing: ring_radii (std::vector<Real>) and fill_mats (std::vector<std::string>)
+   * @return map containing: ring_radii (std::vector<Real>) and fill_mats (std::vector<CSGMaterial>)
    */
   std::unordered_map<std::string, AttributeVariant> getAttributes() const override;
 
@@ -61,6 +61,13 @@ protected:
   std::unique_ptr<CSGUniverseEngUnit> clone() const override;
 
   /**
+   * @brief Get references to the fill materials of each radial region of the pin cell
+   *
+   * @return references to the CSG materials of this unit
+   */
+  std::vector<std::reference_wrapper<CSGMaterial>> getMaterials() override;
+
+  /**
    * @brief Represent the pin cell as a single universe that contains cells that define each region
    * of the pin cell structure
    */
@@ -70,8 +77,8 @@ private:
   /// List of ring radii of pin cell
   const std::vector<Real> _ring_radii;
 
-  /// Region IDs of pin cell
-  std::vector<std::string> _fill_mats;
+  /// Fill materials of each radial region of pin cell
+  std::vector<CSGMaterial> _fill_mats;
 };
 
 } // namespace CSG

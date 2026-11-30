@@ -638,6 +638,21 @@
       mesh_mode = REPLICATED
     []
   []
+  [csg_material_names]
+    design = 'meshgenerators/CoreMeshGenerator.md CSGBase.md'
+    issues = '#34532'
+    requirement = 'The system shall generate a CSG representation of a 3D hexagonal core surrounded by a peripheral ring whose material fills, including the core lattice outer fill, keep the region IDs as material IDs and gain the material names provided for them in the input file.'
+    type = JSONDiff
+    input = 'core_periphery_ptmg_vol.i'
+    cli_args = "Mesh/inactive='rotate90'
+                Outputs/file_base=core_hex_periphery_material_names_out
+                ConstructiveSolidGeometry/material_ids='1 2 3 4 5 10 20 30'
+                ConstructiveSolidGeometry/material_names='mat_1 mat_2 mat_3 mat_4 mat_5 mat_10 mat_20 mat_30'
+                --csg-only"
+    jsondiff = 'core_hex_periphery_material_names_out_csg.json'
+    recover = false
+    mesh_mode = REPLICATED
+  []
   issues = '#33088'
   [param_errors]
     design = 'meshgenerators/AssemblyMeshGenerator.md'

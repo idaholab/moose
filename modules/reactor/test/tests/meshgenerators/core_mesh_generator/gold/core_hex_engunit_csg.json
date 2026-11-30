@@ -8,7 +8,7 @@
     },
     "amg1_lattice_outer_axial_0": {
       "fill": {
-        "name": "rgmb_region_41"
+        "id": 41
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -21,7 +21,7 @@
     },
     "amg1_lattice_outer_axial_1": {
       "fill": {
-        "name": "rgmb_region_141"
+        "id": 141
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -49,7 +49,7 @@
     },
     "amg2_duct_radial_0_axial_0": {
       "fill": {
-        "name": "rgmb_region_52"
+        "id": 52
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -62,7 +62,7 @@
     },
     "amg2_duct_radial_0_axial_1": {
       "fill": {
-        "name": "rgmb_region_152"
+        "id": 152
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -86,7 +86,7 @@
     },
     "amg2_lattice_outer_axial_0": {
       "fill": {
-        "name": "rgmb_region_51"
+        "id": 51
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -99,7 +99,7 @@
     },
     "amg2_lattice_outer_axial_1": {
       "fill": {
-        "name": "rgmb_region_151"
+        "id": 151
       },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
@@ -289,19 +289,31 @@
         "duct_apothems": [
           0.68
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_13"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 13
+            }
           ],
           [
-            "rgmb_region_111",
-            "rgmb_region_112",
-            "rgmb_region_113"
+            {
+              "id": 111
+            },
+            {
+              "id": 112
+            },
+            {
+              "id": 113
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.2
         ]
@@ -315,15 +327,19 @@
           1.0
         ],
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_21"
+            {
+              "id": 21
+            }
           ],
           [
-            "rgmb_region_121"
+            {
+              "id": 121
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
@@ -335,17 +351,25 @@
           1.0
         ],
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_31",
-            "rgmb_region_32"
+            {
+              "id": 31
+            },
+            {
+              "id": 32
+            }
           ],
           [
-            "rgmb_region_131",
-            "rgmb_region_132"
+            {
+              "id": 131
+            },
+            {
+              "id": 132
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.3818
         ]

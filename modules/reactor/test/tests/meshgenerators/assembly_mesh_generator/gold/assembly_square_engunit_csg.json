@@ -86,19 +86,31 @@
         "duct_apothems": [
           0.68
         ],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_5"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 5
+            }
           ],
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_15"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 15
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": [
           0.2
         ]
@@ -112,15 +124,19 @@
           1.0
         ],
         "duct_apothems": [],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_3"
+            {
+              "id": 3
+            }
           ],
           [
-            "rgmb_region_13"
+            {
+              "id": 13
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
