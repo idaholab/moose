@@ -32,10 +32,31 @@ CSGAction::validParams()
       "expand_units",
       true,
       "Whether to expand all engineering units into basic CSG components before output.");
+  params.addParam<std::vector<unsigned int>>(
+      "material_ids",
+      "IDs of the CSG materials to name, each paired with the corresponding entry of "
+      "material_names.");
+  params.addParam<std::vector<std::string>>(
+      "material_names",
+      "Names of the CSG materials, as they appear in the material definitions of the downstream "
+      "code, paired with material_ids. Each material keeps its ID and gains its name.");
   return params;
 }
 
-CSGAction::CSGAction(const InputParameters & params) : Action(params) {}
+CSGAction::CSGAction(const InputParameters & params)
+  : Action(params), InputParametersChecksUtils<CSGAction>(this)
+{
+  checkParamsBothSetOrNotSet("material_ids", "material_names");
+  checkVectorParamsSameLength<unsigned int, std::string>("material_ids", "material_names");
+  if (isParamValid("material_ids"))
+  {
+    const auto & ids = getParam<std::vector<unsigned int>>("material_ids");
+    const auto & names = getParam<std::vector<std::string>>("material_names");
+    for (const auto i : index_range(ids))
+      if (!_material_names.emplace(ids[i], names[i]).second)
+        paramError("material_ids", "Material ID ", ids[i], " is listed more than once.");
+  }
+}
 
 void
 CSGAction::act()
