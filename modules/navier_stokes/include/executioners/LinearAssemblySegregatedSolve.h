@@ -16,9 +16,7 @@
 
 /**
  * Common base class for segregated solvers for the Navier-Stokes
- * equations with linear FV assembly routines. Once the nonlinear
- * assembly-based routines are retired, this will be the primary base class
- * instead of SIMPLESolveBase.
+ * equations with linear FV assembly routines.
  */
 class LinearAssemblySegregatedSolve : public SIMPLESolveBase
 {
