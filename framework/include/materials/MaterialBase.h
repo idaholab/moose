@@ -289,6 +289,16 @@ public:
   virtual bool hasActiveProperties() { return _active_prop_ids.size() > 0; }
 
   /**
+   * Record that \p host retrieved this material with getMaterialByName() and may compute it
+   * directly. Whenever a property of this material is needed, \p host is the one that runs, so
+   * the inputs of \p host must be computed too.
+   */
+  void addHostMaterial(const MaterialBase & host) { _host_materials.push_back(&host); }
+
+  /// @return The materials that may compute this material directly, see addHostMaterial()
+  const std::vector<const MaterialBase *> & getHostMaterials() const { return _host_materials; }
+
+  /**
    * @return Whether or not this material should forcefully call
    * initStatefulProperties() even if it doesn't produce properties
    * that needs state.
@@ -384,6 +394,9 @@ protected:
 
   /// The ids of the current active supplied properties
   std::unordered_set<unsigned int> _active_prop_ids;
+
+  /// The materials that may compute this material directly, see addHostMaterial()
+  std::vector<const MaterialBase *> _host_materials;
 
   /// If False MOOSE does not compute this property
   const bool _compute;
