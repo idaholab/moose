@@ -57,7 +57,13 @@
       type = 'CSVDiff'
       input = 'uo_neighbor_block_chain.i'
       csvdiff = 'uo_neighbor_block_chain_out.csv'
-      detail = 'on the neighboring block of an interface user object.'
+      detail = 'on the neighboring block of an interface user object, and'
+    []
+    [mortar]
+      type = 'CSVDiff'
+      input = 'mortar_chain.i'
+      csvdiff = 'mortar_chain_out.csv'
+      detail = 'on both sides of a mortar constraint.'
     []
   []
 []

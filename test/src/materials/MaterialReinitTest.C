@@ -9,9 +9,11 @@
 #include "MaterialReinitTest.h"
 
 registerMooseObject("MooseTestApp", MaterialReinitTest);
+registerMooseObject("MooseTestApp", ADMaterialReinitTest);
 
+template <bool is_ad>
 InputParameters
-MaterialReinitTest::validParams()
+MaterialReinitTestTempl<is_ad>::validParams()
 {
   auto params = Material::validParams();
   params.addRequiredParam<MaterialPropertyName>("property",
@@ -31,12 +33,13 @@ MaterialReinitTest::validParams()
   return params;
 }
 
-MaterialReinitTest::MaterialReinitTest(const InputParameters & parameters)
+template <bool is_ad>
+MaterialReinitTestTempl<is_ad>::MaterialReinitTestTempl(const InputParameters & parameters)
   : Material(parameters),
-    _property(declareProperty<Real>("property")),
+    _property(declareGenericProperty<Real, is_ad>("property")),
     _value(getParam<Real>("value")),
     _coupled_property(isParamValid("coupled_property")
-                          ? &getMaterialProperty<Real>("coupled_property")
+                          ? &getGenericMaterialProperty<Real, is_ad>("coupled_property")
                           : nullptr),
     _error_on_face(getParam<bool>("error_on_face")),
     _error_on_boundary(getParam<bool>("error_on_boundary")),
@@ -45,8 +48,9 @@ MaterialReinitTest::MaterialReinitTest(const InputParameters & parameters)
 {
 }
 
+template <bool is_ad>
 void
-MaterialReinitTest::computeQpProperties()
+MaterialReinitTestTempl<is_ad>::computeQpProperties()
 {
   if (_error_on_volume && materialDataType() == Moose::BLOCK_MATERIAL_DATA)
     mooseError("The block copy of ", name(), " should not have been computed.");
@@ -64,3 +68,6 @@ MaterialReinitTest::computeQpProperties()
   if (_coupled_property)
     _property[_qp] += (*_coupled_property)[_qp];
 }
+
+template class MaterialReinitTestTempl<false>;
+template class MaterialReinitTestTempl<true>;
