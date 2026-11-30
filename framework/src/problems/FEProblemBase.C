@@ -4553,7 +4553,7 @@ FEProblemBase::resolveMaterialDependencies(std::set<MooseVariableFEBase *> & nee
                                            std::unordered_set<unsigned int> & needed_mat_props,
                                            const SubdomainID blk_id,
                                            const THREAD_ID tid,
-                                           bool producer_only)
+                                           const bool producer_only)
 {
   if (_all_materials.hasActiveBlockObjects(blk_id, tid))
   {
