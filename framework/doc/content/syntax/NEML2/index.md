@@ -18,6 +18,12 @@ use with three independent parameters:
 | [!param](/NEML2/boundary)  | The owner side of each entry in the listed sidesets. The owner element must lie in the NEML2 domain.                                                     | empty   |
 | [!param](/NEML2/interface) | +Both+ sides of each entry in the listed internal sidesets. The owner and neighbor elements must both lie in the NEML2 domain.                           | empty   |
 
+!alert note title=`block` and `volume` have different roles
+[!param](/NEML2/block) is a list that defines which mesh subdomains belong to the NEML2 domain.
+[!param](/NEML2/volume) is a boolean; it does not name or select blocks. It only determines whether
+the element-interior quadrature points of the selected blocks are included in the evaluation domain.
+The `boundary` and `interface` parameters independently add side quadrature points.
+
 At least one domain must be selected, which gives seven supported cases (V = volume, B = boundary,
 I = interface):
 
@@ -89,23 +95,39 @@ internal sideset along the edge between the NEML2 block and a neighboring block 
 [!param](/NEML2/boundary), not [!param](/NEML2/interface): only the side inside the NEML2 domain has
 the NEML2 model and is evaluated.
 
-Every side of a `boundary` sideset must be owned by an element inside [!param](/NEML2/block). If a
-sideset is oriented the other way (case 4), `NEML2Action` rejects it during setup rather than
-skipping it silently. Rebuild the sideset with [SideSetsBetweenSubdomainsGenerator.md] with
-`primary_block` set to the NEML2 block and `paired_block` set to the adjacent block:
+Every side of a `boundary` sideset must be owned by an element inside [!param](/NEML2/block).
+Sideset orientation matters because a sideset entry is attached to one element and one of its sides;
+that element is the owner. NEML2 `boundary` evaluation runs only on this owner side. If the owner is
+outside the NEML2 domain and its neighbor is inside (case 4), the action cannot evaluate the requested
+NEML2 boundary data and reports an input error rather than silently skipping the side.
+
+Use [FlipSidesetGenerator.md] when an existing internal sideset has this reversed ownership. It moves
+each sideset entry from its current owner to the neighboring element's corresponding side. It does
+not move the geometric face, create a different interface, or change the sideset name; it only makes
+the element on the other side the owner. For example, the following generator chain first creates
+`left_block_right_block` with `right_block` as its owner and then flips it so that `left_block`, the
+NEML2 block, owns the sideset:
 
 ```
 [Mesh]
-  ...
   [interface]
     type = SideSetsBetweenSubdomainsGenerator
-    input = ...
+    input = right_block
     new_boundary = left_block_right_block
-    primary_block = left_block
-    paired_block = right_block
+    primary_block = right_block
+    paired_block = left_block
+  []
+  [flip_interface]
+    type = FlipSidesetGenerator
+    input = interface
+    boundary = left_block_right_block
   []
 []
 ```
+
+`FlipSidesetGenerator` is preferred over reconstructing the sideset because it operates directly on
+an existing sideset and changes only its ownership. It therefore also applies when the sideset has a
+more complicated origin or geometry than a single interface between two blocks.
 
 The input below restricts the NEML2 model to `left_block` and evaluates it in the volume of
 `left_block`, on the external boundary `left`, and on the `left_block` side of
@@ -145,8 +167,11 @@ domain cannot be classified for the keyword:
 
 In every domain, NEML2 inputs are read at that domain's quadrature points:
 
-- +Variables and functions+ are evaluated at each quadrature point. On a side, a variable gives its
-  value on that side; it does not need to be a boundary or interface variable.
+- +Variables and functions+ are evaluated at each selected quadrature point. On a selected side, the
+  gatherer evaluates them at the side quadrature points. For a variable, this means interpolating its
+  finite element solution from the owning element or neighboring element, as appropriate; there is no
+  separately stored variable "side value," and the variable does not need to be boundary- or
+  interface-specific.
 - +Material properties from ordinary block materials+ are read from the volume material data in
   element interiors, from the face material data on selected boundaries and on the current side of an
   interface, and from the neighbor material data on the other side of an interface. Each material

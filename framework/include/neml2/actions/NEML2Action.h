@@ -143,7 +143,8 @@ protected:
   /// Blocks this sub-block action applies to
   const std::vector<SubdomainName> _block;
 
-  /// Whether this sub-block action evaluates element-interior quadrature points
+  /// Whether element-interior quadrature points are included in the evaluation domain
+  /// This selection is independent of, and may be combined with, boundary or interface evaluation.
   const bool _volume;
 
   /// Boundaries of the NEML2 domain this sub-block action applies to

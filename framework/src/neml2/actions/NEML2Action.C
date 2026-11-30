@@ -263,19 +263,19 @@ NEML2Action::act()
     return;
   }
 
-  resolveAndValidateEvaluationDomains();
-
-  const bool is_blk = !_block.empty();
-  const bool is_boundary = !_boundary.empty();
-  const bool is_interface = !_interface.empty();
-
-  if (!_volume && !is_boundary && !is_interface)
-    paramError("volume",
-               "At least one NEML2 evaluation domain must be enabled with 'volume = true', a "
-               "nonempty 'boundary', or a nonempty 'interface'.");
-
   if (_current_task == "add_user_object")
   {
+    resolveAndValidateEvaluationDomains();
+
+    const bool is_blk = !_block.empty();
+    const bool is_boundary = !_boundary.empty();
+    const bool is_interface = !_interface.empty();
+
+    if (!_volume && !is_boundary && !is_interface)
+      paramError("volume",
+                 "At least one NEML2 evaluation domain must be enabled with 'volume = true', a "
+                 "nonempty 'boundary', or a nonempty 'interface'.");
+
     setupInputMappings(*_model);
     setupOutputMappings(*_model);
     setupDerivativeMappings(*_model);
@@ -938,7 +938,7 @@ NEML2Action::resolveAndValidateEvaluationDomains()
     auto * const flags = &flat_flags[4 * i];
     if (!any_primary_in_d && !any_secondary_in_d)
       continue;
-    if (!any_primary_in_d && any_secondary_in_d)
+    else if (!any_primary_in_d && any_secondary_in_d)
       flags[3] = 1;
     else if (any_primary_in_d && secondary_blocks.empty())
       flags[0] = 1;
@@ -951,6 +951,9 @@ NEML2Action::resolveAndValidateEvaluationDomains()
 
   if (any_needs_side_loop)
   {
+    // Connected-block sets classify the simple cases above. Inspect each side of the remaining
+    // sidesets to distinguish domain boundaries, internal interfaces, and reversed ownership, then
+    // combine the classifications across MPI ranks.
     for (const auto & [elem_id, side, bid] : bnd_info.build_side_list())
     {
       const auto it = bid_to_idx.find(bid);
@@ -997,9 +1000,8 @@ NEML2Action::resolveAndValidateEvaluationDomains()
         "Sideset '",
         bname,
         "' has a side owned by an element outside the NEML2 domain while its neighbor is inside "
-        "the domain. MOOSE evaluates a boundary on the element that owns each side; rebuild the "
-        "sideset with SideSetsBetweenSubdomainsGenerator with 'primary_block' set to the NEML2 "
-        "block.");
+        "the domain. MOOSE evaluates a boundary on the element that owns each side; use "
+        "FlipSidesetGenerator to reverse the sideset.");
   };
 
   if (expand_boundary || expand_interface)

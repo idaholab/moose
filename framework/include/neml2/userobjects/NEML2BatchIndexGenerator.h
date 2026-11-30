@@ -12,6 +12,7 @@
 #include "DomainUserObject.h"
 
 #include <map>
+#include <unordered_map>
 
 /**
  * NEML2BatchIndexGenerator iterates over the mesh and generates a map from element ID to batch
@@ -70,7 +71,7 @@ protected:
   std::size_t _batch_index;
 
   /// Map from element IDs to batch indices
-  std::map<dof_id_type, BatchSpan> _elem_to_batch_index;
+  std::unordered_map<dof_id_type, BatchSpan> _elem_to_batch_index;
 
   /// Map from element sides to batch spans
   std::map<ElemSide, BatchSpan> _elemside_to_batch_index;

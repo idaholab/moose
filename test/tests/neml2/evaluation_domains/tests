@@ -172,7 +172,7 @@
       type = RunException
       input = 'block_restricted_boundary.i'
       cli_args = 'Mesh/interface/primary_block=right_block Mesh/interface/paired_block=left_block'
-      expect_err = "SideSetsBetweenSubdomainsGenerator with 'primary_block' set to the NEML2 block"
+      expect_err = 'use FlipSidesetGenerator to reverse the sideset'
       capabilities = 'libtorch & neml2'
       valgrind = none
     []
@@ -181,7 +181,7 @@
       type = RunException
       input = 'block_restricted_boundary.i'
       cli_args = 'Mesh/interface/primary_block=right_block Mesh/interface/paired_block=left_block NEML2/domains/boundary=ANY_DOMAIN_BOUNDARY_ID'
-      expect_err = "SideSetsBetweenSubdomainsGenerator with 'primary_block' set to the NEML2 block"
+      expect_err = 'use FlipSidesetGenerator to reverse the sideset'
       capabilities = 'libtorch & neml2'
       valgrind = none
     []

@@ -187,7 +187,7 @@ MOOSEQuantityToNEML2<T, state>::executeOnElement()
   if (!_batched || !_volume)
     return;
 
-  for (unsigned int qp = 0; qp < qRule().n_points(); qp++)
+  for (const auto qp : make_range(qRule().n_points()))
     _buffer.emplace_back(qpData(qp, DataSource::Elem));
 }
 
@@ -200,7 +200,7 @@ MOOSEQuantityToNEML2<T, state>::executeOnBoundary()
 
   const auto elem_side = ElemSide(_current_elem->id(), _current_side);
   if (_visited_elem_sides.insert(elem_side).second)
-    for (unsigned int qp = 0; qp < qRule().n_points(); qp++)
+    for (const auto qp : make_range(qRule().n_points()))
       _buffer.emplace_back(qpData(qp, DataSource::ElemSide));
 }
 
@@ -217,14 +217,14 @@ MOOSEQuantityToNEML2<T, state>::executeOnInterface()
 
   const auto elem_side = ElemSide(_current_elem->id(), _current_side);
   if (_visited_elem_sides.insert(elem_side).second)
-    for (unsigned int qp = 0; qp < qRule().n_points(); qp++)
+    for (const auto qp : make_range(qRule().n_points()))
       _buffer.emplace_back(qpData(qp, elem_source));
 
   const auto * neighbor_elem = _current_elem->neighbor_ptr(_current_side);
   const auto neighbor_side = neighbor_elem->which_neighbor_am_i(_current_elem);
   const auto neighbor_elem_side = ElemSide(neighbor_elem->id(), neighbor_side);
   if (_visited_elem_sides.insert(neighbor_elem_side).second)
-    for (unsigned int qp = 0; qp < qRule().n_points(); qp++)
+    for (const auto qp : make_range(qRule().n_points()))
       _buffer.emplace_back(qpData(qp, neighbor_source));
 }
 

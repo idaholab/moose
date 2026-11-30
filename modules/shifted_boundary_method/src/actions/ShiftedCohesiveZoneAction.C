@@ -51,33 +51,6 @@ hasOverlap(const std::vector<BoundaryName> & lhs, const std::vector<BoundaryName
   return false;
 }
 
-/**
- * Map a stress or tangent name consumed by SCZM to the property name declared in [NEML2].
- *
- * SCZMInterfaceKernelSmallStrain accepts either a Cauchy tangent ("Jacobian_mult",
- * d(sigma)/d(strain), contracted with the symmetric displacement gradient) or a PK1 tangent
- * ("pk1_jacobian", d(PK1)/d(F), contracted with the full displacement gradient). When
- * ComputeLagrangianCauchyCustomStress wraps a NEML2 Cauchy stress and tangent into PK1
- * properties, return the wrapped Cauchy names; otherwise return property_name unchanged.
- */
-MaterialPropertyName
-resolveTransferredProperty(ActionWarehouse & awh, const MaterialPropertyName & property_name)
-{
-  for (const auto * const material_action : awh.getActions<AddMaterialAction>())
-  {
-    if (material_action->getMooseObjectType() != "ComputeLagrangianCauchyCustomStress")
-      continue;
-
-    const auto & params = material_action->getObjectParams();
-    if (property_name == "pk1_stress" || property_name == "stress")
-      return params.get<MaterialPropertyName>("custom_cauchy_stress");
-
-    if (property_name == "pk1_jacobian" || property_name == "Jacobian_mult")
-      return params.get<MaterialPropertyName>("custom_cauchy_jacobian");
-  }
-
-  return property_name;
-}
 }
 
 // Register the action for various tasks in the MOOSE execution flow
@@ -224,6 +197,26 @@ ShiftedCohesiveZoneAction::ShiftedCohesiveZoneAction(const InputParameters & par
   }
 }
 
+MaterialPropertyName
+ShiftedCohesiveZoneAction::resolveTransferredProperty(
+    const MaterialPropertyName & property_name) const
+{
+  for (const auto * const material_action : _awh.getActions<AddMaterialAction>())
+  {
+    if (material_action->getMooseObjectType() != "ComputeLagrangianCauchyCustomStress")
+      continue;
+
+    const auto & params = material_action->getObjectParams();
+    if (property_name == "pk1_stress" || property_name == "stress")
+      return params.get<MaterialPropertyName>("custom_cauchy_stress");
+
+    if (property_name == "pk1_jacobian" || property_name == "Jacobian_mult")
+      return params.get<MaterialPropertyName>("custom_cauchy_jacobian");
+  }
+
+  return property_name;
+}
+
 void
 ShiftedCohesiveZoneAction::act()
 {
@@ -269,7 +262,7 @@ ShiftedCohesiveZoneAction::act()
         [this, &validated_neml2_properties](const MaterialPropertyName & property_name)
     {
       // Trace PK1 names created by ComputeLagrangianCauchyCustomStress back to the NEML2 name
-      const auto neml2_property_name = resolveTransferredProperty(_awh, property_name);
+      const auto neml2_property_name = resolveTransferredProperty(property_name);
 
       // In small strain, "stress" and "pk1_stress" can resolve to the same Cauchy stress; check
       // it once to avoid duplicate traversals and errors
