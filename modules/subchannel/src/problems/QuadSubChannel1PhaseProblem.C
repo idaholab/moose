@@ -276,9 +276,12 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         // Weight of the inlet node in the cell-center values
         const auto alpha = computeEnthalpyInterpolationWeight(i_ch, iz);
 
-        // The march solves the row of the implicit system for the outlet enthalpy of this
-        // channel. Its own outlet-node coefficients go to the diagonal; the outlet-node enthalpies
-        // of the other channels are taken from the current iterate
+        // Solve the row of the implicit system for the outlet enthalpy of this channel. Its own
+        // outlet-node coefficients go to the diagonal; the outlet-node enthalpies of the other
+        // channels are taken from _h_soln, which already holds the new values of the channels
+        // solved before this one. For alpha < 1 this is a Gauss-Seidel sweep over the channels of
+        // the level, converged by the outer iterations; with upwind (alpha = 1) the outlet-node
+        // enthalpies of the other channels drop out and the level is marched exactly
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
         Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;

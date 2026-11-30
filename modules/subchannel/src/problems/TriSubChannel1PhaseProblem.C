@@ -404,9 +404,11 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         // Weight of the inlet node in the cell-center values
         const auto alpha = alpha_ch[i_ch];
 
-        // The march solves the row of the implicit system for the outlet enthalpy of this
-        // channel. Its own outlet-node coefficients go to the diagonal; the outlet-node enthalpies
-        // of the other channels are taken from the current iterate
+        // Solve the row of the implicit system for the outlet enthalpy of this channel. Its own
+        // outlet-node coefficients go to the diagonal; the outlet-node enthalpies of the other
+        // channels are taken from _h_soln, which already holds the new values of the channels
+        // solved before this one. For alpha < 1, and for the radial and axial conduction terms
+        // with any scheme, this is a Gauss-Seidel sweep converged by the outer iterations
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
         // Calculate added enthalpy from heatflux (Pin, Duct)
         Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) + computeAddedHeatDuct(i_ch, iz) +
@@ -487,13 +489,13 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           add_lhs(-conductance, other_ch, alpha_ch[other_ch]);
         }
 
-        // Axial heat conduction, with the stencil of the implicit solve: the diffusivity and the
-        // flow area are interpolated to the faces below and above the outlet node, whose enthalpy
-        // is the unknown of this row
+        // Axial heat conduction, with the stencil of the implicit solve: the diffusivity is
+        // interpolated and the flow area averaged over the cells below and above the outlet node,
+        // whose enthalpy is the unknown of this row
         const auto diff_out = computeConductionDiffusivity(node_out);
         const auto cond_down =
-            computeInterpolatedValue(diff_out, computeConductionDiffusivity(node_in)) *
-            computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in)) / dz;
+            computeInterpolatedValue(diff_out, computeConductionDiffusivity(node_in)) * 0.5 *
+            ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out)) / dz;
         diagonal += cond_down;
         rhs += cond_down * h_in;
 
@@ -504,9 +506,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
           auto dz_up = z_grid[iz + 1] - z_grid[iz];
           const auto cond_up =
-              computeInterpolatedValue(computeConductionDiffusivity(node_top), diff_out) *
-              computeInterpolatedValue((*_S_flow_soln)(node_top), (*_S_flow_soln)(node_out)) /
-              dz_up;
+              computeInterpolatedValue(computeConductionDiffusivity(node_top), diff_out) * 0.5 *
+              ((*_S_flow_soln)(node_out) + (*_S_flow_soln)(node_top)) / dz_up;
           diagonal += cond_up;
           rhs += cond_up * (*_h_soln)(node_top);
         }
@@ -669,10 +670,9 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
           auto dz_up = _z_grid[iz + 1] - _z_grid[iz];
           auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
-          auto S_up =
-              computeInterpolatedValue((*_S_flow_soln)(node_top), (*_S_flow_soln)(node_center));
-          auto S_down =
-              computeInterpolatedValue((*_S_flow_soln)(node_center), (*_S_flow_soln)(node_bottom));
+          // Exact cell averages of the linearly varying flow area
+          auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
+          auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
           auto diff_up = computeInterpolatedValue(diff_top, diff_center);
           auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
 
@@ -740,10 +740,9 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
           auto dz_up = _z_grid[iz + 1] - _z_grid[iz];
           auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
-          auto S_up =
-              computeInterpolatedValue((*_S_flow_soln)(node_top), (*_S_flow_soln)(node_center));
-          auto S_down =
-              computeInterpolatedValue((*_S_flow_soln)(node_center), (*_S_flow_soln)(node_bottom));
+          // Exact cell averages of the linearly varying flow area
+          auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
+          auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
           auto diff_up = computeInterpolatedValue(diff_top, diff_center);
           auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
 

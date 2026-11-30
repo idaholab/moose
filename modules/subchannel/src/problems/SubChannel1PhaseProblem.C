@@ -691,21 +691,20 @@ SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, u
   PetscScalar Pe = 0.5;
   if (_interpolation_scheme == 3)
   {
-    // Compute the cell Peclet number
+    // Compute the cell Peclet number. Its inputs are arithmetic means of the face values, so
+    // that it does not depend on the interpolation weight it determines
     auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
     auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-    auto S_interp =
-        computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in), 0.5);
-    auto w_perim_in = (*_w_perim_soln)(node_in);
-    auto w_perim_out = (*_w_perim_soln)(node_out);
-    auto w_perim_interp = computeInterpolatedValue(w_perim_out, w_perim_in, 0.5);
+    // Exact cell averages of the linearly varying flow area and wetted perimeter
+    auto S_interp = 0.5 * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
+    auto w_perim_interp = 0.5 * ((*_w_perim_soln)(node_in) + (*_w_perim_soln)(node_out));
     auto K_in = _fp->k_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
     auto K_out = _fp->k_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
-    auto K = computeInterpolatedValue(K_out, K_in, 0.5);
+    auto K = 0.5 * (K_in + K_out);
     auto cp_in = _fp->cp_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
     auto cp_out = _fp->cp_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
-    auto cp = computeInterpolatedValue(cp_out, cp_in, 0.5);
-    auto mdot_loc = computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
+    auto cp = 0.5 * (cp_in + cp_out);
+    auto mdot_loc = 0.5 * ((*_mdot_soln)(node_in) + (*_mdot_soln)(node_out));
     // hydraulic diameter in the i direction
     auto Dh_i = 4.0 * S_interp / w_perim_interp;
     Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
@@ -994,9 +993,8 @@ SubChannel1PhaseProblem::computeDP(int iblock)
         PetscScalar Pe = 0.5;
         if (_interpolation_scheme == 3)
         {
-          const auto S_mid = computeInterpolatedValue((*_S_flow_soln)(node_out), S, 0.5);
-          const auto w_perim_mid =
-              computeInterpolatedValue((*_w_perim_soln)(node_out), w_perim, 0.5);
+          const auto S_mid = 0.5 * (S + (*_S_flow_soln)(node_out));
+          const auto w_perim_mid = 0.5 * (w_perim + (*_w_perim_soln)(node_out));
           const auto mdot_mid =
               computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
           const auto mu_mid = computeInterpolatedValue((*_mu_soln)(node_out), mu_in, 0.5);
@@ -1010,7 +1008,7 @@ SubChannel1PhaseProblem::computeDP(int iblock)
         const auto velocity_c = [&](const Node * n_in, const Node * n_out)
         {
           return computeInterpolatedValue((*_mdot_soln)(n_out), (*_mdot_soln)(n_in), Pe) /
-                 computeInterpolatedValue((*_S_flow_soln)(n_out), (*_S_flow_soln)(n_in), Pe) /
+                 (0.5 * ((*_S_flow_soln)(n_in) + (*_S_flow_soln)(n_out))) /
                  computeInterpolatedValue((*_rho_soln)(n_out), (*_rho_soln)(n_in), Pe);
         };
         auto crossflow_term = 0.0;
@@ -1040,9 +1038,10 @@ SubChannel1PhaseProblem::computeDP(int iblock)
           counter++;
         }
         turbulent_term *= _CT;
-        // The friction factor and the friction force are cell-center quantities
-        const auto S_c = computeInterpolatedValue((*_S_flow_soln)(node_out), S, Pe);
-        const auto w_perim_c = computeInterpolatedValue((*_w_perim_soln)(node_out), w_perim, Pe);
+        // The friction factor and the friction force are cell-center quantities. The flow area
+        // and wetted perimeter vary linearly over the cell and take their exact cell averages
+        const auto S_c = 0.5 * (S + (*_S_flow_soln)(node_out));
+        const auto w_perim_c = 0.5 * (w_perim + (*_w_perim_soln)(node_out));
         const auto mu_c = computeInterpolatedValue((*_mu_soln)(node_out), mu_in, Pe);
         const auto rho_c = computeInterpolatedValue(rho_out, rho_in, Pe);
         const auto mdot_c =
@@ -1058,9 +1057,8 @@ SubChannel1PhaseProblem::computeDP(int iblock)
         // Gravity acts over the cell, with the cell-center density and flow area as in the
         // implicit branch
         auto gravity_term = _dir_grav * _g_grav * rho_c * dz * S_c;
-        // The pressure force is S (P_out - P_in) with the flow area interpolated as in computeP
-        const auto S_p = computeInterpolatedValue((*_S_flow_soln)(node_out), S, 0.5);
-        auto DP = (1 / S_p) * (time_term + advection_term + crossflow_term + turbulent_term +
+        // The pressure force is S_c (P_out - P_in), as in computeP
+        auto DP = (1 / S_c) * (time_term + advection_term + crossflow_term + turbulent_term +
                                friction_term + gravity_term); // Pa
         _DP(i_ch, iz) = DP;
         if (_DP_soln)
@@ -1099,10 +1097,10 @@ SubChannel1PhaseProblem::computeDP(int iblock)
           // Compute the Peclet number
           auto S_in = (*_S_flow_soln)(node_in);
           auto S_out = (*_S_flow_soln)(node_out);
-          auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
+          auto S_interp = 0.5 * (S_in + S_out);
           auto w_perim_in = (*_w_perim_soln)(node_in);
           auto w_perim_out = (*_w_perim_soln)(node_out);
-          auto w_perim_interp = this->computeInterpolatedValue(w_perim_out, w_perim_in, 0.5);
+          auto w_perim_interp = 0.5 * (w_perim_in + w_perim_out);
           auto mdot_loc =
               this->computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
           auto mu_in = (*_mu_soln)(node_in);
@@ -1135,15 +1133,15 @@ SubChannel1PhaseProblem::computeDP(int iblock)
         auto mu_out = (*_mu_soln)(node_out);
         auto mu_interp = computeInterpolatedValue(mu_out, mu_in, Pe);
 
-        // inlet, outlet, and interpolated axial surface area
+        // inlet, outlet, and cell-average axial surface area, exact for its linear variation
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, Pe);
+        auto S_interp = 0.5 * (S_in + S_out);
 
-        // inlet, outlet, and interpolated wetted perimeter
+        // inlet, outlet, and cell-average wetted perimeter, exact for its linear variation
         auto w_perim_in = (*_w_perim_soln)(node_in);
         auto w_perim_out = (*_w_perim_soln)(node_out);
-        auto w_perim_interp = computeInterpolatedValue(w_perim_out, w_perim_in, Pe);
+        auto w_perim_interp = 0.5 * (w_perim_in + w_perim_out);
 
         // cell-center hydraulic diameter
         auto Dh_c = 4.0 * S_interp / w_perim_interp;
@@ -1203,10 +1201,8 @@ SubChannel1PhaseProblem::computeDP(int iblock)
               computeInterpolatedValue((*_rho_soln)(node_out_i), (*_rho_soln)(node_in_i), Pe);
           auto rho_j =
               computeInterpolatedValue((*_rho_soln)(node_out_j), (*_rho_soln)(node_in_j), Pe);
-          auto S_i =
-              computeInterpolatedValue((*_S_flow_soln)(node_out_i), (*_S_flow_soln)(node_in_i), Pe);
-          auto S_j =
-              computeInterpolatedValue((*_S_flow_soln)(node_out_j), (*_S_flow_soln)(node_in_j), Pe);
+          auto S_i = 0.5 * ((*_S_flow_soln)(node_in_i) + (*_S_flow_soln)(node_out_i));
+          auto S_j = 0.5 * ((*_S_flow_soln)(node_in_j) + (*_S_flow_soln)(node_out_j));
           auto u_star = 0.0;
           // figure out donor axial velocity. Every entry added below is proportional to the same
           // Wij that selects the donor, so the discontinuity of the switch cancels in the
@@ -1422,7 +1418,7 @@ SubChannel1PhaseProblem::computeDP(int iblock)
           // inlet, outlet, and interpolated axial surface area
           auto S_in = (*_S_flow_soln)(node_in);
           auto S_out = (*_S_flow_soln)(node_out);
-          auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
+          auto S_interp = 0.5 * (S_in + S_out);
 
           // Setting solutions
           if (S_interp != 0)
@@ -1481,7 +1477,7 @@ SubChannel1PhaseProblem::computeP(int iblock)
         // inlet, outlet, and interpolated axial surface area
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
+        auto S_interp = 0.5 * (S_in + S_out);
 
         // Creating matrix of coefficients
         PetscInt row = i_ch + _n_channels * iz_ind;
