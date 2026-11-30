@@ -73,9 +73,9 @@ protected:
    * Gets the sides that are candidates for the new sideset when included_boundaries is set, which
    * are the sides of those boundaries, ordered by element id and side. This avoids visiting every
    * side of every element.
-   * @return The sides, or nothing if all of the sides need to be visited: if included_boundaries
-   * is not set, or the mesh has refined elements, whose sides may be part of the boundaries of
-   * their ancestors.
+   * @return The sides, or nothing if all of the sides need to be visited because either:
+   * - included_boundaries is not set, or
+   * - the mesh has refined elements, whose sides may be part of the boundaries of their ancestors
    */
   std::optional<std::vector<std::pair<const Elem *, unsigned int>>>
   getIncludedBoundarySides(const MeshBase & mesh) const;

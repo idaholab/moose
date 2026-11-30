@@ -43,15 +43,10 @@ ElementDeletionGeneratorBase::generate()
   std::unique_ptr<MeshBase> mesh = std::move(_input);
 
   // Make sure that the mesh is prepared.  We expect to be able to use
-  // neighbor pointers and multiple caches. On distributed meshes we also expect a
-  // load-balanced partitioning, so we do a full prepare_for_use() there.
+  // neighbor pointers, multiple caches, *and* on distributed meshes a
+  // load-balanced partitioning. Only the preparation that is needed is done.
   if (!mesh->is_prepared())
-  {
-    if (neighborsStayValid(*mesh))
-      mesh->complete_preparation();
-    else
-      mesh->prepare_for_use();
-  }
+    mesh->complete_preparation();
 
   // Elements that the deleter will remove
   std::set<Elem *> deleteable_elems;
