@@ -22,12 +22,12 @@ class SystemBase;
  * Runs a multi-system fixed point iteration. Each iteration sweeps over the inner executors. A
  * Convergence object decides when the iteration stops. Without one, the executor does one sweep.
  */
-class FixedPointExecutor : public Executor
+class MultiSystemFixedPointExecutor : public Executor
 {
 public:
   static InputParameters validParams();
 
-  FixedPointExecutor(const InputParameters & parameters);
+  MultiSystemFixedPointExecutor(const InputParameters & parameters);
 
   virtual void initialSetup() override;
 

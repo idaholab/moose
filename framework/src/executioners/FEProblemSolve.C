@@ -388,19 +388,17 @@ FEProblemSolve::addExecutors()
 
     system_executors.push_back("_moose_solve_" + sys.name());
     _app.addExecutor("SystemSolveExecutor", system_executors.back(), params);
-    _executors.push_back(&_app.getExecutor<Executor>(system_executors.back()));
   }
 
-  auto params = factory.getValidParams("FixedPointExecutor");
+  auto params = factory.getValidParams("MultiSystemFixedPointExecutor");
   set_internal(params);
   params.set<std::vector<ExecutorName>>("inner_executors") = system_executors;
   if (_using_multi_sys_fp_iterations && isParamValid("multi_system_fixed_point_convergence"))
     params.set<ConvergenceName>("convergence") =
         getParam<ConvergenceName>("multi_system_fixed_point_convergence");
   const ExecutorName fixed_point_name = "_moose_fixed_point";
-  _app.addExecutor("FixedPointExecutor", fixed_point_name, params);
+  _app.addExecutor("MultiSystemFixedPointExecutor", fixed_point_name, params);
   _fixed_point_executor = &_app.getExecutor<Executor>(fixed_point_name);
-  _executors.push_back(_fixed_point_executor);
 }
 
 void
@@ -416,10 +414,6 @@ FEProblemSolve::initialSetup()
     _app.solutionInvalidity().accumulateIterationIntoTimeStepOccurences();
     _app.solutionInvalidity().accumulateTimeStepIntoTotalOccurences(0);
   }
-
-  // Convergence objects exist only after the executors
-  for (auto * const executor : _executors)
-    executor->initialSetup();
 }
 
 void

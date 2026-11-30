@@ -35,7 +35,6 @@ SteadyExecutor::init()
 {
   _fe_problem.execute(EXEC_PRE_MULTIAPP_SETUP);
   _fe_problem.initialSetup();
-  _app.initialSetupExecutors();
 }
 
 Executor::Result
@@ -43,16 +42,25 @@ SteadyExecutor::run()
 {
   Result & result = newResult();
 
+  if (_app.isRecovering())
+  {
+    _console << "\nCannot recover steady-state solves of type: " << type() << "!\nExiting...\n"
+             << std::endl;
+    return result;
+  }
+
   // Steady-state output uses time step 0 for the initial condition and 1 for the solution
   _fe_problem.timeStep() = 0;
   _fe_problem.time() = 0;
   _fe_problem.outputStep(EXEC_INITIAL);
 
   _fe_problem.advanceState();
+  // The first step of any steady-state solve is always 1 (preserving backwards compatibility)
   _fe_problem.timeStep() = 1;
   _fe_problem.time() = 1;
   _fe_problem.timestepSetup();
   _fe_problem.execute(EXEC_TIMESTEP_BEGIN);
+  _fe_problem.outputStep(EXEC_TIMESTEP_BEGIN);
 
   for (auto * const inner : _inner_executors)
     if (!result.record(inner->name(), inner->exec()))

@@ -1,5 +1,5 @@
 [Tests]
-  design = 'FixedPointExecutor.md'
+  design = 'MultiSystemFixedPointExecutor.md'
   issues = '#20123 #32860'
 
   [fixed_point]

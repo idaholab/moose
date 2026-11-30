@@ -1249,6 +1249,17 @@ kspRelatedParams()
   return params;
 }
 
+InputParameters
+getPetscValidParams()
+{
+  InputParameters params = flagAndPairOptions();
+  const auto newton_krylov = newtonKrylovParams();
+  params.transferParam<MooseEnum>(newton_krylov, "solve_type");
+  params.transferParam<MooseEnum>(newton_krylov, "mffd_type");
+  params.addParamNamesToGroup("solve_type mffd_type", "PETSc");
+  return params;
+}
+
 MultiMooseEnum
 getCommonSNESFlags()
 {

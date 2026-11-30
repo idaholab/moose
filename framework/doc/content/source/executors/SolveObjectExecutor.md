@@ -11,7 +11,7 @@ parameters of `T` are parameters of the executor, and an input sets them in the 
 The executor also calls `T::initialSetup()` in its own `initialSetup()`.
 
 With this executor, a solve object can be an inner executor of other executors, for example of a
-[FixedPointExecutor.md].
+[MultiSystemFixedPointExecutor.md].
 
 ## Registration
 

@@ -16,7 +16,7 @@ class Executor;
 
 /**
  * Solves the FEProblem with executors: one SystemSolveExecutor per solver system and one
- * FixedPointExecutor that sweeps over them. The executors are owned by the application.
+ * MultiSystemFixedPointExecutor that sweeps over them. The executors are owned by the application.
  */
 class FEProblemSolve : public MultiSystemSolveObject
 {
@@ -77,8 +77,6 @@ protected:
   /// Builds the executors that solve the systems, see the class description
   void addExecutors();
 
-  /// The executors that this object builds, in the order of construction
-  std::vector<Executor *> _executors;
   /// The executor that runs the multi-system fixed point iteration over the system solves
   Executor * _fixed_point_executor = nullptr;
 };

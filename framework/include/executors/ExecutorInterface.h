@@ -14,14 +14,14 @@
 
 // MOOSE includes
 #include "MooseTypes.h"
+#include "MooseApp.h"
+#include "MooseObject.h"
 
 // Forward Declarations
 class FEProblemBase;
 class InputParameters;
 class PostprocessorName;
-class MooseObject;
 class Executor;
-class MooseApp;
 
 /**
  * Interface class for classes which interact with Postprocessors.

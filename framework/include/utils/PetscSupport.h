@@ -153,9 +153,11 @@ void processSingletonMooseWrappedOptions(FEProblemBase & fe_problem,
                                          const InputParameters & params);
 
 /**
- * Process the MOOSE-wrapped PETSc options of \p params for \p solver_system only. Linear systems
- * have none of these options. For an EigenProblem the solve type is skipped, because
- * EigenProblemSolve stores the eigenvalue solve type itself.
+ * Process the MOOSE-wrapped PETSc options of \p params for \p solver_system only. These options
+ * are solve_type, line_search, and mffd_type. They configure a Newton-Krylov solve, so this
+ * function does nothing for a linear system. In an EigenProblem, solve_type holds an eigenvalue
+ * solve type, for example KRYLOVSCHUR. EigenProblemSolve stores that value itself, so this function
+ * ignores solve_type.
  */
 void processSingletonMooseWrappedOptions(FEProblemBase & fe_problem,
                                          const InputParameters & params,
@@ -266,6 +268,11 @@ InputParameters newtonKrylovParams();
  * @returns The tolerance and iteration limit parameters of a linear (Krylov) solve
  */
 InputParameters kspRelatedParams();
+
+/**
+ * @returns The parameters of flagAndPairOptions, plus solve_type and mffd_type
+ */
+InputParameters getPetscValidParams();
 
 /// A helper function to produce a MultiMooseEnum with commonly used PETSc single options (flags)
 MultiMooseEnum getCommonPetscFlags();

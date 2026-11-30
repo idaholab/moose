@@ -119,8 +119,8 @@ void
 SystemSolveExecutor::initialSetup()
 {
   // Only a multi-system fixed point iteration stores the solution that relaxation needs. All
-  // executors are constructed at this point, so every FixedPointExecutor has marked its inner
-  // executors.
+  // executors are constructed at this point, so every MultiSystemFixedPointExecutor has marked its
+  // inner executors.
   if (!MooseUtils::absoluteFuzzyEqual(_relaxation_factor, 1.0) && !_in_fixed_point_iteration)
     paramError("relaxation_factor",
                "Relaxation requires a multi-system fixed point iteration over this executor");

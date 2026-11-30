@@ -1861,6 +1861,9 @@ FEProblemBase::initialSetup()
   if (_app.isRestarting() || _app.isRecovering() || _force_restart)
     _app.finalizeRestore();
 
+  // Executor setup needs the objects that the executors use, for example Convergence objects
+  _app.initialSetupExecutors();
+
   setCurrentExecuteOnFlag(EXEC_NONE);
 }
 

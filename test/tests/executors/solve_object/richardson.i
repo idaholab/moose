@@ -21,7 +21,7 @@
     inner_executors = fixed_point
   []
   [fixed_point]
-    type = FixedPointExecutor
+    type = MultiSystemFixedPointExecutor
     inner_executors = 'solve_v richardson_u solve_w'
     convergence = two_iterations
   []

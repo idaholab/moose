@@ -107,7 +107,7 @@ public:
 
   /**
    * Setup that needs objects created after the executors, for example Convergence objects.
-   * MooseApp::initialSetupExecutors calls this for every executor after the problem initial setup.
+   * FEProblemBase::initialSetup calls this for every executor at its end.
    */
   virtual void initialSetup() {}
 

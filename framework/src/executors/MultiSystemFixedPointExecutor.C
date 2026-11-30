@@ -7,7 +7,7 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
-#include "FixedPointExecutor.h"
+#include "MultiSystemFixedPointExecutor.h"
 #include "SystemSolveExecutor.h"
 #include "FEProblemBase.h"
 #include "SolverSystem.h"
@@ -15,10 +15,10 @@
 #include "Convergence.h"
 #include "ConvergenceIterationTypes.h"
 
-registerMooseObject("MooseApp", FixedPointExecutor);
+registerMooseObject("MooseApp", MultiSystemFixedPointExecutor);
 
 InputParameters
-FixedPointExecutor::validParams()
+MultiSystemFixedPointExecutor::validParams()
 {
   InputParameters params = Executor::validParams();
   params.addClassDescription(
@@ -36,7 +36,8 @@ FixedPointExecutor::validParams()
   return params;
 }
 
-FixedPointExecutor::FixedPointExecutor(const InputParameters & parameters) : Executor(parameters)
+MultiSystemFixedPointExecutor::MultiSystemFixedPointExecutor(const InputParameters & parameters)
+  : Executor(parameters)
 {
   for (const auto & name : getParam<std::vector<ExecutorName>>("inner_executors"))
   {
@@ -54,7 +55,7 @@ FixedPointExecutor::FixedPointExecutor(const InputParameters & parameters) : Exe
 }
 
 void
-FixedPointExecutor::initialSetup()
+MultiSystemFixedPointExecutor::initialSetup()
 {
   // Convergence objects exist only after the executors
   if (isParamValid("convergence"))
@@ -82,7 +83,7 @@ FixedPointExecutor::initialSetup()
 }
 
 Executor::Result
-FixedPointExecutor::run()
+MultiSystemFixedPointExecutor::run()
 {
   Result & result = newResult();
 
