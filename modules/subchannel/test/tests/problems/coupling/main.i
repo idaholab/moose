@@ -34,7 +34,7 @@ heated_length = 1.0
 
 [SubChannel]
   type = QuadSubChannel1PhaseProblem
-  # The explicit solve follows the interpolation scheme; upwind is the marching solve
+  # Upwind is the marching solve in mass and axial momentum
   interpolation_scheme = upwind
   n_blocks = 1
   fp = water

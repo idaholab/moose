@@ -68,7 +68,7 @@ P_out = 4.923e6 # Pa
 
 [SubChannel]
   type = QuadSubChannel1PhaseProblem
-  # The explicit solve follows the interpolation scheme; upwind is the marching solve
+  # Upwind is the marching solve in mass and axial momentum
   interpolation_scheme = upwind
   fp = water
   n_blocks = 1
