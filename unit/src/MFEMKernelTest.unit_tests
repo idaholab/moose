@@ -8,6 +8,13 @@
     requirement = 'The system shall construct supported MFEM kernel integrators with diagonal coefficients.'
   []
 
+  [dg_diffusion_conflicting_coefficients]
+    type = GoogleTest
+    unit_test = MFEMKernelTest.DGDiffusionConflictingCoefficientsAreRejected
+    design = 'MFEMDGDiffusionKernel.md'
+    requirement = 'The system shall reject passing both scalar and matrix coefficients for MFEM DG diffusion.'
+  []
+
   [matrix_coefficients]
     type = GoogleTest
     unit_test = MFEMKernelTest.MatrixCoefficients

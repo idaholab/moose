@@ -13,6 +13,7 @@
 #include "EquationSystem.h"
 #include "MFEMCurlCurlKernel.h"
 #include "MFEMDiffusionKernel.h"
+#include "MFEMDGDiffusionKernel.h"
 #include "MFEMDivDivKernel.h"
 #include "MFEMLinearElasticityKernel.h"
 #include "MFEMMixedBilinearFormKernel.h"
@@ -384,6 +385,7 @@ TEST_F(MFEMKernelTest, DiagonalCoefficients)
 TEST_F(MFEMKernelTest, MatrixCoefficients)
 {
   for (const auto & type : {"MFEMCurlCurlKernel",
+                            "MFEMDGDiffusionKernel",
                             "MFEMDiffusionKernel",
                             "MFEMMixedGradGradKernel",
                             "MFEMMixedVectorWeakDivergenceKernel",
@@ -398,6 +400,26 @@ TEST_F(MFEMKernelTest, MatrixCoefficients)
     auto & kernel = addObject<MFEMKernel>(type, type, kernel_params);
     auto integrator = std::unique_ptr<mfem::BilinearFormIntegrator>(kernel.createBFIntegrator());
     ASSERT_NE(integrator.get(), nullptr);
+  }
+}
+
+TEST_F(MFEMKernelTest, DGDiffusionConflictingCoefficientsAreRejected)
+{
+  auto params = _factory.getValidParams("MFEMDGDiffusionKernel");
+  params.set<VariableName>("variable") = "test_variable_name";
+  params.set<MFEMScalarCoefficientName>("coefficient") = "2.0";
+  params.set<MFEMMatrixCoefficientName>("matrix_coefficient") = "1 0 0; 0 1 0; 0 0 1";
+
+  try
+  {
+    addObject<MFEMDGDiffusionKernel>("MFEMDGDiffusionKernel", "kernel", params);
+    FAIL() << "Expected conflicting coefficients to be rejected";
+  }
+  catch (const std::runtime_error & error)
+  {
+    EXPECT_NE(std::string(error.what())
+                  .find("Specify only one of 'coefficient' and 'matrix_coefficient'"),
+              std::string::npos);
   }
 }
 
