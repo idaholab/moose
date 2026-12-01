@@ -11,21 +11,56 @@
 
 // Moose includes
 #include "RhieChowMassFlux.h"
-#include "SIMPLESolveBase.h"
 #include "CHTHandler.h"
+#include "SolveObject.h"
+#include "UserObjectInterface.h"
+#include "PetscSupport.h"
+#include "SolverParams.h"
+#include "SegregatedSolverUtils.h"
+
+// Libmesh includes
+#include "libmesh/solver_configuration.h"
+#include "libmesh/petsc_vector.h"
+#include "libmesh/petsc_matrix.h"
+#include "libmesh/equation_systems.h"
+
+/**
+ * Solver configuration class used with the linear solvers in a SIMPLE solver.
+ */
+class SIMPLESolverConfiguration : public libMesh::SolverConfiguration
+{
+  /**
+   * Override this to make sure the PETSc options are not overwritten in the linear solver
+   */
+  virtual void configure_solver() override {}
+};
 
 /**
  * Common base class for segregated solvers for the Navier-Stokes
  * equations with linear FV assembly routines.
  */
-class LinearAssemblySegregatedSolve : public SIMPLESolveBase
+class LinearAssemblySegregatedSolve : public SolveObject, public UserObjectInterface
 {
 public:
   LinearAssemblySegregatedSolve(Executioner & ex);
 
   static InputParameters validParams();
 
-  virtual void linkRhieChowUserObject() override;
+  virtual void setInnerSolve(SolveObject &) override
+  {
+    mooseError("Cannot set inner solve object for solves that inherit from "
+               "LinearAssemblySegregatedSolve");
+  }
+
+  /// Fetch the Rhie Chow user object that is reponsible for determining face
+  /// velocities and mass flux
+  void linkRhieChowUserObject();
+
+  /// Setup pressure pin if there is need for one
+  void setupPressurePin();
+
+  /// Check if the user defined time kernels
+  virtual void checkIntegrity() {}
 
   virtual void initialSetup() override;
 
@@ -39,8 +74,20 @@ public:
   const std::vector<LinearSystem *> systemsToSolve() const { return _systems_to_solve; }
 
 protected:
-  virtual std::vector<std::pair<unsigned int, Real>> solveMomentumPredictor() override;
-  virtual std::pair<unsigned int, Real> solvePressureCorrector() override;
+  void checkDependentParameterError(const std::string & main_parameter,
+                                    const std::vector<std::string> & dependent_parameters,
+                                    const bool should_be_defined);
+
+  /// Solve a momentum predictor step with a fixed pressure field
+  /// @return A vector of (number of linear iterations, normalized residual norm) pairs for
+  /// the momentum equations. The length of the vector equals the dimensionality of
+  /// the domain.
+  std::vector<std::pair<unsigned int, Real>> solveMomentumPredictor();
+
+  /// Solve a pressure corrector step.
+  /// @return The number of linear iterations and the normalized residual norm of
+  /// the pressure equation.
+  std::pair<unsigned int, Real> solvePressureCorrector();
 
   /// Computes new velocity field based on computed pressure gradients
   /// @param recompute_face_mass_flux If we want to recompute the face flux too
@@ -102,6 +149,201 @@ protected:
 
   /// Solve an equation which contains the solid energy conservation.
   std::pair<unsigned int, Real> solveSolidEnergy();
+
+  // ************************ Momentum Eq Variables ************************ //
+
+  /// The names of the momentum systems.
+  const std::vector<SolverSystemName> & _momentum_system_names;
+
+  /// Options for the linear solver of the momentum equation
+  SIMPLESolverConfiguration _momentum_linear_control;
+
+  /// Absolute linear tolerance for the momentum equation(s). We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _momentum_l_abs_tol;
+
+  /// Options which hold the petsc settings for the momentum equation
+  Moose::PetscSupport::PetscOptions _momentum_petsc_options;
+
+  /// The user-defined relaxation parameter for the momentum equation
+  const Real _momentum_equation_relaxation;
+
+  // ************************ Pressure Eq Variables ************************ //
+
+  /// The name of the pressure system
+  const SolverSystemName & _pressure_system_name;
+
+  /// Options for the linear solver of the pressure equation
+  SIMPLESolverConfiguration _pressure_linear_control;
+
+  /// Absolute linear tolerance for the pressure equation. We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _pressure_l_abs_tol;
+
+  /// Options which hold the petsc settings for the pressure equation
+  Moose::PetscSupport::PetscOptions _pressure_petsc_options;
+
+  /// The user-defined relaxation parameter for the pressure variable
+  const Real _pressure_variable_relaxation;
+
+  /// If the pressure needs to be pinned
+  const bool _pin_pressure;
+
+  /// The value we want to enforce for pressure
+  const Real _pressure_pin_value;
+
+  /// The dof ID where the pressure needs to be pinned
+  dof_id_type _pressure_pin_dof;
+
+  // ************************ Energy Eq Variables ************************** //
+
+  /// Boolean for easy check if a fluid energy system shall be solved or not
+  const bool _has_energy_system;
+
+  /// The user-defined relaxation parameter for the energy equation
+  const Real _energy_equation_relaxation;
+
+  /// Options which hold the petsc settings for the fluid energy equation
+  Moose::PetscSupport::PetscOptions _energy_petsc_options;
+
+  /// Options for the linear solver of the energy equation
+  SIMPLESolverConfiguration _energy_linear_control;
+
+  /// Absolute linear tolerance for the energy equations. We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _energy_l_abs_tol;
+
+  /// The user-defined relaxation parameter(s) for the energy field
+  const Real _energy_field_relaxation;
+
+  // ************************ Solid Energy Eq Variables *********************** //
+
+  /// Boolean for easy check if a solid energy system shall be solved or not
+  const bool _has_solid_energy_system;
+
+  /// Options which hold the petsc settings for the fluid energy equation
+  Moose::PetscSupport::PetscOptions _solid_energy_petsc_options;
+
+  /// Options for the linear solver of the energy equation
+  SIMPLESolverConfiguration _solid_energy_linear_control;
+
+  /// Absolute linear tolerance for the energy equations. We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _solid_energy_l_abs_tol;
+
+  // ************************ Passive Scalar Variables ************************ //
+
+  /// The names of the passive scalar systems
+  const std::vector<SolverSystemName> & _passive_scalar_system_names;
+
+  /// Boolean for easy check if a passive scalar systems shall be solved or not
+  const bool _has_passive_scalar_systems;
+
+  // The number(s) of the system(s) corresponding to the passive scalar equation(s)
+  std::vector<unsigned int> _passive_scalar_system_numbers;
+
+  /// The user-defined relaxation parameter(s) for the passive scalar equation(s)
+  const std::vector<Real> _passive_scalar_equation_relaxation;
+
+  /// Options which hold the petsc settings for the passive scalar equation(s)
+  Moose::PetscSupport::PetscOptions _passive_scalar_petsc_options;
+
+  /// Options for the linear solver of the passive scalar equation(s)
+  SIMPLESolverConfiguration _passive_scalar_linear_control;
+
+  /// Absolute linear tolerance for the passive scalar equation(s). We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _passive_scalar_l_abs_tol;
+
+  // ************************ Participating Media Radiation Variables ************************ //
+
+  /// The names of the participating media radiation systems
+  const std::vector<SolverSystemName> & _pm_radiation_system_names;
+
+  /// Boolean for easy check if participating media radiation systems shall be solved or not
+  const bool _has_pm_radiation_systems;
+
+  // The number(s) of the system(s) corresponding to the participating media radiation equation(s)
+  std::vector<unsigned int> _pm_radiation_system_numbers;
+
+  /// The user-defined relaxation parameter(s) for the participating media radiation equation(s)
+  const std::vector<Real> _pm_radiation_equation_relaxation;
+
+  /// Options which hold the petsc settings for the participating media radiation equation(s)
+  Moose::PetscSupport::PetscOptions _pm_radiation_petsc_options;
+
+  /// Options for the linear solver of the participating media radiation equation(s)
+  SIMPLESolverConfiguration _pm_radiation_linear_control;
+
+  /// Absolute linear tolerance for the participating media radiation equation(s). We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _pm_radiation_l_abs_tol;
+
+  // ************************ Turbulence Variables ************************ //
+
+  /// The names of the turbulence systems
+  const std::vector<SolverSystemName> & _turbulence_system_names;
+
+  /// Boolean for easy check if a turbulence scalar systems shall be solved or not
+  const bool _has_turbulence_systems;
+
+  // The number(s) of the system(s) corresponding to the turbulence equation(s)
+  std::vector<unsigned int> _turbulence_system_numbers;
+
+  /// The user-defined relaxation parameter(s) for the turbulence equation(s)
+  const std::vector<Real> _turbulence_equation_relaxation;
+
+  /// The user-defined relaxation parameter(s) for the turbulence field(s)
+  std::vector<Real> _turbulence_field_relaxation;
+
+  /// The user-defined lower limit for turbulent quantities e.g. k, eps/omega, etc..
+  std::vector<Real> _turbulence_field_min_limit;
+
+  /// Options which hold the petsc settings for the turbulence equation(s)
+  Moose::PetscSupport::PetscOptions _turbulence_petsc_options;
+
+  /// Options for the linear solver of the turbulence equation(s)
+  SIMPLESolverConfiguration _turbulence_linear_control;
+
+  /// Absolute linear tolerance for the turbulence equation(s). We need to store this, because
+  /// it needs to be scaled with a representative flux.
+  const Real _turbulence_l_abs_tol;
+
+  // ************************ Iteration control **************************** //
+
+  /// The user-defined absolute tolerance(s) for determining the convergence in momentum.
+  /// If a single value is provided it is applied to all momentum components; otherwise one
+  /// value per momentum system is expected.
+  const std::vector<Real> _momentum_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence in pressure
+  const Real _pressure_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence in energy
+  const Real _energy_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence in solid energy
+  const Real _solid_energy_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence in passive scalars
+  const std::vector<Real> _passive_scalar_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence in participating media radiation
+  const std::vector<Real> _pm_radiation_absolute_tolerance;
+
+  /// The user-defined absolute tolerance for determining the convergence turbulence variables
+  const std::vector<Real> _turbulence_absolute_tolerance;
+
+  /// The maximum number of momentum-pressure iterations
+  const unsigned int _num_iterations;
+
+  /// If solve should continue if maximum number of iterations is hit
+  const bool _continue_on_max_its;
+
+  // ************************ Other Variables ****************************** //
+
+  /// Debug parameter which allows printing the coupling and solution vectors/matrices
+  const bool _print_fields;
 
   /// The number(s) of the system(s) corresponding to the momentum equation(s)
   std::vector<unsigned int> _momentum_system_numbers;
