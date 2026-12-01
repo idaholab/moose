@@ -64,11 +64,22 @@ public:
   virtual void computeJacobian() override;
 
   /**
-   * The team operation called by Kokkos for each team of elements
+   * The team operations called by Kokkos for each team of elements
    */
-  template <typename Derived, typename Loop>
-  KOKKOS_FUNCTION void
-  operator()(Loop, const TeamMember<Loop> & team, const Derived & kernel) const;
+  ///@{
+  template <typename Derived, typename Loop, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<Loop, displaced>,
+                                  const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                                  const Derived & kernel) const;
+  /**
+   * The team operation called by Kokkos for each team of elements, assembling the Jacobian with
+   * respect to the displacement components of an object posed on the current configuration
+   */
+  template <typename Derived, unsigned int tile>
+  KOKKOS_FUNCTION void operator()(DisplacementJacobianLoop<tile>,
+                                  const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                                  const Derived & kernel) const;
+  ///@}
 
 protected:
   /**
@@ -97,11 +108,13 @@ protected:
   const VariableGradient _grad_u;
 };
 
-template <typename Derived, typename Loop>
+template <typename Derived, typename Loop, bool displaced>
 KOKKOS_FUNCTION void
-Kernel::operator()(Loop, const TeamMember<Loop> & team, const Derived & kernel) const
+Kernel::operator()(DeformationLoop<Loop, displaced>,
+                   const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                   const Derived & kernel) const
 {
-  precomputeTeamLoop<Loop>(
+  precomputeTeamLoop<Loop, displaced>(
       kernel,
       team,
       numKokkosBlockElements(),
@@ -110,6 +123,51 @@ Kernel::operator()(Loop, const TeamMember<Loop> & team, const Derived & kernel) 
         // A reference to libMesh::invalid_uint is not valid in device code
         const unsigned int side = libMesh::invalid_uint;
         return ::Kokkos::pair<ContiguousElementID, unsigned int>(kokkosBlockElementID(e), side);
+      });
+}
+
+template <typename Derived, unsigned int tile>
+KOKKOS_FUNCTION void
+Kernel::operator()(DisplacementJacobianLoop<tile>,
+                   const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                   const Derived & kernel) const
+{
+  // The league holds one block of teams per component of the residual variable
+  const auto & layout = _displacement_layout;
+  const ElemThreads elem_threads(
+      team, layout.elem_threads, numKokkosBlockElements(), team.league_rank() % layout.block_teams);
+  const unsigned int comp = team.league_rank() / layout.block_teams;
+  const auto elem = kokkosBlockElementID(elem_threads.item());
+  // A reference to libMesh::invalid_uint is not valid in device code
+  const unsigned int side = libMesh::invalid_uint;
+
+  // The components of the dispatch share their finite element type, so the datum takes the first
+  // as its column variable
+  const auto jvar = _deformation.displacements().var(layout.component[0]);
+
+  AssemblyDatum datum(elem,
+                      side,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::true_type{},
+                      comp);
+
+  const auto scaling_factor = kokkosSystem(datum.sys()).getVariableScalingFactor(datum.ivar());
+
+  assembleDisplacementJacobian<false, tile>(
+      kernel,
+      team,
+      elem_threads,
+      layout,
+      elem_threads.active(),
+      datum,
+      [&](const Real local_ke, const unsigned int i, const unsigned int j, const unsigned int var)
+      {
+        accumulateTaggedElementalMatrix(
+            local_ke * scaling_factor, datum.elem().id, i, j, var, datum.comp());
       });
 }
 

@@ -20,6 +20,8 @@
 #include "MooseVariableBase.h"
 #include "ResidualObject.h"
 
+#include <array>
+
 namespace Moose::Kokkos
 {
 
@@ -75,7 +77,26 @@ public:
   struct OffDiagJacobianScalarLoop
   {
   };
+  /// Jacobian with respect to the displacement components of one finite element type of an object
+  /// posed on the current configuration, dispatched with teams that each assemble several elements
+  /// or sides. Each thread assembles tiles of tile x tile entries.
+  template <unsigned int tile>
+  struct DisplacementJacobianLoop
+  {
+  };
+  /// Largest tile size of DisplacementJacobianLoop
+  static constexpr unsigned int max_displacement_tile = DisplacementScratchLayout::max_tile;
   ///@}
+  /**
+   * Kokkos function tag of a loop of a precompute or AD object compiled for one deformation.
+   * The identity instantiation compiles out the displaced geometry of its Datum.
+   * @tparam Loop The function tag of the loop
+   * @tparam displaced Whether the loop runs on the current configuration
+   */
+  template <typename Loop, bool displaced>
+  struct DeformationLoop
+  {
+  };
 
   virtual const MooseVariableBase & variable() const override
   {
@@ -128,6 +149,10 @@ protected:
   std::unique_ptr<DispatcherBase> _offdiag_jacobian_scalar_dispatcher;
   /// Dispatcher of the residual and Jacobian of a pointwise AD object
   std::unique_ptr<DispatcherBase> _residual_and_jacobian_dispatcher;
+  /// Dispatchers of the Jacobian with respect to the displacements of a precompute object on the
+  /// current configuration, one per tile size
+  std::array<std::unique_ptr<DispatcherBase>, DisplacementScratchLayout::max_tile>
+      _displacement_jacobian_dispatchers;
   ///@}
 
   /**
@@ -299,13 +324,14 @@ protected:
    * invariant over the elements or sides of a team, so the team gets them from its league rank.
    * The blocks of one component are consecutive.
    * @tparam Loop The function tag of the loop
+   * @tparam displaced Whether the loop runs on the current configuration
    * @param object The residual object of the final derived type
    * @param team The team handle
    * @param n_elems The number of elements or sides of the object
    * @param elem_side The callable mapping an element or side index to its contiguous element ID and
    * side index
    */
-  template <typename Loop, typename Object, typename Team, typename ElemSide>
+  template <typename Loop, bool displaced, typename Object, typename Team, typename ElemSide>
   KOKKOS_FUNCTION void precomputeTeamLoop(const Object & object,
                                           const Team & team,
                                           ThreadID n_elems,
@@ -318,7 +344,8 @@ protected:
    */
   void computePrecomputedResidual(ThreadID n_elems, unsigned int max_qps);
   /**
-   * Dispatch the Jacobian of a precompute object
+   * Dispatch the Jacobian of a precompute object, including the Jacobian with respect to the
+   * displacements of an object posed on the current configuration
    * @param n_elems The number of elements or sides
    * @param max_qps The maximum number of quadrature points of an element or side
    * @param scalar_jacobian Whether the object supports the off-diagonal scalar Jacobian hooks
@@ -390,6 +417,39 @@ protected:
    * Scratch layout of the current dispatch of a pointwise AD residual object
    */
   ADScratchLayout _ad_layout;
+
+  /**
+   * Scratch layout of the current dispatch of DisplacementJacobianLoop
+   */
+  DisplacementScratchLayout _displacement_layout;
+
+  /**
+   * Dispatch the Jacobian with respect to the displacement components of a precompute object posed
+   * on the current configuration, with teams that each assemble several elements or sides. One
+   * dispatch assembles the components of one finite element type.
+   * @param n_items The number of elements or sides
+   * @param max_qps The maximum number of quadrature points of an element or side
+   */
+  void dispatchDisplacementJacobian(ThreadID n_items, unsigned int max_qps);
+
+  /**
+   * Build the dispatcher of a loop of a precompute or AD object compiled for its deformation
+   * @tparam Loop The function tag of the loop
+   * @param object The pointer to the functor of the final derived type
+   * @returns The dispatcher
+   */
+  template <typename Loop>
+  std::unique_ptr<DispatcherBase> buildDeformationDispatcher(const void * object) const;
+  /**
+   * Get whether a precompute object defines the hooks that a loop assembles
+   * @tparam Loop The function tag of the loop
+   * @returns Whether the object defines the hooks
+   */
+  template <typename Loop>
+  bool hasDeformationUserMethod() const
+  {
+    return DispatcherRegistry::hasUserMethod<DeformationLoop<Loop, false>>(type());
+  }
 
 private:
   /**
@@ -650,6 +710,15 @@ ResidualObject::accumulateTaggedVectorNodalMatrix(const bool add,
   }
 }
 
+template <typename Loop>
+std::unique_ptr<DispatcherBase>
+ResidualObject::buildDeformationDispatcher(const void * object) const
+{
+  return _deformation.displaced()
+             ? DispatcherRegistry::build<DeformationLoop<Loop, true>>(object, type())
+             : DispatcherRegistry::build<DeformationLoop<Loop, false>>(object, type());
+}
+
 template <PrecomputeFamily family, bool is_vector, typename Object, typename Team>
 KOKKOS_FUNCTION void
 ResidualObject::assemblePrecomputed(const Object & object,
@@ -727,7 +796,7 @@ ResidualObject::computeOffDiagJacobianScalarInternal(const Derived & object,
       object, team, elem_threads, active, datum);
 }
 
-template <typename Loop, typename Object, typename Team, typename ElemSide>
+template <typename Loop, bool displaced, typename Object, typename Team, typename ElemSide>
 KOKKOS_FUNCTION void
 ResidualObject::precomputeTeamLoop(const Object & object,
                                    const Team & team,
@@ -768,8 +837,15 @@ ResidualObject::precomputeTeamLoop(const Object & object,
   if constexpr (offdiag || scalar)
     active = active && sys.isVariableActive(jvar, kokkosMesh().getElementInfo(elem).subdomain);
 
-  AssemblyDatum datum(
-      elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, _deformation, comp);
+  AssemblyDatum datum(elem,
+                      side,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::bool_constant<displaced>{},
+                      comp);
 
   if constexpr (std::is_same_v<Loop, ResidualLoop>)
     object.computeResidualInternal(object, team, elem_threads, active, datum);

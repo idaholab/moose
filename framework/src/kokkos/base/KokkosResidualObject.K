@@ -104,7 +104,8 @@ ResidualObject::ResidualObject(const ResidualObject & object)
     _dt(object._dt),
     _dt_old(object._dt_old),
     _precompute_layout(object._precompute_layout),
-    _ad_layout(object._ad_layout)
+    _ad_layout(object._ad_layout),
+    _displacement_layout(object._displacement_layout)
 {
   // Tags may be added to the governing tag sets held by the TaggingInterface later than the time
   // that the primary constructor is run. So it's more robust to build our tag set, immediately
@@ -161,10 +162,10 @@ teamLaunchFits(const DispatcherBase & dispatcher, const TeamLaunch & launch)
  * @param threads The number of threads that one element or side needs
  * @param layout The scratch layout, whose bytes(team_elems) gives the scratch bytes of a team of
  * team_elems elements or sides
- * @returns The candidate launches
+ * @returns The number of element threads and the candidate launches
  */
 template <typename Layout>
-std::vector<TeamLaunch>
+std::pair<unsigned int, std::vector<TeamLaunch>>
 elemThreadsCandidates(const DispatcherBase & dispatcher,
                       const ThreadID n_items,
                       const ThreadID n_blocks,
@@ -207,18 +208,18 @@ elemThreadsCandidates(const DispatcherBase & dispatcher,
   std::vector<TeamLaunch> launches;
   for (const auto & [_, launch] : classes)
     launches.push_back(launch);
-  return launches;
+  return {threads_per_elem, launches};
 }
 
 /**
  * Add the element thread refinements of the fastest candidate to a launch tuner once it has timed
- * its first candidates. The refinements keep the chunk of the fastest candidate. The stage loops
- * of an element or side stride by the element thread count, so more element threads share the
- * same work. They change the warp instructions only by the lanes that idle at the loop ends, and
- * they can raise the resident warps per streaming multiprocessor without more scratch. The smaller
- * scratch of one element or side per team can raise the resident teams, so that larger element
- * thread counts keep their resident warps. These gains are largest when the scratch limits the
- * resident teams. The refinements are the launches:
+ * its first candidates. The refinements keep the chunk and the kernel variant of the fastest
+ * candidate. The stage loops of an element or side stride by the element thread count, so more
+ * element threads share the same work. They change the warp instructions only by the lanes that
+ * idle at the loop ends, and they can raise the resident warps per streaming multiprocessor
+ * without more scratch. The smaller scratch of one element or side per team can raise the resident
+ * teams, so that larger element thread counts keep their resident warps. These gains are largest
+ * when the scratch limits the resident teams. The refinements are the launches:
  * - of the elements or sides per team of the fastest candidate, at each element thread count up to
  *   the next multiple of the shared memory bank row,
  * - of one element or side per team, at each larger multiple of the bank row.
@@ -230,7 +231,7 @@ elemThreadsCandidates(const DispatcherBase & dispatcher,
  * time, so the tuner times each of them. Element thread counts below the threads that an element or
  * side needs are never faster, because they add rounds at no gain in busy threads.
  * @param tuner The launch tuner
- * @param dispatcher The team dispatcher
+ * @param dispatcher The callable that gives the team dispatcher of a launch
  * @param n_items The number of elements or sides of a block
  * @param n_blocks The number of blocks, each with its own teams
  * @param layout The scratch layout, whose bytes(1) at the chunk of a launch gives the scratch bytes
@@ -238,10 +239,10 @@ elemThreadsCandidates(const DispatcherBase & dispatcher,
  * @param stage_items The callable that gives, for a launch, the number of items of an element or
  * side of each stage loop
  */
-template <typename Layout, typename StageItems>
+template <typename Dispatcher, typename Layout, typename StageItems>
 void
 refineElemThreads(TeamLaunchTuner & tuner,
-                  const DispatcherBase & dispatcher,
+                  Dispatcher && dispatcher,
                   const ThreadID n_items,
                   const ThreadID n_blocks,
                   Layout layout,
@@ -251,6 +252,7 @@ refineElemThreads(TeamLaunchTuner & tuner,
     return;
 
   const auto pick = tuner.launch();
+  const auto & pick_dispatcher = dispatcher(pick);
   constexpr auto row = reals_per_shmem_bank_row;
   const auto team_elems = pick.team_size / pick.elem_threads;
   const auto aligned = (pick.elem_threads + row - 1) / row * row;
@@ -262,7 +264,7 @@ refineElemThreads(TeamLaunchTuner & tuner,
     auto launch = pick;
     launch.elem_threads = threads_per_elem;
     launch.team_size = threads_per_elem * team_elems;
-    if (!teamLaunchFits(dispatcher, launch))
+    if (!teamLaunchFits(pick_dispatcher, launch))
       break;
     launches.push_back(launch);
   }
@@ -277,7 +279,7 @@ refineElemThreads(TeamLaunchTuner & tuner,
   {
     one.elem_threads = threads_per_elem;
     one.team_size = threads_per_elem;
-    if (!teamLaunchFits(dispatcher, one))
+    if (!teamLaunchFits(pick_dispatcher, one))
       break;
     launches.push_back(one);
   }
@@ -287,7 +289,7 @@ refineElemThreads(TeamLaunchTuner & tuner,
   std::vector<ElemThreadsCost> costs;
   for (const auto & launch : launches)
     costs.push_back(
-        elemThreadsCost(launch, dispatcher.residentTeams(launch), items, warp_size));
+        elemThreadsCost(launch, pick_dispatcher.residentTeams(launch), items, warp_size));
 
   std::vector<TeamLaunch> kept;
   for (const auto k : paretoElemThreadsCosts(costs))
@@ -460,12 +462,66 @@ elemThreadsLaunches(DispatcherBase & dispatcher,
                           [&](const Layout & chunked)
                           {
                             return elemThreadsCandidates(
-                                dispatcher, n_items, n_blocks, threads, chunked);
+                                       dispatcher, n_items, n_blocks, threads, chunked)
+                                .second;
                           }));
-  refineElemThreads(tuner, dispatcher, n_items, n_blocks, layout, stage_items);
+  refineElemThreads(
+      tuner,
+      [&](const TeamLaunch &) -> const DispatcherBase & { return dispatcher; },
+      n_items,
+      n_blocks,
+      layout,
+      stage_items);
   return tuner;
 }
 
+/**
+ * Get whether a tile size of stage 2 of the displacement Jacobian may be the fastest for a launch.
+ * A thread assembles r x r entries per component and tile, and a warp runs a tile round while one
+ * of its threads has a tile left. Per round, the warp issues loads in proportion to r, and FMAs
+ * and accumulations in proportion to r^2. A tile size whose warps issue at least the loads and the
+ * FMAs of a smaller tile size cannot be faster, because its kernel also holds at least as many
+ * registers.
+ * @param tile The tile size
+ * @param threads_per_elem The number of element threads
+ * @param team_size The number of threads of a team
+ * @param warp_size The number of threads of a warp
+ * @param max_idofs The maximum number of test functions
+ * @param max_jdofs The maximum number of trial functions
+ */
+bool
+displacementTileCandidate(const unsigned int tile,
+                          const unsigned int threads_per_elem,
+                          const unsigned int team_size,
+                          const unsigned int warp_size,
+                          const unsigned int max_idofs,
+                          const unsigned int max_jdofs)
+{
+  // Tile rounds summed over the warps of a team. The tiles of a thread lie at a stride of the
+  // element thread count from its rank, so the thread of the lowest rank of a warp has the most
+  // tiles.
+  auto issues = [&](const unsigned int r)
+  {
+    const std::size_t n_tiles = (max_idofs + r - 1) / r * ((max_jdofs + r - 1) / r);
+    std::size_t rounds = 0;
+    for (unsigned int first = 0; first < team_size; first += warp_size)
+    {
+      std::size_t warp = 0;
+      for (const auto t : make_range(first, std::min(first + warp_size, team_size)))
+        if (const auto rank = t % threads_per_elem; rank < n_tiles)
+          warp = std::max(warp, (n_tiles - rank + threads_per_elem - 1) / threads_per_elem);
+      rounds += warp;
+    }
+    return std::make_pair(rounds * r, rounds * r * r);
+  };
+
+  const auto [loads, fmas] = issues(tile);
+  for (const auto r : make_range(1u, tile))
+    if (const auto [smaller_loads, smaller_fmas] = issues(r);
+        smaller_loads <= loads && smaller_fmas <= fmas)
+      return false;
+  return true;
+}
 } // namespace
 
 void
@@ -545,7 +601,7 @@ void
 ResidualObject::computePrecomputedResidual(const ThreadID n_elems, const unsigned int max_qps)
 {
   if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
+    _residual_dispatcher = buildDeformationDispatcher<ResidualLoop>(this);
 
   std::vector<std::vector<unsigned int>> columns;
   for (const auto comp : make_range(_kokkos_var.components()))
@@ -580,10 +636,10 @@ ResidualObject::computePrecomputedJacobian(const ThreadID n_elems,
     return vars;
   };
 
-  if (DispatcherRegistry::hasUserMethod<JacobianLoop>(type()))
+  if (hasDeformationUserMethod<JacobianLoop>())
   {
     if (!_jacobian_dispatcher)
-      _jacobian_dispatcher = DispatcherRegistry::build<JacobianLoop>(this, type());
+      _jacobian_dispatcher = buildDeformationDispatcher<JacobianLoop>(this);
 
     std::vector<std::vector<unsigned int>> diagonal;
     for (const auto comp : make_range(n_comps))
@@ -593,10 +649,10 @@ ResidualObject::computePrecomputedJacobian(const ThreadID n_elems,
         *_jacobian_dispatcher, PrecomputeFamily::Jacobian, n_elems, max_qps, diagonal);
   }
 
-  if (DispatcherRegistry::hasUserMethod<OffDiagJacobianLoop>(type()))
+  if (hasDeformationUserMethod<OffDiagJacobianLoop>())
   {
     if (!_offdiag_jacobian_dispatcher)
-      _offdiag_jacobian_dispatcher = DispatcherRegistry::build<OffDiagJacobianLoop>(this, type());
+      _offdiag_jacobian_dispatcher = buildDeformationDispatcher<OffDiagJacobianLoop>(this);
 
     auto field_coupling = [&](const unsigned int var) -> const Array<unsigned int> &
     { return sys.getFieldCoupling(var); };
@@ -607,11 +663,11 @@ ResidualObject::computePrecomputedJacobian(const ThreadID n_elems,
                         columns(field_coupling, ""));
   }
 
-  if (scalar_jacobian && DispatcherRegistry::hasUserMethod<OffDiagJacobianScalarLoop>(type()))
+  if (scalar_jacobian && hasDeformationUserMethod<OffDiagJacobianScalarLoop>())
   {
     if (!_offdiag_jacobian_scalar_dispatcher)
       _offdiag_jacobian_scalar_dispatcher =
-          DispatcherRegistry::build<OffDiagJacobianScalarLoop>(this, type());
+          buildDeformationDispatcher<OffDiagJacobianScalarLoop>(this);
 
     auto scalar_coupling = [&](const unsigned int var) -> const Array<unsigned int> &
     { return sys.getScalarCoupling(var); };
@@ -621,6 +677,11 @@ ResidualObject::computePrecomputedJacobian(const ThreadID n_elems,
                         max_qps,
                         columns(scalar_coupling, "scalar "));
   }
+
+  // An object posed on the current configuration assembles its Jacobian with respect to the
+  // displacements from its own hooks
+  if (_deformation.displaced())
+    dispatchDisplacementJacobian(n_elems, max_qps);
 }
 
 void
@@ -693,6 +754,142 @@ ResidualObject::dispatchADTeams(DispatcherBase & dispatcher,
       std::max(1u, std::min(layout.elem_threads, layout.elemReals()) / max_idofs);
 
   tuner.run([&](const TeamLaunch & launch) { dispatcher.parallelForTeams(launch); });
+}
+
+void
+ResidualObject::dispatchDisplacementJacobian(const ThreadID n_items, const unsigned int max_qps)
+{
+  if (!n_items)
+    return;
+
+  constexpr auto max_tile = DisplacementScratchLayout::max_tile;
+  if (!_displacement_jacobian_dispatchers[0])
+    constexprFor<max_tile>(
+        [&](auto t)
+        {
+          using Loop = DisplacementJacobianLoop<decltype(t)::value + 1>;
+          _displacement_jacobian_dispatchers[t] = DispatcherRegistry::build<Loop>(this, type());
+        });
+
+  // Each nonlinear displacement component of the residual system that the coupling matrix couples
+  // to the residual variable contributes a Jacobian block. The components of a multi-variable
+  // object share their system and must share their displacement couplings, because the teams of
+  // every variable component run the same displacement components.
+  auto & ivar = const_cast<Variable &>(_kokkos_var);
+  const auto & problem = ivar.mooseVar()->sys().feProblem();
+  const auto residual_sys = _kokkos_var.sys();
+  const auto & sys = kokkosSystem(residual_sys);
+  const auto & disp = _deformation.displacements();
+  const auto n_comps = _kokkos_var.components();
+
+  // One dispatch assembles the components that share a finite element type, so that its
+  // components share the shape functions of their columns
+  std::map<unsigned int, std::vector<unsigned int>> classes;
+  for (const auto c : make_range(disp.components()))
+  {
+    const auto * moose_var = const_cast<Variable &>(disp).mooseVar(c);
+    if (disp.sys(c) != residual_sys || moose_var->kind() != Moose::VarKindType::VAR_SOLVER)
+      continue;
+
+    const auto coupled = problem.areCoupled(_kokkos_var.var(), disp.var(c), residual_sys);
+    for (const auto comp : make_range(1u, n_comps))
+      if (problem.areCoupled(_kokkos_var.var(comp), disp.var(c), residual_sys) != coupled)
+        mooseError("For multi-variable kernels/BCs on the current configuration, all variables "
+                   "should have the same coupling to the displacements.");
+    if (coupled)
+      classes[sys.getFETypeID(disp.var(c))].push_back(c);
+  }
+
+  const auto & assembly = kokkosAssembly();
+  const auto ife = sys.getFETypeID(_kokkos_var.var());
+
+  for (const auto & [jfe, components] : classes)
+  {
+    auto & layout = _displacement_layout;
+    layout = DisplacementScratchLayout();
+    layout.max_qps = max_qps;
+    layout.max_idofs = 1;
+    for (const auto type : make_range(kokkosMesh().getNumLocalElementTypes()))
+      layout.max_idofs = std::max(layout.max_idofs, assembly.getNumDofs(type, ife));
+
+    mooseAssert(components.size() <= DisplacementScratchLayout::max_components,
+                "More displacement components than coordinate directions");
+    layout.components = components.size();
+    std::vector<unsigned int> columns;
+    for (const auto s : index_range(components))
+    {
+      layout.component[s] = components[s];
+      columns.push_back(disp.var(components[s]));
+    }
+    requestElemCsrMaps(std::vector<std::vector<unsigned int>>(n_comps, columns));
+
+    // The tile size and the chunk are launch parameters of the tuner. Each tile size has its own
+    // kernel, whose registers set its team size limit and resident teams, so the candidates of a
+    // tile size come from its own dispatcher. The first dispatcher holds the tuner, whose key holds
+    // the scratch reals of an element or side without chunks.
+    layout.qp_chunk = max_qps;
+    auto & tuner = _displacement_jacobian_dispatchers[0]->teamLaunchTuner(
+        {n_items, n_comps, layout.threads(), layout.elemReals()});
+    unsigned int max_jdofs = 1;
+    for (const auto type : make_range(kokkosMesh().getNumLocalElementTypes()))
+      max_jdofs = std::max(max_jdofs, assembly.getNumDofs(type, jfe));
+    if (tuner.empty())
+    {
+      std::vector<TeamLaunch> launches;
+      for (const auto t : make_range(max_tile))
+      {
+        const auto & dispatcher = *_displacement_jacobian_dispatchers[t];
+        auto tile_candidates = [&](const DisplacementScratchLayout & chunked)
+        {
+          const auto [threads_per_elem, tile_launches] =
+              elemThreadsCandidates(dispatcher, n_items, n_comps, chunked.threads(), chunked);
+          std::vector<TeamLaunch> kept;
+          for (auto launch : tile_launches)
+            if (displacementTileCandidate(t + 1,
+                                          threads_per_elem,
+                                          launch.team_size,
+                                          ResidualTeamPolicy::vector_length_max(),
+                                          chunked.max_idofs,
+                                          max_jdofs))
+            {
+              launch.variant = t;
+              kept.push_back(launch);
+            }
+          return kept;
+        };
+
+        for (const auto & launch : qpChunkCandidates(
+                 dispatcher, layout, "The displacement Jacobian assembly", tile_candidates))
+          launches.push_back(launch);
+      }
+      setTeamCandidates(tuner, std::move(launches));
+    }
+    // Each chunk has a stage loop over the pairs of a quadrature point and a component, and one
+    // over the tiles of entries of the kernel variant
+    auto stage_items = [&](const TeamLaunch & launch)
+    {
+      const auto tile = launch.variant + 1;
+      const auto n_tiles = (layout.max_idofs + tile - 1) / tile * ((max_jdofs + tile - 1) / tile);
+      return chunkedStageItems(
+          max_qps,
+          launch.qp_chunk,
+          [&](const unsigned int n_chunk_qps, std::vector<unsigned int> & items)
+          { items.insert(items.end(), {n_chunk_qps * layout.components, n_tiles}); });
+    };
+    refineElemThreads(tuner,
+                      [&](const TeamLaunch & launch) -> const DispatcherBase &
+                      { return *_displacement_jacobian_dispatchers[launch.variant]; },
+                      n_items,
+                      n_comps,
+                      layout,
+                      stage_items);
+    layout.qp_chunk = tuner.launch().qp_chunk;
+    layout.elem_threads = tuner.launch().elem_threads;
+    layout.block_teams = tuner.launch().league_size / n_comps;
+
+    tuner.run([&](const TeamLaunch & launch)
+              { _displacement_jacobian_dispatchers[launch.variant]->parallelForTeams(launch); });
+  }
 }
 
 } // namespace Moose::Kokkos

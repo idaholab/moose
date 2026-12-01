@@ -12,6 +12,7 @@
 #include "KokkosHeader.h"
 #include "KokkosThread.h"
 #include "KokkosPrecomputeHookTraits.h"
+#include "KokkosDenseADReal.h"
 
 #include <atomic>
 #include <map>
@@ -49,6 +50,9 @@ struct TeamLaunch
   unsigned int team_size = 0;
   /// Per-team level-0 scratch memory in bytes
   std::size_t scratch_bytes = 0;
+  /// Index of the kernel variant of the operation that the launch dispatches, or zero for an
+  /// operation of one kernel. The tuner searches the variants together with the team shape.
+  unsigned int variant = 0;
   /// Number of quadrature points per chunk of the scratch of an element or side, or zero for an
   /// operation without chunks. The tuner searches the chunk together with the team shape.
   unsigned int qp_chunk = 0;
@@ -1059,7 +1063,8 @@ namespace Moose::Kokkos
 {
 
 /**
- * Register the team dispatcher of a loop of a precompute object
+ * Register the team dispatchers of a loop of a precompute object on the reference and on the
+ * current configuration
  * @tparam Loop The function tag of the loop
  * @tparam Object The functor class type
  * @param objectname The registered object type name
@@ -1075,8 +1080,13 @@ registerPrecomputeDispatchers(const std::string & objectname,
                               const bool has_user_method,
                               const unsigned int stored_size)
 {
-  DispatcherRegistry::addTeamDispatcher<Loop, Object>(objectname);
-  DispatcherRegistry::hasUserMethod<Loop>(objectname, has_user_method);
+  using Reference = typename Object::template DeformationLoop<Loop, false>;
+  using Displaced = typename Object::template DeformationLoop<Loop, true>;
+
+  DispatcherRegistry::addTeamDispatcher<Reference, Object>(objectname);
+  DispatcherRegistry::addTeamDispatcher<Displaced, Object>(objectname);
+  DispatcherRegistry::hasUserMethod<Reference>(objectname, has_user_method);
+  DispatcherRegistry::hasUserMethod<Displaced>(objectname, has_user_method);
   DispatcherRegistry::setProperty(precomputeStoredSizeProperty(family), objectname, stored_size);
 }
 
@@ -1119,6 +1129,14 @@ registerResidualObjectDispatchers(const std::string & objectname)
           Family::OffDiagJacobianScalar,
           has_offdiag_jacobian_scalar_hook<Object>,
           precompute_stored_size<is_vector, Family::OffDiagJacobianScalar, Object>);
+
+    constexprFor<Object::max_displacement_tile>(
+        [&](auto t)
+        {
+          DispatcherRegistry::addTeamDispatcher<
+              typename Object::template DisplacementJacobianLoop<decltype(t)::value + 1>,
+              Object>(objectname);
+        });
   }
   else
   {

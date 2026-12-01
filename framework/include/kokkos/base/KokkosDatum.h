@@ -296,6 +296,25 @@ public:
         const Assembly & assembly,
         const Array<FESystem> & systems,
         const Deformation & deformation);
+  /**
+   * Constructor for node data of a loop compiled for one configuration. The instantiation on the
+   * reference configuration compiles out the displacement of the node.
+   * @param node The contiguous node ID of the current thread
+   * @param assembly The Kokkos assembly
+   * @param systems The Kokkos systems
+   * @param deformation The deformation that poses the geometry
+   * @tparam displaced Whether the configuration is the current configuration
+   */
+  template <bool displaced>
+  KOKKOS_FUNCTION Datum(const ContiguousNodeID node,
+                        const Assembly & assembly,
+                        const Array<FESystem> & systems,
+                        const Deformation & deformation,
+                        std::bool_constant<displaced>)
+    : Datum(node, assembly, systems, deformation, displaced)
+  {
+    KOKKOS_ASSERT(displaced == deformation.displaced());
+  }
 
   /**
    * Get the Kokkos assembly
@@ -504,6 +523,20 @@ protected:
         const Array<FESystem> & systems,
         const Deformation & deformation,
         const bool displaced);
+  /**
+   * Constructor for node data
+   * @param node The contiguous node ID of the current thread
+   * @param assembly The Kokkos assembly
+   * @param systems The Kokkos systems
+   * @param deformation The deformation that poses the geometry
+   * @param displaced Whether the configuration is the current configuration
+   */
+  KOKKOS_FUNCTION
+  Datum(const ContiguousNodeID node,
+        const Assembly & assembly,
+        const Array<FESystem> & systems,
+        const Deformation & deformation,
+        const bool displaced);
 
   /**
    * Get the quadrature point coordinate on the configuration, which the pointwise AD datum reads
@@ -638,12 +671,21 @@ KOKKOS_FUNCTION inline Datum::Datum(const ContiguousNodeID node,
                                     const Assembly & assembly,
                                     const Array<FESystem> & systems,
                                     const Deformation & deformation)
+  : Datum(node, assembly, systems, deformation, deformation.displaced())
+{
+}
+
+KOKKOS_FUNCTION inline Datum::Datum(const ContiguousNodeID node,
+                                    const Assembly & assembly,
+                                    const Array<FESystem> & systems,
+                                    const Deformation & deformation,
+                                    const bool displaced)
   : MeshDatum(libMesh::DofObject::invalid_id, libMesh::invalid_uint, assembly.kokkosMesh()),
     _assembly(assembly),
     _systems(systems),
     _node(node),
     _deformation(deformation),
-    _displaced(deformation.displaced())
+    _displaced(displaced)
 {
 }
 
@@ -1058,15 +1100,34 @@ public:
                 const unsigned int jvar,
                 const Deformation & deformation,
                 const unsigned int comp = 0)
-    : Datum(node, assembly, systems, deformation),
-      _tag(ivar.tag()),
-      _sys(ivar.sys(comp)),
-      _ivar(ivar.var(comp)),
-      _jvar(jvar),
-      _ife(systems[ivar.sys(comp)].getFETypeID(_ivar)),
-      _jfe(systems[ivar.sys(comp)].getFETypeID(_jvar)),
-      _comp(comp)
+    : AssemblyDatum(
+          node, assembly, systems, ivar, jvar, deformation, deformation.displaced(), comp)
   {
+  }
+  /**
+   * Constructor for node data of a loop compiled for one configuration. The instantiation on the
+   * reference configuration compiles out the displacement of the node.
+   * @param node The contiguous node ID of the current thread
+   * @param assembly The Kokkos assembly
+   * @param systems The Kokkos systems
+   * @param ivar The Kokkos variable
+   * @param jvar The coupled variable number
+   * @param deformation The deformation that poses the geometry
+   * @param comp The variable component
+   * @tparam displaced Whether the configuration is the current configuration
+   */
+  template <bool displaced>
+  KOKKOS_FUNCTION AssemblyDatum(const ContiguousNodeID node,
+                                const Assembly & assembly,
+                                const Array<FESystem> & systems,
+                                const Variable & ivar,
+                                const unsigned int jvar,
+                                const Deformation & deformation,
+                                std::bool_constant<displaced>,
+                                const unsigned int comp = 0)
+    : AssemblyDatum(node, assembly, systems, ivar, jvar, deformation, displaced, comp)
+  {
+    KOKKOS_ASSERT(displaced == deformation.displaced());
   }
 
   /**
@@ -1173,6 +1234,36 @@ protected:
       _n_idofs(assembly.getNumDofs(_elem.type, _ife)),
       _n_jdofs(systems[_sys].isScalarVariable(_jvar) ? systems[_sys].getNumScalarDofs(_jvar)
                                                      : assembly.getNumDofs(_elem.type, _jfe)),
+      _comp(comp)
+  {
+  }
+  /**
+   * Constructor for node data
+   * @param node The contiguous node ID of the current thread
+   * @param assembly The Kokkos assembly
+   * @param systems The Kokkos systems
+   * @param ivar The Kokkos variable
+   * @param jvar The coupled variable number
+   * @param deformation The deformation that poses the geometry
+   * @param displaced Whether the configuration is the current configuration
+   * @param comp The variable component
+   */
+  KOKKOS_FUNCTION
+  AssemblyDatum(const ContiguousNodeID node,
+                const Assembly & assembly,
+                const Array<FESystem> & systems,
+                const Variable & ivar,
+                const unsigned int jvar,
+                const Deformation & deformation,
+                const bool displaced,
+                const unsigned int comp)
+    : Datum(node, assembly, systems, deformation, displaced),
+      _tag(ivar.tag()),
+      _sys(ivar.sys(comp)),
+      _ivar(ivar.var(comp)),
+      _jvar(jvar),
+      _ife(systems[ivar.sys(comp)].getFETypeID(_ivar)),
+      _jfe(systems[ivar.sys(comp)].getFETypeID(_jvar)),
       _comp(comp)
   {
   }

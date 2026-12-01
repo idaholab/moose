@@ -277,6 +277,7 @@ AuxKernel::operator()(ElementLoop, const ThreadID tid, const Derived & auxkernel
                       _kokkos_var,
                       _kokkos_var.var(comp),
                       _deformation,
+                      std::false_type{},
                       comp);
 
   auxkernel.computeElementInternal(auxkernel, datum);
@@ -299,6 +300,7 @@ AuxKernel::operator()(NodeLoop, const ThreadID tid, const Derived & auxkernel) c
                       _kokkos_var,
                       _kokkos_var.var(comp),
                       _deformation,
+                      std::false_type{},
                       comp);
 
   auxkernel.computeNodeInternal(auxkernel, datum);

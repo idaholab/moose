@@ -50,11 +50,22 @@ public:
   virtual void computeJacobian() override;
 
   /**
-   * The team operation called by Kokkos for each team of sides
+   * The team operations called by Kokkos for each team of sides
    */
-  template <typename Derived, typename Loop>
-  KOKKOS_FUNCTION void
-  operator()(Loop, const TeamMember<Loop> & team, const Derived & bc) const;
+  ///@{
+  template <typename Derived, typename Loop, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<Loop, displaced>,
+                                  const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                                  const Derived & bc) const;
+  /**
+   * The team operation called by Kokkos for each team of sides, assembling the Jacobian with
+   * respect to the displacement components of an object posed on the current configuration
+   */
+  template <typename Derived, unsigned int tile>
+  KOKKOS_FUNCTION void operator()(DisplacementJacobianLoop<tile>,
+                                  const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                                  const Derived & bc) const;
+  ///@}
 
 protected:
   /**
@@ -83,15 +94,60 @@ protected:
   const VectorVariableGradient _grad_u;
 };
 
-template <typename Derived, typename Loop>
+template <typename Derived, typename Loop, bool displaced>
 KOKKOS_FUNCTION void
-VectorIntegratedBC::operator()(Loop, const TeamMember<Loop> & team, const Derived & bc) const
+VectorIntegratedBC::operator()(DeformationLoop<Loop, displaced>,
+                               const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                               const Derived & bc) const
 {
-  precomputeTeamLoop<Loop>(
+  precomputeTeamLoop<Loop, displaced>(
       bc,
       team,
       numKokkosBoundarySides(),
       [&](const ThreadID e) { return kokkosBoundaryElementSideID(e); });
+}
+
+template <typename Derived, unsigned int tile>
+KOKKOS_FUNCTION void
+VectorIntegratedBC::operator()(DisplacementJacobianLoop<tile>,
+                               const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                               const Derived & bc) const
+{
+  // The league holds one block of teams per component of the residual variable
+  const auto & layout = _displacement_layout;
+  const ElemThreads elem_threads(
+      team, layout.elem_threads, numKokkosBoundarySides(), team.league_rank() % layout.block_teams);
+  const unsigned int comp = team.league_rank() / layout.block_teams;
+  const auto [elem, side] = kokkosBoundaryElementSideID(elem_threads.item());
+
+  // The components of the dispatch share their finite element type, so the datum takes the first
+  // as its column variable
+  const auto jvar = _deformation.displacements().var(layout.component[0]);
+
+  AssemblyDatum datum(elem,
+                      side,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::true_type{},
+                      comp);
+
+  const auto scaling_factor = kokkosSystem(datum.sys()).getVariableScalingFactor(datum.ivar());
+
+  assembleDisplacementJacobian<true, tile>(
+      bc,
+      team,
+      elem_threads,
+      layout,
+      elem_threads.active(),
+      datum,
+      [&](const Real local_ke, const unsigned int i, const unsigned int j, const unsigned int var)
+      {
+        accumulateTaggedElementalMatrix(
+            local_ke * scaling_factor, datum.elem().id, i, j, var, datum.comp());
+      });
 }
 
 } // namespace Moose::Kokkos
