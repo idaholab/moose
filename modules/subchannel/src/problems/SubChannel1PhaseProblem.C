@@ -163,6 +163,9 @@ SubChannel1PhaseProblem::validParams()
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
       "with one split per field, factored exactly or with ILU(0). 'fieldsplit_ilu' is the "
       "cheapest per iteration and scales best to large assemblies.");
+  // A fresh factorization converges in one FGMRES iteration and a reused one in a few (2.7 per
+  // solve on the 331-pin case of #34514), while a stale one needs tens (88 on the same case). 10
+  // lies between the two regimes; it was not tuned further.
   params.addRangeCheckedParam<unsigned int>(
       "lu_refactor_iterations",
       10,
