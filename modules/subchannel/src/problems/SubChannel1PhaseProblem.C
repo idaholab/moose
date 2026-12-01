@@ -2114,6 +2114,17 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
   // unknown count still fails to converge the hardest of these cases
   LibmeshPetscCall(KSPSetType(ksp, KSPGMRES));
   LibmeshPetscCall(KSPGMRESSetRestart(ksp, 1000));
+  // PETSc's default classical Gram-Schmidt orthogonalization loses orthogonality on this
+  // matrix-free Jacobian severely enough to hit DIVERGED_BREAKDOWN at some restart cycle lengths
+  // but not others, with no monotonic relationship to the restart value. Modified Gram-Schmidt
+  // does not depend on the Krylov basis staying well-conditioned the way classical Gram-Schmidt
+  // does, and removes the breakdown at the restart length set below; it does not guarantee that
+  // outcome at every restart length
+#if PETSC_VERSION_LESS_THAN(3, 26, 0)
+  LibmeshPetscCall(KSPGMRESSetOrthogonalization(ksp, KSPGMRESModifiedGramSchmidtOrthogonalization));
+#else
+  LibmeshPetscCall(KSPOrthogonalizationSet(ksp, KSPOrthogonalizationModifiedGramSchmidt));
+#endif
   // Absolute tolerance so that an already-converged crossflow is not reported as a failed line
   // search; the PETSc default of 1e-50 is never reached and the line search fails at round-off
   LibmeshPetscCall(
