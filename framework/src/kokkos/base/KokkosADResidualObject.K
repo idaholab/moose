@@ -27,8 +27,28 @@ ADSlotSetup::add(const Variable & var, const bool gradient)
   return _requests.size() - 1;
 }
 
+unsigned int
+ADSlotSetup::addProperty(const std::unordered_map<SubdomainID, std::vector<ADSlotBlock>> & inputs)
+{
+  _property_requests.push_back(&inputs);
+  return _property_requests.size() - 1;
+}
+
 bool
-ADSlotSetup::seeded(const Variable & ivar,
+ADSlotSetup::coupled(const Variable & ivar,
+                     const unsigned int icomp,
+                     const unsigned int sys,
+                     const unsigned int var) const
+{
+  const auto & residual_var = *const_cast<Variable &>(ivar).mooseVar(icomp);
+  const auto & problem = residual_var.sys().feProblem();
+  const auto residual_sys = residual_var.sys().number();
+
+  return sys == residual_sys && problem.areCoupled(ivar.var(icomp), var, residual_sys);
+}
+
+bool
+ADSlotSetup::seeded(const Variable * ivar,
                     const unsigned int icomp,
                     const Variable & var,
                     const unsigned int comp) const
@@ -43,22 +63,45 @@ ADSlotSetup::seeded(const Variable & ivar,
 
   // A residual object differentiates with respect to the variables of the residual system that the
   // coupling matrix couples to the residual component
-  const auto & residual_var = *const_cast<Variable &>(ivar).mooseVar(icomp);
-  const auto & problem = residual_var.sys().feProblem();
-  const auto residual_sys = residual_var.sys().number();
-
-  if (var.sys(comp) != residual_sys)
-    return false;
-
-  return problem.areCoupled(ivar.var(icomp), var.var(comp), residual_sys);
+  return !ivar || coupled(*ivar, icomp, var.sys(comp), var.var(comp));
 }
 
 void
 ADSlotSetup::assign(const MooseObject & object, const Variable & ivar, const unsigned int max_slots)
 {
-  _tables.create(ivar.components(), _requests.size());
+  assignSlots(object, &ivar, max_slots, nullptr);
+}
 
-  for (const auto icomp : make_range(ivar.components()))
+void
+ADSlotSetup::assign(const MooseObject & object,
+                    const Variable & ivar,
+                    const unsigned int max_slots,
+                    const Mesh & mesh)
+{
+  assignSlots(object, &ivar, max_slots, &mesh);
+}
+
+void
+ADSlotSetup::assign(const MooseObject & object, const unsigned int max_slots, const Mesh & mesh)
+{
+  assignSlots(object, nullptr, max_slots, &mesh);
+}
+
+void
+ADSlotSetup::assignSlots(const MooseObject & object,
+                         const Variable * ivar,
+                         const unsigned int max_slots,
+                         const Mesh * mesh)
+{
+  libmesh_assert(mesh || _property_requests.empty());
+
+  const unsigned int components = ivar ? ivar->components() : 1;
+  _tables.create(components,
+                 _requests.size(),
+                 _property_requests.size(),
+                 mesh ? mesh->getNumSubdomains() : 0);
+
+  for (const auto icomp : make_range(components))
   {
     for (const auto r : index_range(_requests))
     {
@@ -71,6 +114,32 @@ ADSlotSetup::assign(const MooseObject & object, const Variable & ivar, const uns
                                    ? _tables.add(icomp, var.sys(comp), var.var(comp), gradient)
                                    : libMesh::invalid_uint);
     }
+
+    // Inputs of the AD material properties that the object reads share the slot blocks of the
+    // accessors reading the same quantity. A residual object drops the inputs that the coupling
+    // matrix leaves uncoupled to the residual component.
+    for (const auto p : index_range(_property_requests))
+      for (const auto & [subdomain, inputs] : *_property_requests[p])
+      {
+        unsigned int width = 0;
+        for (const auto & input : inputs)
+          width =
+              std::max(width, input.first + (input.gradient ? AD_GRADIENT_SLOTS : AD_VALUE_SLOTS));
+
+        std::vector<unsigned int> slots(width, libMesh::invalid_uint);
+
+        for (const auto & input : inputs)
+        {
+          if (ivar && !coupled(*ivar, icomp, input.sys, input.var))
+            continue;
+
+          const auto first = _tables.add(icomp, input.sys, input.var, input.gradient);
+          for (const auto k : make_range(input.gradient ? AD_GRADIENT_SLOTS : AD_VALUE_SLOTS))
+            slots[input.first + k] = first + k;
+        }
+
+        _tables.setPropertySlots(icomp, p, mesh->getContiguousSubdomainID(subdomain), slots);
+      }
 
     if (_tables.numSlots(icomp) > max_slots)
       object.mooseError("The pointwise AD computation of this object reads ",

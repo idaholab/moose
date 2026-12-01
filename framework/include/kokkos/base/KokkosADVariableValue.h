@@ -11,6 +11,7 @@
 
 #include "KokkosVariableValue.h"
 #include "KokkosDenseADReal.h"
+#include "KokkosADSlotBlock.h"
 
 #include "libmesh/utility.h"
 
@@ -18,31 +19,17 @@ namespace Moose::Kokkos
 {
 
 /**
- * A block of consecutive derivative slots of a pointwise AD residual object, holding the
- * derivatives with respect to one quadrature point quantity of one nonlinear variable
- */
-struct ADSlotBlock
-{
-  /// System number of the variable
-  unsigned int sys;
-  /// Variable number of the variable in its system
-  unsigned int var;
-  /// First slot of the block
-  unsigned int first;
-  /// Whether the block holds the gradient, of AD_GRADIENT_SLOTS slots, or the value, of one slot
-  bool gradient;
-};
-
-/**
- * Slot tables of a pointwise AD residual object, one per component of its residual variable. The AD
- * accessors of the object register the quadrature point quantities they read. In the table of a
- * component, each nonlinear variable of the object's system receives a slot block per quantity. The
- * derivatives of the residual with respect to the slots are contracted with the shape functions of
- * the column variable of each block. The blocks and the first slots of the accessors of all
- * components are stored contiguously. A team selects the table of its component by offsets into
- * these arrays, whose addresses stay kernel parameters. An array of per-component tables, read
- * at the runtime component, makes the compiler hold the table addresses in registers and raises
- * the registers of the AD Jacobian loops.
+ * Slot tables of a pointwise AD residual object, one per component of its residual variable, or the
+ * single slot table of a pointwise AD material. The AD accessors of the object register the
+ * quadrature point quantities they read. In the table of a component, each nonlinear variable of
+ * the object's system receives a slot block per quantity. The derivatives of the residual with
+ * respect to the slots are contracted with the shape functions of the column variable of each
+ * block. Each AD material property read by the object has a slot map per component and subdomain,
+ * which maps its stored derivatives to the slots of the component. The blocks, the first slots of
+ * the accessors, and the slot maps of all components are stored contiguously. A team selects the
+ * table of its component by offsets into these arrays, whose addresses stay kernel parameters. An
+ * array of per-component tables, read at the runtime component, makes the compiler hold the table
+ * addresses in registers and raises the registers of the AD Jacobian loops.
  */
 class ADSlotTables
 {
@@ -51,8 +38,13 @@ public:
    * Start empty tables
    * @param components The number of components of the residual variable
    * @param accessors The number of registered accessors
+   * @param properties The number of registered AD material property readers
+   * @param subdomains The number of contiguous subdomains
    */
-  void create(unsigned int components, unsigned int accessors);
+  void create(unsigned int components,
+              unsigned int accessors,
+              unsigned int properties,
+              unsigned int subdomains);
   /**
    * Register a quadrature point quantity of a variable in the table of a component
    * @param comp The component of the residual variable
@@ -71,7 +63,19 @@ public:
    */
   void setAccessorFirst(unsigned int comp, unsigned int accessor, unsigned int first);
   /**
-   * Copy the slot blocks and the first slots of the accessors of all components to the device
+   * Set the slot map of a registered AD material property reader in the table of a component
+   * @param comp The component of the residual variable
+   * @param property The registration index of the reader
+   * @param subdomain The contiguous subdomain ID
+   * @param slots The slot of the reader for each stored derivative, or libMesh::invalid_uint
+   */
+  void setPropertySlots(unsigned int comp,
+                        unsigned int property,
+                        unsigned int subdomain,
+                        const std::vector<unsigned int> & slots);
+  /**
+   * Copy the slot blocks, the first slots of the accessors, and the slot maps of the property
+   * readers of all components to the device
    */
   void finalize();
   /**
@@ -98,6 +102,16 @@ public:
    */
   unsigned int hostAccessorFirst(const unsigned int comp, const unsigned int accessor) const;
   /**
+   * Get the slot map of a registered AD material property reader in the table of a component on
+   * host
+   */
+  const std::vector<unsigned int> & hostPropertySlots(const unsigned int comp,
+                                                      const unsigned int property,
+                                                      const unsigned int subdomain) const
+  {
+    return libmesh_vector_at(_host_property_slots, propertyMap(comp, property, subdomain));
+  }
+  /**
    * Get the range of the slot blocks of a component
    */
   ///@{
@@ -120,8 +134,44 @@ public:
    */
   KOKKOS_FUNCTION unsigned int accessorFirst(const unsigned int comp,
                                              const unsigned int accessor) const;
+  /**
+   * Get the range of the slot map of a registered AD material property reader in the table of a
+   * component, as indices into the entries of all slot maps
+   */
+  ///@{
+  KOKKOS_FUNCTION unsigned int propertySlotsBegin(const unsigned int comp,
+                                                  const unsigned int property,
+                                                  const unsigned int subdomain) const
+  {
+    return _property_offsets[propertyMap(comp, property, subdomain)];
+  }
+  KOKKOS_FUNCTION unsigned int propertySlotsEnd(const unsigned int comp,
+                                                const unsigned int property,
+                                                const unsigned int subdomain) const
+  {
+    return _property_offsets[propertyMap(comp, property, subdomain) + 1];
+  }
+  ///@}
+  /**
+   * Get an entry of the slot maps by its index over all slot maps: the slot of the reader for a
+   * stored derivative, or libMesh::invalid_uint
+   */
+  KOKKOS_FUNCTION unsigned int propertySlot(const unsigned int s) const
+  {
+    return _property_slots[s];
+  }
 
 private:
+  /**
+   * Get the index of the slot map of a property reader of a component in a subdomain
+   */
+  KOKKOS_FUNCTION unsigned int propertyMap(const unsigned int comp,
+                                           const unsigned int property,
+                                           const unsigned int subdomain) const
+  {
+    return (comp * _num_properties + property) * _num_subdomains + subdomain;
+  }
+
   /// Slot blocks of each component
   std::vector<std::vector<ADSlotBlock>> _host_blocks;
   /// Number of slots of each component
@@ -130,12 +180,23 @@ private:
   std::vector<unsigned int> _host_accessor_first;
   /// Number of registered accessors
   unsigned int _num_accessors = 0;
+  /// Slot map of each registered property reader in each contiguous subdomain, component by
+  /// component
+  std::vector<std::vector<unsigned int>> _host_property_slots;
+  /// Number of registered property readers
+  unsigned int _num_properties = 0;
+  /// Number of contiguous subdomains
+  unsigned int _num_subdomains = 0;
   /// Slot blocks of all components, component by component, on device
   Array<ADSlotBlock> _blocks;
   /// Index of the first slot block of each component, followed by the block count
   Array<unsigned int> _block_offsets;
   /// First slot of each registered accessor, component by component, on device
   Array<unsigned int> _accessor_first;
+  /// Index of the first entry of each slot map, followed by the entry count
+  Array<unsigned int> _property_offsets;
+  /// Entries of all slot maps on device
+  Array<unsigned int> _property_slots;
 };
 
 inline unsigned int
@@ -189,6 +250,32 @@ public:
   KOKKOS_FUNCTION const ADSlotBlock & block(const unsigned int b) const
   {
     return _tables.block(_block_begin + b);
+  }
+  /**
+   * Get the range of the slot map of a registered AD material property reader, as indices into the
+   * entries of all slot maps
+   * @param property The registration index of the reader
+   * @param subdomain The contiguous subdomain ID
+   */
+  ///@{
+  KOKKOS_FUNCTION unsigned int propertySlotsBegin(const unsigned int property,
+                                                  const unsigned int subdomain) const
+  {
+    return _tables.propertySlotsBegin(_comp, property, subdomain);
+  }
+  KOKKOS_FUNCTION unsigned int propertySlotsEnd(const unsigned int property,
+                                                const unsigned int subdomain) const
+  {
+    return _tables.propertySlotsEnd(_comp, property, subdomain);
+  }
+  ///@}
+  /**
+   * Get an entry of the slot maps by its index over all slot maps: the slot of the reader for a
+   * stored derivative, or libMesh::invalid_uint
+   */
+  KOKKOS_FUNCTION unsigned int propertySlot(const unsigned int s) const
+  {
+    return _tables.propertySlot(s);
   }
 
 private:
@@ -293,8 +380,9 @@ ADAccessorSlot::store(const Variable & var)
 
 /**
  * The datum of a pointwise AD object, which fixes the number of derivative slots of its dual
- * numbers and holds the slot table of its residual variable
- * @tparam Base The plain datum, AssemblyDatum for residual objects
+ * numbers and holds the slot table of its residual variable, or of the material
+ * @tparam Base The plain datum: AssemblyDatum for residual objects, which assemble against test
+ * and trial functions, and Datum for materials
  * @tparam n_slots The number of derivative slots
  */
 template <typename Base, unsigned int n_slots>
@@ -319,14 +407,30 @@ public:
   }
 
   /**
-   * Get the slot table of the residual variable
+   * Get the slot table of the residual variable, or of the material
    */
   KOKKOS_FUNCTION const ADSlotTable & table() const { return _table; }
+  /**
+   * Get the component of a variable read by an AD accessor: the component of the residual variable
+   * for a variable with several components, and zero otherwise or for a material
+   * @param var The variable read by the accessor
+   */
+  KOKKOS_FUNCTION unsigned int accessorComp(const Variable & var) const;
 
 private:
-  /// Slot table of the residual variable
+  /// Slot table of the residual variable, or of the material
   const ADSlotTable & _table;
 };
+
+template <typename Base, unsigned int n_slots>
+KOKKOS_FUNCTION unsigned int
+ADDatumBase<Base, n_slots>::accessorComp(const Variable & var) const
+{
+  if constexpr (std::is_base_of_v<AssemblyDatum, Base>)
+    return var.components() > 1 ? this->comp() : 0;
+  else
+    return 0;
+}
 
 /**
  * The datum of a pointwise AD residual object
@@ -334,6 +438,13 @@ private:
  */
 template <unsigned int slots>
 using ADAssemblyDatum = ADDatumBase<AssemblyDatum, slots>;
+
+/**
+ * The datum of a pointwise AD material
+ * @tparam slots The number of derivative slots
+ */
+template <unsigned int slots>
+using ADMaterialDatum = ADDatumBase<Datum, slots>;
 
 /**
  * Accessor of the quadrature point value of a variable as a dense dual number. A time derivative
@@ -394,7 +505,7 @@ KOKKOS_FUNCTION DenseADReal<ADDatum::slots>
 ADVariableValue::operator()(ADDatum & datum, const unsigned int qp) const
 {
   constexpr auto slots = ADDatum::slots;
-  const auto comp = _value.variable().components() > 1 ? datum.comp() : 0;
+  const auto comp = datum.accessorComp(_value.variable());
 
   return seededDenseADReal<slots>(_value(datum, qp), _slot.first(datum.table()), _slot.seed(comp));
 }
@@ -458,7 +569,7 @@ KOKKOS_FUNCTION DenseADReal3<ADDatum::slots>
 ADVariableGradient::operator()(ADDatum & datum, const unsigned int qp) const
 {
   constexpr auto slots = ADDatum::slots;
-  const auto comp = _gradient.variable().components() > 1 ? datum.comp() : 0;
+  const auto comp = datum.accessorComp(_gradient.variable());
   const Real3 grad = _gradient(datum, qp);
   const auto first = _slot.first(datum.table());
   const auto seed = _slot.seed(comp);

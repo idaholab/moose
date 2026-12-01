@@ -11,6 +11,7 @@
 
 #include "KokkosIntegratedBCBase.h"
 #include "KokkosADResidualObject.h"
+#include "KokkosADMaterialProperty.h"
 
 namespace Moose::Kokkos
 {
@@ -41,10 +42,14 @@ namespace Moose::Kokkos
  *   static constexpr unsigned int max_ad_slots = ...;
  *
  * and creates its accessors with adCoupledValue(), adCoupledGradient(), adCoupledDot(), or their
- * counterparts on the BC variable. An object of several variables has one slot table per
- * variable, so that each variable differentiates with respect to the quantities coupled to it, and
- * the accessors of the BC variable read the variable of the team. A residual computed without the
- * Jacobian instantiates the hooks with zero slots, where DenseADReal<0> is Real.
+ * counterparts on the BC variable. A pointwise AD material property, read with
+ * getKokkosADMaterialProperty(), carries the derivatives with respect to the inputs of its
+ * declaring material: those coupled to the BC variable share the slots of the accessors reading
+ * the same quantities and count toward max_ad_slots. An object of several variables has one slot
+ * table per variable, so that each variable differentiates with respect to the quantities coupled
+ * to it, and the accessors of the BC variable read the variable of the team. A residual
+ * computed without the Jacobian instantiates the hooks with zero slots, where DenseADReal<0> is
+ * Real.
  */
 class ADIntegratedBC : public IntegratedBCBase
 {
@@ -106,6 +111,15 @@ protected:
   ADVariableGradient adGradient();
   ADVariableValue adDot();
   ///@}
+
+  /**
+   * Get a pointwise AD material property declared by a Kokkos AD material
+   * @tparam T The property data type
+   * @param name The property name or the parameter name containing the property name
+   * @returns The reader of the property
+   */
+  template <typename T>
+  ADMaterialPropertyReader getKokkosADMaterialProperty(const std::string & name);
 
 private:
   /**
@@ -171,6 +185,23 @@ ADIntegratedBC::adDot()
   ADVariableValue value{VariableValue(_vars, Moose::SOLUTION_DOT_TAG)};
   value.setRegistration(_ad_setup.add(value.variable(), false));
   return value;
+}
+
+template <typename T>
+ADMaterialPropertyReader
+ADIntegratedBC::getKokkosADMaterialProperty(const std::string & name)
+{
+  static_assert(std::is_same_v<T, Real>, "Kokkos AD material properties are of type Real.");
+
+  const auto prop_name = getMaterialPropertyName(name);
+  if (Real value; MooseUtils::parsesToReal(prop_name, &value))
+    return ADMaterialPropertyReader(value);
+
+  ADMaterialPropertyReader reader(
+      getKokkosMaterialPropertyByName<Real>(prop_name),
+      getKokkosMaterialPropertyByName<Real, 1>(adDerivativesPropertyName(prop_name)));
+  reader.setRegistration(_ad_setup.addProperty(reader.derivatives().adInputs()));
+  return reader;
 }
 
 template <typename Derived>

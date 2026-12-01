@@ -17,12 +17,19 @@ namespace Moose::Kokkos
 {
 
 void
-ADSlotTables::create(const unsigned int components, const unsigned int accessors)
+ADSlotTables::create(const unsigned int components,
+                     const unsigned int accessors,
+                     const unsigned int properties,
+                     const unsigned int subdomains)
 {
   _host_blocks.assign(components, {});
   _num_slots.assign(components, 0);
   _host_accessor_first.assign(components * accessors, libMesh::invalid_uint);
   _num_accessors = accessors;
+  // A subdomain where a property has no inputs keeps an empty map
+  _host_property_slots.assign(components * properties * subdomains, {});
+  _num_properties = properties;
+  _num_subdomains = subdomains;
 }
 
 unsigned int
@@ -56,6 +63,17 @@ ADSlotTables::setAccessorFirst(const unsigned int comp,
 }
 
 void
+ADSlotTables::setPropertySlots(const unsigned int comp,
+                               const unsigned int property,
+                               const unsigned int subdomain,
+                               const std::vector<unsigned int> & slots)
+{
+  libmesh_assert_less(property, _num_properties);
+  libmesh_assert_less(subdomain, _num_subdomains);
+  libmesh_vector_at(_host_property_slots, propertyMap(comp, property, subdomain)) = slots;
+}
+
+void
 ADSlotTables::finalize()
 {
   std::vector<ADSlotBlock> blocks;
@@ -66,9 +84,19 @@ ADSlotTables::finalize()
     offsets.push_back(blocks.size());
   }
 
+  std::vector<unsigned int> property_slots;
+  std::vector<unsigned int> property_offsets{0};
+  for (const auto & map : _host_property_slots)
+  {
+    property_slots.insert(property_slots.end(), map.begin(), map.end());
+    property_offsets.push_back(property_slots.size());
+  }
+
   _blocks = blocks;
   _block_offsets = offsets;
   _accessor_first = _host_accessor_first;
+  _property_offsets = property_offsets;
+  _property_slots = property_slots;
 }
 
 } // namespace Moose::Kokkos
