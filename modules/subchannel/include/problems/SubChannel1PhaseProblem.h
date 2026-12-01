@@ -142,9 +142,11 @@ protected:
   void computeP(int iblock);
   /// Computes Enthalpy per channel for block iblock
   virtual void computeh(int iblock) = 0;
-  /// Computes and relaxes Temperature per channel for block iblock
-  /// @return The normalized norm of (T - T_prev).
-  Real computeT(int iblock);
+  /// Relaxes the enthalpy of block iblock against its values before computeh and computes the
+  /// temperature from the relaxed enthalpy
+  /// @param h_old The block enthalpy before computeh, ordered by axial level then channel
+  /// @return The normalized norm of (T(p, h) - T_prev), with h the unrelaxed enthalpy
+  Real computeT(int iblock, const std::vector<Real> & h_old);
   /// Computes Density per channel for block iblock
   void computeRho(int iblock);
   /// Computes Viscosity per channel for block iblock
@@ -294,8 +296,8 @@ protected:
   const Real & _T_tol;
   /// Maximum iterations for the inner temperature loop
   const int & _T_maxit;
-  /// Relaxation factor for temperature updates in the inner thermal-hydraulic iteration
-  const Real & _T_relaxation;
+  /// Relaxation factor for enthalpy updates in the inner thermal-hydraulic iteration
+  const Real & _h_relaxation;
   /// Number of enthalpy, temperature, and property updates performed per flow solve
   const unsigned int & _enthalpy_subcycles;
   /// Equation relaxation factor for mass flow rate in the monolithic solve

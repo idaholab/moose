@@ -81,10 +81,11 @@ SubChannel1PhaseProblem::validParams()
   params.addParam<Real>("T_tol", 1e-6, "Temperature tolerance");
   params.addParam<int>("T_maxit", 100, "Maximum number of iterations for inner temperature loop");
   params.addRangeCheckedParam<Real>(
-      "T_relaxation",
+      "h_relaxation",
       1.0,
-      "T_relaxation > 0 & T_relaxation <= 1",
-      "Relaxation factor for temperature updates in the inner thermal-hydraulic iteration");
+      "h_relaxation > 0 & h_relaxation <= 1",
+      "Relaxation factor for enthalpy updates in the inner thermal-hydraulic iteration; the "
+      "temperature is computed from the relaxed enthalpy");
   params.addRangeCheckedParam<unsigned int>(
       "enthalpy_subcycles",
       1,
@@ -214,7 +215,7 @@ SubChannel1PhaseProblem::validParams()
       "Boolean to define the use of a constant beta or beta correlation (Kim and Chung, 2001)",
       "Use closure system instead.");
 
-  params.addParamNamesToGroup("P_tol P_maxit T_tol T_maxit T_relaxation enthalpy_subcycles "
+  params.addParamNamesToGroup("P_tol P_maxit T_tol T_maxit h_relaxation enthalpy_subcycles "
                               "rtol atol dtol maxit",
                               "Solver tolerances and iterations");
   params.addParamNamesToGroup(
@@ -259,7 +260,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _P_maxit(getParam<int>("P_maxit")),
     _T_tol(getParam<Real>("T_tol")),
     _T_maxit(getParam<int>("T_maxit")),
-    _T_relaxation(getParam<Real>("T_relaxation")),
+    _h_relaxation(getParam<Real>("h_relaxation")),
     _enthalpy_subcycles(getParam<unsigned int>("enthalpy_subcycles")),
     _mass_flow_equation_relaxation(getParam<Real>("mass_flow_equation_relaxation")),
     _pressure_equation_relaxation(getParam<Real>("pressure_equation_relaxation")),
@@ -1521,34 +1522,31 @@ SubChannel1PhaseProblem::computeP(int iblock)
 }
 
 Real
-SubChannel1PhaseProblem::computeT(int iblock)
+SubChannel1PhaseProblem::computeT(int iblock, const std::vector<Real> & h_old)
 {
   const unsigned int last_node = (iblock + 1) * _block_size;
   const unsigned int first_node = iblock * _block_size + 1;
-  std::vector<Real> residual;
-  residual.reserve(_block_size * _n_channels);
   Real residual_norm_sq = 0.0;
   Real temperature_norm_sq = 0.0;
-  for (const auto iz : make_range(first_node, last_node + 1))
-  {
-    for (const auto i_ch : make_range(_n_channels))
-    {
-      auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
-      const Real T = (*_T_soln)(node);
-      const Real T_from_ph = _fp->T_from_p_h((*_P_soln)(node) + _P_out, (*_h_soln)(node));
-      residual.push_back(T_from_ph - T);
-      residual_norm_sq += Utility::pow<2>(residual.back());
-      temperature_norm_sq += Utility::pow<2>(T);
-    }
-  }
-
-  // Set the temperature solution with relaxation if needed
   std::size_t i = 0;
   for (const auto iz : make_range(first_node, last_node + 1))
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
-      _T_soln->set(node, (*_T_soln)(node) + _T_relaxation * residual[i]);
+      const Real p = (*_P_soln)(node) + _P_out;
+      const Real T = (*_T_soln)(node);
+      // The convergence measure uses the unrelaxed enthalpy so that h_relaxation does not
+      // redefine T_tol
+      Real T_from_ph = _fp->T_from_p_h(p, (*_h_soln)(node));
+      residual_norm_sq += Utility::pow<2>(T_from_ph - T);
+      temperature_norm_sq += Utility::pow<2>(T);
+      if (_h_relaxation < 1.0)
+      {
+        const Real h = h_old[i] + _h_relaxation * ((*_h_soln)(node)-h_old[i]);
+        _h_soln->set(node, h);
+        T_from_ph = _fp->T_from_p_h(p, h);
+      }
+      _T_soln->set(node, T_from_ph);
       ++i;
     }
 
@@ -2909,8 +2907,9 @@ SubChannel1PhaseProblem::externalSolve()
 
           if (_compute_power)
           {
+            const auto h_old = saveValues(*_h_soln, first_level, last_level);
             computeh(iblock);
-            T_block_error = computeT(iblock);
+            T_block_error = computeT(iblock, h_old);
             V("Done with thermal solve.");
           }
 

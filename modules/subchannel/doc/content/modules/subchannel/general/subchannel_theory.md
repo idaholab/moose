@@ -559,24 +559,27 @@ performed before the next flow solve. Its default value of one preserves the ori
 flow-then-enthalpy ordering. Values greater than one opt into thermal subcycling with a lagged flow
 field.
 
-The temperature recovered from the equation of state can be relaxed independently:
+The enthalpy update of the inner iteration can be relaxed:
 
 \begin{equation}
-\vec{T}^{\,\ell+1} =
-\vec{T}^{\,\ell} +
-\alpha_T\left[\vec{T}(\vec{p},\vec{h})-\vec{T}^{\,\ell}\right],
+\vec{h}^{\,\ell+1} =
+\vec{h}^{\,\ell} +
+\alpha_h\left[\vec{h}^{\,*}-\vec{h}^{\,\ell}\right],
 \end{equation}
 
-where $\alpha_T$ is set by [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) and defaults
-to one. The temperature convergence measure uses the unrelaxed equation-of-state update,
+where $\vec{h}^{\,*}$ is the solution of the enthalpy equation, $\alpha_h$ is set by
+[!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) and defaults to one. The temperature is
+recovered from the relaxed enthalpy, $\vec{T}^{\,\ell+1} = \vec{T}(\vec{p},\vec{h}^{\,\ell+1})$, so
+that temperature and enthalpy stay consistent. The temperature convergence measure uses the
+unrelaxed enthalpy,
 
 \begin{equation}
 \epsilon_T =
-\frac{\left\|\vec{T}(\vec{p},\vec{h})-\vec{T}^{\,\ell}\right\|_2}
+\frac{\left\|\vec{T}(\vec{p},\vec{h}^{\,*})-\vec{T}^{\,\ell}\right\|_2}
 {\left\|\vec{T}^{\,\ell}\right\|_2 + 10^{-14}},
 \end{equation}
 
-so changing `T_relaxation` does not redefine `T_tol`.
+so changing `h_relaxation` does not redefine `T_tol`.
 
 After all blocks have been processed, SCM checks pressure convergence. The segregated algorithms
 use the relative field change
@@ -637,7 +640,7 @@ update $\dot{m}$ and $P$ inside the residual function.
 !! Intentional comment to provide extra spacing
 
 This is the default algorithm, selected with `implicit = false` and historically called explicit-segregated, where the unknown flow variables are calculated directly through their governing equations by an axial sweep. The variables are updated sequentially from block inlet to block outlet except for pressure which is updated from block outlet to block inlet. Blocks are solved sequentially from assembly inlet to assembly outlet. The sweep runs cell by cell inside the crossflow residual function, rather than solving a system for the block; in time the algorithm is backward Euler, as are the others. Of the stabilization
-methods, only the temperature relaxation [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) applies; the crossflow damping
+methods, only the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) applies; the crossflow damping
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
 
@@ -724,7 +727,7 @@ is turned off, and then applies the optional equation and solution relaxation de
 steps stabilize the iteration on the coupled $\dot{\mathbf m}$, $\mathbf P$, and $\mathbf W$ fields
 of the monolithic system, where $\mathbf W$ is the vector of crossflows $w_{ij}$. They do not change
 the converged solution but can add outer iterations. They apply to the monolithic algorithm only;
-the temperature relaxation [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) described
+the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) described
 above applies to all algorithms.
 
 #### 1. Crossflow damping
