@@ -35,7 +35,7 @@
     rel_err = 1e-4
     max_threads = 1
     requirement = 'The system shall be able to restart a transient from a steady state solution, '
-                  'including the mass flow rate field. The time = 0 outputs must match the final '
+                  'including the mass flow rate field. The restarted outputs must match the final '
                   'steady outputs'
   []
   [transient_time_integrator_warning]
