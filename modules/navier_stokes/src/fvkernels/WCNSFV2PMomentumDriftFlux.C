@@ -62,7 +62,7 @@ WCNSFV2PMomentumDriftFlux::WCNSFV2PMomentumDriftFlux(const InputParameters & par
 }
 
 ADReal
-WCNSFV2PMomentumDriftFlux::computeStrongResidual(const bool populate_a_coeffs)
+WCNSFV2PMomentumDriftFlux::computeStrongResidual()
 {
   _normal = _face_info->normal();
   const auto state = determineState();
@@ -95,32 +95,29 @@ WCNSFV2PMomentumDriftFlux::computeStrongResidual(const bool populate_a_coeffs)
                            *_face_info,
                            true);
 
-  if (populate_a_coeffs)
+  if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
   {
-    if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
-      if (_index == 0)
-        _ae = (uslipdotn * _u_slip(elemArg(), state)).derivatives()[dof_number];
-      else if (_index == 1)
-        _ae = (uslipdotn * (*_v_slip)(elemArg(), state)).derivatives()[dof_number];
-      else
-        _ae = (uslipdotn * (*_w_slip)(elemArg(), state)).derivatives()[dof_number];
-      _ae *= -face_rho_fd;
-    }
-    if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
-      if (_index == 0)
-        _an = (uslipdotn * _u_slip(neighborArg(), state)).derivatives()[dof_number];
-      else if (_index == 1)
-        _an = (uslipdotn * (*_v_slip)(neighborArg(), state)).derivatives()[dof_number];
-      else
-        _an = (uslipdotn * (*_w_slip)(neighborArg(), state)).derivatives()[dof_number];
-      _an *= face_rho_fd;
-    }
+    const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
+    if (_index == 0)
+      _ae = (uslipdotn * _u_slip(elemArg(), state)).derivatives()[dof_number];
+    else if (_index == 1)
+      _ae = (uslipdotn * (*_v_slip)(elemArg(), state)).derivatives()[dof_number];
+    else
+      _ae = (uslipdotn * (*_w_slip)(elemArg(), state)).derivatives()[dof_number];
+    _ae *= -face_rho_fd;
+  }
+  if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
+  {
+    const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
+    if (_index == 0)
+      _an = (uslipdotn * _u_slip(neighborArg(), state)).derivatives()[dof_number];
+    else if (_index == 1)
+      _an = (uslipdotn * (*_v_slip)(neighborArg(), state)).derivatives()[dof_number];
+    else
+      _an = (uslipdotn * (*_w_slip)(neighborArg(), state)).derivatives()[dof_number];
+    _an *= face_rho_fd;
   }
 
   return -face_rho_fd * uslipdotn * u_slip_vel_vec(_index);
@@ -136,7 +133,7 @@ WCNSFV2PMomentumDriftFlux::gatherRCData(const FaceInfo & fi)
   _normal = fi.normal();
   _face_type = fi.faceType(std::make_pair(_var.number(), _var.sys().number()));
 
-  addResidualAndJacobian(computeStrongResidual(true) * (fi.faceArea() * fi.faceCoord()));
+  addResidualAndJacobian(computeStrongResidual() * (fi.faceArea() * fi.faceCoord()));
 
   if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
       _face_type == FaceInfo::VarFaceNeighbors::BOTH)

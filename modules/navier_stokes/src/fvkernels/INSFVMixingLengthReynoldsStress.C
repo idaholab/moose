@@ -58,7 +58,7 @@ INSFVMixingLengthReynoldsStress::INSFVMixingLengthReynoldsStress(const InputPara
 }
 
 ADReal
-INSFVMixingLengthReynoldsStress::computeStrongResidual(const bool populate_a_coeffs)
+INSFVMixingLengthReynoldsStress::computeStrongResidual()
 {
   using std::sqrt;
 
@@ -107,24 +107,21 @@ INSFVMixingLengthReynoldsStress::computeStrongResidual(const bool populate_a_coe
 
   const ADReal rho = _rho(face, state);
 
-  if (populate_a_coeffs)
+  if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
   {
-    if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
-      // norm_strain_rate is a linear combination of degrees of freedom so it's safe to straight-up
-      // index into the derivatives vector at the dof we care about
-      _ae = norm_strain_rate.derivatives()[dof_number];
-      _ae *= -rho * eddy_diff;
-    }
-    if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
-      _an = norm_strain_rate.derivatives()[dof_number];
-      _an *= rho * eddy_diff;
-    }
+    const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
+    // norm_strain_rate is a linear combination of degrees of freedom so it's safe to straight-up
+    // index into the derivatives vector at the dof we care about
+    _ae = norm_strain_rate.derivatives()[dof_number];
+    _ae *= -rho * eddy_diff;
+  }
+  if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
+  {
+    const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
+    _an = norm_strain_rate.derivatives()[dof_number];
+    _an *= rho * eddy_diff;
   }
 
   // Return the turbulent stress contribution to the momentum equation
@@ -141,7 +138,7 @@ INSFVMixingLengthReynoldsStress::gatherRCData(const FaceInfo & fi)
   _normal = fi.normal();
   _face_type = fi.faceType(std::make_pair(_var.number(), _var.sys().number()));
 
-  addResidualAndJacobian(computeStrongResidual(true) * (fi.faceArea() * fi.faceCoord()));
+  addResidualAndJacobian(computeStrongResidual() * (fi.faceArea() * fi.faceCoord()));
 
   if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
       _face_type == FaceInfo::VarFaceNeighbors::BOTH)

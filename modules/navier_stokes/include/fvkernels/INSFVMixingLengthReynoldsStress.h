@@ -28,11 +28,9 @@ public:
 protected:
   /**
    * Routine to compute this object's strong residual (e.g. not multipled by area). This routine
-   * can also populate the _ae and _an coefficients
-   * @param populate_a_coeffs Boolean to let the function know that it should also populate the
-   *                          a coefficients in a monolithic RC approach
+   * also populates the _ae and _an coefficients
    */
-  ADReal computeStrongResidual(const bool populate_a_coeffs);
+  ADReal computeStrongResidual();
 
   /// The dimension of the simulation
   const unsigned int _dim;
