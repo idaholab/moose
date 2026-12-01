@@ -6,13 +6,17 @@
     input = steady.i
     csvdiff = 'steady_out.csv steady_out_pins_0001.csv steady_out_fluid_0001.csv'
     recover = false
-    # SumWij is the sum of several comparable, opposite-sign crossflows into a channel, and it is
-    # close to that same cancellation everywhere along this channel's profile (its smallest
-    # values run from about 7e-6 to 1e-4 kg/s), so platform-dependent summation order moves it by
-    # about 1e-9 kg/s at any row, not only where it happens to cross zero. 1e-4 relative with a
-    # 1e-5 floor clears that noise with a few times margin at the smallest values while still
-    # catching a crossflow error of that size, which is far below the 1.1e-5 to 1.3e-2 kg/s
-    # crossflows this column otherwise reports
+    # Every field this test outputs, not just SumWij, differs from the gold by a small
+    # build-dependent amount (DP, P, T, rho, mdot, and HTC are all within about 1e-7 relative,
+    # well inside the P_tol/T_tol = 1e-6 that governs this solve), and two reruns of the same
+    # binary reproduce each other exactly, so this is a fixed difference between the build that
+    # produced the gold and the current one, not live nondeterminism. SumWij carries that same
+    # roughly 1e-11 to 5e-9 kg/s absolute floor at every row, but only shows up as a large
+    # relative error where SumWij, the sum of several comparable, opposite-sign crossflows into a
+    # channel, is itself near zero from that cancellation (its smallest values run from about
+    # 7e-6 to 1e-4 kg/s). 1e-4 relative with a 1e-5 floor clears that noise with a few times
+    # margin at the smallest values while still catching a crossflow error of that size, which is
+    # far below the 1.1e-5 to 1.3e-2 kg/s crossflows this column otherwise reports
     abs_zero = 1e-5
     rel_err = 1e-4
     max_threads = 1
