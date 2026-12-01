@@ -186,10 +186,11 @@ class TestRadialConductionVerification(unittest.TestCase):
 
         # The heated and cooled sides span about 23 K. The network does not model the diversion
         # crossflow over the hydrodynamic development length, so it differs from the solver by
-        # the enthalpy that crossflow carries. 1 K is the accepted engineering agreement
+        # the enthalpy that crossflow carries, a few 1e-3 K. 0.006 K bounds that difference, so
+        # an error in the implemented conduction term larger than a few 1e-3 K fails
         self.assertGreater(spread, 20.0)
         self.assertLess(
-            error, 1.0, f"Largest difference from the network: {error:.3e} K"
+            error, 0.006, f"Largest difference from the network: {error:.3e} K"
         )
 
 
