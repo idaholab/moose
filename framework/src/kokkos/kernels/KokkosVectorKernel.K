@@ -41,46 +41,14 @@ VectorKernel::VectorKernel(const InputParameters & parameters)
 void
 VectorKernel::computeResidual()
 {
-  _thread.resize(_num_local_residual_threads, numKokkosBlockElements());
-
-  Policy policy(0, _thread.size());
-
-  if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
-
-  _residual_dispatcher->parallelFor(policy);
+  computePrecomputedResidual(numKokkosBlockElements(), kokkosAssembly().getMaxQpsPerElem());
 }
 
 void
 VectorKernel::computeJacobian()
 {
-  if (DispatcherRegistry::hasUserMethod<JacobianLoop>(type()))
-  {
-    _thread.resize(_num_local_jacobian_threads, numKokkosBlockElements());
-
-    Policy policy(0, _thread.size());
-
-    if (!_jacobian_dispatcher)
-      _jacobian_dispatcher = DispatcherRegistry::build<JacobianLoop>(this, type());
-
-    _jacobian_dispatcher->parallelFor(policy);
-  }
-
-  if (DispatcherRegistry::hasUserMethod<OffDiagJacobianLoop>(type()))
-  {
-    auto & sys = kokkosSystem(_kokkos_var.sys());
-
-    _thread.resize(_num_local_jacobian_threads,
-                   sys.getFieldCoupling(_kokkos_var.var()).size(),
-                   numKokkosBlockElements());
-
-    Policy policy(0, _thread.size());
-
-    if (!_offdiag_jacobian_dispatcher)
-      _offdiag_jacobian_dispatcher = DispatcherRegistry::build<OffDiagJacobianLoop>(this, type());
-
-    _offdiag_jacobian_dispatcher->parallelFor(policy);
-  }
+  computePrecomputedJacobian(
+      numKokkosBlockElements(), kokkosAssembly().getMaxQpsPerElem(), supports_scalar_jacobian);
 }
 
 } // namespace Moose::Kokkos

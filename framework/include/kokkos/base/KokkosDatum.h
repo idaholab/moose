@@ -362,6 +362,14 @@ public:
   KOKKOS_FUNCTION Real3 normals(const unsigned int qp);
 
   /**
+   * Invalidate the cached physical transformation data. A loop that visits each quadrature point
+   * once calls this per point, so the data of the previous point is dead and holds no registers.
+   * The data are overwritten with constants: a loop that carries the cache across iterations then
+   * carries constants, which the compiler folds, and no stale value stays live.
+   */
+  KOKKOS_FUNCTION void resetTransform();
+
+  /**
    * Set local parallelization option
    * @param local_thread_id The current local thread ID
    * @param num_local_threads The number of local threads
@@ -533,6 +541,16 @@ Datum::normals(const unsigned int qp)
     reinitTransform(qp);
 
   return _normal;
+}
+
+KOKKOS_FUNCTION inline void
+Datum::resetTransform()
+{
+  _cached_qp = libMesh::invalid_uint;
+  _dxi_dx = 0;
+  _JxW = 0;
+  _xyz = 0;
+  _normal = 0;
 }
 
 KOKKOS_FUNCTION inline void

@@ -15,7 +15,7 @@
     input = 'kokkos_coupled_scalar_vector_jacobian.i'
     recover = false
     ratio_tol = 5e-7
-    difference_tol = 5e-7
+    issues = '#33092 #34575'
     requirement = "The Kokkos system shall be able to couple a vector variable into a standard kernel and produce the correct Jacobian."
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "KokkosIntegratedBCBase.h"
+#include "KokkosLocalParallelInterface.h"
 
 namespace Moose::Kokkos
 {
@@ -36,7 +37,7 @@ namespace Moose::Kokkos
  * Note that computeQpJacobian() and computeQpOffDiagJacobian() are unused for AD integrated
  * boundary conditions.
  */
-class ADIntegratedBC : public IntegratedBCBase
+class ADIntegratedBC : public IntegratedBCBase, public LocalParallelInterface
 {
 public:
   static InputParameters validParams();
