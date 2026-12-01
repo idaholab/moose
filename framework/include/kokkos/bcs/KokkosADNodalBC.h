@@ -114,8 +114,14 @@ ADNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) cons
     return;
 
   const ADSlotTable table(_ad_slots, comp);
-  ADAssemblyDatum<Derived::max_ad_slots> datum(
-      table, node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+  ADAssemblyDatum<Derived::max_ad_slots> datum(table,
+                                               node,
+                                               kokkosAssembly(),
+                                               kokkosSystems(),
+                                               _kokkos_var,
+                                               _kokkos_var.var(comp),
+                                               _deformation,
+                                               comp);
 
   const auto local_re = bc.template computeQpResidual<Derived>(0, datum);
 

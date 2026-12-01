@@ -292,6 +292,14 @@ public:
   KOKKOS_FUNCTION Real coordTransformFactor(const ContiguousSubdomainID subdomain,
                                             const Real3 point) const;
   /**
+   * Get the gradient of the coordinate transform factor with respect to the point coordinate
+   * @param subdomain The contiguous subdomain ID
+   * @param point The point coordinate
+   * @returns The gradient of the coordinate transform factor
+   */
+  KOKKOS_FUNCTION Real3 coordTransformFactorGradient(const ContiguousSubdomainID subdomain,
+                                                     const Real3 point) const;
+  /**
    * Compute physical transformation data for an element
    * @param info The element information object
    * @param qp The local quadrature point index
@@ -488,6 +496,36 @@ Assembly::coordTransformFactor(const ContiguousSubdomainID subdomain, const Real
     default:
       return 0;
   }
+}
+
+KOKKOS_FUNCTION inline Real3
+Assembly::coordTransformFactorGradient(const ContiguousSubdomainID subdomain,
+                                       const Real3 point) const
+{
+  Real3 gradient(0);
+
+  switch (_coord_type[subdomain])
+  {
+    case Moose::COORD_RZ:
+      if (_rz_general_axes)
+      {
+        // The factor is 2 pi times the distance to the axis, whose gradient is 2 pi times the unit
+        // vector normal to the axis pointing toward the point
+        auto radial = point - _rz_axis[subdomain].first;
+        radial -= (radial * _rz_axis[subdomain].second) * _rz_axis[subdomain].second;
+        gradient = (2 * M_PI / radial.norm()) * radial;
+      }
+      else
+        gradient = 2 * M_PI * _rz_radial_direction;
+      break;
+    case Moose::COORD_RSPHERICAL:
+      gradient(0) = 8 * M_PI * point(0);
+      break;
+    default:
+      break;
+  }
+
+  return gradient;
 }
 
 KOKKOS_FUNCTION inline void

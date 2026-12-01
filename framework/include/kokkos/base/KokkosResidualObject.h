@@ -14,6 +14,7 @@
 #include "KokkosVariableValue.h"
 #include "KokkosADAssembly.h"
 #include "KokkosMaterialPropertyValue.h"
+#include "KokkosDeformation.h"
 #include "KokkosPrecomputeHooks.h"
 
 #include "MooseVariableBase.h"
@@ -109,6 +110,10 @@ protected:
    * Kokkos variable
    */
   Variable _kokkos_var;
+  /**
+   * Deformation that poses the weak form
+   */
+  Deformation _deformation;
   /**
    * Kokkos thread object
    */
@@ -763,7 +768,8 @@ ResidualObject::precomputeTeamLoop(const Object & object,
   if constexpr (offdiag || scalar)
     active = active && sys.isVariableActive(jvar, kokkosMesh().getElementInfo(elem).subdomain);
 
-  AssemblyDatum datum(elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, comp);
+  AssemblyDatum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, _deformation, comp);
 
   if constexpr (std::is_same_v<Loop, ResidualLoop>)
     object.computeResidualInternal(object, team, elem_threads, active, datum);

@@ -105,9 +105,10 @@ public:
                              kokkosAssembly(),
                              kokkosSystems(),
                              elemental_primary,
-                             elemental_primary.var());
+                             elemental_primary.var(),
+                             _deformation);
     AssemblyDatum node_datum(
-        0, kokkosAssembly(), kokkosSystems(), nodal_primary, nodal_primary.var());
+        0, kokkosAssembly(), kokkosSystems(), nodal_primary, nodal_primary.var(), _deformation);
 
     _results(0) = _elemental_value(elem_datum, 0);
     const auto gradient = _elemental_gradient(elem_datum, 0);
@@ -142,6 +143,8 @@ private:
   const Moose::Kokkos::VectorVariableValue _vector_dof_value;
   const Moose::Kokkos::VectorVariableValue _vector_nodal_value;
   Moose::Kokkos::Array<Real> _results;
+  /// Reference configuration of the data, built on host because it holds a Kokkos variable
+  const Moose::Kokkos::Deformation _deformation;
 };
 
 class KokkosCoupledArrayEvaluator : public Moose::Kokkos::AssemblyHolder,
@@ -180,6 +183,7 @@ public:
                           kokkosSystems(),
                           primary,
                           primary.var(comp),
+                          _deformation,
                           comp);
 
       _results(comp) = _value(datum, 0);
@@ -197,6 +201,8 @@ private:
   const Moose::Kokkos::Array<Moose::Kokkos::ArrayVariableValue> _values;
   const Moose::Kokkos::Array<Moose::Kokkos::ArrayVariableGradient> _gradients;
   Moose::Kokkos::Array<Real> _results;
+  /// Reference configuration of the data, built on host because it holds a Kokkos variable
+  const Moose::Kokkos::Deformation _deformation;
 };
 
 class KokkosCoupleableTest : public ::testing::Test

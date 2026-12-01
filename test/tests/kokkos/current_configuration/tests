@@ -1,0 +1,25 @@
+[Tests]
+  issues = '#34613'
+  design = 'KokkosElementIntegralVariablePostprocessor.md KokkosSideIntegralVariablePostprocessor.md'
+
+  [integrals]
+    requirement = 'The Kokkos system shall integrate over the current configuration given by the mesh displacements, matching integration over the displaced mesh,'
+    [cartesian]
+      type = CSVDiff
+      input = 'kokkos_current_configuration_integrals.i'
+      csvdiff = 'kokkos_current_configuration_integrals_out.csv'
+      detail = 'in Cartesian coordinates and'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [rz]
+      type = CSVDiff
+      input = 'kokkos_current_configuration_integrals.i'
+      cli_args = 'Mesh/coord_type=RZ Outputs/file_base=kokkos_current_configuration_integrals_rz_out'
+      csvdiff = 'kokkos_current_configuration_integrals_rz_out.csv'
+      detail = 'in axisymmetric coordinates.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+  []
+[]

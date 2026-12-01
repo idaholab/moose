@@ -42,6 +42,7 @@ KernelBase::KernelBase(const InputParameters & parameters, Moose::VarFieldType f
     CoupleableMooseVariableDependencyIntermediateInterface(this, false),
     MaterialPropertyInterface(this, blockIDs(), Moose::EMPTY_BOUNDARY_IDS)
 {
+  _deformation = Deformation(*this);
 }
 
 KernelBase::KernelBase(const KernelBase & object)

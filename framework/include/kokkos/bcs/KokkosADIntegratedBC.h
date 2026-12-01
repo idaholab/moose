@@ -222,6 +222,7 @@ ADIntegratedBC::operator()(ResidualAndJacobianLoop,
                                                kokkosSystems(),
                                                _kokkos_var,
                                                _kokkos_var.var(comp),
+                                               _deformation,
                                                comp);
 
   assembleADTerms(
@@ -246,6 +247,7 @@ ADIntegratedBC::operator()(ResidualLoop,
                            kokkosSystems(),
                            _kokkos_var,
                            _kokkos_var.var(comp),
+                           _deformation,
                            comp);
 
   assembleADTerms(bc, team, elem_threads, datum, table, true, false);

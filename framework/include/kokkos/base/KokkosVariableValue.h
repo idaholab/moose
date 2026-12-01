@@ -49,6 +49,9 @@ public:
    */
   KOKKOS_FUNCTION Real operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
   {
+    if (!is_test && datum.trialOverride())
+      return datum.trialOverride()->phi;
+
     auto & elem = datum.elem();
     auto side = datum.side();
     auto fe = is_test ? datum.ife() : datum.jfe();
@@ -80,11 +83,20 @@ public:
    * @param qp The local quadrature point index
    * @returns The gradient of the shape function
    */
-  KOKKOS_FUNCTION Real3 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
-  {
-    return datum.dxi_dx(qp) * reference(datum, i, qp);
-  }
+  KOKKOS_FUNCTION Real3 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const;
 };
+
+template <bool is_test>
+KOKKOS_FUNCTION Real3
+VariableShapeGradient<is_test>::operator()(AssemblyDatum & datum,
+                                           unsigned int i,
+                                           unsigned int qp) const
+{
+  if (!is_test && datum.trialOverride())
+    return datum.trialOverride()->grad_phi;
+
+  return datum.dxi_dx(qp) * reference(datum, i, qp);
+}
 
 template <bool is_test>
 KOKKOS_FUNCTION const Real3 &
@@ -119,6 +131,9 @@ public:
    */
   KOKKOS_FUNCTION Real3 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
   {
+    if (!is_test && datum.trialOverride())
+      return datum.trialOverride()->vector_phi;
+
     auto & elem = datum.elem();
     auto side = datum.side();
     auto fe = is_test ? datum.ife() : datum.jfe();
@@ -150,11 +165,20 @@ public:
    * @param qp The local quadrature point index
    * @returns The gradient of the vector shape function
    */
-  KOKKOS_FUNCTION Real33 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
-  {
-    return reference(datum, i, qp) * datum.dxi_dx(qp).transpose();
-  }
+  KOKKOS_FUNCTION Real33 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const;
 };
+
+template <bool is_test>
+KOKKOS_FUNCTION Real33
+VectorVariableShapeGradient<is_test>::operator()(AssemblyDatum & datum,
+                                                 unsigned int i,
+                                                 unsigned int qp) const
+{
+  if (!is_test && datum.trialOverride())
+    return datum.trialOverride()->vector_grad_phi;
+
+  return reference(datum, i, qp) * datum.dxi_dx(qp).transpose();
+}
 
 template <bool is_test>
 KOKKOS_FUNCTION const Real33 &
@@ -184,6 +208,10 @@ public:
    */
   KOKKOS_FUNCTION Real3 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
   {
+    if (!is_test && datum.trialOverride())
+      return curlFromVectorGradient(datum.trialOverride()->vector_grad_phi,
+                                    datum.assembly().getDimension());
+
     auto & elem = datum.elem();
     auto side = datum.side();
     auto fe = is_test ? datum.ife() : datum.jfe();
@@ -406,6 +434,14 @@ public:
   {
     return operator()(datum, qp, _var.components() > 1 ? datum.comp() : 0);
   }
+  /**
+   * Get the current variable gradient with respect to the reference position
+   * @param datum The Datum object of the current thread
+   * @param qp The local quadrature point index
+   * @param comp The variable component
+   * @returns The variable gradient on the reference configuration
+   */
+  KOKKOS_FUNCTION Real3 reference(Datum & datum, unsigned int qp, unsigned int comp = 0) const;
 
   /**
    * Get the Kokkos variable
@@ -419,6 +455,27 @@ private:
    */
   Variable _var;
 };
+
+KOKKOS_FUNCTION inline Real3
+VariableGradient::reference(Datum & datum, unsigned int qp, unsigned int comp) const
+{
+  KOKKOS_ASSERT(_var.initialized());
+
+  if (!_var.coupled())
+    return Real3(0);
+
+  KOKKOS_ASSERT(!datum.isNodal());
+  KOKKOS_ASSERT(comp < _var.components());
+
+  auto & elem = datum.elem();
+  auto side = datum.side();
+  auto & sys = datum.system(_var.sys(comp));
+
+  return side == libMesh::invalid_uint
+             ? sys.getVectorQpGrad(elem, datum.qpOffset() + qp, _var.var(comp), _var.tag())
+             : sys.getVectorQpGradFace(
+                   elem, side, datum.reference_dxi_dx(qp), qp, _var.var(comp), _var.tag());
+}
 
 KOKKOS_FUNCTION inline Real3
 VariableGradient::operator()(Datum & datum, unsigned int qp, unsigned int comp) const
@@ -435,8 +492,11 @@ VariableGradient::operator()(Datum & datum, unsigned int qp, unsigned int comp) 
   auto side = datum.side();
   auto & sys = datum.system(_var.sys(comp));
 
+  // The cached element gradients are taken on the reference configuration, while the face
+  // gradients use the map of the configuration
   return side == libMesh::invalid_uint
-             ? sys.getVectorQpGrad(elem, datum.qpOffset() + qp, _var.var(comp), _var.tag())
+             ? datum.pushForward(
+                   sys.getVectorQpGrad(elem, datum.qpOffset() + qp, _var.var(comp), _var.tag()), qp)
              : sys.getVectorQpGradFace(
                    elem, side, datum.dxi_dx(qp), qp, _var.var(comp), _var.tag());
 }
@@ -685,7 +745,8 @@ VectorVariableGradient::operator()(AssemblyDatum & datum, unsigned int qp, unsig
     auto tag = _var.tag();
 
     if (side == libMesh::invalid_uint)
-      grad = sys.getVectorQpVectorGrad(elem, datum.qpOffset() + qp, var, tag);
+      grad =
+          datum.pushForward(sys.getVectorQpVectorGrad(elem, datum.qpOffset() + qp, var, tag), qp);
     else
       grad = sys.getVectorQpVectorGradFace(elem, side, datum.dxi_dx(qp), qp, var, tag);
   }
@@ -710,20 +771,28 @@ VectorVariableCurl::operator()(AssemblyDatum & datum, unsigned int qp, unsigned 
     auto var = _var.var(comp);
     auto tag = _var.tag();
 
-    if (side == libMesh::invalid_uint)
+    // The cached element curls are taken on the reference configuration, so the curl on the
+    // current configuration is formed from the shape function gradients
+    if (side == libMesh::invalid_uint && !datum.displaced())
       curl = sys.getVectorQpVectorCurl(elem, datum.qpOffset() + qp, var, tag);
     else
     {
       auto fe = sys.getFETypeID(var);
       auto n_dofs = datum.assembly().getNumDofs(elem.type, fe);
-      auto & grad_phi = datum.assembly().getVectorGradPhiFace(elem.subdomain, elem.type, fe)(side);
       auto jacobian = datum.dxi_dx(qp);
       auto jacobian_transpose = jacobian.transpose();
       Real33 grad = 0;
 
       for (unsigned int i = 0; i < n_dofs; ++i)
+      {
+        const auto & grad_phi =
+            side == libMesh::invalid_uint
+                ? datum.assembly().getVectorGradPhi(elem.subdomain, elem.type, fe)(i, qp)
+                : datum.assembly().getVectorGradPhiFace(elem.subdomain, elem.type, fe)(side)(i, qp);
+
         grad += sys.getVectorDofValue(sys.getElemLocalDofIndex(elem.id, i, var), tag) *
-                (grad_phi(i, qp) * jacobian_transpose);
+                (grad_phi * jacobian_transpose);
+      }
 
       curl = curlFromVectorGradient(grad, datum.assembly().getDimension());
     }

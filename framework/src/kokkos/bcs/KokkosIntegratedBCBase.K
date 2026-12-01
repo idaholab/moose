@@ -30,6 +30,7 @@ IntegratedBCBase::IntegratedBCBase(const InputParameters & parameters,
     CoupleableMooseVariableDependencyIntermediateInterface(this, false),
     MaterialPropertyInterface(this, Moose::EMPTY_BLOCK_IDS, boundaryIDs())
 {
+  _deformation = Deformation(*this);
 }
 
 IntegratedBCBase::IntegratedBCBase(const IntegratedBCBase & object)

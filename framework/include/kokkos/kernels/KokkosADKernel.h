@@ -221,6 +221,7 @@ ADKernel::operator()(ResidualAndJacobianLoop,
                                                kokkosSystems(),
                                                _kokkos_var,
                                                _kokkos_var.var(comp),
+                                               _deformation,
                                                comp);
 
   assembleADTerms(
@@ -245,6 +246,7 @@ ADKernel::operator()(ResidualLoop,
                            kokkosSystems(),
                            _kokkos_var,
                            _kokkos_var.var(comp),
+                           _deformation,
                            comp);
 
   assembleADTerms(kernel, team, elem_threads, datum, table, true, false);

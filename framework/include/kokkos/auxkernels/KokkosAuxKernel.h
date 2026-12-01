@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "KokkosDeformation.h"
+
 #include "KokkosDispatcher.h"
 #include "KokkosJaggedArray.h"
 #include "KokkosVariableValue.h"
@@ -223,6 +225,11 @@ protected:
   Scalar<Real> _dt_old;
   ///@}
 
+  /**
+   * Deformation of the geometry, which is the identity
+   */
+  const Deformation _deformation;
+
 private:
   /**
    * Override of the MaterialPropertyInterface function to throw on material property request for
@@ -269,6 +276,7 @@ AuxKernel::operator()(ElementLoop, const ThreadID tid, const Derived & auxkernel
                       kokkosSystems(),
                       _kokkos_var,
                       _kokkos_var.var(comp),
+                      _deformation,
                       comp);
 
   auxkernel.computeElementInternal(auxkernel, datum);
@@ -285,8 +293,13 @@ AuxKernel::operator()(NodeLoop, const ThreadID tid, const Derived & auxkernel) c
   if (!sys.isNodalDefined(node, _kokkos_var.var(comp)))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      _kokkos_var.var(comp),
+                      _deformation,
+                      comp);
 
   auxkernel.computeNodeInternal(auxkernel, datum);
 }

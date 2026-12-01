@@ -28,16 +28,7 @@ ResidualObject::validParams()
   params.addParam<std::vector<NonlinearVariableName>>(
       "variables", "The names of the variables that this residual object operates on");
 
-  params.addParam<bool>("use_displaced_mesh",
-                        false,
-                        "Whether or not this object should use the "
-                        "displaced mesh for computation. Note that in "
-                        "the case this is true but no displacements "
-                        "are provided in the Mesh block the "
-                        "undisplaced mesh will still be used.");
-
-  params.addParamNamesToGroup("use_displaced_mesh", "Advanced");
-  params.addCoupledVar("displacements", "The displacements");
+  addDeformationParams(params);
 
   params.addPrivateParam<bool>(MooseBase::kokkos_object_param, true);
 
@@ -104,6 +95,7 @@ ResidualObject::ResidualObject(const ResidualObject & object)
     FESystemHolder(object),
     _vars(object._vars),
     _kokkos_var(object._kokkos_var),
+    _deformation(object._deformation),
     _thread(object._thread),
     _dimension(object._dimension),
     _t(object._t),

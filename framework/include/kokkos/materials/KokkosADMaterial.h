@@ -214,7 +214,7 @@ ADMaterial::computeADProperties(const ContiguousElementID elem,
   using ADDatum = ADMaterialDatum<Derived::max_ad_slots>;
   const ADSlotTable table(_ad_slots, 0);
 
-  ADDatum ad_datum(table, elem, side, kokkosAssembly(), kokkosSystems());
+  ADDatum ad_datum(table, elem, side, kokkosAssembly(), kokkosSystems(), _deformation);
 
   const unsigned int num_qps =
       _constant_option == PropertyConstantOption::NONE ? ad_datum.n_qps() : 1;
