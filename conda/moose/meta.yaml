@@ -36,7 +36,7 @@ requirements:
     - patchelf # [linux]
     # python; for doc build + premake
     - python 3.14.*
-    - moose-tools 2026.11.24
+    - moose-tools 2026.12.01
   host:
     - mpich {{ mpich_version }}
     - hdf5 {{ hdf5 }}
@@ -60,7 +60,7 @@ requirements:
     # hit.so is compiled against the build python and must run on the same one
     - python 3.14.*
     # for testharness/python utilities
-    - moose-tools 2026.11.24
+    - moose-tools 2026.12.01
     # for running app --copy-inputs
     - rsync
   run_constrained:
