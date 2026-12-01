@@ -157,6 +157,13 @@ Never cite one PR twice for the same change, or split one change's detail across
 change spanning two domains gets one entry that treats it in full, placed where most of its
 substance lives, or in the month's catch-all section when it sits in neither.
 
+A framework change is the exception worth watching for. When the mechanism is framework-wide but
+the result a user reads out changes in one module's object, the framework section gets the
+mechanism and the module section gets the result, and the pull request is cited in both. The module
+entry is the one a reader searches for, and it is invisible to them under a framework heading. The
+same goes for a fix in a module's object that arrives in a framework-wide batch: it belongs under
+the module, not in the framework fix list.
+
 ## Step 5 - Group entries under headings
 
 Two kinds of heading coexist, and the distinction matters:
@@ -192,6 +199,13 @@ of a system-wide claim neither PR earns.
 A heading over a group of *unrelated* fixes cannot honestly summarize them. Name the area the
 fixes share and mark it as a fix group, by appending a word such as "fixes" or "robustness" to the
 area name, which is how recent months title these sections.
+
+**New objects collect into one bullet list.** A section whose month added several genuinely new
+objects groups them under `New <area> objects` - `New framework objects`, `New Navier-Stokes
+objects` - one bullet each, leaving the surrounding prose for changed behavior in existing objects.
+Check each bullet against that heading before using it: a new input block, a new parameter, or a
+new check on an existing class is not a new object, and belongs with the changed-behavior prose
+instead.
 
 **Features come before fixes.** The file's two top-level sections, `MOOSE Improvements` and
 `MOOSE Bug Fixes`, already carry this split, so put a fix under the latter unless it belongs with a
