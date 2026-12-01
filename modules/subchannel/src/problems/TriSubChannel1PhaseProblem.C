@@ -89,9 +89,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
         std::acos(wire_lead_length /
                   std::sqrt(Utility::pow<2>(wire_lead_length) +
                             Utility::pow<2>(libMesh::pi * (pin_diameter + wire_diameter))));
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -201,9 +201,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
       }
     }
     // update map of gap between pins (gij) based on: Dpin, displacement
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_gap = 0; i_gap < _n_gaps; i_gap++)
+      for (const auto i_gap : make_range(_n_gaps))
       {
         auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
         auto pin_1 = gap_pins.first;
@@ -244,9 +244,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
     }
   }
 
-  for (unsigned int iz = 1; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(1u, _n_cells + 1))
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
       auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -334,7 +334,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (iblock == 0)
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
       auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
@@ -349,7 +349,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (!_implicit_bool)
   {
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto z_grid = _subchannel_mesh.getZGrid();
       auto dz = z_grid[iz] - z_grid[iz - 1];
@@ -357,7 +357,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       Real edge_flux_ave = 0.0;
       Real mdot_sum = 0.0;
       Real si_sum = 0.0;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -371,7 +371,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       edge_flux_ave = mdot_sum / si_sum;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -550,7 +550,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(MatZeroEntries(_hc_sys_h_mat));
     LibmeshPetscCall(VecZeroEntries(_hc_sys_h_rhs));
 
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
       auto pitch = _subchannel_mesh.getPitch();
@@ -560,7 +560,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       // Calculation of average mass flux of all periphery subchannels, used by the sweep flow
       Real mdot_sum = 0.0;
       Real si_sum = 0.0;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -572,7 +572,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       const Real edge_flux_ave = mdot_sum / si_sum;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);

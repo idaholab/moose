@@ -66,7 +66,7 @@ SubChannelMesh::generateZGrid(Real unheated_length_entry,
 {
   Real L = unheated_length_entry + heated_length + unheated_length_exit;
   Real dz = L / n_cells;
-  for (unsigned int i = 0; i < n_cells + 1; i++)
+  for (const auto i : make_range(n_cells + 1))
     z_grid.push_back(dz * i);
 }
 
@@ -153,7 +153,7 @@ SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
     mooseError(
         "setChannelToDuctMaps: _subchannel_position is empty; cannot map duct nodes to channels.");
 
-  for (size_t i = 0; i < duct_nodes.size(); ++i)
+  for (const auto i : index_range(duct_nodes))
   {
     Node * dn = duct_nodes[i];
 
@@ -163,7 +163,7 @@ SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
 
     const Point ductpos((*dn)(0), (*dn)(1), 0.0);
 
-    for (unsigned int j = 0; j < _subchannel_position.size(); ++j)
+    for (const auto j : index_range(_subchannel_position))
     {
       const Point chanpos(_subchannel_position[j][0], _subchannel_position[j][1], 0.0);
       const Real dist = (chanpos - ductpos).norm();
