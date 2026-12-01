@@ -49,4 +49,54 @@
       detail = 'and with elements of differing node counts written in a different order, matching them by location.'
     []
   []
+  [polyhedra]
+    issues = '#32159'
+    requirement = 'The system shall be able to compare Exodus files holding polyhedra, which Exodus '
+                  'stores as lists of faces held in a separate face block,'
+    [mapped]
+      type = Exodiff
+      input = 'polyhedra_exodus.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_exodus_in.e'
+      recover = false
+      detail = 'matching elements by their location,'
+    []
+    [file_order]
+      type = Exodiff
+      input = 'polyhedra_exodus.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_exodus_in.e'
+      map = false
+      exodiff_opts = '-pedantic'
+      recover = false
+      detail = 'comparing their face connectivity in file order,'
+    []
+    [many_faces]
+      type = Exodiff
+      input = 'polyhedra_many_faces.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_many_faces_in.e'
+      exodiff_opts = '-pedantic'
+      recover = false
+      detail = 'and including the sidesets of polyhedra with more than eight faces.'
+    []
+  []
+  [polyhedron_variables]
+    issues = '#32159'
+    requirement = 'The system shall be able to compare nodal and elemental variables on a polyhedron mesh,'
+    [same_order]
+      type = Exodiff
+      input = 'polyhedra_variables.i'
+      exodiff = 'polyhedra_variables_out.e'
+      detail = 'with the elements in the same order in both files,'
+    []
+    [reordered]
+      type = Exodiff
+      input = 'polyhedra_variables_reordered.i'
+      exodiff = 'polyhedra_variables_out.e'
+      cli_args = 'Outputs/file_base=polyhedra_variables_out'
+      prereq = 'polyhedron_variables/same_order'
+      detail = 'and with elements of differing face counts written in a different order, matching them by location.'
+    []
+  []
 []
