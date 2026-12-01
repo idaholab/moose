@@ -36,6 +36,7 @@
 #include "libmesh/exodusII.h" // for ex_block, etc
 #include "smart_assert.h"     // for SMART_ASSERT
 #include "stringx.h"          // for no_case_equals
+#include <algorithm>          // for sort, unique, copy
 #include <cstdlib>            // for exit, nullptr
 #include <iostream>           // for operator<<, endl, ostream, etc
 #include <numeric>            // for partial_sum
@@ -43,13 +44,24 @@
 #include <vector>
 
 template <typename INT>
-Exo_Block<INT>::Exo_Block() : Exo_Entity(), num_nodes_per_elmt(-1), is_nsided(false), conn(nullptr)
+Exo_Block<INT>::Exo_Block()
+  : Exo_Entity(),
+    num_nodes_per_elmt(-1),
+    is_nsided(false),
+    is_nfaced(false),
+    num_faces_per_elmt(0),
+    conn(nullptr)
 {
 }
 
 template <typename INT>
 Exo_Block<INT>::Exo_Block(int file_id, size_t exo_block_id)
-  : Exo_Entity(file_id, exo_block_id), num_nodes_per_elmt(-1), is_nsided(false), conn(nullptr)
+  : Exo_Entity(file_id, exo_block_id),
+    num_nodes_per_elmt(-1),
+    is_nsided(false),
+    is_nfaced(false),
+    num_faces_per_elmt(0),
+    conn(nullptr)
 {
   SMART_ASSERT(file_id >= 0);
   SMART_ASSERT((int)exo_block_id > EX_INVALID_ID);
@@ -63,6 +75,8 @@ Exo_Block<INT>::Exo_Block(int file_id, size_t id, const char * type, size_t num_
     elmt_type(type),
     num_nodes_per_elmt(num_npe),
     is_nsided(no_case_equals(elmt_type, "nsided")),
+    is_nfaced(no_case_equals(elmt_type, "nfaced")),
+    num_faces_per_elmt(0),
     conn(nullptr)
 {
   SMART_ASSERT(id > 0);
@@ -111,6 +125,13 @@ Exo_Block<INT>::entity_load_params()
   // per-element stride; the per-element counts come from ex_get_entity_count_per_polyhedra().
   is_nsided = no_case_equals(elmt_type, "nsided");
 
+  // An "NFACED" block stores faces instead of nodes: its num_nodes_per_entry is zero and its
+  // connectivity is a list of face ids into the file's face blocks. Both the per-element face
+  // counts and the per-face node counts come from ex_get_entity_count_per_polyhedra().
+  is_nfaced = no_case_equals(elmt_type, "nfaced");
+  // Exodus reports -1 rather than 0 for an absent "extended" count in some versions.
+  num_faces_per_elmt = is_nfaced && block.num_faces_per_entry > 0 ? block.num_faces_per_entry : 0;
+
   if (num_nodes_per_elmt < 0 || num_attr < 0)
   {
     ERROR("Exo_Block<INT>::Load_Block_Params(): Data appears corrupt for"
@@ -143,6 +164,20 @@ Exo_Block<INT>::Load_Connectivity()
   }
   conn = nullptr;
   conn_offset.clear();
+  face_conn.clear();
+  face_node_offset.clear();
+  face_offset.clear();
+
+  // An "NFACED" block has no node connectivity of its own to read; its nodes are those of the
+  // faces its connectivity refers to.
+  if (is_nfaced)
+  {
+    if (numEntity && num_faces_per_elmt)
+    {
+      return load_faces();
+    }
+    return "";
+  }
 
   if (numEntity && num_nodes_per_elmt)
   {
@@ -203,6 +238,195 @@ Exo_Block<INT>::Load_Connectivity()
 
 template <typename INT>
 std::string
+Exo_Block<INT>::load_faces()
+{
+  SMART_ASSERT(is_nfaced);
+  SMART_ASSERT(numEntity > 0 && num_faces_per_elmt > 0);
+
+  // The connectivity of an "NFACED" block is a list of face ids, not node ids, and Exodus returns
+  // it through the elem_face_conn argument of ex_get_conn().
+  std::vector<INT> elmt_faces(num_faces_per_elmt);
+  int err = ex_get_conn(fileId, EX_ELEM_BLOCK, id_, nullptr, nullptr, elmt_faces.data());
+  if (err < 0)
+  {
+    ERROR("Exo_Block<INT>::load_faces(): Call to ex_get_conn returned error"
+          << " value!  Block id = " << id_ << '\n'
+          << "Aborting...\n");
+    exit(1);
+  }
+
+  // Number of faces of each element of this block.
+  std::vector<int> elmt_face_counts(numEntity);
+  err = ex_get_entity_count_per_polyhedra(fileId, EX_ELEM_BLOCK, id_, elmt_face_counts.data());
+  if (err < 0)
+  {
+    ERROR("Exo_Block<INT>::load_faces(): Call to"
+          << " ex_get_entity_count_per_polyhedra returned error value!  Block id = " << id_ << '\n'
+          << "Aborting...\n");
+    exit(1);
+  }
+
+  // Exclusive prefix sum of the per-element face counts, with a trailing total.
+  face_offset.resize(numEntity + 1);
+  face_offset[0] = 0;
+  std::partial_sum(elmt_face_counts.begin(), elmt_face_counts.end(), face_offset.begin() + 1);
+
+  // The per-element counts and the block total come from separate Exodus arrays, and the face
+  // lists below are indexed through the offsets derived from the former, so a disagreement would
+  // silently read out of bounds.
+  if (face_offset[numEntity] != static_cast<size_t>(num_faces_per_elmt))
+  {
+    ERROR("Exo_Block<INT>::load_faces(): Block id = "
+          << id_ << " face counts sum to " << face_offset[numEntity] << ", but the block declares "
+          << num_faces_per_elmt << " faces!\n"
+          << "Aborting...\n");
+    exit(1);
+  }
+
+  // Gather the node lists of every face in the file's face blocks, indexed by the 1-offset face id
+  // that an element's connectivity refers to. Face ids are global across the face blocks, in block
+  // order, so concatenating the blocks in that order reproduces the numbering.
+  std::vector<std::vector<INT>> file_faces;
+  {
+    const int num_face_blk = ex_inquire_int(fileId, EX_INQ_FACE_BLK);
+    if (num_face_blk <= 0)
+    {
+      ERROR("Exo_Block<INT>::load_faces(): Block id = "
+            << id_ << " is NFACED, but the file has no face blocks!\n"
+            << "Aborting...\n");
+      exit(1);
+    }
+
+    // ex_get_ids() writes ids sized to the file's integer mode, which is what INT tracks.
+    std::vector<INT> face_blk_ids(num_face_blk);
+    err = ex_get_ids(fileId, EX_FACE_BLOCK, face_blk_ids.data());
+    if (err < 0)
+    {
+      ERROR("Exo_Block<INT>::load_faces(): Call to ex_get_ids returned error"
+            << " value for the face blocks!\n"
+            << "Aborting...\n");
+      exit(1);
+    }
+
+    for (const auto face_blk_id : face_blk_ids)
+    {
+      ex_block face_block{};
+      face_block.id = face_blk_id;
+      face_block.type = EX_FACE_BLOCK;
+      err = ex_get_block_param(fileId, &face_block);
+      if (err < 0)
+      {
+        ERROR("Exo_Block<INT>::load_faces(): Failed to get parameters of face"
+              << " block " << face_blk_id << "!\n"
+              << "Aborting...\n");
+        exit(1);
+      }
+
+      if (face_block.num_entry == 0)
+      {
+        continue;
+      }
+
+      // A face block of a polyhedral mesh is itself "NSIDED", so its num_nodes_per_entry is the
+      // total over the block and its per-face node counts come from the polyhedra count array.
+      if (!no_case_equals(std::string(face_block.topology), "nsided"))
+      {
+        ERROR("Exo_Block<INT>::load_faces(): Face block "
+              << face_blk_id << " has element type " << face_block.topology
+              << ", but only NSIDED face blocks are supported!\n"
+              << "Aborting...\n");
+        exit(1);
+      }
+
+      std::vector<int> face_node_counts(face_block.num_entry);
+      err = ex_get_entity_count_per_polyhedra(
+          fileId, EX_FACE_BLOCK, face_blk_id, face_node_counts.data());
+      if (err < 0)
+      {
+        ERROR("Exo_Block<INT>::load_faces(): Call to"
+              << " ex_get_entity_count_per_polyhedra returned error value!  Face block = "
+              << face_blk_id << '\n'
+              << "Aborting...\n");
+        exit(1);
+      }
+
+      std::vector<INT> block_face_conn(face_block.num_nodes_per_entry);
+      err = ex_get_conn(fileId, EX_FACE_BLOCK, face_blk_id, block_face_conn.data(), nullptr,
+                        nullptr);
+      if (err < 0)
+      {
+        ERROR("Exo_Block<INT>::load_faces(): Call to ex_get_conn returned"
+              << " error value!  Face block = " << face_blk_id << '\n'
+              << "Aborting...\n");
+        exit(1);
+      }
+
+      size_t offset = 0;
+      for (const auto count : face_node_counts)
+      {
+        // The per-face counts and the block total come from separate Exodus arrays, so check the
+        // running sum before slicing the connectivity with it.
+        if (offset + count > block_face_conn.size())
+        {
+          ERROR("Exo_Block<INT>::load_faces(): Face block "
+                << face_blk_id << " declares " << face_block.num_nodes_per_entry
+                << " nodes, but its per-face node counts sum past that!\n"
+                << "Aborting...\n");
+          exit(1);
+        }
+        file_faces.emplace_back(block_face_conn.begin() + offset,
+                                block_face_conn.begin() + offset + count);
+        offset += count;
+      }
+    }
+  }
+
+  // Flatten the faces of this block's elements, in element order, out of the file-wide face list.
+  face_node_offset.push_back(0);
+  for (size_t elem = 0; elem < numEntity; ++elem)
+  {
+    for (size_t f = face_offset[elem]; f < face_offset[elem + 1]; ++f)
+    {
+      const INT face_id = elmt_faces[f];
+      if (face_id < 1 || static_cast<size_t>(face_id) > file_faces.size())
+      {
+        ERROR("Exo_Block<INT>::load_faces(): Block id = "
+              << id_ << ", local element " << elem + 1 << " refers to face " << face_id
+              << ", but the file's face blocks hold " << file_faces.size() << " faces!\n"
+              << "Aborting...\n");
+        exit(1);
+      }
+
+      const auto & face_nodes = file_faces[face_id - 1];
+      face_conn.insert(face_conn.end(), face_nodes.begin(), face_nodes.end());
+      face_node_offset.push_back(face_conn.size());
+    }
+  }
+
+  // Synthesize a node list per element, so that Connectivity() and Num_Nodes_per_Elmt() work on a
+  // polyhedron block the way they do on any other: the nodes of an element are the distinct nodes
+  // of its faces. Element matching in map.C averages these into a centroid, so the list is sorted
+  // to keep it independent of the order the faces happen to be stored in.
+  conn = new INT[face_conn.size()];
+  conn_offset.resize(numEntity + 1);
+  conn_offset[0] = 0;
+  std::vector<INT> elmt_nodes;
+  for (size_t elem = 0; elem < numEntity; ++elem)
+  {
+    elmt_nodes.assign(face_conn.begin() + face_node_offset[face_offset[elem]],
+                      face_conn.begin() + face_node_offset[face_offset[elem + 1]]);
+    std::sort(elmt_nodes.begin(), elmt_nodes.end());
+    elmt_nodes.erase(std::unique(elmt_nodes.begin(), elmt_nodes.end()), elmt_nodes.end());
+
+    std::copy(elmt_nodes.begin(), elmt_nodes.end(), conn + conn_offset[elem]);
+    conn_offset[elem + 1] = conn_offset[elem] + elmt_nodes.size();
+  }
+
+  return "";
+}
+
+template <typename INT>
+std::string
 Exo_Block<INT>::Free_Connectivity()
 {
   SMART_ASSERT(Check_State());
@@ -212,6 +436,9 @@ Exo_Block<INT>::Free_Connectivity()
   }
   conn = nullptr;
   conn_offset.clear();
+  face_conn.clear();
+  face_node_offset.clear();
+  face_offset.clear();
   return "";
 }
 
@@ -226,7 +453,7 @@ Exo_Block<INT>::Connectivity(size_t elmt_index) const
     return nullptr;
   }
 
-  return &conn[is_nsided ? conn_offset[elmt_index] : elmt_index * num_nodes_per_elmt];
+  return &conn[conn_offset.empty() ? elmt_index * num_nodes_per_elmt : conn_offset[elmt_index]];
 }
 
 template <typename INT>
@@ -236,15 +463,46 @@ Exo_Block<INT>::Num_Nodes_per_Elmt(size_t elmt_index) const
   SMART_ASSERT(Check_State());
   SMART_ASSERT(elmt_index < numEntity);
 
-  if (!is_nsided)
+  if (!is_nsided && !is_nfaced)
   {
     return num_nodes_per_elmt;
   }
 
-  // The offsets are only built by Load_Connectivity(), so the per-element counts of a polygon
-  // block are not known until its connectivity has been read.
+  // The offsets are only built by Load_Connectivity(), so the per-element counts of a polygon or
+  // polyhedron block are not known until its connectivity has been read.
   SMART_ASSERT(!conn_offset.empty());
   return conn_offset[elmt_index + 1] - conn_offset[elmt_index];
+}
+
+template <typename INT>
+size_t
+Exo_Block<INT>::Num_Faces_per_Elmt(size_t elmt_index) const
+{
+  SMART_ASSERT(Check_State());
+  SMART_ASSERT(is_nfaced);
+  SMART_ASSERT(elmt_index < numEntity);
+  SMART_ASSERT(!face_offset.empty());
+
+  return face_offset[elmt_index + 1] - face_offset[elmt_index];
+}
+
+template <typename INT>
+size_t
+Exo_Block<INT>::Num_Nodes_per_Face(size_t elmt_index, size_t face_index) const
+{
+  SMART_ASSERT(face_index < Num_Faces_per_Elmt(elmt_index));
+
+  const size_t face = face_offset[elmt_index] + face_index;
+  return face_node_offset[face + 1] - face_node_offset[face];
+}
+
+template <typename INT>
+const INT *
+Exo_Block<INT>::Face_Connectivity(size_t elmt_index, size_t face_index) const
+{
+  SMART_ASSERT(face_index < Num_Faces_per_Elmt(elmt_index));
+
+  return &face_conn[face_node_offset[face_offset[elmt_index] + face_index]];
 }
 
 template <typename INT>
@@ -273,7 +531,9 @@ Exo_Block<INT>::Check_State() const
   SMART_ASSERT(!(id_ == EX_INVALID_ID && num_nodes_per_elmt >= 0));
   SMART_ASSERT(!(id_ == EX_INVALID_ID && conn));
 
-  SMART_ASSERT(!(conn && (numEntity == 0 || num_nodes_per_elmt <= 0)));
+  // An "NFACED" block has a zero num_nodes_per_elmt, since Exodus counts its faces rather than
+  // its nodes, yet it still has a connectivity synthesized from its faces.
+  SMART_ASSERT(!(conn && (numEntity == 0 || (num_nodes_per_elmt <= 0 && !is_nfaced))));
 
   return 1;
 }
