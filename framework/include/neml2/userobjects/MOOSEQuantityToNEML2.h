@@ -29,6 +29,9 @@ template <typename T, unsigned int state>
 class MOOSEQuantityToNEML2 : public MOOSEToNEML2, public DomainUserObject
 {
 public:
+  /// Gathers on elements, boundaries and interfaces only
+  bool executesOnInternalSides() const override { return false; }
+
   static InputParameters validParams();
 
   MOOSEQuantityToNEML2(const InputParameters & params);
