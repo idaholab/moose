@@ -12,6 +12,7 @@
 #include "KokkosDispatcher.h"
 #include "KokkosFESystem.h"
 #include "KokkosVariableValue.h"
+#include "KokkosADAssembly.h"
 #include "KokkosMaterialPropertyValue.h"
 #include "KokkosPrecomputeHooks.h"
 
@@ -37,6 +38,9 @@ public:
 
   /// Whether this object assembles off-diagonal Jacobian contributions of scalar variables
   static constexpr bool supports_scalar_jacobian = false;
+
+  /// Whether this object dispatches its residual computation with teams of elements or sides
+  static constexpr bool uses_team_dispatch = false;
 
   /// Whether the precompute hooks of this object assemble vector test functions
   static constexpr bool uses_vector_test_functions = false;
@@ -117,6 +121,8 @@ protected:
   std::unique_ptr<DispatcherBase> _jacobian_dispatcher;
   std::unique_ptr<DispatcherBase> _offdiag_jacobian_dispatcher;
   std::unique_ptr<DispatcherBase> _offdiag_jacobian_scalar_dispatcher;
+  /// Dispatcher of the residual and Jacobian of a pointwise AD object
+  std::unique_ptr<DispatcherBase> _residual_and_jacobian_dispatcher;
   ///@}
 
   /**
@@ -199,18 +205,6 @@ protected:
                                                        const unsigned int jvar,
                                                        const unsigned int comp) const;
   /**
-   * Accumulate local elemental Jacobian contribution to tagged matrices using automatic
-   * differentiation (AD)
-   * @param local_ke The local elemental Jacobian contribution
-   * @param datum The AssemblyDatum object of the current thread
-   * @param i The test function DOF index
-   * @param comp The variable component
-   */
-  KOKKOS_FUNCTION void accumulateTaggedElementalMatrix(const DNDerivativeType & local_ke,
-                                                       const AssemblyDatum & datum,
-                                                       const unsigned int i,
-                                                       const unsigned int comp) const;
-  /**
    * Accumulate or set local nodal Jacobian contribution to tagged matrices
    * @param add Whether to add or set the local Jacobian
    * @param local_ke The local nodal Jacobian contribution
@@ -238,18 +232,6 @@ protected:
                                                          const unsigned int i,
                                                          const unsigned int j,
                                                          const unsigned int jvar) const;
-  /**
-   * Accumulate or set local nodal Jacobian contribution to tagged matrices using automatic
-   * differentiation (AD)
-   * @param add Whether to add or set the local Jacobian
-   * @param local_ke The local elemental Jacobian contribution
-   * @param node The contiguous node ID
-   * @param comp The variable component
-   */
-  KOKKOS_FUNCTION void accumulateTaggedNodalMatrix(const bool add,
-                                                   const DNDerivativeType & local_ke,
-                                                   const ContiguousNodeID node,
-                                                   const unsigned int comp) const;
 
   /**
    * Assemble one hook family of a precompute object on one element or side of a team,
@@ -342,6 +324,67 @@ protected:
    * Scratch layout of the current dispatch of a precompute loop
    */
   PrecomputeScratchLayout _precompute_layout;
+
+  /**
+   * Assemble the residual and the Jacobian of a pointwise AD residual object on one element or side
+   * of a team. At each quadrature point, the hooks of the object give the residual coefficients of
+   * the test function value and gradient, which the scratch stores with their derivatives with
+   * respect to the slots:
+   *
+   *   R_i = sum_qp (f_v psi_i + f_g . grad_xi psi_i)
+   *
+   * where f_g is the gradient coefficient pulled back to the reference element. The Jacobian with
+   * respect to the DOFs j of a column variable contracts in two stages:
+   *
+   *   C_t(qp, j) = sum_s df_t/ds dq_s/dU_j
+   *   J_ij       = sum_qp (C_v(qp, j) psi_i + C_g(qp, j) . grad_xi psi_i)
+   *
+   * where the slots s of the variable hold its value (dq/dU_j = phi_j) or its gradient, whose
+   * derivatives the scratch stores mapped to the reference element (dq_k/dU_j = d phi_j / d xi_k).
+   * Each entry of a column accumulates once per chunk of quadrature points.
+   * @tparam ADDatum The AD datum type of the instantiation, which fixes the number of derivative
+   * slots
+   * @param object The residual object of the final derived type
+   * @param team The team handle
+   * @param elem_threads The element threads that assemble the element or side
+   * @param datum The AD datum of the element or side for the current thread
+   * @param table The slot table of the component of the residual variable of the team
+   * @param computing_residual Whether to assemble the residual
+   * @param computing_jacobian Whether to assemble the Jacobian
+   *
+   * The function is force-inlined, together with evaluateADTerms. The compiler declines to inline
+   * it because of its size. A separate device function would take the AD datum by reference and
+   * place it in local memory.
+   */
+  template <typename Object, typename Team, typename ADDatum>
+  KOKKOS_FORCEINLINE_FUNCTION void assembleADTerms(const Object & object,
+                                                   const Team & team,
+                                                   const ADElemThreads & elem_threads,
+                                                   ADDatum & datum,
+                                                   const ADSlotTable & table,
+                                                   bool computing_residual,
+                                                   bool computing_jacobian) const;
+
+  /**
+   * Dispatch a team operation of a pointwise AD residual object, whose teams each assemble several
+   * elements or sides of one component of the residual variable
+   * @param dispatcher The team dispatcher
+   * @param n_items The number of elements or sides
+   * @param max_qps The maximum number of quadrature points of an element or side
+   * @param slots The number of derivative slots of the scratch layout
+   * @param tables The slot table of each component of the residual variable, whose column variables
+   * size the Jacobian contraction
+   */
+  void dispatchADTeams(DispatcherBase & dispatcher,
+                       ThreadID n_items,
+                       unsigned int max_qps,
+                       unsigned int slots,
+                       const ADSlotTables & tables);
+
+  /**
+   * Scratch layout of the current dispatch of a pointwise AD residual object
+   */
+  ADScratchLayout _ad_layout;
 
 private:
   /**
@@ -536,51 +579,6 @@ ResidualObject::accumulateTaggedElementalMatrix(const Real local_ke,
 }
 
 KOKKOS_FUNCTION inline void
-ResidualObject::accumulateTaggedElementalMatrix(const DNDerivativeType & local_ke,
-                                                const AssemblyDatum & datum,
-                                                const unsigned int i,
-                                                const unsigned int comp) const
-{
-  auto & sys = kokkosSystem(_kokkos_var.sys(comp));
-  const auto ivar = _kokkos_var.var(comp);
-  auto row = sys.getElemLocalDofIndex(datum.elem().id, i, ivar);
-  auto row_constraints = sys.getLocalConstraints(row);
-
-  for (unsigned int t = 0; t < _matrix_tags.size(); ++t)
-  {
-    auto tag = _matrix_tags[t];
-
-    if (sys.isMatrixTagActive(tag))
-    {
-      for (unsigned int rc = 0; rc < ::Kokkos::max(1u, row_constraints.size()); ++rc)
-      {
-        auto constraint_row = row_constraints.size() ? row_constraints[rc].first : row;
-        auto weight_row = row_constraints.size() ? row_constraints[rc].second : 1.0;
-
-        if (sys.hasNodalBCMatrixTag(constraint_row, tag))
-          continue;
-
-        for (unsigned int j = 0; j < local_ke.size(); ++j)
-        {
-          auto col = local_ke.raw_index(j);
-          auto col_constraints = sys.getLocalConstraints(col);
-
-          for (unsigned int cc = 0; cc < ::Kokkos::max(1u, col_constraints.size()); ++cc)
-          {
-            auto constraint_col =
-                sys.localToGlobalDofIndex(col_constraints.size() ? col_constraints[cc].first : col);
-            auto weight_col = col_constraints.size() ? col_constraints[cc].second : 1.0;
-
-            ::Kokkos::atomic_add(&sys.getMatrixValue(constraint_row, constraint_col, tag),
-                                 weight_row * weight_col * local_ke.raw_at(j));
-          }
-        }
-      }
-    }
-  }
-}
-
-KOKKOS_FUNCTION inline void
 ResidualObject::accumulateTaggedNodalMatrix(const bool add,
                                             const Real local_ke,
                                             const ContiguousNodeID node,
@@ -642,38 +640,6 @@ ResidualObject::accumulateTaggedVectorNodalMatrix(const bool add,
       {
         matrix.zero(row);
         matrix(row, col) = local_ke;
-      }
-    }
-  }
-}
-
-KOKKOS_FUNCTION inline void
-ResidualObject::accumulateTaggedNodalMatrix(const bool add,
-                                            const DNDerivativeType & local_ke,
-                                            const ContiguousNodeID node,
-                                            const unsigned int comp) const
-{
-  auto & sys = kokkosSystem(_kokkos_var.sys(comp));
-  auto row = sys.getNodeLocalDofIndex(node, 0, _kokkos_var.var(comp));
-
-  for (unsigned int t = 0; t < _matrix_tags.size(); ++t)
-  {
-    auto tag = _matrix_tags[t];
-    auto & matrix = sys.getMatrix(tag);
-
-    if (sys.isMatrixTagActive(tag))
-    {
-      if (!add)
-        matrix.zero(row);
-
-      for (unsigned int j = 0; j < local_ke.size(); ++j)
-      {
-        auto col = sys.localToGlobalDofIndex(local_ke.raw_index(j));
-
-        if (add)
-          matrix(row, col) += local_ke.raw_at(j);
-        else
-          matrix(row, col) = local_ke.raw_at(j);
       }
     }
   }
@@ -807,6 +773,215 @@ ResidualObject::precomputeTeamLoop(const Object & object,
     object.computeOffDiagJacobianInternal(object, team, elem_threads, active, datum);
   else
     object.computeOffDiagJacobianScalarInternal(object, team, elem_threads, active, datum);
+}
+
+template <typename Object, typename Team, typename ADDatum>
+KOKKOS_FORCEINLINE_FUNCTION void
+ResidualObject::assembleADTerms(const Object & object,
+                                const Team & team,
+                                const ADElemThreads & elem_threads,
+                                ADDatum & datum,
+                                const ADSlotTable & table,
+                                const bool computing_residual,
+                                const bool computing_jacobian) const
+{
+  constexpr auto term_size = ADScratchLayout::term_size;
+  constexpr auto slots = ADDatum::slots;
+
+  const auto & layout = _ad_layout;
+  KOKKOS_ASSERT(layout.slots == slots);
+  constexpr auto qp_size = ADScratchLayout::qpSize(slots);
+
+  const auto n_qps = datum.n_qps();
+  const auto elem_reals = layout.elemReals();
+  const ADScratchView team_scratch(team.team_scratch(0), elem_threads.count() * elem_reals);
+  const ADScratchView scratch(&team_scratch(elem_threads.index() * elem_reals),
+                              elem_reals);
+
+  // The element threads stride over a range, which element threads without an element or side
+  // skip
+  auto elem_threads_for = [&](const unsigned int n, auto && body)
+  {
+    if (elem_threads.active())
+      for (unsigned int k = elem_threads.rank(); k < n; k += elem_threads.size())
+        body(k);
+  };
+
+  // Each thread evaluates its quadrature points with its own datum, whose geometry cache is
+  // thread-private
+  if (elem_threads.active())
+    for (unsigned int qp = elem_threads.rank(); qp < n_qps; qp += elem_threads.size())
+      evaluateADTerms(object, datum, table, qp, &scratch(qp * qp_size));
+  team.team_barrier();
+
+  const auto & assembly = datum.assembly();
+  const auto & elem = datum.elem();
+  const auto side = datum.side();
+  const auto ife = datum.ife();
+  const auto n_idofs = datum.n_idofs();
+  const auto comp = datum.comp();
+  const auto & sys = kokkosSystem(datum.sys());
+  const auto scaling_factor = sys.getVariableScalingFactor(datum.ivar());
+
+  // Shape function value and reference gradient of an FE type at a quadrature point
+  auto phi = [&](const unsigned int fe, const unsigned int i, const unsigned int qp) -> Real
+  {
+    return side == libMesh::invalid_uint
+               ? assembly.getPhi(elem.subdomain, elem.type, fe)(i, qp)
+               : assembly.getPhiFace(elem.subdomain, elem.type, fe)(side)(i, qp);
+  };
+  auto grad_phi = [&](const unsigned int fe, const unsigned int i, const unsigned int qp) -> Real3
+  {
+    return side == libMesh::invalid_uint
+               ? assembly.getGradPhi(elem.subdomain, elem.type, fe)(i, qp)
+               : assembly.getGradPhiFace(elem.subdomain, elem.type, fe)(side)(i, qp);
+  };
+
+  // Contract the term set at a quadrature point with test function i
+  auto contract = [&](const Real * const terms, const unsigned int i, const unsigned int qp)
+  {
+    return contractADTerms<Object, ADDatum>(
+        terms,
+        [&] { return phi(ife, i, qp); },
+        [&] { return grad_phi(ife, i, qp); });
+  };
+
+  // With one slice, each thread sums the quadrature points of its test functions alone
+  const auto n_slices = layout.residual_slices;
+  if (computing_residual && n_slices == 1)
+    elem_threads_for(n_idofs,
+                     [&](const unsigned int i)
+                     {
+                       Real local_re = 0;
+                       for (unsigned int qp = 0; qp < n_qps; ++qp)
+                         local_re += contract(&scratch(qp * qp_size), i, qp);
+                       accumulateTaggedElementalResidual(
+                           local_re * scaling_factor, elem.id, i, comp);
+                     });
+
+  if constexpr (slots > 0)
+    if (computing_jacobian)
+    {
+      Real * const planes = &scratch(layout.jacobianOffset());
+      const auto plane = layout.jacobianPlane();
+      const auto chunk = layout.qp_chunk;
+      KOKKOS_ASSERT(chunk > 0);
+      // Every element or side runs the same number of chunks, so that the team barriers match
+      const auto n_chunks = (layout.max_qps + chunk - 1) / chunk;
+
+      for (unsigned int b = 0; b < table.numBlocks(); ++b)
+      {
+        // The first block of a variable leads its column
+        const auto & lead = table.block(b);
+        bool leads = true;
+        for (unsigned int c = 0; c < b; ++c)
+          if (table.block(c).var == lead.var)
+            leads = false;
+        if (!leads)
+          continue;
+
+        const auto jfe = sys.getFETypeID(lead.var);
+        const auto n_jdofs = assembly.getNumDofs(elem.type, jfe);
+
+        for (unsigned int ch = 0; ch < n_chunks; ++ch)
+        {
+          const auto qp_begin = ch * chunk;
+          const auto n_chunk_qps = qp_begin < n_qps ? ::Kokkos::min(chunk, n_qps - qp_begin) : 0u;
+
+          // Stage 1: contract the slot derivatives of the column with the trial functions
+          elem_threads_for(n_chunk_qps * n_jdofs,
+                           [&](const unsigned int qj)
+                           {
+                             const auto q = qj / n_jdofs;
+                             const auto j = qj % n_jdofs;
+                             const auto trial_phi = phi(jfe, j, qp_begin + q);
+                             const auto trial_grad = grad_phi(jfe, j, qp_begin + q);
+                             const Real * const derivatives = &scratch((qp_begin + q) * qp_size);
+                             Real c[term_size] = {0, 0, 0, 0};
+
+                             for (unsigned int s = b; s < table.numBlocks(); ++s)
+                             {
+                               const auto & block = table.block(s);
+                               if (block.var != lead.var)
+                                 continue;
+
+                               const Real * const d = derivatives + term_size * (1 + block.first);
+                               if (block.gradient)
+                                 for (unsigned int k = 0; k < AD_GRADIENT_SLOTS; ++k)
+                                   for (unsigned int t = 0; t < term_size; ++t)
+                                     c[t] += d[term_size * k + t] * trial_grad(k);
+                               else
+                                 for (unsigned int t = 0; t < term_size; ++t)
+                                   c[t] += d[t] * trial_phi;
+                             }
+
+                             for (unsigned int t = 0; t < term_size; ++t)
+                               planes[t * plane + qj] = c[t];
+                           });
+          team.team_barrier();
+
+          // Stage 2: contract with the test functions
+          if (n_chunk_qps)
+            elem_threads_for(n_idofs * n_jdofs,
+                             [&](const unsigned int ij)
+                             {
+                               const auto i = ij / n_jdofs;
+                               const auto j = ij % n_jdofs;
+                               Real local_ke = 0;
+
+                               // The Jacobian contracts every term, also the zero term of an absent
+                               // hook
+                               for (unsigned int q = 0; q < n_chunk_qps; ++q)
+                               {
+                                 const Real * const cq = planes + q * n_jdofs + j;
+                                 const Real test_phi = phi(ife, i, qp_begin + q);
+                                 const Real3 test_grad = grad_phi(ife, i, qp_begin + q);
+                                 local_ke += cq[0] * test_phi + cq[plane] * test_grad(0) +
+                                             cq[2 * plane] * test_grad(1) +
+                                             cq[3 * plane] * test_grad(2);
+                               }
+
+                               accumulateTaggedElementalMatrix(
+                                   local_ke * scaling_factor, elem.id, i, j, lead.var, comp);
+                             });
+          team.team_barrier();
+        }
+      }
+    }
+
+  // With several slices, the residual of test function i sums over the quadrature points in
+  // slices, one thread per (i, slice), so that the element threads beyond the test function
+  // count share the sum. The partial sums then overwrite the quadrature point scratch, after the
+  // Jacobian has read it. The slice count is uniform over the dispatch, so all element threads of a
+  // team reach the barriers.
+  if (computing_residual && n_slices > 1)
+  {
+    KOKKOS_ASSERT(n_slices * n_idofs <= elem_threads.size());
+    Real partial = 0;
+
+    elem_threads_for(n_idofs * n_slices,
+                     [&](const unsigned int k)
+                     {
+                       const auto i = k % n_idofs;
+                       for (unsigned int qp = k / n_idofs; qp < n_qps; qp += n_slices)
+                         partial += contract(&scratch(qp * qp_size), i, qp);
+                     });
+
+    team.team_barrier();
+    if (elem_threads.active() && elem_threads.rank() < n_idofs * n_slices)
+      scratch(elem_threads.rank()) = partial;
+    team.team_barrier();
+
+    elem_threads_for(n_idofs,
+                     [&](const unsigned int i)
+                     {
+                       Real local_re = 0;
+                       for (unsigned int p = 0; p < n_slices; ++p)
+                         local_re += scratch(p * n_idofs + i);
+                       accumulateTaggedElementalResidual(
+                           local_re * scaling_factor, elem.id, i, comp);
+                     });
+  }
 }
 
 } // namespace Moose::Kokkos

@@ -1161,12 +1161,59 @@ registerResidualObjectDispatchers(const std::string & objectname)
 
 // AD Kernel, NodalKernel, BC
 
+namespace Moose::Kokkos
+{
+
+/**
+ * Whether a residual object declares the number of derivative slots of its pointwise AD residual
+ */
+///@{
+template <typename Object, typename = void>
+struct HasMaxADSlots : std::false_type
+{
+};
+template <typename Object>
+struct HasMaxADSlots<Object, std::void_t<decltype(Object::max_ad_slots)>> : std::true_type
+{
+};
+///@}
+
+/**
+ * Register the dispatchers of a pointwise AD residual object and record its max_ad_slots. A team
+ * object gets a residual dispatcher without slots and a residual and Jacobian dispatcher with the
+ * slots.
+ * @tparam Object The residual object type
+ * @param objectname The registered object name
+ */
+template <typename Object>
+void
+registerADResidualObjectDispatchers(const std::string & objectname)
+{
+  static_assert(HasMaxADSlots<Object>::value,
+                "A Kokkos AD residual object must declare 'static constexpr unsigned int "
+                "max_ad_slots', the number of derivative directions its residual reads: one for "
+                "each coupled value and three for each coupled gradient.");
+
+  // Team AD objects compile the residual alone without slots, and the residual and Jacobian with
+  // the slots
+  if constexpr (Object::uses_team_dispatch)
+  {
+    DispatcherRegistry::addTeamDispatcher<typename Object::ResidualLoop, Object>(objectname);
+    DispatcherRegistry::addTeamDispatcher<typename Object::ResidualAndJacobianLoop, Object>(
+        objectname);
+  }
+  else
+    DispatcherRegistry::addDispatcher<typename Object::ResidualLoop, Object>(objectname);
+
+  DispatcherRegistry::setProperty("max_ad_slots", objectname, Object::max_ad_slots);
+}
+
+} // namespace Moose::Kokkos
+
 #define callRegisterKokkosADResidualObjectFunction(classname, objectname)                          \
   static char registerKokkosADResidualObject##classname()                                          \
   {                                                                                                \
-    using namespace Moose::Kokkos;                                                                 \
-                                                                                                   \
-    DispatcherRegistry::addDispatcher<classname::ResidualLoop, classname>(objectname);             \
+    Moose::Kokkos::registerADResidualObjectDispatchers<classname>(objectname);                     \
                                                                                                    \
     return 0;                                                                                      \
   }                                                                                                \

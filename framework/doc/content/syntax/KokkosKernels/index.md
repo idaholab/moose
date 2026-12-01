@@ -182,17 +182,39 @@ See the following source codes of `KokkosTimeDerivative` for an example of a tim
 ## Automatic Differentiation id=kokkos_ad_kernel
 
 Kokkos-MOOSE kernels also support [automatic differentiation (AD)](automatic_differentiation/index.md).
-AD kernels can be derived from `Moose::Kokkos::ADKernel` and should be registered with `registerKokkosADResidualObject()`.
-AD kernels require `computeQpResidual()` to be defined with the following signature, where everything remains the same with the ordinary kernels except the return type being `Moose::Kokkos::ADReal`:
+AD kernels derive from `Moose::Kokkos::ADKernel`, are registered with `registerKokkosADResidualObject()`, and define the same residual hooks as ordinary kernels, `precomputeQpResidualValue()` and `precomputeQpResidualGrad()`, returning dual numbers instead of reals.
+The Jacobian is assembled from the derivatives of those dual numbers, so no Jacobian hooks are defined.
+
+The derivatives are taken pointwise: their directions are the quadrature point quantities the kernel reads, one direction for each coupled value and three for each coupled gradient, rather than the degrees of freedom of the element.
+The kernel evaluates its hooks once per quadrature point, and the base class contracts their derivatives with the shape functions of each coupled variable.
+A kernel declares the number of directions it reads as `max_ad_slots`, and templates its hooks on the AD datum type.
+The datum type fixes the number of slots, `ADDatum::slots`, which sizes the dual numbers at compile time:
 
 ```cpp
-template <typename Derived>
-KOKKOS_FUNCTION Moose::Kokkos::ADReal computeQpResidual(const unsigned int i,
-                                                        const unsigned int qp,
-                                                        AssemblyDatum & datum) const;
+class KokkosADDiffusion : public Moose::Kokkos::ADKernel
+{
+public:
+  /// The residual depends on grad u
+  static constexpr unsigned int max_ad_slots = 3;
+
+  template <typename Derived, typename ADDatum>
+  KOKKOS_FUNCTION Moose::Kokkos::DenseADReal3<ADDatum::slots>
+  precomputeQpResidualGrad(const unsigned int qp, ADDatum & datum) const
+  {
+    return _grad_u(datum, qp);
+  }
+
+private:
+  const Moose::Kokkos::ADVariableGradient _grad_u;
+};
 ```
 
-`computeQpJacobian()` and `computeQpOffDiagJacobian()` are unused, as AD automatically assembles the Jacobian.
+The accessors are created in the constructor with `adValue()`, `adGradient()`, and `adDot()` for the kernel variable, or `adCoupledValue()`, `adCoupledGradient()`, and `adCoupledDot()` for coupled variables, for example `_grad_u(adGradient())`.
+During initial setup, each accessor of a nonlinear variable that the coupling matrix couples to the kernel variable receives its derivative directions.
+Every other accessor, such as one reading an auxiliary variable, a constant, or a variable whose coupling the preconditioner omits, returns its value without derivatives.
+The Jacobian therefore contains exactly the blocks the coupling matrix requests.
+An object whose accessors receive more directions than its `max_ad_slots` errors during setup.
+A residual computed without the Jacobian instantiates the hooks with zero slots, where `DenseADReal<0>` is `Real`, so the hooks must also compile for `slots = 0`.
 
 !syntax list /Kernels objects=True actions=False subsystems=False
 

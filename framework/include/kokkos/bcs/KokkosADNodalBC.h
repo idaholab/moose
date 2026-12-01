@@ -10,26 +10,31 @@
 #pragma once
 
 #include "KokkosNodalBCBase.h"
+#include "KokkosADResidualObject.h"
 
 namespace Moose::Kokkos
 {
 
 /**
- * The base class for a user to derive their own Kokkos nodal boundary conditions using automatic
- * differentiation (AD).
+ * The base class for a user to derive their own Kokkos nodal boundary conditions whose Jacobians
+ * are computed with pointwise automatic differentiation (AD).
  *
- * The user should define computeQpResidual() as inlined public methods in their derived class (not
- * virtual override). The signature of computeQpResidual() expected to be defined in the derived
- * class is as follows:
+ * The derived class defines
  *
- * @tparam Derived The object type
- * @param qp The dummy quadrature point index (= 0)
- * @param datum The AssemblyDatum object of the current thread
- * @returns The residual contribution
+ * template <typename Derived, typename ADDatum>
+ * KOKKOS_FUNCTION DenseADReal<ADDatum::slots>
+ * computeQpResidual(const unsigned int qp, ADDatum & datum) const;
  *
- * template <typename Derived>
- * KOKKOS_FUNCTION Moose::Kokkos::ADReal computeQpResidual(const unsigned int qp,
- *                                                         AssemblyDatum & datum) const;
+ * where qp is a dummy quadrature point index that is always 0, and ADDatum is the AD datum type,
+ * whose member ADDatum::slots is the number of derivative slots. The derivative directions of the
+ * residual are the nodal values the BC reads through its AD accessors, one slot per nonlinear
+ * variable that the coupling matrix couples to the BC variable. The derived class declares an upper
+ * bound on their number as
+ *
+ *   static constexpr unsigned int max_ad_slots = ...;
+ *
+ * A BC of several variables has one slot table per variable, and the accessors of the BC variable
+ * read the variable of the thread.
  *
  * Note that computeQpJacobian() and computeQpOffDiagJacobian() are unused for AD nodal boundary
  * conditions.
@@ -44,35 +49,58 @@ public:
    */
   ADNodalBC(const InputParameters & parameters);
 
+  virtual void initialSetup() override;
   virtual void computeResidual() override;
   virtual void computeJacobian() override;
   virtual void computeResidualAndJacobian() override;
 
   /**
-   * The parallel computation entry function called by Kokkos
+   * The parallel computation entry function called by Kokkos for each component of the BC variable
+   * and boundary node
    */
   template <typename Derived>
   KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const;
 
 protected:
   /**
-   * Dispatch parallel calculation
+   * Create an AD accessor of the nodal value of a coupled variable or of the BC variable
    */
-  virtual void dispatch();
+  ///@{
+  ADVariableValue adCoupledNodalValue(const std::string & var_name, unsigned int comp = 0);
+  ADVariableValue adNodalValue();
+  ///@}
 
+private:
   /**
-   * Current solution at nodes
+   * Dispatch the residual and Jacobian computation
    */
-  const ADVariableValue _u;
-  /**
-   * Whether computing residual
-   */
+  void dispatch();
+
+  /// Registration of the AD accessors created during construction
+  ADSlotSetup _ad_setup;
+  /// Slot tables of the AD accessors of the components of the BC variable
+  ADSlotTables _ad_slots;
+  /// Whether the residual is being computed
   bool _computing_residual = false;
-  /**
-   * Whether computing Jacobian
-   */
+  /// Whether the Jacobian is being computed
   bool _computing_jacobian = false;
 };
+
+inline ADVariableValue
+ADNodalBC::adCoupledNodalValue(const std::string & var_name, const unsigned int comp)
+{
+  ADVariableValue value(kokkosCoupledNodalValue(var_name, comp));
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
+}
+
+inline ADVariableValue
+ADNodalBC::adNodalValue()
+{
+  ADVariableValue value{VariableValue(_vars, Moose::SOLUTION_TAG, true)};
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
+}
 
 template <typename Derived>
 KOKKOS_FUNCTION void
@@ -85,17 +113,29 @@ ADNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) cons
   if (!sys.isNodalDefined(node, _kokkos_var.var(comp)))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+  const ADSlotTable table(_ad_slots, comp);
+  ADAssemblyDatum<Derived::max_ad_slots> datum(
+      table, node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
 
-  datum.do_derivatives(_computing_jacobian);
-
-  ADReal local_re = bc.template computeQpResidual<Derived>(0, datum);
+  const auto local_re = bc.template computeQpResidual<Derived>(0, datum);
 
   if (_computing_residual)
-    accumulateTaggedNodalResidual(false, local_re.value(), node, datum.comp());
+    accumulateTaggedNodalResidual(false, denseADValue(local_re), node, comp);
+
   if (_computing_jacobian)
-    accumulateTaggedNodalMatrix(false, local_re.derivatives(), node, datum.comp());
+  {
+    // The BC replaces the row of the residual variable: the first column sets the row and the rest
+    // add to it. A residual without derivatives still sets an empty row.
+    if (table.numBlocks() == 0)
+      accumulateTaggedNodalMatrix(false, 0, node, _kokkos_var.var(comp), comp);
+
+    for (unsigned int b = 0; b < table.numBlocks(); ++b)
+    {
+      const auto & block = table.block(b);
+      accumulateTaggedNodalMatrix(
+          b != 0, denseADDerivative(local_re, block.first), node, block.var, comp);
+    }
+  }
 }
 
 } // namespace Moose::Kokkos

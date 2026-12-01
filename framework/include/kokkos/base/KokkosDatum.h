@@ -369,28 +369,6 @@ public:
    */
   KOKKOS_FUNCTION void resetTransform();
 
-  /**
-   * Set local parallelization option
-   * @param local_thread_id The current local thread ID
-   * @param num_local_threads The number of local threads
-   */
-  KOKKOS_FUNCTION void set_local_parallel(const unsigned int local_thread_id,
-                                          const unsigned int num_local_threads)
-  {
-    _local_thread_id = local_thread_id;
-    _num_local_threads = num_local_threads;
-  }
-  /**
-   * Get the current local thread ID
-   * @returns The current local thread ID
-   */
-  KOKKOS_FUNCTION unsigned int local_thread_id() const { return _local_thread_id; }
-  /**
-   * Get the number of local threads
-   * @returns The number of local threads
-   */
-  KOKKOS_FUNCTION unsigned int num_local_threads() const { return _num_local_threads; }
-
 protected:
   /**
    * Reference of the Kokkos assembly
@@ -443,14 +421,6 @@ private:
   Real3 _xyz;
   Real3 _normal;
   ///@}
-  /**
-   * Thread ID for local parallelization
-   */
-  unsigned int _local_thread_id = 0;
-  /**
-   * Number of threads for local parallelization
-   */
-  unsigned int _num_local_threads = 1;
 };
 
 KOKKOS_FUNCTION inline Datum::Datum(const ContiguousElementID elem,
@@ -686,16 +656,6 @@ public:
    */
   KOKKOS_FUNCTION unsigned int jfe() const { return _jfe; }
   /**
-   * Set whether to compute derivatives for automatic differentiation (AD)
-   * @param flag Whether to compute derivatives
-   */
-  KOKKOS_FUNCTION void do_derivatives(const bool flag) { _do_derivatives = flag; }
-  /**
-   * Get whether to compute derivatives for automatic differentiation (AD)
-   * @returns Whether to compute derivatives
-   */
-  KOKKOS_FUNCTION bool do_derivatives() const { return _do_derivatives; }
-  /**
    * Get the variable component
    * @returns The variable component
    */
@@ -726,10 +686,6 @@ protected:
    * Variable component
    */
   const unsigned int _comp;
-  /**
-   * Whether to compute derivatives for automatic differentiation (AD)
-   */
-  bool _do_derivatives = true;
 };
 
 } // namespace Moose::Kokkos

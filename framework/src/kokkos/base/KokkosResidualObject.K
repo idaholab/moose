@@ -111,7 +111,8 @@ ResidualObject::ResidualObject(const ResidualObject & object)
     _t_step(object._t_step),
     _dt(object._dt),
     _dt_old(object._dt_old),
-    _precompute_layout(object._precompute_layout)
+    _precompute_layout(object._precompute_layout),
+    _ad_layout(object._ad_layout)
 {
   // Tags may be added to the governing tag sets held by the TaggingInterface later than the time
   // that the primary constructor is run. So it's more robust to build our tag set, immediately
@@ -310,14 +311,15 @@ refineElemThreads(TeamLaunchTuner & tuner,
  * @param qp_chunk The number of quadrature points per chunk
  * @param chunk_items The callable that appends the items of the stage loops of a chunk of a number
  * of quadrature points to a vector
+ * @param items The items of the stage loops that run once per element or side, before the chunks
  */
 template <typename ChunkItems>
 std::vector<unsigned int>
 chunkedStageItems(const unsigned int max_qps,
                   const unsigned int qp_chunk,
-                  ChunkItems && chunk_items)
+                  ChunkItems && chunk_items,
+                  std::vector<unsigned int> items = {})
 {
-  std::vector<unsigned int> items;
   for (unsigned int qp_begin = 0; qp_begin < max_qps; qp_begin += qp_chunk)
     chunk_items(std::min(qp_chunk, max_qps - qp_begin), items);
   return items;
@@ -627,6 +629,78 @@ ResidualObject::computePrecomputedJacobian(const ThreadID n_elems,
                         max_qps,
                         columns(scalar_coupling, "scalar "));
   }
+}
+
+void
+ResidualObject::dispatchADTeams(DispatcherBase & dispatcher,
+                                const ThreadID n_items,
+                                const unsigned int max_qps,
+                                const unsigned int slots,
+                                const ADSlotTables & tables)
+{
+  // One block per component of the residual variable, each with its own teams
+  const ThreadID n_blocks = _kokkos_var.components();
+  if (!n_items)
+    return;
+
+  // The Jacobian contraction planes hold the trial functions of the widest column variable
+  auto & layout = _ad_layout;
+  layout = ADScratchLayout();
+  layout.max_qps = max_qps;
+  layout.slots = slots;
+
+  const auto & assembly = kokkosAssembly();
+  const auto n_elem_types = kokkosMesh().getNumLocalElementTypes();
+
+  if (slots)
+  {
+    std::vector<std::vector<unsigned int>> columns(n_blocks);
+    for (const auto comp : make_range(n_blocks))
+      for (const auto & block : tables.hostBlocks(comp))
+      {
+        columns[comp].push_back(block.var);
+        const auto jfe = kokkosSystem(block.sys).getFETypeID(block.var);
+        for (const auto type : make_range(n_elem_types))
+          layout.max_jdofs = std::max(layout.max_jdofs, assembly.getNumDofs(type, jfe));
+      }
+    requestElemCsrMaps(columns);
+  }
+
+  // The residual quadrature point sums of an element or side split into slices over the widest test
+  // function set. The components share their finite element type.
+  unsigned int max_idofs = 1;
+  const auto ife = kokkosSystem(_kokkos_var.sys()).getFETypeID(_kokkos_var.var());
+  for (const auto type : make_range(n_elem_types))
+    max_idofs = std::max(max_idofs, assembly.getNumDofs(type, ife));
+
+  // The term sets of the quadrature points come first. With a Jacobian contraction, each chunk then
+  // has a stage loop over its plane writes and one over the entries, which read the planes.
+  auto stage_items = [&](const TeamLaunch & launch)
+  {
+    std::vector<unsigned int> items{max_qps};
+    if (!layout.max_jdofs)
+      return items;
+    return chunkedStageItems(
+        max_qps,
+        launch.qp_chunk,
+        [&](const unsigned int n_chunk_qps, std::vector<unsigned int> & items)
+        {
+          items.insert(items.end(),
+                       {n_chunk_qps * layout.max_jdofs, max_idofs * layout.max_jdofs});
+        },
+        std::move(items));
+  };
+
+  auto & tuner = elemThreadsLaunches(
+      dispatcher, n_items, n_blocks, max_qps, layout, "The pointwise AD assembly", stage_items);
+  layout.qp_chunk = tuner.launch().qp_chunk;
+  layout.elem_threads = tuner.launch().elem_threads;
+  layout.block_teams = tuner.launch().league_size / n_blocks;
+  // The partial sums of the slices overwrite the scratch, which must hold one per thread
+  layout.residual_slices =
+      std::max(1u, std::min(layout.elem_threads, layout.elemReals()) / max_idofs);
+
+  tuner.run([&](const TeamLaunch & launch) { dispatcher.parallelForTeams(launch); });
 }
 
 } // namespace Moose::Kokkos
