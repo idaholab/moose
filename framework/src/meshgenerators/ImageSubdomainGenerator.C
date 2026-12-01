@@ -52,7 +52,7 @@ ImageSubdomainGenerator::generate()
   }
 
   // Subdomain IDs changed, so cached element data such as the set of mesh subdomains is stale
-  mesh->unset_is_prepared();
+  mesh->unset_has_cached_elem_data();
 
   return dynamic_pointer_cast<MeshBase>(mesh);
 }
