@@ -21,12 +21,12 @@
     ubuntu24_gccmin:   moose-mpi-ubuntu24-gccmin:24.04-gcc9.5.0-mpich5.0.2-20261027
 -#}
 {%- set FROM_IMAGES = {
-  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky8-gcc@sha256:4100af72ac0e5079cee28522d642f02fefdced935bb2fddca86607de769a2419",
+  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-gcc@sha256:f75f583942326a449efaed0f923e82c93440c9f50209a0d00e63b926553412de",
   "rocky8_oneapi":     "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-oneapi@sha256:0e2a63370d0493b8357c801de1758a015b29ec0ef8a3c7aa0112b52ac92755d5",
-  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky9-gcc@sha256:25ea8ac913b653b11227275754429ed58327163455629665b0d4ab2fae942486",
-  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-clang@sha256:8b64988823cd6c431009fbc6d6c0c1821f444913cd6e1f707763725f585bdc38",
-  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-cuda-gcc@sha256:6c5401bd92a9269b5bb20efb754dd6cff7f6a847a7188b86db74665072ec1176",
-  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-gcc@sha256:e3c04f43a39a1ce90c29ed19fff6e3e94d882907063f872b7272205a509370a6",
+  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky9-gcc@sha256:fee789e1affcb6c32b44be4d765334af13f3047c3c0522d627a2c51b69cc7193",
+  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-clang@sha256:753c46376bd3e42bd45cb0a9a8dd563d0707f42cbcbd8f769adc1527d801b446",
+  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-cuda-gcc@sha256:5c75a5cd02c5da732a735cbae768ff07f484fa7c5c9e33a9a004b5ede6671d4d",
+  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gcc@sha256:ce5997145dfbaa46153364210f1d98cbbf144caeca4f2ec092060f46c6eb4074",
   "ubuntu24_gccmin":   "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gccmin@sha256:8d028ba6551df38784b2b04cfc6a9ba1dfab97da3d156ad500b9596804c21b78"
 } -%}
 
