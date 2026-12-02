@@ -49,9 +49,9 @@ where
 
 - $L_i$ is the length of segment $i$,
 - $\Delta P_c$ is the characteristic pressure drop over the total length, $L_{\text{total}} = \sum_{i=1}^{N} L_i$, giving $\Delta P_c = \int_0^{L_{\text{total}}} \pd{P}{x}\,dx$,
-- $K_i$ is the sum of forms loss coefficients on this segment, $K_i \frac{\dot{m}|\dot{m}|}{2 \rho_i A_i^2} = \int_0^{L_i} \sum_{j} K_j \delta(x-x_j)\frac{\dot{m}|\dot{m}|}{2 \rho A^2}\,dx$,
+- $K_i$ is the sum of forms loss coefficients on this segment, $K_i \frac{\dot{m}|\dot{m}|}{2 \rho_i A_i^2} = \int_0^{L_i} \sum_{j} K_j \delta(x-x_{K,j})\frac{\dot{m}|\dot{m}|}{2 \rho A^2}\,dx$,
 - $\Delta z_i$ is the height difference between the inlet and the outlet of a segment, $\rho_i |\bar{g}| \Delta z_i = \int_0^{L_i} \rho \bar{g} \cdot \hat{u}\,dx$, and
-- $\Delta P_{p,i}$ is the total pump pressure increase over the segment, $\Delta P_{p,i} = \int_0^{L_i} \sum_{j} \Delta P_{p,j} \delta(x-x_j) \,dx$,
+- $\Delta P_{p,i}$ is the total pump pressure increase over the segment, $\Delta P_{p,i} = \int_0^{L_i} \sum_{j} \Delta P_{p,j} \delta(x-x_{p,j}) \,dx$,
 
 A core assumption of this model is that the flow path consists of N segments, that the segments may have different cross sections, but within each segment, the cross section is assumed to be approximately constant. For example, a segment may have elbows, support structures, etc. within it but the overall cross section shouldn't change significantly over the length of the segment. Other properties are permitted to be unique to each segment as well, including viscosity, surface roughness, height change, and length.
 
