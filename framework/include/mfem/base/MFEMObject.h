@@ -19,7 +19,7 @@
 
 class MFEMProblem;
 
-using MFEMCoefficientVariant = std::variant<std::reference_wrapper<mfem::Coefficient>,
+using MFEMVariantCoefficient = std::variant<std::reference_wrapper<mfem::Coefficient>,
                                             std::reference_wrapper<mfem::DiagonalMatrixCoefficient>,
                                             std::reference_wrapper<mfem::MatrixCoefficient>>;
 
@@ -83,7 +83,7 @@ public:
    * and throws a `mooseError` if no such default exists.
    * Throws a `paramError` if a user specifies more than one coefficient type.
    */
-  MFEMCoefficientVariant getVariantCoefficient(const std::string & scalar_param_name,
+  MFEMVariantCoefficient getVariantCoefficient(const std::string & scalar_param_name,
                                                const std::string & diagonal_param_name,
                                                const std::string & matrix_param_name);
 

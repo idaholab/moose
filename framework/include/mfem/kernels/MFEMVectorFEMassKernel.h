@@ -28,7 +28,7 @@ public:
   virtual mfem::BilinearFormIntegrator * createBFIntegrator() override;
 
 protected:
-  MFEMCoefficientVariant _variant_coef;
+  MFEMVariantCoefficient _variant_coef;
 };
 
 #endif

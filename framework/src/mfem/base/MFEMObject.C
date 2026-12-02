@@ -72,7 +72,7 @@ MFEMObject::getMatrixCoefficient(const std::string & name)
   return getMatrixCoefficientByName(getParam<MFEMMatrixCoefficientName>(name));
 }
 
-MFEMCoefficientVariant
+MFEMVariantCoefficient
 MFEMObject::getVariantCoefficient(const std::string & scalar_param_name,
                                   const std::string & diagonal_param_name,
                                   const std::string & matrix_param_name)
