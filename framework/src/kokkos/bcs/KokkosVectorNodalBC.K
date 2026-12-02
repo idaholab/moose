@@ -18,6 +18,7 @@ InputParameters
 VectorNodalBC::validParams()
 {
   InputParameters params = NodalBCBase::validParams();
+  params.set<bool>("_allow_multi_variable") = false;
   return params;
 }
 
@@ -27,9 +28,6 @@ VectorNodalBC::VectorNodalBC(const InputParameters & parameters)
 {
   if (_vars[0]->feType().family != libMesh::LAGRANGE_VEC)
     paramError("variable", "Vector nodal boundary conditions require LAGRANGE_VEC variables.");
-
-  if (_vars.size() > 1)
-    paramError("variables", "Multiple variables are not supported by Kokkos VectorNodalBC.");
 
   addMooseVariableDependency(_vars);
 }

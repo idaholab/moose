@@ -16,6 +16,7 @@ InputParameters
 VectorIntegratedBC::validParams()
 {
   InputParameters params = IntegratedBCBase::validParams();
+  params.set<bool>("_allow_multi_variable") = false;
   return params;
 }
 
@@ -28,9 +29,6 @@ VectorIntegratedBC::VectorIntegratedBC(const InputParameters & parameters)
     _u(*_vars[0]),
     _grad_u(*_vars[0])
 {
-  if (_vars.size() > 1)
-    paramError("variables", "Multiple variables are not supported by Kokkos VectorIntegratedBC.");
-
   addMooseVariableDependency(_vars);
 }
 
