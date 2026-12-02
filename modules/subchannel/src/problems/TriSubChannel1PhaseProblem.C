@@ -471,12 +471,12 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           e_cond += harm_A * Sij * shape_factor * ((*_h_soln)(node_in_other)-h_in) / dist_ij;
         }
 
-        // Axial heat conduction, with the stencil of the implicit solve. The face values of the
+        // Axial heat conduction, with the stencil of the implicit solve centered on the outlet
+        // node, whose enthalpy of the current iterate is h_out_iter. The face values of the
         // diffusivity and the flow area take the upwind (lower) node
-        auto * node_center = _subchannel_mesh.getChannelNode(i_ch, iz);
-        const auto h_center = (*_h_soln)(node_center);
+        const auto h_out_iter = (*_h_soln)(node_out);
         e_cond += computeConductionDiffusivity(node_in) * (*_S_flow_soln)(node_in) *
-                  (h_in - h_center) / dz;
+                  (h_in - h_out_iter) / dz;
 
         unsigned int nz = _subchannel_mesh.getNumOfAxialCells();
         // compute the axial heat conduction between current and upper axial node
@@ -484,8 +484,8 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
         {
           auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
           auto dz_up = z_grid[iz + 1] - z_grid[iz];
-          e_cond += computeConductionDiffusivity(node_center) * (*_S_flow_soln)(node_center) *
-                    ((*_h_soln)(node_top)-h_center) / dz_up;
+          e_cond += computeConductionDiffusivity(node_out) * (*_S_flow_soln)(node_out) *
+                    ((*_h_soln)(node_top)-h_out_iter) / dz_up;
         }
 
         // end of radial heat conduction calc.

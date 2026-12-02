@@ -537,10 +537,6 @@ m_dot_sec_in = 1. # kg/s
   [subchannel]
     type = FullSolveMultiApp
     input_files = 'subchannel.i'
-    # With upwind, the radial heat conduction of the subchannel solve is evaluated at the inlet
-    # node of each cell, explicit in the axial direction, and its enthalpy solve diverges at the
-    # low flow rate of the pump transient
-    cli_args = 'SubChannel/interpolation_scheme=central_difference'
     execute_on = 'timestep_end'
     positions = '0 0 0'
     max_procs_per_app = 1
