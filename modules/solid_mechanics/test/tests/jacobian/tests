@@ -2,6 +2,13 @@
   issues = '#5677 #7028 #8200 #10134 #11219 #19570 #19627 #20879'
   design = 'syntax/Physics/SolidMechanics/QuasiStatic/index.md'
   [jacobian]
+    design = 'syntax/Physics/SolidMechanics/QuasiStatic/index.md
+              source/kernels/InertialTorque.md
+              source/kernels/PoroMechanicsCoupling.md
+              source/materials/ComputeConcentrationDependentElasticityTensor.md
+              source/materials/ComputeVariableBaseEigenStrain.md
+              source/kernels/MaterialVectorBodyForce.md
+              source/materials/MandelConverter.md'
     requirement = 'The module shall pass Jacobian tests with the PetscJacobianTester for test case '
     [cosserat01]
       type = 'PetscJacobianTester'
@@ -70,7 +77,6 @@
                   Kernels/icm_y/type=ADInertialTorque
                   Kernels/icm_z/type=ADInertialTorque
                   Materials/density/type=ADGenericConstantMaterial'
-      design = 'source/kernels/InertialTorque.md'
     []
     # The --no-trap-fpe is necessary because when performing a singular value decomposition PETSc/LAPACK/BLAS checks 0/0, 1/0, etc, and Libmesh would trap these checks
     [cto01]
@@ -331,7 +337,6 @@
                   Materials/strain/type=ADComputeSmallStrain
                   Materials/stress/type=ADComputeLinearElasticStress
                   Materials/biot/type=ADGenericConstantMaterial'
-      design = 'source/kernels/PoroMechanicsCoupling.md'
     []
     [poro_action01]
       type = 'PetscJacobianTester'
@@ -340,7 +345,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'poro_action01'
-      design = 'source/kernels/PoroMechanicsCoupling.md syntax/Physics/SolidMechanics/QuasiStatic/index.md'
     []
     [poro_action01_ad]
       type = 'PetscJacobianTester'
@@ -354,7 +358,6 @@
                   Materials/strain/type=ADComputeSmallStrain
                   Materials/stress/type=ADComputeLinearElasticStress
                   Materials/biot/type=ADGenericConstantMaterial'
-      design = 'source/kernels/PoroMechanicsCoupling.md syntax/Physics/SolidMechanics/QuasiStatic/index.md'
     []
 
     [cwp01]
@@ -1026,7 +1029,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'concentration_elasticity01 (AD)'
-      design = 'source/materials/ComputeConcentrationDependentElasticityTensor.md'
     []
     [variable_base_eigenstrain01_ad]
       type = 'PetscJacobianTester'
@@ -1035,7 +1037,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'variable_base_eigenstrain01 (AD)'
-      design = 'source/materials/ComputeVariableBaseEigenStrain.md'
       allow_test_objects = true
     []
     [material_vector_body_force01_ad]
@@ -1045,7 +1046,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'material_vector_body_force01 (AD)'
-      design = 'source/kernels/MaterialVectorBodyForce.md'
     []
     [mandel_rank2_roundtrip01]
       type = 'PetscJacobianTester'
@@ -1054,7 +1054,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'mandel_rank2_roundtrip01'
-      design = 'source/materials/MandelConverter.md'
     []
     [mandel_rank2_roundtrip01_ad]
       type = 'PetscJacobianTester'
@@ -1062,7 +1061,6 @@
       ratio_tol = 1E-7
       difference_tol = 1E10
       detail = 'mandel_rank2_roundtrip01 (AD)'
-      design = 'source/materials/MandelConverter.md'
       cli_args = 'Executioner/num_steps=1
                   Kernels/grad_stress_x/type=ADStressDivergenceTensors
                   Kernels/grad_stress_y/type=ADStressDivergenceTensors
@@ -1080,7 +1078,6 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'mandel_rank4_roundtrip01 (AD)'
-      design = 'source/materials/MandelConverter.md'
     []
   []
 []
