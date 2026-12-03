@@ -25,7 +25,9 @@ public:
 
 protected:
   int _fe_order;
-  mfem::Coefficient & _coef;
+  /// Scalar or matrix diffusion coefficient. Exactly one pointer will be non-null.
+  mfem::Coefficient * _coef;
+  mfem::MatrixCoefficient * _matrix_coef;
   mfem::real_t _sigma;
   mfem::real_t _kappa;
 };
