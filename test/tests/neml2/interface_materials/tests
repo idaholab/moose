@@ -1,0 +1,105 @@
+[Tests]
+  issues = '#32413'
+  design = 'NEML2/index.md NEML2Action.md'
+  [interface_and_volume_material]
+    requirement = 'The system shall be capable of defining NEML2 models on material interfaces'
+    type = Exodiff
+    input = 'interface_and_volume_material.i'
+    exodiff = 'interface_and_volume_material_out.e'
+    capabilities = 'libtorch & neml2'
+    valgrind = heavy
+    collections = 'SYSTEM'
+  []
+  [interface_and_volume_material_jacobian]
+    requirement = 'The system shall compute a correct Jacobian for a NEML2 model defined on a material interface with volume (block) evaluation, using the derivative provided by the NEML2 model.'
+    type = PetscJacobianTester
+    input = 'interface_and_volume_material.i'
+    run_sim = true
+    capabilities = 'libtorch & neml2'
+    collections = 'SYSTEM'
+  []
+  [interface_only_material]
+    requirement = 'The system shall be capable of defining NEML2 models on material interfaces using block material properties without volume-element evaluation.'
+    type = Exodiff
+    input = 'interface_only_material.i'
+    exodiff = 'interface_only_material_out.e'
+    capabilities = 'libtorch & neml2'
+    valgrind = heavy
+    collections = 'SYSTEM'
+  []
+  [interface_per_side_block_material_input]
+    requirement = 'The system shall read a block material input to a NEML2 interface model independently on the element and neighbor sides of the interface, so that a material differing across the interface produces a different output on each side.'
+    type = Exodiff
+    input = 'interface_per_side_block_material_input.i'
+    exodiff = 'interface_per_side_block_material_input_out.e'
+    capabilities = 'libtorch & neml2'
+    valgrind = heavy
+    collections = 'SYSTEM'
+  []
+  [interface_and_block_material_inputs]
+    requirement = 'The system shall route each NEML2 material input to the correct material data store per input, allowing a single model to mix a true interface material input with a block material input evaluated on the interface sides.'
+    type = Exodiff
+    input = 'interface_and_block_material_inputs.i'
+    exodiff = 'interface_and_block_material_inputs_out.e'
+    capabilities = 'libtorch & neml2'
+    valgrind = heavy
+    collections = 'SYSTEM'
+  []
+  [linear_cohesive_interface]
+    requirement = 'The system shall be capable of using a NEML2 linear cohesive interface law in a scalar Poisson problem.'
+    type = Exodiff
+    input = 'linear_cohesive_interface.i'
+    exodiff = 'linear_cohesive_interface_out.e'
+    capabilities = 'libtorch & neml2'
+    valgrind = heavy
+    collections = 'SYSTEM'
+  []
+  [linear_cohesive_interface_jacobian]
+    requirement = 'The system shall compute a correct Jacobian for a NEML2 linear cohesive interface law using the derivative provided by the NEML2 model.'
+    type = PetscJacobianTester
+    input = 'linear_cohesive_interface.i'
+    run_sim = true
+    capabilities = 'libtorch & neml2'
+    collections = 'SYSTEM'
+  []
+  [interface_material_inputs_errors]
+    collections = 'SYSTEM'
+    requirement = 'The system shall throw an error for an invalid NEML2 interface material input when '
+    [unlisted]
+      detail = 'a NEML2 material input supplied by a true interface material is not listed in interface_material_inputs, because it is then validated as a block material property that no block supplies,'
+      type = RunException
+      input = 'linear_cohesive_interface.i'
+      cli_args = 'NEML2/cohesive/interface_material_inputs='
+      expect_err = "Material property 'jump'.*is not defined on block"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+    [not_an_input]
+      detail = 'a name listed in interface_material_inputs is not a NEML2 input of the model,'
+      type = RunException
+      input = 'interface_and_volume_material.i'
+      cli_args = 'NEML2/source/interface_material_inputs=typo NEML2/source/volume=false'
+      expect_err = "'typo' is not a NEML2 input"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+    [not_material]
+      detail = 'a name listed in interface_material_inputs is a NEML2 input that is not mapped as a MATERIAL, or'
+      type = RunException
+      input = 'interface_and_volume_material.i'
+      cli_args = 'NEML2/source/interface_material_inputs=u NEML2/source/volume=false'
+      expect_err = "'u' is mapped as .*not MATERIAL"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+    [requires_interface_only]
+      detail = 'interface_material_inputs is used with volume or external-boundary evaluation enabled.'
+      type = RunException
+      input = 'interface_and_block_material_inputs.i'
+      cli_args = "NEML2/cohesive/volume=true"
+      expect_err = "Interface material inputs require an interface-only evaluation domain"
+      capabilities = 'libtorch & neml2'
+      valgrind = none
+    []
+  []
+[]

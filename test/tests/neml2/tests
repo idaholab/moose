@@ -3,7 +3,7 @@
   issues = '#26450 #26920'
   design = 'NEML2/index.md NEML2Action.md'
   [custom_model]
-    requirement = 'The framework shall be capable of running custom NEML2 models implemented in MOOSE (optionally with automatic differentiation).'
+    requirement = 'The system shall be capable of running custom NEML2 models implemented in MOOSE (optionally with automatic differentiation).'
     type = Exodiff
     input = 'custom_model.i'
     exodiff = 'custom_model_out.e'
@@ -16,7 +16,7 @@
   # activated neml2 conda environment (neml2-compile on PATH). MOOSE conda environments set CXX
   # to an MPI compiler wrapper, but TorchInductor requires a plain host compiler for AOTI builds.
   [aoti_compile]
-    requirement = 'The framework shall compile a NEML2 model to ahead-of-time (AOTI) artifacts.'
+    requirement = 'The system shall compile a NEML2 model to ahead-of-time (AOTI) artifacts.'
     type = RunCommand
     command = 'python3 aoti_compile.py --model model models/custom_model.i --device cpu --output-dir aoti_artifacts --load models/test_models.py -d product:A'
     capabilities = 'libtorch & neml2'
@@ -24,7 +24,7 @@
     min_slots = 2
   []
   [aoti_run]
-    requirement = 'The framework shall evaluate a NEML2 model through the cpp-aoti runtime, reproducing the cpp-eager result.'
+    requirement = 'The system shall evaluate a NEML2 model through the cpp-aoti runtime, reproducing the cpp-eager result.'
     type = Exodiff
     prereq = 'aoti_compile'
     input = 'custom_model_aoti.i'
@@ -37,7 +37,7 @@
   # rank chunks its local batch on the CPU). Chunk boundaries cannot change the result, so
   # it reuses aoti_run's gold; prereq = aoti_run serializes the shared output file.
   [aoti_dispatch]
-    requirement = 'The framework shall dispatch cpp-aoti NEML2 evaluation in device-batch-sized chunks (device_batch > 0) via the MPI work scheduler, reproducing the unchunked result.'
+    requirement = 'The system shall dispatch cpp-aoti NEML2 evaluation in device-batch-sized chunks (device_batch > 0) via the MPI work scheduler, reproducing the unchunked result.'
     type = Exodiff
     prereq = 'aoti_run'
     input = 'custom_model_aoti.i'
@@ -51,7 +51,7 @@
   # (same gold). prereq chains onto aoti_dispatch to serialize the shared output file. Unlike the
   # stub (whose artifact_path is an absolute machine path), these reference the relative folder.
   [aoti_run_folder]
-    requirement = 'The framework shall load a cpp-aoti NEML2 artifact directly from the artifact folder, without the neml2-compile stub.'
+    requirement = 'The system shall load a cpp-aoti NEML2 artifact directly from the artifact folder, without the neml2-compile stub.'
     type = Exodiff
     prereq = 'aoti_dispatch'
     input = 'custom_model_aoti.i'
@@ -61,7 +61,7 @@
     valgrind = none
   []
   [aoti_run_metadata]
-    requirement = 'The framework shall load a cpp-aoti NEML2 artifact from the metadata.json inside the artifact folder.'
+    requirement = 'The system shall load a cpp-aoti NEML2 artifact from the metadata.json inside the artifact folder.'
     type = Exodiff
     prereq = 'aoti_run_folder'
     input = 'custom_model_aoti.i'
@@ -71,7 +71,7 @@
     valgrind = none
   []
   [variable_dependency]
-    requirement = 'The framework shall gather variable dependencies of a NEML2 model to perform selective variable computations in user object loops.'
+    requirement = 'The system shall gather variable dependencies of a NEML2 model to perform selective variable computations in user object loops.'
     type = Exodiff
     input = 'custom_model.i'
     exodiff = 'custom_model_out.e'
@@ -83,7 +83,7 @@
     capabilities = 'libtorch & neml2'
   []
   [neml2_error]
-    requirement = 'The framework shall be capable of capturing errors that occur during the evaluation of a NEML2 model.'
+    requirement = 'The system shall be capable of capturing errors that occur during the evaluation of a NEML2 model.'
     type = RunException
     input = 'custom_model.i'
     cli_args = 'NEML2/all/model=error'
@@ -93,7 +93,7 @@
     valgrind = none
   []
   [no_neml2]
-    requirement = 'The framework shall throw an error upon instantiation of NEML2 interface objects if NEML2 is not available.'
+    requirement = 'The system shall throw an error upon instantiation of NEML2 interface objects if NEML2 is not available.'
     type = RunException
     input = 'custom_model.i'
     expect_err = 'The `NEML2` library is required but not enabled'
@@ -101,7 +101,7 @@
     capabilities = '!neml2'
   []
   [infer_io_type_ambiguous]
-    requirement = 'The framework shall throw an error when the MOOSE data type for a NEML2 scalar input variable cannot be unambiguously inferred because the name matches multiple MOOSE entities.'
+    requirement = 'The system shall throw an error when the MOOSE data type for a NEML2 scalar input variable cannot be unambiguously inferred because the name matches multiple MOOSE entities.'
     type = RunException
     input = 'custom_model.i'
     cli_args = 'Functions/A/type=ParsedFunction Functions/A/expression=1.0'
@@ -112,7 +112,7 @@
   [stateful_consistency]
     issues = '#33197'
     collections = 'SYSTEM'
-    requirement = 'The framework shall report a clear error, rather than crashing during stateful '
+    requirement = 'The system shall report a clear error, rather than crashing during stateful '
                   'material property initialization, when a NEML2 model is configured such that '
     [initialize_outputs_not_an_output]
       detail = 'a variable requested via initialize_outputs is not a model output, or'
@@ -131,7 +131,7 @@
     []
   []
   [model_parameter]
-    requirement = 'The framework shall be capable of using MOOSE data as NEML2 model parameters.'
+    requirement = 'The system shall be capable of using MOOSE data as NEML2 model parameters.'
     type = Exodiff
     input = 'parameter.i'
     exodiff = 'parameter_out.e'
@@ -141,7 +141,7 @@
   [block_restriction]
     issues = '#27493'
     collections = 'SYSTEM'
-    requirement = 'The framework shall be capable of defining, for multiple subdomains, '
+    requirement = 'The system shall be capable of defining, for multiple subdomains, '
     [same_model]
       detail = 'the same NEML2 model running on the same device.'
       type = Exodiff
@@ -160,7 +160,7 @@
     []
   []
   [empty]
-    requirement = "The framework shall be capable of running custom NEML2 models and handling empty "
+    requirement = "The system shall be capable of running custom NEML2 models and handling empty "
                   "input batches without errors."
     type = Exodiff
     input = 'blocks_empty_neml2.i'
@@ -171,7 +171,7 @@
     max_parallel = 2
   []
   [multiple_inputs]
-    requirement = 'The framework shall be capable of running custom NEML2 models defined in different NEML2 input files.'
+    requirement = 'The system shall be capable of running custom NEML2 models defined in different NEML2 input files.'
     type = Exodiff
     input = 'multiple_input_files.i'
     exodiff = 'multiple_input_files_out.e'
@@ -179,7 +179,7 @@
     valgrind = heavy
   []
   [mesh_change]
-    requirement = 'The framework shall be capable of running NEML2 models after a mesh change.'
+    requirement = 'The system shall be capable of running NEML2 models after a mesh change.'
     type = Exodiff
     input = 'mesh_change.i'
     exodiff = 'mesh_change_out.e mesh_change_out.e-s002 mesh_change_out.e-s003 mesh_change_out.e-s004 mesh_change_out.e-s005'
@@ -188,7 +188,7 @@
   []
   [dump_inputs_on_failure]
     issues = '#30793'
-    requirement = 'The framework shall, when a NEML2 constitutive update fails to converge and '
+    requirement = 'The system shall, when a NEML2 constitutive update fails to converge and '
                   'dump_inputs_on_failure is enabled, '
     [dump]
       detail = 'serialize the batch of NEML2 input tensors to a per-rank TorchScript file, and'
