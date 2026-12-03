@@ -1,0 +1,35 @@
+[Tests]
+  design = 'LevelSetNodalNormal.md'
+  issues = '#8464'
+  [nodal_normal]
+    type = CSVDiff
+    input = nodal_normal.i
+    csvdiff = nodal_normal_out.csv
+    requirement = "The level set module shall compute the unit interface normal at the nodes from a lumped L2 projection of the gradient of a level set."
+  []
+  [gradient_magnitude]
+    type = CSVDiff
+    input = nodal_normal.i
+    cli_args = 'UserObjects/normal/normalization=gradient_magnitude Outputs/file_base=gradient_magnitude'
+    csvdiff = gradient_magnitude.csv
+    requirement = "The level set module shall compute the interface normal at the nodes as the projected gradient divided by the projected gradient magnitude, so that its length is at most one."
+  []
+  [hanging_nodes]
+    # The left half is refined once, leaving hanging nodes along x = 0.5
+    type = Exodiff
+    input = nodal_normal.i
+    cli_args = "UserObjects/normal/normalization=gradient_magnitude Adaptivity/initial_marker=box Adaptivity/initial_steps=1 Adaptivity/Markers/box/type=BoxMarker Adaptivity/Markers/box/bottom_left='0 0 0' Adaptivity/Markers/box/top_right='0.5 1 0' Adaptivity/Markers/box/inside=refine Adaptivity/Markers/box/outside=do_nothing Outputs/exodus=true Outputs/csv=false Outputs/file_base=hanging_nodes"
+    exodiff = hanging_nodes.e
+    requirement = "The level set module shall project the interface normal onto the conforming space of an adapted mesh, so that the normal at a hanging node is interpolated from the nodes that constrain it."
+  []
+  [gradient_magnitude_threads]
+    type = CSVDiff
+    input = nodal_normal.i
+    cli_args = 'UserObjects/normal/normalization=gradient_magnitude Outputs/file_base=gradient_magnitude_threads'
+    csvdiff = gradient_magnitude_threads.csv
+    min_threads = 2
+    max_threads = 2
+    capabilities = 'threads'
+    requirement = "The level set module shall compute the same interface normal from the projected gradient magnitude when the elements are divided among threads."
+  []
+[]
