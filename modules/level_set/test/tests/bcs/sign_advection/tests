@@ -1,0 +1,12 @@
+[Tests]
+  design = 'LevelSetSignAdvectionBC.md'
+  issues = '#8464'
+  # The solves use SuperLU
+  capabilities = 'superlu'
+  [boundary_flux]
+    type = CSVDiff
+    input = sign_advection.i
+    csvdiff = sign_advection_out.csv
+    requirement = "The level set module shall conserve the integral of the smoothed sign of a signed distance advected through a boundary that the flow crosses."
+  []
+[]
