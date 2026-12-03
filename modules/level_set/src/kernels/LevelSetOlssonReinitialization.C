@@ -22,6 +22,9 @@ LevelSetOlssonReinitialization::validParams()
       "phi_0",
       "The level set variable at the start of the re-initialization, from which the normal is "
       "computed.");
+  params.addCoupledVar("normal",
+                       "A vector variable holding the interface normal, used in place of the "
+                       "normal computed from phi_0 at each quadrature point.");
   params.addParam<bool>(
       "use_modified_reinitilization_formulation",
       false,
@@ -34,6 +37,7 @@ LevelSetOlssonReinitialization::validParams()
 LevelSetOlssonReinitialization::LevelSetOlssonReinitialization(const InputParameters & parameters)
   : ADKernelGrad(parameters),
     _grad_levelset_0(adCoupledGradient("phi_0")),
+    _normal(isCoupled("normal") ? &adCoupledVectorValue("normal") : nullptr),
     _epsilon(getPostprocessorValue("epsilon")),
     _use_modified_reinitilization_formulation(
         getParam<bool>("use_modified_reinitilization_formulation"))
@@ -43,8 +47,12 @@ LevelSetOlssonReinitialization::LevelSetOlssonReinitialization(const InputParame
 ADRealVectorValue
 LevelSetOlssonReinitialization::precomputeQpResidual()
 {
-  ADReal s = _grad_levelset_0[_qp].norm() + std::numeric_limits<Real>::epsilon();
-  ADRealVectorValue n_hat = _grad_levelset_0[_qp] / s;
+  ADRealVectorValue n_hat;
+  if (_normal)
+    n_hat = (*_normal)[_qp];
+  else
+    n_hat = _grad_levelset_0[_qp] /
+            (_grad_levelset_0[_qp].norm() + std::numeric_limits<Real>::epsilon());
   ADRealVectorValue f = _u[_qp] * (1 - _u[_qp]) * n_hat;
   if (_use_modified_reinitilization_formulation)
     return (-f + _epsilon * (_grad_u[_qp] * n_hat) * n_hat);

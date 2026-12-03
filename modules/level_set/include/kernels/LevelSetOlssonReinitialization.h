@@ -29,6 +29,9 @@ protected:
   /// Gradient of the level set variable at time, \tau = 0.
   const ADVariableGradient & _grad_levelset_0;
 
+  /// The interface normal, if given as a variable
+  const ADVectorVariableValue * const _normal;
+
   /// Interface thickness
   const PostprocessorValue & _epsilon;
 
