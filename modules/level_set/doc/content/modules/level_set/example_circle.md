@@ -1,128 +1,75 @@
 # Constant Velocity Circle
 
-One of the simplest problems for demonstrating the level set equation is to apply a constant velocity
-field to an initial field, in this case a circle in two dimensions. The following example assumes
-that you have a compiled and working level set module executable and is based on the content in the
-`moose/modules/level_set/circle` directory.
+A circle of radius 0.15 at the center of the periodic unit square moves with the constant velocity
+$\vec{v} = (3, 3)$. It crosses the square three times by $t = 1$, so it should end where it started,
+unchanged. The mesh is 64 by 64 elements; set `n` on the command line to refine it. The input files
+are in `modules/level_set/examples/circle`.
 
-## Create Input File
+## Input
 
-This example begins by defining a minimal input file for solving the level set equation. The input
-file that is used initially is [!file](circle_16.i).
+`circle.i` solves the level set equation alone (see [Theory](/level_set/theory.md)). Its unknown,
+`phi`, starts as a [LevelSetOlssonBubble](/LevelSetOlssonBubble.md) with
+$\epsilon = 0.75h$, and the auxiliary vector variable `velocity` holds the velocity. The kernels are
+[TimeDerivative](/TimeDerivative.md) and [LevelSetAdvection](/LevelSetAdvection.md).
+[LevelSetVolume](/LevelSetVolume.md) reports the area of the circle, where $u_h > 0.5$
+(`location = outside`), and the time step is
+0.8 of the [LevelSetCFLCondition](/LevelSetCFLCondition.md) step, with Crank-Nicolson time
+integration.
 
-### Mesh
-
-First, the [Mesh](/Mesh/index.md) must be defined, which for this simple problem is a rectangular
-two-dimensional domain ranging from 0 to 1 in the x and y directions.
-
-!listing modules/level_set/examples/circle/circle_16.i block=Mesh
-
-### Variables
-
-The unknown that will be solved is defined ("phi") as well as the auxiliary variables that will
-define the velocity input to the level set equation. Notice that when the velocity variables are
-defined (`vel_x` and `vel_y`) each is defined an initial condition of 3. For this problem the
-velocity will remain constant, the value of which is defined by the initial condition.
-
-!listing modules/level_set/examples/circle/circle_16.i start=[Variables] end=[ICs]
-
-### Initial Condition
-
-The initial condition for the auxiliary variables was defined via a short-cut syntax in the previous
-section; however, the "phi" variable must also be initialized. This will be accomplished by using the
-[LevelSetOlssonBubble](/LevelSetOlssonBubble.md) function that is a part of the level set module. In
-this case, a circle with a radius of 0.15 is defined at the midpoint of the domain.
-
-!listing modules/level_set/examples/circle/circle_16.i start=[ICs] end=[BCs]
-
-### Boundary Conditions
-
-This problem assigns periodic boundary conditions for the "phi" in the x an y directions, which is
-easily accomplished within MOOSE.
-
-!listing modules/level_set/examples/circle/circle_16.i block=BCs
-
-### Kernels
-
-The level set equation (see [Theory](/level_set/theory.md)) may be defined in MOOSE using two
-[Kernel](syntax/Kernels/index.md) objects: [TimeDerivative](/TimeDerivative.md) and
-[LevelSetAdvection](/LevelSetAdvection.md).
-
-Notice, that the [LevelSetAdvection](/LevelSetAdvection.md) requires that the unknown to be solved
-for ("phi") to be assigned in the "variable" parameters as well as the two velocity variables in the
-"velocity_x" and "velocity_y" parameters.
-
-!listing modules/level_set/examples/circle/circle_16.i block=Kernels
-
-### Postprocessors
-
-In this example a single [Postprocessors](/Postprocessors/index.md) is defined. The
-[LevelSetCFLCondition](/LevelSetCFLCondition.md) is used to define the minimum timestep that should
-be used when executing the solve of this equation, as discussed in the following section.
-
-!listing modules/level_set/examples/circle/circle_16.i block=Postprocessors
-
-### Execution
-
-This example is a transient problem, hence the [Transient](/Transient.md) execution is used. The
-other important aspect to illustrate in the [Executioner](/Executioner/index.md) block is the use of
-the [PostprocessorDT](/PostprocessorDT.md) time stepper, which allows for the
-[LevelSetCFLCondition](/LevelSetCFLCondition.md) postprocessor to govern the timestepping for this
-problem.
-
-!listing modules/level_set/examples/circle/circle_16.i block=Executioner
-
-### Output
-
-Finally, the [Outputs](syntax/Outputs/index.md) defines a single types of output. The exodus output
-contains the mesh and field data for the simulation.
-
-!listing modules/level_set/examples/circle/circle_16.i block=Outputs
-
-## Results
-
-!media level_set/example_circle_16.mp4
-       style=width:40%;margin-left:10px;float:right;
-       id=example_circle_16
-       caption=Results of executing [!file](circle_16.i) showing the "phi" field variable and the 0.5
-               contour initially (black) and as the solution progresses (green).
-
-[example_circle_16] show the results of the simulation defined by executing the [!file](circle_16.i) input
-file, which can be done using the following commands.
+!listing modules/level_set/examples/circle/circle.i block=Functions BCs Kernels Postprocessors Executioner
+         id=circle_input link=False
+         caption=The initial condition, boundary conditions, kernels, postprocessors and executioner of `circle.i`.
 
 ```bash
 cd ~/projects/moose/modules/level_set/examples/circle
-../../level_set-opt -i circle_16.i
+../../level_set-opt -i circle.i
 ```
 
-Given the constant velocity of 3 in the input file for the x and y directions the initial circle
-translates at a 45 degree angle and performs three complete transects of the domain, more or less
-cycles could be achieved by altering the end time in the Executioner block.
+## Other Methods
 
-Ideally, the circle would maintain it shape throughout the simulation since it is simply being
-advected by a constant velocity. This is not the case in the results shown in [example_circle_16],
-which clearly shows the initial circle being deformed during the simulation.
+`circle_reinit.i` adds SUPG stabilization and, after each time step, re-initializes $u_h$ with the
+modified method of [!cite](olsson2007conservative) in a sub-application. The sub-application takes one
+pseudo time step of $\epsilon/2$ with the continuous normal of
+[LevelSetNodalNormal](/LevelSetNodalNormal.md).
 
-One method to improve the solution is to increase the number of finite elements in the mesh, which
-can be done from the command line:
+!listing modules/level_set/examples/circle/circle_reinit.i block=/Kernels MultiApps
+         id=circle_reinit link=False
+         caption=The kernels and re-initialization sub-application of `circle_reinit.i`.
 
-```bash
-../../level_set-opt -i circle_16.i Mesh/uniform_refine=2
-```
+!listing modules/level_set/examples/circle/circle_reinit_sub.i block=/Kernels UserObjects
+         id=circle_reinit_sub link=False
+         caption=The kernels and interface normal of `circle_reinit_sub.i`.
 
-This will cause two uniform refinements of the mesh. Doing this increases the problem size
-dramatically due to the increased number of elements and for this problem it also causes the time
-step to decrease because the timestep is a function of the element size (see
-[LevelSetCFLCondition](/LevelSetCFLCondition.md)). For this simple example, the increased number of
-timesteps and the increased problem size are noticeable but do not cause an intractable increase of
-run time.
+`circle_monolithic.i` solves the monolithic conservative level set of [!cite](quezada2019monolithic),
+with $\epsilon = 1.5h$. Its unknown is a signed distance, positive inside the circle.
 
-!media level_set/example_circle_64.mp4
-       style=width:40%;margin-left:10px;float:right;
-       id=example_circle_64
-       caption=Results of executing [!file](circle_16.i), with two uniform refinement levels, showing the
-               "phi" field variable and the  0.5 contour initially (black) and as the solution
-               progresses (green).
+!listing modules/level_set/examples/circle/circle_monolithic.i block=FunctorMaterials UserObjects /Kernels
+         id=circle_monolithic link=False
+         caption=The velocity, interface normal and kernels of `circle_monolithic.i`.
 
-[example_circle_64] shows the results from running [!file](circle_16.i) with two uniform refinements
-applied, the improvement in the solution is drastic and for this simple example may be adequate.
+## Results
+
+[circle_results] scores each method by the area where the computed and exact circles differ and by
+the change in the area inside the front.
+
+!table id=circle_results caption=The error of each method on the 64 by 64 mesh: the area where the
+       computed and exact circles differ (% of the circle's area), the change in the computed area at
+       the end and its largest change (%), and the range of $u_h$ (not given for the monolithic
+       method, whose $u_h$ is a distance).
+| Method | Error, $t = 0.5$ | Error, $t = 1$ | Area change | Largest area change | Range of $u_h$ |
+| :- | -: | -: | -: | -: | :-: |
+| Level set | 12.1 | 18.7 | $-1.01$ | 2.40 | $-0.32$ to 1.23 |
+| SUPG and reinitialization | 1.9 | 3.0 | 0.32 | 0.33 | 0.00 to 1.00 |
+| Monolithic | 5.2 | 7.6 | $-0.34$ | 0.53 | - |
+
+!media level_set/example_circle_area.png
+       id=circle_area
+       style=width:60%;margin-left:auto;margin-right:auto;
+       caption=The change in the area of the computed circle.
+
+The circle's diameter spans about 19 elements. The level set equation alone oscillates and returns
+the circle 18.7% off. With SUPG and reinitialization, $u_h$ stays within 0 to 1 and the circle
+returns within 3.0%. The monolithic method returns it within 7.6%. Both keep the area within 0.53%
+throughout.
+
+!bibtex bibliography

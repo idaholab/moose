@@ -1,3 +1,8 @@
+# The mesh is n by n elements, of size h = 1 / n, and the interface width, epsilon, spans 0.75 elements.
+# Set n on the command line (n=128) to refine the mesh.
+n = 64
+epsilon = ${fparse 0.75 / n}
+
 [Mesh]
   type = GeneratedMesh
   dim = 2
@@ -5,8 +10,8 @@
   xmax = 1
   ymin = 0
   ymax = 1
-  nx = 16
-  ny = 16
+  nx = ${n}
+  ny = ${n}
 []
 
 [Variables]
@@ -36,7 +41,7 @@
 [Functions]
   [phi_exact]
     type = LevelSetOlssonBubble
-    epsilon = 0.05
+    epsilon = ${epsilon}
     center = '0.5 0.5 0'
     radius = 0.15
   []
@@ -70,6 +75,13 @@
 []
 
 [Postprocessors]
+  [area]
+    type = LevelSetVolume
+    threshold = 0.5
+    variable = phi
+    location = outside
+    execute_on = 'initial timestep_end'
+  []
   [cfl]
     type = LevelSetCFLCondition
     velocity = velocity
