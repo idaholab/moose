@@ -435,4 +435,10 @@
     requirement = 'The system shall correctly construct TAO/PETSc CLI options and parse gradient test output to determine pass or fail.'
     issues = '#32496'
   []
+  [parameter_propagation]
+    type = PythonUnitTest
+    input = test_ParameterPropagation.py
+    requirement = 'The system shall use a parameter of a block as the default for the tests below that block.'
+    issues = '#31322'
+  []
 []
