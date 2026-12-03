@@ -40,18 +40,22 @@ of internal forces, uses the `AbaqusUMATStress` plugin.
 
 ## Interface
 
-The UEL plugin entry function signature is defined in the `AbaqusUserElement.h` header file
+The UEL plugin entry function signature is defined in the `AbaqusUELFunction.h` header file
 
-!listing modules/solid_mechanics/include/userobjects/AbaqusUserElement.h start=typedef end=validParams
+!listing modules/solid_mechanics/include/utils/abaqus/AbaqusUELFunction.h start=using UELFunction end=); include-end=True
 
 ### Output parameters
 
 The UEL routine sets `RHS`, `AMATRX`, `SVARS`, `ENERGY`, and `PNEWDT`
 
-- `RHS` is the residual contribution for the DOFs associated with the current element
-- `AMATRX` are the Jacobian contributions for the DOFs associated with the current element
+- `RHS` is the residual contribution for the DOFs associated with the current element. MOOSE adds
+  `-RHS` to its residual.
+- `AMATRX` are the Jacobian contributions for the DOFs associated with the current element, as a
+  column-major `NDOFEL` by `NDOFEL` array. MOOSE adds `+AMATRX` to its Jacobian.
 - `SVARS` are stateful properties (persistent across timesteps) that are managed by the user object similar to stateful material properties in MOOSE
-- `ENERGY` array of 6 energy quantities (currently not used by MOOSE)
+- `ENERGY` array of energy quantities. MOOSE keeps it for each element when
+  [!param](/UserObjects/AbaqusUserElement/use_energy) is `true`, and
+  [AbaqusTotalUELEnergy](AbaqusTotalUELEnergy.md) sums one of its entries.
 
   1. Kinetic energy.
   2. Elastic strain energy.
@@ -62,7 +66,7 @@ The UEL routine sets `RHS`, `AMATRX`, `SVARS`, `ENERGY`, and `PNEWDT`
   7. Electrostatic energy
   8. Incremental work done by loads applied through the UEL routine
 
-- `PNEWDT` is a new recommended simulation time step (currently not used by MOOSE)
+- `PNEWDT` is the recommended ratio of the new to the current time increment (currently not used by MOOSE)
 
 ### Input parameters
 
