@@ -24,17 +24,16 @@ SystemSolveExecutor::validParams()
   InputParameters params = Executor::validParams();
   params.addClassDescription("Solves one solver system, nonlinear or linear");
   params.addRequiredParam<SolverSystemName>("system", "The solver system to solve");
-  params += Moose::PetscSupport::flagAndPairOptions();
-  params += Moose::PetscSupport::newtonKrylovParams();
-  params += Moose::PetscSupport::kspRelatedParams();
-  params += FEProblemSolve::mooseLineSearchParams();
+  params += Moose::PetscSupport::getPetscValidParams();
+  FEProblemSolve::addContactLineSearchParams(params);
   params.addParam<ConvergenceName>(
       "convergence",
       "The Convergence object of the system solve: nonlinear for a nonlinear system, linear for a "
       "linear system. Without it, a nonlinear system uses the default nonlinear Convergence, and a "
       "linear system uses the linear solver tolerances.");
-  // Executioner::validParams adds the MultiApp fixed point relaxation factor, which an Executor
-  // does not use. Here it relaxes the solution of the system.
+  // Executioner::validParams adds relaxation_factor for the MultiApp fixed point iteration, which
+  // relaxes the transformed variables and postprocessors between MultiApp fixed point iterations.
+  // An executor uses it to relax its system solution between multi-system fixed point iterations.
   params.setDocString("relaxation_factor",
                       "Fraction of the new solution that a converged solve keeps. The rest comes "
                       "from the solution of the previous multi-system fixed point iteration.");
@@ -42,7 +41,7 @@ SystemSolveExecutor::validParams()
   // The label of the status line includes the system name. The default is true if the problem
   // has more than one solver system.
   params.addPrivateParam<bool>("_print_system_name");
-  // If true, the solver object that created this executor sets the problem-wide linear solver
+  // If true, a solver object that created this executor sets problem-wide linear solver
   // tolerances. The executor then sets on its system only the tolerances that the user set.
   params.addPrivateParam<bool>("_problem_wide_linear_tolerances", false);
 
@@ -62,13 +61,17 @@ SystemSolveExecutor::SystemSolveExecutor(const InputParameters & parameters)
                     : " Solve")
 {
   if (!_is_nonlinear)
-    for (const auto & param : Moose::PetscSupport::newtonKrylovParams().getParametersList())
+  {
+    auto nonlinear_params = Moose::PetscSupport::newtonJacobianParams().getParametersList();
+    nonlinear_params.merge(Moose::PetscSupport::lineSearchParams().getParametersList());
+    for (const auto & param : nonlinear_params)
       if (isParamSetByUser(param))
         paramError(param, "This parameter applies only to nonlinear systems");
+  }
 
   // The line search object is problem-wide. FEProblemSolve adds it for the Executioner.
   if (_is_nonlinear &&
-      FEProblemSolve::mooseLineSearches().count(getParam<MooseEnum>("line_search")) &&
+      FEProblemSolve::contactLineSearches().count(getParam<MooseEnum>("line_search")) &&
       !_fe_problem.getLineSearch())
     _fe_problem.addLineSearch(_pars);
 
@@ -101,7 +104,8 @@ SystemSolveExecutor::SystemSolveExecutor(const InputParameters & parameters)
     if (isParamValid("convergence"))
     {
       if (_fe_problem.onlyAllowDefaultNonlinearConvergence())
-        paramError("convergence", "The selected problem does not allow a nonlinear Convergence");
+        paramError("convergence",
+                   "The selected problem does not allow a user-set nonlinear Convergence");
       _fe_problem.setNonlinearConvergence(_sys.name(), getParam<ConvergenceName>("convergence"));
     }
     else if (!_fe_problem.hasNonlinearConvergenceName(_sys.name()))
@@ -171,7 +175,7 @@ SystemSolveExecutor::run()
   // TODO: Somehow collect information if the postprocessors need gradients and if nothing
   // needs this, just skip it
   if (!_is_nonlinear)
-    static_cast<LinearSystem &>(_sys).computeGradients();
+    cast_ref<LinearSystem &>(_sys).computeGradients();
 
   return result;
 }

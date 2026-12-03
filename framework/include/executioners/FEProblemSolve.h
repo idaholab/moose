@@ -15,7 +15,7 @@ class Convergence;
 class Executor;
 
 /**
- * Solves the FEProblem with executors: one SystemSolveExecutor per solver system and one
+ * Solves a finite element problem with executors: one SystemSolveExecutor per solver system and one
  * MultiSystemFixedPointExecutor that sweeps over them. The executors are owned by the application.
  */
 class FEProblemSolve : public MultiSystemSolveObject
@@ -26,10 +26,15 @@ public:
   static InputParameters feProblemDefaultConvergenceParams();
   static InputParameters validParams();
 
-  static const std::set<std::string> & mooseLineSearches();
+  /// The line searches of the contact module
+  static const std::set<std::string> & contactLineSearches();
 
-  /// The parameters of the line searches in mooseLineSearches()
-  static InputParameters mooseLineSearchParams();
+  /**
+   * Adds the contact line searches to the line_search parameter of \p params, and adds the
+   * parameters of the contact line search. \p params must already have the line_search parameter
+   * of Moose::PetscSupport::lineSearchParams.
+   */
+  static void addContactLineSearchParams(InputParameters & params);
 
   virtual void initialSetup() override;
 
@@ -60,8 +65,8 @@ protected:
   T getParamFromNonlinearSystemVectorParam(const std::string & param_name,
                                            unsigned int index) const;
 
-  /// Moose provided line searches
-  static std::set<std::string> const _moose_line_searches;
+  /// The line searches of the contact module
+  static std::set<std::string> const _contact_line_searches;
 
   /// The number of steps to perform in a grid sequencing algorithm. This is one
   /// less than the number of grids requested by the user in their input,

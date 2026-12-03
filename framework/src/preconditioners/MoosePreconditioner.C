@@ -52,7 +52,7 @@ MoosePreconditioner::validParams()
       "The nonlinear system whose linearization this preconditioner should be applied to.");
 
   params += Moose::PetscSupport::flagAndPairOptions();
-  params += Moose::PetscSupport::newtonKrylovParams();
+  params += Moose::PetscSupport::newtonJacobianParams();
 
   return params;
 }

@@ -15,7 +15,7 @@
 
 /**
  * Runs a steady-state simulation: sets up the problem, runs the inner executors in order, and
- * performs the output and final execution
+ * performs the final execution and output
  */
 class SteadyExecutor : public Executor
 {

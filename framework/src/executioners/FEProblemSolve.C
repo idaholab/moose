@@ -18,18 +18,25 @@
 #include "Executor.h"
 #include "Factory.h"
 
-std::set<std::string> const FEProblemSolve::_moose_line_searches = {"contact", "project"};
+std::set<std::string> const FEProblemSolve::_contact_line_searches = {"contact", "project"};
 
 const std::set<std::string> &
-FEProblemSolve::mooseLineSearches()
+FEProblemSolve::contactLineSearches()
 {
-  return _moose_line_searches;
+  return _contact_line_searches;
 }
 
-InputParameters
-FEProblemSolve::mooseLineSearchParams()
+void
+FEProblemSolve::addContactLineSearchParams(InputParameters & params)
 {
-  InputParameters params = emptyInputParameters();
+  if (!params.have_parameter<MooseEnum>("line_search"))
+    ::mooseError("addContactLineSearchParams requires the line_search parameter of "
+                 "Moose::PetscSupport::lineSearchParams");
+  // Quiet mode keeps the parameter unset by the user, as if only addParam had set it
+  auto & line_search = params.set<MooseEnum>("line_search", /*quiet_mode=*/true);
+  for (const auto & name : _contact_line_searches)
+    line_search += name;
+
   params.addParam<unsigned>("contact_line_search_allowed_lambda_cuts",
                             2,
                             "The number of times lambda is allowed to be cut in half in the "
@@ -41,7 +48,6 @@ FEProblemSolve::mooseLineSearchParams()
                         "be looser than the standard linear tolerance");
   params.addParamNamesToGroup("contact_line_search_ltol contact_line_search_allowed_lambda_cuts",
                               "Solver line search");
-  return params;
 }
 
 InputParameters
@@ -84,11 +90,8 @@ FEProblemSolve::validParams()
   InputParameters params = MultiSystemSolveObject::validParams();
   params += FEProblemSolve::feProblemDefaultConvergenceParams();
 
-  params += FEProblemSolve::mooseLineSearchParams();
-
-  params += Moose::PetscSupport::flagAndPairOptions();
-  params += Moose::PetscSupport::kspRelatedParams();
-  params += Moose::PetscSupport::newtonKrylovParams();
+  params += Moose::PetscSupport::getPetscValidParams();
+  FEProblemSolve::addContactLineSearchParams(params);
   params.addParam<std::vector<ConvergenceName>>(
       "nonlinear_convergence",
       "Name of the Convergence object(s) to use to assess convergence of the "
@@ -187,8 +190,7 @@ FEProblemSolve::FEProblemSolve(Executioner & ex)
   : MultiSystemSolveObject(ex),
     _num_grid_steps(cast_int<unsigned int>(getParam<unsigned int>("num_grids") - 1))
 {
-  if (_moose_line_searches.find(getParam<MooseEnum>("line_search").operator std::string()) !=
-      _moose_line_searches.end())
+  if (_contact_line_searches.count(getParam<MooseEnum>("line_search")))
     _problem.addLineSearch(_pars);
 
   // Set linear solve parameters in the equation system
@@ -224,7 +226,7 @@ FEProblemSolve::FEProblemSolve(Executioner & ex)
   }
 
   // The executors store the PETSc options and the solve types, which the automatic scaling checks
-  // below read. They must come after the line search and the convergence names.
+  // below read. The executors must be added after the line search and the convergence names.
   addExecutors();
 
   // Check whether the user has explicitly requested automatic scaling and is using a solve type
@@ -364,12 +366,13 @@ FEProblemSolve::addExecutors()
     params.set<bool>("_supports_test_restep") = true;
   };
 
-  // The executor parameters that come from this object. The Newton-Krylov parameters apply to
-  // nonlinear systems only.
-  auto forwarded = Moose::PetscSupport::flagAndPairOptions().getParametersList();
-  std::vector<std::string> linear_forwarded(forwarded.begin(), forwarded.end());
-  forwarded.merge(Moose::PetscSupport::newtonKrylovParams().getParametersList());
-  const std::vector<std::string> nonlinear_forwarded(forwarded.begin(), forwarded.end());
+  // The executor parameters that come from this object. A linear system gets only the PETSc flags
+  // and name/value pairs.
+  const auto linear_params = Moose::PetscSupport::flagAndPairOptions().getParametersList();
+  const std::vector<std::string> linear_forwarded(linear_params.begin(), linear_params.end());
+  const auto nonlinear_params = Moose::PetscSupport::getPetscValidParams().getParametersList();
+  const std::vector<std::string> nonlinear_forwarded(nonlinear_params.begin(),
+                                                     nonlinear_params.end());
 
   std::vector<ExecutorName> system_executors;
   for (const auto i : index_range(_systems))
@@ -443,19 +446,16 @@ bool
 FEProblemSolve::solve()
 {
   // Outer loop for multi-grid convergence
-  bool converged = false;
   for (MooseIndex(_num_grid_steps) grid_step = 0; grid_step <= _num_grid_steps; ++grid_step)
   {
-    const auto result = _fixed_point_executor->exec();
-    // A failed system solve ends the solve. A fixed point iteration that does not converge ends
-    // only this grid step.
-    if (result.converged && !result.convergedAll())
+    // The solution on a grid is the initial guess on the next finer grid, so any failure ends the
+    // solve
+    if (!_fixed_point_executor->exec().convergedAll())
       return false;
-    converged = result.converged;
 
     if (grid_step != _num_grid_steps)
       _problem.uniformRefine();
   }
 
-  return converged;
+  return true;
 }

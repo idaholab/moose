@@ -14,7 +14,7 @@
 class SolverSystem;
 
 /**
- * Solves one solver system, nonlinear or linear. The PETSc options, the linear solver tolerances
+ * Solves one solver system, nonlinear or linear. The PETSc options, the linear solver tolerances,
  * and the Convergence object of this executor apply to its system only.
  */
 class SystemSolveExecutor : public Executor

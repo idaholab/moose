@@ -1,7 +1,5 @@
 # MultiSystemFixedPointExecutor
 
-!syntax description /Executors/MultiSystemFixedPointExecutor
-
 ## Overview
 
 `MultiSystemFixedPointExecutor` runs a multi-system fixed point iteration. Each iteration does
@@ -9,12 +7,12 @@ these steps:
 
 1. Print the iteration number and call `preIteration` on the
    [!param](/Executors/MultiSystemFixedPointExecutor/convergence) object.
-1. Store the solution of each system that needs its previous iteration, for example for
+2. Store the solution of each system that needs its previous iteration, for example for
    relaxation.
-1. Run the executors in [!param](/Executors/MultiSystemFixedPointExecutor/inner_executors). The
+3. Run the executors in [!param](/Executors/MultiSystemFixedPointExecutor/inner_executors). The
    iteration stops at the first executor that does not converge.
-1. Execute and output the `MULTISYSTEM_FIXED_POINT_ITERATION_END` objects.
-1. Check the [Convergence](Convergence/index.md) object. The executor fails if the iteration
+4. Call the `FEProblemBase` `execute` and `outputStep` methods with `MULTISYSTEM_FIXED_POINT_ITERATION_END`.
+5. Check the [Convergence](Convergence/index.md) object. The executor fails if the iteration
    diverges.
 
 Without a [!param](/Executors/MultiSystemFixedPointExecutor/convergence) object, the executor does

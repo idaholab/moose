@@ -2709,9 +2709,9 @@ public:
 
   /**
    * Inserts the stored PETSc options of all solver systems into the PETSc options database,
-   * unless they were inserted before. A solver object calls this before the first
-   * FooSetFromOptions() call. The consumers then mark the options as used, so PETSc does not
-   * report them as unused at the end of the simulation.
+   * unless they were inserted before. A solver object should call this before the first
+   * FooSetFromOptions() call (e.g. SNESSetFromOptions()). The option consumers (e.g. SNES) then
+   * mark the options as used, so PETSc does not report them as unused at the end of the simulation.
    */
   void insertPetscOptionsIfNeeded();
 

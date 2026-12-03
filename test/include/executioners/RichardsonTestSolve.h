@@ -12,7 +12,7 @@
 #include "NonlinearSolveObject.h"
 
 /**
- * Solves the first nonlinear system R(u) = 0 with the Richardson iteration
+ * Solves the nonlinear system R(u) = 0 with the Richardson iteration
  * u <- u - step_size * R(u). The iteration converges for a linear problem with a symmetric
  * positive definite Jacobian if step_size is less than 2 / (largest eigenvalue of the Jacobian).
  */

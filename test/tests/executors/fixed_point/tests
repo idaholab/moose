@@ -12,7 +12,7 @@
       gold_dir = '../../multisystem/picard/linearfv_nonlinearfv/gold'
       absent_out = 'Option left'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'iterates between a nonlinear and a linear system with the solution of the multi-system fixed point solve of the steady executioner,'
+      detail = 'iterates between a nonlinear and a linear system and gives the same solution as the steady executioner,'
     []
     [relaxation]
       type = CSVDiff
@@ -21,7 +21,7 @@
       csvdiff = minmod_diag_sample_0001.csv
       gold_dir = '../../linearfvkernels/advection/gold'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'relaxes the solution of a system with the solution of the relaxed multi-system fixed point solve of the steady executioner,'
+      detail = 'relaxes the solution of a system and gives the same solution as the steady executioner,'
     []
     [one_sweep]
       type = CSVDiff
@@ -30,7 +30,7 @@
       csvdiff = system_solve_out.csv
       gold_dir = '../system_solve/gold'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'runs its inner executors once without a Convergence object,'
+      detail = 'runs its inner executors once without a convergence object,'
     []
     [symmetric]
       type = RunApp
@@ -61,7 +61,7 @@
                  'Convergence/two_iterations/converge_at_max_iterations=false'
       expect_err = 'Multisystem iteration diverged at iteration 2.*?fixed_point\(FAIL\): diverged at iteration 2'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'fails if its Convergence object reports divergence.'
+      detail = 'fails if its convergence object reports divergence.'
     []
   []
 []

@@ -11,7 +11,7 @@
       csvdiff = system_solve_out.csv
       gold_dir = '../system_solve/gold'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'runs as an inner executor of a multi-system fixed point iteration with the solution of the steady executioner, and'
+      detail = 'runs as an inner executor of a multi-system fixed point iteration and gives the same solution as the steady executioner, and'
     []
     [failure]
       type = RunException

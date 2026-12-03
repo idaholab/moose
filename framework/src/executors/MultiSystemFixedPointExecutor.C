@@ -24,7 +24,7 @@ MultiSystemFixedPointExecutor::validParams()
   params.addClassDescription(
       "Runs a multi-system fixed point iteration that sweeps over the inner executors");
   params.addRequiredParam<std::vector<ExecutorName>>(
-      "inner_executors", "The executors that one sweep runs, in the order of the forward sweep");
+      "inner_executors", "The executors that one forward fixed point iteration sweep runs");
   params.addParam<ConvergenceName>(
       "convergence",
       "The multi-system fixed point Convergence object. Without it, the executor does one sweep.");

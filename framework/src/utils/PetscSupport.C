@@ -27,7 +27,6 @@
 #include "MultiMooseEnum.h"
 #include "Conversion.h"
 #include "Executioner.h"
-#include "FEProblemSolve.h"
 #include "MooseMesh.h"
 #include "ComputeLineSearchObjectWrapper.h"
 #include "Convergence.h"
@@ -53,7 +52,6 @@
 #include <petscis.h>
 #include <petscdm.h>
 #include <petscoptions.h>
-#include <petsc/private/kspimpl.h>
 
 // PetscDMMoose include
 #include "PetscDMMoose.h"
@@ -321,7 +319,9 @@ setSolverOptions(const SolverParams & solver_params, const MultiMooseEnum & dont
   if (ls_type == Moose::LS_NONE)
     ls_type = Moose::LS_BASIC;
 
-  if (ls_type != Moose::LS_DEFAULT && ls_type != Moose::LS_CONTACT && ls_type != Moose::LS_PROJECT)
+  // A system without a requested line search uses the default of PETSc
+  if (ls_type != Moose::LS_INVALID && ls_type != Moose::LS_DEFAULT &&
+      ls_type != Moose::LS_CONTACT && ls_type != Moose::LS_PROJECT)
     setSinglePetscOptionIfAppropriate(
         dont_add_these_options, prefix_with_dash + "snes_linesearch_type", stringify(ls_type));
 }
@@ -572,47 +572,50 @@ getPetscKSPNormType(Moose::MooseKSPNormType kspnorm)
 namespace
 {
 /**
- * Set the default norm type of \p ksp unless the options database requests a norm type for it.
- * The default is the norm type of \p solver_system if the Krylov method supports it on the
- * requested preconditioning side. Otherwise PETSc selects a norm type for that side.
+ * Sets the default norm type of \p ksp. If a preconditioning side is requested, PETSc selects the
+ * norm type that the Krylov method prefers on that side. Otherwise the default is the norm type of
+ * \p solver_system.
  */
 PetscErrorCode
-setDefaultKSPNormTypeIfNotRequested(KSP ksp, const SolverSystem & solver_system)
+setDefaultKSPNormType(KSP ksp, const SolverSystem & solver_system)
 {
   ::PetscOptions options;
   const char * prefix;
-  PetscBool requested;
+  PetscBool side_requested;
 
   PetscFunctionBegin;
   PetscCall(PetscObjectGetOptions((PetscObject)ksp, &options));
   PetscCall(KSPGetOptionsPrefix(ksp, &prefix));
-  PetscCall(PetscOptionsHasName(options, prefix, "-ksp_norm_type", &requested));
-  if (requested)
-    PetscFunctionReturn(PETSC_SUCCESS);
-
-  // pc_side_set holds the requested side, for example from the pc_side parameter or -ksp_pc_side.
-  // The norm support table is empty until the Krylov method is set. KSPSetFromOptions sets the
-  // method before it calls the options handler, which checks the support again.
-  const auto norm = getPetscKSPNormType(solver_system.getMooseKSPNormType());
-  bool supported = !((PetscObject)ksp)->type_name;
-  for (PetscInt side = 0; side < PC_SIDE_MAX; ++side)
-    if (ksp->pc_side_set == PC_SIDE_DEFAULT || ksp->pc_side_set == side)
-      supported = supported || ksp->normsupporttable[norm][side] > 0;
-  PetscCall(KSPSetNormType(ksp, supported ? norm : KSP_NORM_DEFAULT));
+  PetscCall(PetscOptionsHasName(options, prefix, "-ksp_pc_side", &side_requested));
+  if (side_requested || solver_system.getPCSide() != Moose::PCS_DEFAULT)
+    PetscCall(KSPSetNormType(ksp, KSP_NORM_DEFAULT));
+  else
+    PetscCall(KSPSetNormType(ksp, getPetscKSPNormType(solver_system.getMooseKSPNormType())));
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 
-/// Sets the default norm type after KSPSetFromOptions processes the options of the KSP
+/**
+ * Sets the default norm type unless the options database requests one. KSPSetFromOptions calls
+ * this handler after it processes the options of the KSP, so the database is complete.
+ */
 PetscErrorCode
 #if PETSC_VERSION_LESS_THAN(3, 23, 0)
-defaultKSPNormTypeOptionsHandler(PetscObject ksp, PetscOptionItems *, void * solver_system)
+defaultKSPNormTypeOptionsHandler(PetscObject obj, PetscOptionItems *, void * solver_system)
 #else
-defaultKSPNormTypeOptionsHandler(PetscObject ksp, PetscOptionItems, void * solver_system)
+defaultKSPNormTypeOptionsHandler(PetscObject obj, PetscOptionItems, void * solver_system)
 #endif
 {
+  const auto ksp = (KSP)obj;
+  ::PetscOptions options;
+  const char * prefix;
+  PetscBool norm_requested;
+
   PetscFunctionBegin;
-  PetscCall(setDefaultKSPNormTypeIfNotRequested((KSP)ksp,
-                                                *static_cast<const SolverSystem *>(solver_system)));
+  PetscCall(PetscObjectGetOptions(obj, &options));
+  PetscCall(KSPGetOptionsPrefix(ksp, &prefix));
+  PetscCall(PetscOptionsHasName(options, prefix, "-ksp_norm_type", &norm_requested));
+  if (!norm_requested)
+    PetscCall(setDefaultKSPNormType(ksp, *static_cast<const SolverSystem *>(solver_system)));
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 }
@@ -632,9 +635,9 @@ petscSetDefaultKSPNormType(const FEProblemBase & problem,
     return;
   }
 
-  // The options database can request a norm type or a side. The options handler checks these
-  // requests in KSPSetFromOptions, after all options are inserted.
-  LibmeshPetscCallA(problem.comm().get(), setDefaultKSPNormTypeIfNotRequested(ksp, solver_system));
+  // A -ksp_norm_type option, from the command line or the input file, takes precedence over the
+  // default. The options database is complete only in KSPSetFromOptions, so an options handler
+  // applies the default there, and only if the database has no -ksp_norm_type.
   LibmeshPetscCallA(problem.comm().get(),
                     PetscObjectAddOptionsHandler((PetscObject)ksp,
                                                  defaultKSPNormTypeOptionsHandler,
@@ -831,7 +834,8 @@ storePetscFlagsAndPairs(FEProblemBase & fe_problem,
 }
 
 void
-processSingletonMooseWrappedOptions(FEProblemBase & fe_problem, const InputParameters & params)
+processSingletonMooseWrappedNonlinearOptions(FEProblemBase & fe_problem,
+                                             const InputParameters & params)
 {
   setSolveTypeFromParams(fe_problem, params);
   setLineSearchFromParams(fe_problem, params);
@@ -839,9 +843,9 @@ processSingletonMooseWrappedOptions(FEProblemBase & fe_problem, const InputParam
 }
 
 void
-processSingletonMooseWrappedOptions(FEProblemBase & fe_problem,
-                                    const InputParameters & params,
-                                    const SolverSystem & solver_system)
+processSingletonMooseWrappedNonlinearOptions(FEProblemBase & fe_problem,
+                                             const InputParameters & params,
+                                             const SolverSystem & solver_system)
 {
   // Linear systems have no Newton-Krylov settings
   if (!dynamic_cast<const NonlinearSystemBase *>(&solver_system))
@@ -869,7 +873,7 @@ storePetscOptions(FEProblemBase & fe_problem,
                   const std::string & prefix,
                   const ParallelParamObject & param_object)
 {
-  processSingletonMooseWrappedOptions(fe_problem, param_object.parameters());
+  processSingletonMooseWrappedNonlinearOptions(fe_problem, param_object.parameters());
   storePetscFlagsAndPairs(fe_problem, prefix, param_object);
 }
 
@@ -878,7 +882,8 @@ storePetscOptions(FEProblemBase & fe_problem,
                   const SolverSystem & solver_system,
                   const ParallelParamObject & param_object)
 {
-  processSingletonMooseWrappedOptions(fe_problem, param_object.parameters(), solver_system);
+  processSingletonMooseWrappedNonlinearOptions(
+      fe_problem, param_object.parameters(), solver_system);
   storePetscFlagsAndPairs(fe_problem, solver_system.prefix(), param_object);
 }
 
@@ -1202,7 +1207,7 @@ flagAndPairOptions()
 }
 
 InputParameters
-newtonKrylovParams()
+newtonJacobianParams()
 {
   InputParameters params = emptyInputParameters();
 
@@ -1222,20 +1227,20 @@ newtonKrylovParams()
                              "Jacobian-free solve types. Note that the "
                              "default is wp (for Walker and Pernice).");
 
-  std::set<std::string> line_searches = FEProblemSolve::mooseLineSearches();
+  params.addParamNamesToGroup("solve_type mffd_type", "PETSc");
+  return params;
+}
+
+InputParameters
+lineSearchParams()
+{
+  InputParameters params = emptyInputParameters();
+  std::set<std::string> line_searches = getPetscValidLineSearches();
   line_searches.insert({"default", "none", "basic"});
-  const auto petsc_line_searches = getPetscValidLineSearches();
-  line_searches.insert(petsc_line_searches.begin(), petsc_line_searches.end());
   MooseEnum line_search(Moose::stringify(line_searches, " "), "default");
   params.addParam<MooseEnum>(
       "line_search", line_search, "Specifies the line search type (Note: none = basic)");
-  MooseEnum line_search_package("petsc moose", "petsc");
-  params.addParam<MooseEnum>("line_search_package",
-                             line_search_package,
-                             "The solver package to use to conduct the line-search");
-
-  params.addParamNamesToGroup("solve_type mffd_type", "PETSc");
-  params.addParamNamesToGroup("line_search line_search_package", "Solver line search");
+  params.addParamNamesToGroup("line_search", "Solver line search");
   return params;
 }
 
@@ -1253,10 +1258,9 @@ InputParameters
 getPetscValidParams()
 {
   InputParameters params = flagAndPairOptions();
-  const auto newton_krylov = newtonKrylovParams();
-  params.transferParam<MooseEnum>(newton_krylov, "solve_type");
-  params.transferParam<MooseEnum>(newton_krylov, "mffd_type");
-  params.addParamNamesToGroup("solve_type mffd_type", "PETSc");
+  params += newtonJacobianParams();
+  params += lineSearchParams();
+  params += kspRelatedParams();
   return params;
 }
 

@@ -1,7 +1,5 @@
 # SystemSolveExecutor
 
-!syntax description /Executors/SystemSolveExecutor
-
 ## Overview
 
 `SystemSolveExecutor` solves the solver system given in
@@ -11,8 +9,9 @@
 The settings of the executor apply to its system only:
 
 - The PETSc options get the PETSc prefix of the system. With more than one solver system, the
-  prefix is the system name followed by `_`. Give the options without the prefix.
-- The solve type, the line search and the finite differencing type apply to a nonlinear system
+  system prefix is the system name followed by `_`. The correct prefix is automatically applied
+  to `petsc_options` and `petsc_options_iname`/`petsc_options_value` listed in the input file.
+- The solve type, the line search, and the finite differencing type apply to a nonlinear system
   only. The executor reports an error if they are set for a linear system.
 - The linear solver tolerances apply to the linear solves of the system.
 - [!param](/Executors/SystemSolveExecutor/convergence) sets the [Convergence](Convergence/index.md)

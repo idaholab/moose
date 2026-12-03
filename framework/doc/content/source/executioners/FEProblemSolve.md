@@ -18,10 +18,10 @@ If the [!param](/Executioner/Steady/multi_system_fixed_point) parameter is set t
 The user must pass a convergence object to the [!param](/Executioner/Steady/multi_system_fixed_point_convergence)
 to let the `FEProblemSolve` know when to terminate the fixed point loop.
 
-The `FEProblemSolve` runs these loops with [executors](Executor.md). It creates one
+`FEProblemSolve` runs system solves and multi-system fixed point iteration with [executors](Executor.md). It creates one
 [SystemSolveExecutor.md] per solver system, named `_moose_solve_<system name>`, and one
 [MultiSystemFixedPointExecutor.md] over them, named `_moose_fixed_point`. The system solves get the
-PETSc options, the solve type and the relaxation factor of their system from the executioner
+PETSc options, the solve type, and the relaxation factor of their system from the executioner
 parameters.
 
 !alert note

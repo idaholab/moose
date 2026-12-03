@@ -146,22 +146,22 @@ void outputNorm(libMesh::Real old_norm, libMesh::Real norm, bool use_color = fal
 PetscErrorCode petscLinearMonitor(KSP /*ksp*/, PetscInt its, PetscReal rnorm, void * void_ptr);
 
 /**
- * Process some MOOSE-wrapped PETSc options. These options have no support for multi-system as
- * indicated by the fact that this function takes no prefix nor solver system argument
+ * Process the MOOSE-wrapped nonlinear solver options of \p params for every nonlinear system.
+ * These options are solve_type, line_search, and mffd_type.
  */
-void processSingletonMooseWrappedOptions(FEProblemBase & fe_problem,
-                                         const InputParameters & params);
+void processSingletonMooseWrappedNonlinearOptions(FEProblemBase & fe_problem,
+                                                  const InputParameters & params);
 
 /**
  * Process the MOOSE-wrapped PETSc options of \p params for \p solver_system only. These options
  * are solve_type, line_search, and mffd_type. They configure a Newton-Krylov solve, so this
  * function does nothing for a linear system. In an EigenProblem, solve_type holds an eigenvalue
  * solve type, for example KRYLOVSCHUR. EigenProblemSolve stores that value itself, so this function
- * ignores solve_type.
+ * ignores solve_type when \p fe_problem is an \p EigenProblem.
  */
-void processSingletonMooseWrappedOptions(FEProblemBase & fe_problem,
-                                         const InputParameters & params,
-                                         const SolverSystem & solver_system);
+void processSingletonMooseWrappedNonlinearOptions(FEProblemBase & fe_problem,
+                                                  const InputParameters & params,
+                                                  const SolverSystem & solver_system);
 
 /**
  * Stores the PETSc options supplied from the parameter object on the problem
@@ -259,10 +259,16 @@ std::set<std::string> getPetscValidLineSearches();
 InputParameters flagAndPairOptions();
 
 /**
- * @returns The parameters of a Newton-Krylov nonlinear solve: solve type, finite differencing
- * type, and line search
+ * @returns The parameters that select how a Newton solve forms its Jacobian: solve_type and
+ * mffd_type
  */
-InputParameters newtonKrylovParams();
+InputParameters newtonJacobianParams();
+
+/**
+ * @returns The line search parameter of a nonlinear solve, line_search, with the PETSc line
+ * searches
+ */
+InputParameters lineSearchParams();
 
 /**
  * @returns The tolerance and iteration limit parameters of a linear (Krylov) solve
@@ -270,7 +276,8 @@ InputParameters newtonKrylovParams();
 InputParameters kspRelatedParams();
 
 /**
- * @returns The parameters of flagAndPairOptions, plus solve_type and mffd_type
+ * @returns The PETSc parameters of a nonlinear solve: the parameters of flagAndPairOptions,
+ * newtonJacobianParams, lineSearchParams, and kspRelatedParams
  */
 InputParameters getPetscValidParams();
 

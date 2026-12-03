@@ -19,7 +19,7 @@ InputParameters
 RichardsonTestSolve::validParams()
 {
   InputParameters params = NonlinearSolveObject::validParams();
-  params.addClassDescription("Solves the first nonlinear system with a Richardson iteration");
+  params.addClassDescription("Solves a nonlinear system with a Richardson iteration");
   params.addRequiredRangeCheckedParam<Real>(
       "step_size", "step_size>0", "The factor of the residual in the solution update");
   params.addParam<unsigned int>("richardson_max_its", 1000, "The maximum number of iterations");

@@ -34,7 +34,10 @@
   []
   [richardson_u]
     type = RichardsonTestSolveExecutor
-    # 2 / (smallest + largest eigenvalue of the Jacobian of u on this mesh), the optimal step size
+    # The Jacobian of u is the finite volume Laplacian on this mesh. The residual stays in the
+    # modes that are symmetric about the domain center. The smallest and largest Jacobian
+    # eigenvalues of these modes are 4 - 2 sqrt(2) and 4 + 2 sqrt(2). The step size
+    # 2 / (smallest + largest) = 0.25 minimizes the spectral radius of the iteration.
     step_size = 0.25
     richardson_abs_tol = 1e-12
   []

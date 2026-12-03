@@ -9,7 +9,7 @@
       input = steady.i
       csvdiff = system_solve_out.csv
       max_threads = 1 # see libmesh issue #3808
-      detail = 'whose reference solution of a linear and two nonlinear systems comes from the steady executioner,'
+      detail = 'has a steady executioner reference solution for one linear and two nonlinear systems,'
     []
     [executors]
       type = CSVDiff
@@ -45,7 +45,7 @@
                  'Outputs/file_base=nonlinear_convergence_out'
       csvdiff = nonlinear_convergence_out.csv
       max_threads = 1 # see libmesh issue #3808
-      detail = 'applies its nonlinear Convergence object to its system only,'
+      detail = 'applies its nonlinear convergence object to its system only,'
     []
     [linear_convergence]
       type = CSVDiff
@@ -54,7 +54,7 @@
                  'Outputs/file_base=linear_convergence_out'
       csvdiff = linear_convergence_out.csv
       max_threads = 1 # see libmesh issue #3808
-      detail = 'applies its linear Convergence object to its system only, and'
+      detail = 'applies its linear convergence object to its system only, and'
     []
     [failure]
       type = RunException
