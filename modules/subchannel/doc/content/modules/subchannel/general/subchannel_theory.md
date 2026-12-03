@@ -256,11 +256,10 @@ where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of th
 subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
 The enthalpy and $k/c_p$ of each subchannel are interpolated with the weight $\alpha$ of that
 subchannel, so the heat leaving one subchannel enters the other. The cell-center values follow
-`interpolation_scheme`, so the scheme decides how implicit radial conduction is in the axial
-direction. With `downwind` it uses the enthalpies of the outlet face and is implicit; with `upwind`
-it uses those of the inlet face and is explicit, stable only while the conduction over a cell is
-small compared with the axial advection. `central_difference` and `exponential` keep part of it
-implicit. Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
+`interpolation_scheme`. With `upwind` radial conduction uses the enthalpies of the inlet face, so
+it is explicit in the axial direction and stable only while the conduction over a cell is small
+compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
+Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
 to the faces of the cell.
 
 - Conservation of mass:
