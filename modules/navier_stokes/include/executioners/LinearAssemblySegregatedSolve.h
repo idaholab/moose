@@ -197,6 +197,24 @@ protected:
   const bool _should_solve_active_scalars;
   const bool _should_solve_pm_radiation;
 
+  // ******************** Ordering of the active scalars ******************** //
+
+  /**
+   * Solve the given active scalar systems once each, against the current transporting flux.
+   * @param solver_params solver parameters forwarded to the individual solves
+   * @param systems indices into the active scalar systems of the systems to solve
+   * @param residual_storage storage whose entries for these systems receive their residuals
+   */
+  void solveActiveScalarSystems(const SolverParams & solver_params,
+                                const std::vector<std::size_t> & systems,
+                                ResidualStorage & residual_storage);
+
+  /// Indices into the active scalar systems of those solved ahead of the momentum predictor,
+  /// against the flux left by the previous outer iteration
+  std::vector<std::size_t> _active_scalars_before_flow;
+  /// Indices into the active scalar systems of those solved after the flow has been corrected
+  std::vector<std::size_t> _active_scalars_after_flow;
+
   // ************************ Active Scalar Variables ************************ //
 
   /// The names of the active scalar systems

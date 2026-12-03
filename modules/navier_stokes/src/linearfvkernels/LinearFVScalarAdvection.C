@@ -26,9 +26,14 @@ LinearFVScalarAdvection::validParams()
   params.addRequiredParam<InterpolationMethodName>(
       "advected_interp_method_name",
       "Name of the FVInterpolationMethod to use for the advected quantity.");
-  params.addParam<MooseFunctorName>("u_slip", "The slip-velocity in the x direction.");
-  params.addParam<MooseFunctorName>("v_slip", "The slip-velocity in the y direction.");
-  params.addParam<MooseFunctorName>("w_slip", "The slip-velocity in the z direction.");
+  params.addParam<MooseFunctorName>(
+      "density",
+      "Density multiplying the advective flux, so that the conservative form div(rho phi u) is "
+      "assembled instead of div(phi u). The matching 'factor' must be set on the time derivative "
+      "kernel. A constant density then leaves the solution unchanged, because every term of the "
+      "equation is scaled by the same number; that is only true once every other kernel on this "
+      "variable carries the same factor, so a diffusion or source term left unscaled would "
+      "change the answer.");
   return params;
 }
 
@@ -36,16 +41,14 @@ LinearFVScalarAdvection::LinearFVScalarAdvection(const InputParameters & params)
   : LinearFVFluxKernel(params),
     FVInterpolationMethodInterface(this),
     _mass_flux_provider(getUserObject<RhieChowMassFlux>("rhie_chow_user_object")),
+    _volumetric_face_flux(0.0),
+    _density(isParamValid("density") ? &getFunctor<Real>("density") : nullptr),
+    _face_density(1.0),
     _adv_interp_method(getFVAdvectedInterpolationMethod(
         getParam<InterpolationMethodName>("advected_interp_method_name"))),
     _gradient_field(_adv_interp_method.needsGradients()
                         ? &_var.requestCellGradients(_adv_interp_method.gradientMethodName())
-                        : nullptr),
-    _volumetric_face_flux(0.0),
-    _u_slip(isParamValid("u_slip") ? &getFunctor<ADReal>("u_slip") : nullptr),
-    _v_slip(isParamValid("v_slip") ? &getFunctor<ADReal>("v_slip") : nullptr),
-    _w_slip(isParamValid("w_slip") ? &getFunctor<ADReal>("w_slip") : nullptr),
-    _add_slip_model(isParamValid("u_slip") ? true : false)
+                        : nullptr)
 {
   // The boundary contributions rely on the Rhie-Chow flux being oriented outward from this
   // variable's cell, which only holds if the variable's one-sided faces are one-sided for the
@@ -89,7 +92,7 @@ LinearFVScalarAdvection::computeBoundaryMatrixContribution(const LinearFVBoundar
 
   // Rhie-Chow fluxes on one-sided boundary faces are already oriented outward from the
   // active cell, even when the active cell is the FaceInfo neighbor.
-  return boundary_value_matrix_contrib * _volumetric_face_flux * _current_face_area;
+  return boundary_value_matrix_contrib * boundaryFaceFlux() * _current_face_area;
 }
 
 Real
@@ -99,7 +102,7 @@ LinearFVScalarAdvection::computeBoundaryRHSContribution(const LinearFVBoundaryCo
   mooseAssert(adv_bc, "This should be a valid BC!");
 
   const auto boundary_value_rhs_contrib = adv_bc->computeBoundaryValueRHSContribution();
-  return -boundary_value_rhs_contrib * _volumetric_face_flux * _current_face_area;
+  return -boundary_value_rhs_contrib * boundaryFaceFlux() * _current_face_area;
 }
 
 void
@@ -111,28 +114,15 @@ LinearFVScalarAdvection::setupFaceData(const FaceInfo * face_info)
   // hand side contributions
   _volumetric_face_flux = _mass_flux_provider.getVolumetricFaceFlux(*face_info);
 
-  // Adjust volumetric face flux using the slip velocity
-  // TODO: add boundaries
-  if (_u_slip && face_info->neighborPtr())
+  // Turn the volumetric flux into a mass flux when a density was supplied. This is applied before
+  // the interpolation below so that the upwind direction is unaffected by it, the density being
+  // positive.
+  if (_density)
   {
-    const auto state = determineState();
-    Moose::FaceArg face_arg;
-    // TODO Add boundary treatment to be able select two-term expansion if desired
-    face_arg = Moose::FaceArg{face_info,
-                              Moose::FV::LimiterType::CentralDifference,
-                              true,
-                              false,
-                              face_info->neighborPtr(),
-                              nullptr};
-
-    RealVectorValue velocity_slip_vel_vec;
-    if (_u_slip)
-      velocity_slip_vel_vec(0) = (*_u_slip)(face_arg, state).value();
-    if (_v_slip)
-      velocity_slip_vel_vec(1) = (*_v_slip)(face_arg, state).value();
-    if (_w_slip)
-      velocity_slip_vel_vec(2) = (*_w_slip)(face_arg, state).value();
-    _volumetric_face_flux += velocity_slip_vel_vec * face_info->normal();
+    const auto face_arg =
+        face_info->neighborPtr() ? makeCDFace(*face_info) : singleSidedFaceArg(face_info);
+    _face_density = (*_density)(face_arg, determineState());
+    _volumetric_face_flux *= _face_density;
   }
 
   // Only internal faces need advected interpolation results; boundary contributions are handled

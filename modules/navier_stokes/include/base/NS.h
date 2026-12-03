@@ -48,6 +48,8 @@ static const std::string velocity_x = "vel_x";
 static const std::string velocity_y = "vel_y";
 static const std::string velocity_z = "vel_z";
 const std::string velocity_vector[3] = {velocity_x, velocity_y, velocity_z};
+/// Parameter names of the velocity components on objects that take them one by one
+const std::string velocity_component_params[3] = {"u", "v", "w"};
 static const std::string superficial_velocity_x = "superficial_vel_x";
 static const std::string superficial_velocity_y = "superficial_vel_y";
 static const std::string superficial_velocity_z = "superficial_vel_z";
@@ -149,6 +151,9 @@ static const std::string speed = "speed";
 static const std::string sound_speed = "sound_speed";
 
 // Two phase mixture materials
+static const std::string continuous_phase_density = "rho_c";
+static const std::string dispersed_phase_density = "rho_d";
+static const std::string continuous_phase_viscosity = "mu_c";
 static const std::string latent_heat = "latent_heat";
 static const std::string T_liquidus = "T_liquidus";
 static const std::string T_solidus = "T_solidus";

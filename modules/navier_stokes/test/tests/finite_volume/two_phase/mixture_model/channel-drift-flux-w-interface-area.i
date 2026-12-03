@@ -93,6 +93,7 @@ mass_exchange_coeff = 0.01
     type = WCNSFV2PMomentumDriftFlux
     variable = vel_x
     rho_d = ${rho_d}
+    rho_c = ${rho}
     fd = 'rho_mixture_var'
     u_slip = 'vel_slip_x'
     v_slip = 'vel_slip_y'
@@ -130,6 +131,7 @@ mass_exchange_coeff = 0.01
     type = WCNSFV2PMomentumDriftFlux
     variable = vel_y
     rho_d = ${rho_d}
+    rho_c = ${rho}
     fd = 'rho_mixture_var'
     u_slip = 'vel_slip_x'
     v_slip = 'vel_slip_y'
@@ -157,8 +159,8 @@ mass_exchange_coeff = 0.01
   [phase_2_advection]
     type = INSFVScalarFieldAdvection
     variable = phase_2
-    u_slip = 'vel_slip_x'
-    v_slip = 'vel_slip_y'
+    u_drift = 'vel_drift_x'
+    v_drift = 'vel_drift_y'
     velocity_interp_method = ${velocity_interp_method}
     advected_interp_method = 'upwind'
   []
@@ -282,28 +284,34 @@ mass_exchange_coeff = 0.01
 
 [FunctorMaterials]
   [populate_u_slip]
-    type = WCNSFV2PSlipVelocityFunctorMaterial
+    type = ADWCNSFV2PSlipVelocityFunctorMaterial
     slip_velocity_name = 'vel_slip_x'
     momentum_component = 'x'
     u = 'vel_x'
     v = 'vel_y'
-    rho = ${rho}
-    mu = 'mu_mixture'
+    rho = 'rho_mixture'
+    mu = ${mu}
     rho_d = ${rho_d}
     particle_diameter = ${dp}
-    linear_coef_name = 'Darcy_coefficient'
+    use_dispersed_phase_drag_model = true
+    rho_c = ${rho}
+    fraction_dispersed = 'phase_2'
+    drift_velocity_name = 'vel_drift_x'
   []
   [populate_v_slip]
-    type = WCNSFV2PSlipVelocityFunctorMaterial
+    type = ADWCNSFV2PSlipVelocityFunctorMaterial
     slip_velocity_name = 'vel_slip_y'
     momentum_component = 'y'
     u = 'vel_x'
     v = 'vel_y'
-    rho = ${rho}
-    mu = 'mu_mixture'
+    rho = 'rho_mixture'
+    mu = ${mu}
     rho_d = ${rho_d}
     particle_diameter = ${dp}
-    linear_coef_name = 'Darcy_coefficient'
+    use_dispersed_phase_drag_model = true
+    rho_c = ${rho}
+    fraction_dispersed = 'phase_2'
+    drift_velocity_name = 'vel_drift_y'
   []
   [compute_phase_1]
     type = ADParsedFunctorMaterial
@@ -313,10 +321,10 @@ mass_exchange_coeff = 0.01
   []
   [CD]
     type = NSFVDispersePhaseDragFunctorMaterial
-    rho = 'rho_mixture'
-    mu = mu_mixture
-    u = 'vel_x'
-    v = 'vel_y'
+    rho = ${rho}
+    mu = ${mu}
+    u = 'vel_slip_x'
+    v = 'vel_slip_y'
     particle_diameter = ${dp}
   []
   [mixing_material]

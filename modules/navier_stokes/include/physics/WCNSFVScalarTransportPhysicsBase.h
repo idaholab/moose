@@ -39,11 +39,43 @@ public:
   /// Whether the physics is actually creating the scalar advection equations
   bool hasScalarEquations() const { return _has_scalar_equation; }
 
+  /**
+   * Name of the functor holding the molecular plus the turbulent diffusivity of a scalar,
+   * D + mu_t / (rho Sc_t). The linear finite volume discretization assembles one diffusion kernel
+   * per equation, so the turbulence Physics forms this sum and the scalar Physics diffuses with it.
+   */
+  MooseFunctorName effectiveDiffusivityName(const VariableName & scalar_name) const
+  {
+    return prefix() + scalar_name + "_diffusivity_plus_mut/Sc_t";
+  }
+
 protected:
   virtual void actOnAdditionalTasks() override;
   virtual void addFVKernels() override;
   virtual void addFVBCs() override;
-  virtual void setSlipVelocityParams(InputParameters & /* params */) const {}
+  /// Sets the velocity the advected scalars carry relative to the mixture velocity, if any
+  virtual void setDriftVelocityParams(InputParameters & /* params */) const {}
+
+  /**
+   * The boundaries a dispersed phase may cross: the inlets and the outlets of the flow Physics,
+   * and never a wall, even one carrying a boundary condition on the transported scalar.
+   */
+  std::vector<BoundaryName> slipBoundaries() const;
+
+  /**
+   * Density multiplying every term of the transport equation for a given scalar, so that the
+   * equation is assembled in conservative form. An empty name leaves the equation in the form
+   * solved for the scalar itself.
+   *
+   * For a phase fraction the conservative form is the dispersed phase mass equation,
+   * \f$ \partial_t (\alpha \rho_d) + \nabla\cdot(\alpha \rho_d \mathbf{u}_d) = \Gamma_d \f$,
+   * rather than that equation divided through by \f$ \rho_d \f$. The two coincide when the
+   * dispersed phase density is uniform, in which case the density scales the whole linear system.
+   */
+  virtual MooseFunctorName scalarConservativeDensity(const VariableName & /* vname */) const
+  {
+    return {};
+  }
 
   /// Names of the passive scalar variables
   std::vector<NonlinearVariableName> _passive_scalar_names;

@@ -10,8 +10,13 @@
 #pragma once
 
 #include <vector>
+#include <utility>
+#include <set>
+#include <algorithm>
 #include "Moose.h"
+#include "FaceInfo.h"
 #include "MooseUtils.h"
+#include "libmesh/utility.h"
 #include "ADReal.h"
 #include "metaphysicl/raw_type.h"
 #include "FEProblemBase.h"
@@ -126,6 +131,175 @@ template <typename T>
 T findyPlus(const T & mu, const T & rho, const T & u, Real dist);
 
 using MooseUtils::isZero;
+
+/**
+ * The coefficient of the diffusion stress of the mixture model, \f$ \beta_d \beta_c / \rho_m \f$,
+ * which also weights the enthalpy the relative motion carries. The phase fraction is clamped into
+ * [0, 1], as the mixture property material clamps it. Zero where either phase is absent.
+ */
+template <typename T>
+T
+diffusionStressCoefficient(const T & fd_in, const T & rho_d, const T & rho_c)
+{
+  const T fd = (fd_in < 0.0) ? T(0.0) : ((fd_in > 1.0) ? T(1.0) : fd_in);
+  const auto beta_d = fd * rho_d;
+  const auto beta_c = (1.0 - fd) * rho_c;
+  const auto rho_m = beta_d + beta_c;
+  return (rho_m > 0.0) ? T(beta_d * beta_c / rho_m) : T(0.0);
+}
+
+/**
+ * Whether the dispersed phase may cross a face: a face the variable lives on from both sides, and
+ * a boundary face only if one of the sidesets the face belongs to is in `slip_boundaries`. Every
+ * sideset of the face is checked, the permeable one need not be the first the mesh lists.
+ *
+ * The face type of the variable decides, not the presence of a neighbor element: on a boundary
+ * internal to the mesh, such as the interface with a block the variable is not defined on, there
+ * is a neighbor element but the face is a boundary of the equation.
+ * @param fi the face
+ * @param face_type the face type of the variable the flux is assembled for
+ * @param slip_boundaries the boundaries the dispersed phase may cross
+ */
+inline bool
+slipAllowedOnFace(const FaceInfo & fi,
+                  const FaceInfo::VarFaceNeighbors face_type,
+                  const std::set<BoundaryID> & slip_boundaries)
+{
+  if (face_type == FaceInfo::VarFaceNeighbors::BOTH)
+    return true;
+  const auto & ids = fi.boundaryIDs();
+  return std::any_of(ids.begin(),
+                     ids.end(),
+                     [&slip_boundaries](const auto id) { return slip_boundaries.count(id); });
+}
+
+/**
+ * Assembles the slip velocity vector of a dispersed phase from its component functors. The
+ * components a lower dimensional mesh does not carry are passed as null and read as zero.
+ */
+template <typename T, typename SpaceArg>
+libMesh::VectorValue<T>
+slipVelocityVector(const Moose::Functor<T> & u_slip,
+                   const Moose::Functor<T> * v_slip,
+                   const Moose::Functor<T> * w_slip,
+                   const SpaceArg & arg,
+                   const Moose::StateArg & state)
+{
+  libMesh::VectorValue<T> slip(u_slip(arg, state), 0.0, 0.0);
+  if (v_slip)
+    slip(1) = (*v_slip)(arg, state);
+  if (w_slip)
+    slip(2) = (*w_slip)(arg, state);
+  return slip;
+}
+
+/**
+ * Checks that a vector supplied component by component has a component for every dimension of the
+ * mesh, the x component being a required parameter of every object taking one.
+ * @param has_v, has_w whether the y and z components were supplied
+ * @param v_param, w_param the names of the parameters holding the y and z components
+ */
+inline void
+checkVectorComponents(const MooseObject & object,
+                      unsigned int dim,
+                      bool has_v,
+                      bool has_w,
+                      const std::string & v_param,
+                      const std::string & w_param)
+{
+  if (dim >= 2 && !has_v)
+    object.paramError(v_param, "In two or more dimensions, '", v_param, "' must be supplied.");
+  if (dim >= 3 && !has_w)
+    object.paramError(w_param, "In three dimensions, '", w_param, "' must be supplied.");
+}
+
+/**
+ * Schiller and Naumann's branch of the linear drag function, valid below the transition. Offered
+ * separately from dragFunction for a solver that has already established which branch its root
+ * lies on, as the slip speed solve of WCNSFV2PSlipVelocityFunctorMaterial does.
+ */
+template <typename T>
+T
+schillerNaumannDragFunction(const T & Re_p)
+{
+  using std::pow;
+  mooseAssert(MetaPhysicL::raw_value(Re_p) >= 0,
+              "The particle Reynolds number is formed from a magnitude");
+  return 1.0 + 0.15 * pow(Re_p, 0.687);
+}
+
+/**
+ * The linear drag function of a dispersed phase: Schiller and Naumann's correlation below the
+ * transition and Newton's regime above it. See Schiller, L. and Naumann, A., "A drag coefficient
+ * correlation", Zeitschrift des Vereins Deutscher Ingenieure 77 (1933) 318-320.
+ *
+ * The function is strictly increasing but jumps by about 0.2% at the transition, so an iteration
+ * that evaluates it must be bracketed or must fix its branch in advance.
+ */
+template <typename T>
+T
+dragFunction(const T & Re_p)
+{
+  mooseAssert(MetaPhysicL::raw_value(Re_p) >= 0,
+              "The particle Reynolds number is formed from a magnitude");
+  return (Re_p <= 1000.0) ? schillerNaumannDragFunction(Re_p) : 0.0183 * Re_p;
+}
+
+/**
+ * The bubble interaction sources of the one-group interfacial area transport equation in the
+ * closure of Hibiki and Ishii, Int. J. Heat Mass Transfer 43 (2000) 2711: coalescence by random
+ * collision and breakage by turbulent impact. There is no wake entrainment term in this closure.
+ *
+ * Both share the prefactor
+ * \f[
+ *   \Pi = \left(\frac{\alpha_g}{\chi_p}\right)^{2}
+ *         \frac{u_t}{d_b^{11/3}\left(\alpha_{g,max}-\alpha_g\right)}
+ * \f]
+ * in which the packing factor divides: both terms grow without bound as the dispersed phase
+ * approaches its maximum, which is what crowding does to collision. The reference forms the
+ * turbulent velocity scale as \f$ u_t = \epsilon^{1/3} \f$ from the dissipation; it is taken as an
+ * argument here so that a caller estimating it another way still evaluates the same closure.
+ *
+ * Written once and called from both discretizations, so that they cannot disagree on it.
+ *
+ * @param f_d volume fraction of the dispersed phase
+ * @param f_d_over_xi that fraction divided by the interfacial area concentration, guarded by the
+ *   caller however it sees fit
+ * @param d_b averaged particle size
+ * @param u_t turbulent velocity scale
+ * @param packing the margin to the maximum packing fraction, floored by the caller
+ * @param rho_c continuous phase density
+ * @param sigma surface tension
+ * @param gamma_c, k_c coalescence coefficients
+ * @param gamma_b, k_b breakage coefficients
+ * @return the pair (S_RC, S_TI) as sources of the area equation: the coalescence sink, which is
+ *   non-positive, and the breakage source, which is non-negative
+ */
+template <typename T>
+std::pair<T, T>
+hibikiIshiiAreaSources(const T & f_d,
+                       const T & f_d_over_xi,
+                       const T & d_b,
+                       const T & u_t,
+                       const T & packing,
+                       const T & rho_c,
+                       const T & sigma,
+                       const Real gamma_c,
+                       const Real k_c,
+                       const Real gamma_b,
+                       const Real k_b)
+{
+  using std::exp;
+  using std::pow;
+  using std::sqrt;
+
+  const T prefactor = Utility::pow<2>(f_d_over_xi) * u_t / (pow(d_b, 11. / 3.) * packing);
+  const T s_rc = -prefactor * gamma_c * Utility::pow<2>(f_d) *
+                 exp(-k_c * pow(d_b, 5. / 6.) * sqrt(rho_c / sigma) * u_t);
+  const T s_ti = prefactor * gamma_b * f_d * (1.0 - f_d) *
+                 exp(-k_b * sigma / (rho_c * pow(d_b, 5. / 3.) * Utility::pow<2>(u_t)));
+  return {s_rc, s_ti};
+}
 
 /**
  * Compute the speed (velocity norm) given the supplied velocity

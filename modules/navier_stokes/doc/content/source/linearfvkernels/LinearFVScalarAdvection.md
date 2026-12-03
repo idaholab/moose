@@ -32,6 +32,15 @@ The volumetric face flux $(\vec{u}\cdot \vec{n})_{RC}$ is provided by the [RhieC
 gradients and the discrete momentum equation to compute face velocities and mass fluxes.
 For more information on the expression that is used, see [SIMPLE.md].
 
+## The conservative form
+
+When [!param](/LinearFVKernels/LinearFVScalarAdvection/density) is supplied the volumetric flux
+is turned into a mass flux, so that $\nabla\cdot\left(\rho\,\vec{u}\,C_i\right)$ is assembled
+rather than $\nabla\cdot\left(\vec{u}\,C_i\right)$. The density is applied before the
+interpolation, so that the upwind direction is unaffected by it. The matching
+[!param](/LinearFVKernels/LinearFVTimeDerivative/factor) must be set on the time derivative kernel,
+and the same density must reach every other term of the equation, for the pair to be consistent.
+
 !syntax parameters /LinearFVKernels/LinearFVScalarAdvection
 
 !syntax inputs /LinearFVKernels/LinearFVScalarAdvection

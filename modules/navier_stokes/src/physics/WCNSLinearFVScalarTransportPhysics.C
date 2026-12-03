@@ -104,12 +104,13 @@ WCNSLinearFVScalarTransportPhysics::addScalarTimeKernels()
   std::string kernel_type = "LinearFVTimeDerivative";
   InputParameters params = getFactory().getValidParams(kernel_type);
   assignBlocks(params, _blocks);
-  if (_porous_medium_treatment)
-    params.set<MooseFunctorName>("factor") = fluidFractionScaled("1");
 
   for (const auto & vname : _passive_scalar_names)
   {
     params.set<LinearVariableName>("variable") = vname;
+    // In conservative form every term carries the density, the time derivative included
+    const auto density = scalarConservativeDensity(vname);
+    params.set<MooseFunctorName>("factor") = fluidFractionScaled(density.empty() ? "1" : density);
     if (shouldCreateTimeDerivative(vname, _blocks, /*error if already defined */ false))
       getProblem().addLinearFVKernel(kernel_type, prefix() + "ins_" + vname + "_time", params);
   }
@@ -124,17 +125,24 @@ WCNSLinearFVScalarTransportPhysics::addScalarAdvectionKernels()
           : InterpolationMethodName(
                 std::string(getParam<MooseEnum>("passive_scalar_advection_interpolation")));
 
-  const std::string kernel_type = "LinearFVScalarAdvection";
+  const std::string kernel_type = scalarAdvectionKernelType();
   InputParameters params = getFactory().getValidParams(kernel_type);
 
   assignBlocks(params, _blocks);
   params.set<UserObjectName>("rhie_chow_user_object") = _flow_equations_physics->rhieChowUOName();
   params.set<InterpolationMethodName>("advected_interp_method_name") = method_name;
-  setSlipVelocityParams(params);
+  setDriftVelocityParams(params);
+
+  if (params.have_parameter<std::vector<BoundaryName>>("slip_boundaries"))
+    params.set<std::vector<BoundaryName>>("slip_boundaries") = slipBoundaries();
 
   for (const auto & vname : _passive_scalar_names)
   {
     params.set<LinearVariableName>("variable") = vname;
+    // In conservative form the advected flux is a mass flux, not a volumetric one
+    const auto density = scalarConservativeDensity(vname);
+    if (!density.empty())
+      params.set<MooseFunctorName>("density") = density;
     getProblem().addLinearFVKernel(kernel_type, prefix() + "ins_" + vname + "_advection", params);
   }
 }
@@ -146,7 +154,9 @@ WCNSLinearFVScalarTransportPhysics::addScalarDiffusionKernels()
   const auto passive_scalar_diffusivities =
       getParam<std::vector<MooseFunctorName>>("passive_scalar_diffusivity");
 
-  if (passive_scalar_diffusivities.size())
+  // A turbulence model diffuses the scalar even when no molecular diffusivity is given, as the
+  // turbulent diffusion kernel of the WCNSFV discretization does
+  if (passive_scalar_diffusivities.size() || _has_turbulence_model)
   {
     const std::string kernel_type = "LinearFVDiffusion";
     InputParameters params = getFactory().getValidParams(kernel_type);
@@ -155,11 +165,33 @@ WCNSLinearFVScalarTransportPhysics::addScalarDiffusionKernels()
         getParam<bool>("use_nonorthogonal_correction");
     for (const auto name_i : index_range(_passive_scalar_names))
     {
-      params.set<LinearVariableName>("variable") = _passive_scalar_names[name_i];
-      params.set<MooseFunctorName>("diffusion_coeff") = fluidFractionScaled(
-          passive_scalar_diffusivities[name_i] + (_has_turbulence_model ? "_plus_mut/Sc_t" : ""));
-      getProblem().addLinearFVKernel(
-          kernel_type, prefix() + "ins_" + _passive_scalar_names[name_i] + "_diffusion", params);
+      const auto & vname = _passive_scalar_names[name_i];
+      params.set<LinearVariableName>("variable") = vname;
+      // With a turbulence model, the turbulence Physics provides the sum of the molecular and the
+      // turbulent diffusivities under this name
+      MooseFunctorName diffusivity = _has_turbulence_model ? effectiveDiffusivityName(vname)
+                                                           : passive_scalar_diffusivities[name_i];
+
+      // In conservative form the diffusive flux is a mass flux too, so the density multiplies the
+      // diffusivity along with every other term of the equation. Leaving it out would change the
+      // balance between diffusion and the rest by a factor of the density.
+      const auto density = scalarConservativeDensity(vname);
+      if (!density.empty())
+      {
+        const auto scaled_name = prefix() + vname + "_conservative_diffusivity";
+        auto mat_params = getFactory().getValidParams("ParsedFunctorMaterial");
+        assignBlocks(mat_params, _blocks);
+        mat_params.set<std::string>("expression") = "conservative_rho * scalar_diffusivity";
+        mat_params.set<std::vector<std::string>>("functor_names") = {density, diffusivity};
+        mat_params.set<std::vector<std::string>>("functor_symbols") = {"conservative_rho",
+                                                                       "scalar_diffusivity"};
+        mat_params.set<std::string>("property_name") = scaled_name;
+        getProblem().addMaterial("ParsedFunctorMaterial", scaled_name + "_mat", mat_params);
+        diffusivity = scaled_name;
+      }
+
+      params.set<MooseFunctorName>("diffusion_coeff") = fluidFractionScaled(diffusivity);
+      getProblem().addLinearFVKernel(kernel_type, prefix() + "ins_" + vname + "_diffusion", params);
     }
   }
 }

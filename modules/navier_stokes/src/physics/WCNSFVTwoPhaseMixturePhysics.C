@@ -168,8 +168,11 @@ WCNSFVTwoPhaseMixturePhysics::renamePassiveScalarToMixtureParams(InputParameters
   params.renameParam(
       "passive_scalar_two_term_bc_expansion",
       "phase_two_term_bc_expansion",
-      "If a two-term Taylor expansion is needed for the determination of the boundary values"
-      "of the phase fraction.");
+      "If a two-term Taylor expansion is needed for the determination of the boundary values "
+      "of the phase fraction. The expansion is not limited, so at an outlet it can carry away "
+      "more of the phase than a cell holds and drive the fraction negative; it is therefore off "
+      "by default for the phase fraction.");
+  params.set<bool>("phase_two_term_bc_expansion") = false;
 
   // Numerical system parameters
   params.renameParam("passive_scalar_scaling",
@@ -269,6 +272,10 @@ WCNSFVTwoPhaseMixturePhysics::WCNSFVTwoPhaseMixturePhysics(const InputParameters
     errorDependentParameter("add_drift_flux_momentum_terms", "true", {"density_interp_method"});
   if (!getParam<bool>("use_dispersed_phase_drag_model"))
     errorDependentParameter("use_dispersed_phase_drag_model", "true", {"particle_diameter"});
+  // The drag model forms its particle Reynolds number from the slip velocity, so it is solved
+  // inside the slip closure rather than supplied to it
+  checkSecondParamNotSetIfFirstOneTrue("use_dispersed_phase_drag_model",
+                                       "slip_linear_friction_name");
 }
 
 void
@@ -290,13 +297,16 @@ WCNSFVTwoPhaseMixturePhysics::addFVKernels()
 }
 
 void
-WCNSFVTwoPhaseMixturePhysics::setSlipVelocityParams(InputParameters & params) const
+WCNSFVTwoPhaseMixturePhysics::setDriftVelocityParams(InputParameters & params) const
 {
-  params.set<MooseFunctorName>("u_slip") = "vel_slip_x";
+  // The phase fraction is advected at u_m + u_Md: the drift velocity, measured against the centre
+  // of mass, not the slip velocity; see Manninen, Taivassalo and Kallio, "On the mixture model for
+  // multiphase flow", VTT Publications 288 (1996)
+  params.set<MooseFunctorName>("u_drift") = "vel_drift_x";
   if (dimension() >= 2)
-    params.set<MooseFunctorName>("v_slip") = "vel_slip_y";
+    params.set<MooseFunctorName>("v_drift") = "vel_drift_y";
   if (dimension() >= 3)
-    params.set<MooseFunctorName>("w_slip") = "vel_slip_z";
+    params.set<MooseFunctorName>("w_drift") = "vel_drift_z";
 }
 
 void
@@ -341,7 +351,8 @@ WCNSFVTwoPhaseMixturePhysics::addPhaseDriftFluxTerm()
       params.set<MooseFunctorName>("v_slip") = "vel_slip_y";
     if (dimension() >= 3)
       params.set<MooseFunctorName>("w_slip") = "vel_slip_z";
-    params.set<MooseFunctorName>("rho_d") = _phase_2_density;
+    params.set<MooseFunctorName>(NS::dispersed_phase_density) = _phase_2_density;
+    params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
     params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
     params.set<MooseEnum>("momentum_component") = components[dim];
     params.set<MooseEnum>("density_interp_method") = getParam<MooseEnum>("density_interp_method");
@@ -367,7 +378,7 @@ WCNSFVTwoPhaseMixturePhysics::addAdvectionSlipTerm()
     if (dimension() >= 3)
       params.set<MooseFunctorName>("w_slip") = "vel_slip_z";
     params.set<MooseFunctorName>(NS::density) = _phase_1_density;
-    params.set<MooseFunctorName>("rho_d") = _phase_2_density;
+    params.set<MooseFunctorName>(NS::dispersed_phase_density) = _phase_2_density;
     params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
     params.set<MooseEnum>("momentum_component") = components[dim];
     params.set<MooseEnum>("advected_interp_method") =
@@ -443,22 +454,36 @@ WCNSFVTwoPhaseMixturePhysics::addFunctorMaterials()
     const std::vector<std::string> components = {"x", "y", "z"};
     for (const auto dim : make_range(dimension()))
     {
-      auto params = getFactory().getValidParams("WCNSFV2PSlipVelocityFunctorMaterial");
+      auto params = getFactory().getValidParams("ADWCNSFV2PSlipVelocityFunctorMaterial");
       assignBlocks(params, _blocks);
       params.set<MooseFunctorName>("slip_velocity_name") = "vel_slip_" + components[dim];
       params.set<MooseEnum>("momentum_component") = components[dim];
       for (const auto j : make_range(dimension()))
-        params.set<std::vector<VariableName>>(vel_components[j]) = {
-            _flow_equations_physics->getVelocityNames()[j]};
-      params.set<MooseFunctorName>(NS::density) = _phase_1_density;
-      params.set<MooseFunctorName>(NS::mu) = "mu_mixture";
-      params.set<MooseFunctorName>("rho_d") = _phase_2_density;
+        params.set<SolverVariableName>(vel_components[j]) =
+            _flow_equations_physics->getVelocityNames()[j];
+      // The buoyancy factor of the closure is (rho_d - rho_m) / rho_d, which carries the mixture
+      // density (Manninen, Taivassalo and Kallio, "On the mixture model for multiphase flow", VTT
+      // Publications 288, 1996); the relaxation time carries the
+      // continuous phase viscosity, Stokes drag being exerted by the fluid the particle moves in
+      params.set<MooseFunctorName>(NS::density) = "rho_mixture";
+      params.set<MooseFunctorName>(NS::mu) = _phase_1_viscosity;
+      params.set<MooseFunctorName>(NS::dispersed_phase_density) = _phase_2_density;
+      params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
+      // The phase equation is advected with the drift velocity, which this object derives from
+      // the slip velocity it computes
+      params.set<MooseFunctorName>("drift_velocity_name") = "vel_drift_" + components[dim];
       params.set<RealVectorValue>("gravity") = _flow_equations_physics->gravityVector();
-      if (isParamValid("slip_linear_friction_name"))
+      // The drag model is solved inside the slip closure rather than read from the drag material:
+      // its particle Reynolds number is formed from the slip velocity, so a drag functor built the
+      // correct way depends on the slip velocity and cannot also be an input to it
+      if (getParam<bool>("use_dispersed_phase_drag_model"))
+      {
+        params.set<bool>("use_dispersed_phase_drag_model") = true;
+        params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
+      }
+      else if (isParamValid("slip_linear_friction_name"))
         params.set<MooseFunctorName>("linear_coef_name") =
             getParam<MooseFunctorName>("slip_linear_friction_name");
-      else if (getParam<bool>("use_dispersed_phase_drag_model"))
-        params.set<MooseFunctorName>("linear_coef_name") = "Darcy_coefficient";
       else if (_flow_equations_physics)
       {
         if (!_flow_equations_physics->getLinearFrictionCoefName().empty())
@@ -468,9 +493,10 @@ WCNSFVTwoPhaseMixturePhysics::addFunctorMaterials()
           params.set<MooseFunctorName>("linear_coef_name") = "0";
       }
       else
-        paramError("slip_linear_friction_name",
-                   "WCNSFV2PSlipVelocityFunctorMaterial created by this Physics required a scalar "
-                   "field linear friction factor.");
+        paramError(
+            "slip_linear_friction_name",
+            "ADWCNSFV2PSlipVelocityFunctorMaterial created by this Physics required a scalar "
+            "field linear friction factor.");
       params.set<MooseFunctorName>("particle_diameter") =
           getParam<MooseFunctorName>("particle_diameter");
       if (getParam<bool>("output_all_properties"))
@@ -483,7 +509,7 @@ WCNSFVTwoPhaseMixturePhysics::addFunctorMaterials()
                     "in transient conditions.");
       }
       getProblem().addMaterial(
-          "WCNSFV2PSlipVelocityFunctorMaterial", prefix() + "slip_" + components[dim], params);
+          "ADWCNSFV2PSlipVelocityFunctorMaterial", prefix() + "slip_" + components[dim], params);
     }
   }
 
@@ -494,12 +520,15 @@ WCNSFVTwoPhaseMixturePhysics::addFunctorMaterials()
 
     auto params = getFactory().getValidParams("NSFVDispersePhaseDragFunctorMaterial");
     assignBlocks(params, _blocks);
+    const std::vector<std::string> components = {"x", "y", "z"};
     params.set<MooseFunctorName>("drag_coef_name") = "Darcy_coefficient";
+    // The particle Reynolds number is formed from the slip velocity and the continuous phase
+    // properties, which is its definition. The slip closure no longer reads this material; it is
+    // kept for the drag coefficient it exposes to friction kernels and to output.
     for (const auto j : make_range(dimension()))
-      params.set<MooseFunctorName>(vel_components[j]) = {
-          _flow_equations_physics->getVelocityNames()[j]};
-    params.set<MooseFunctorName>(NS::density) = "rho_mixture";
-    params.set<MooseFunctorName>(NS::mu) = "mu_mixture";
+      params.set<MooseFunctorName>(vel_components[j]) = "vel_slip_" + components[j];
+    params.set<MooseFunctorName>(NS::density) = _phase_1_density;
+    params.set<MooseFunctorName>(NS::mu) = _phase_1_viscosity;
     params.set<MooseFunctorName>("particle_diameter") =
         getParam<MooseFunctorName>("particle_diameter");
     if (getParam<bool>("output_all_properties"))

@@ -41,8 +41,24 @@ public:
   virtual void setupFaceData(const FaceInfo * face_info) override;
 
 protected:
+  /// The flux carried across the current boundary face by the advected quantity, oriented outward
+  /// from the active cell
+  virtual Real boundaryFaceFlux() const { return _volumetric_face_flux; }
+
   /// The Rhie-Chow user object that provides us with the face velocity
   const RhieChowMassFlux & _mass_flux_provider;
+
+  /// Container for the velocity on the face which will be reused in the advection term's
+  /// matrix and right hand side contribution
+  Real _volumetric_face_flux;
+
+  /// Optional density multiplying the advective flux, so that the conservative form
+  /// div(rho phi u) is assembled rather than div(phi u). Null when absent. The matching 'factor'
+  /// must be set on the time derivative kernel for the pair to be consistent.
+  const Moose::Functor<Real> * const _density;
+
+  /// The density on the current face, set in setupFaceData when a density was supplied
+  Real _face_density;
 
 private:
   /// The interpolation method to use for the advected quantity
@@ -57,18 +73,4 @@ private:
   /// Reusable gradient storage used when advected interpolation requires gradients.
   VectorValue<Real> _elem_grad_storage;
   VectorValue<Real> _neighbor_grad_storage;
-
-  /// Container for the velocity on the face which will be reused in the advection term's
-  /// matrix and right hand side contribution
-  Real _volumetric_face_flux;
-
-  /// slip velocity in direction x
-  const Moose::Functor<ADReal> * const _u_slip;
-  /// slip velocity in direction y
-  const Moose::Functor<ADReal> * const _v_slip;
-  /// slip velocity in direction z
-  const Moose::Functor<ADReal> * const _w_slip;
-
-  /// Whether to use an additional slip velocity to compute the face flux
-  bool _add_slip_model;
 };
