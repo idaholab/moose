@@ -26,4 +26,7 @@ protected:
 
   /// Velocity vector variable
   const ADVectorVariableValue & _velocity;
+
+  /// Velocity gradient, coupled only in conservative form for the divergence
+  const ADVectorVariableGradient * const _grad_velocity;
 };
