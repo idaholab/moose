@@ -907,36 +907,39 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
               std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
-          const auto base_value = harm_A * shape_factor * Sij / dist_ij;
+          // Conductance of the gap in kg/s: multiplied by the difference of the cell-center
+          // enthalpies of the two channels, it gives the conducted heat rate
+          const auto conductance = harm_A * shape_factor * Sij / dist_ij;
           const auto alpha_other = alpha_ch[other_ch];
 
           // Each gap is visited once from each of its two channels, so only the row of the
           // current channel is written here
+          // value_rc and value_vec_rc are the radial conduction entries of the matrix and RHS
           row_ct = i_ch + _n_channels * iz_ind;
           if (iz == first_node)
           {
             auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1);
-            PetscScalar value_vec_rc =
-                -base_value * (alpha * (*_h_soln)(node_in)-alpha_other * (*_h_soln)(node_in_other));
+            PetscScalar value_vec_rc = -conductance * (alpha * (*_h_soln)(node_in)-alpha_other *
+                                                       (*_h_soln)(node_in_other));
             LibmeshPetscCall(VecSetValues(
                 _hc_radial_heat_conduction_rhs, 1, &row_ct, &value_vec_rc, ADD_VALUES));
           }
           else
           {
-            PetscScalar value_rc = base_value * alpha;
+            PetscScalar value_rc = conductance * alpha;
             col_ct = i_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
-            value_rc = -base_value * alpha_other;
+            value_rc = -conductance * alpha_other;
             col_ct = other_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
           }
-          PetscScalar value_rc = base_value * (1.0 - alpha);
+          PetscScalar value_rc = conductance * (1.0 - alpha);
           col_ct = i_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
               _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
-          value_rc = -base_value * (1.0 - alpha_other);
+          value_rc = -conductance * (1.0 - alpha_other);
           col_ct = other_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
               _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
