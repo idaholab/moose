@@ -1,36 +1,28 @@
 # Level Set Module
 
-The level set module provides basic functionality to solve the level set equation, the following
-links provided detailed information on the theory and use of the level set module:
-
-- [Theory Manual](level_set/theory.md)
+The level set module solves the level set equation for a front carried by a known velocity. The
+[Theory Manual](level_set/theory.md) describes the three methods it provides: the level set equation
+alone, the conservative level set method with re-initialization, and the monolithic conservative
+level set method.
 
 ## Examples
 
 !include modules/level_set/level_set_examples.md start=example-list-begin end=example-list-end
 
-!alert note
-For reference the following tables list the objects contained within the level set module and a brief
-description of their purpose; each object may be selected to navigate to a detailed page.
-
 ## Level Set Module Tasks
 
-The following additional tasks should be completed to make the level
-set module more useful and robust for real-world applications:
+The following tasks would make the module more useful for real-world applications:
 
-- Develop automated techniques for setting the various re-initialization tuning parameters ($\Delta
-  \tau$, $\epsilon$, etc.), see the [Theory](level_set/theory.md) page for more details.
-- Implement a signed-distance-preserving re-initialization scheme based on established methods,
-  e.g. [!cite](min2010reinitializing).
-- Implement additional stabilization techniques such as the Galerkin Least Squares
-  [!cite](hughes1989VIII) method and "shock/discontinuity capturing" schemes
-  [!cite](hughes1986beyond,shakib1991compressible).
-- Create module-specific input file syntax for level set problems to simplify input file generation
-  and usage.
-- Solve additional benchmark problems with various stabilization and re-initialization schemes, and
-    investigate different mesh refinement and adaptivity strategies for said problems.
+- Set the tuning parameters ($\epsilon$, $\Delta\tau$, $\lambda$) automatically from the mesh and the
+  velocity.
+- Add stabilization methods such as Galerkin Least Squares [!cite](hughes1989VIII) and
+  "shock/discontinuity capturing" [!cite](hughes1986beyond,shakib1991compressible).
+- Add input syntax specific to level set problems, to make input files simpler to write.
 
-## Objects, Actions, and, Syntax
+## Objects, Actions, and Syntax
+
+The following tables list the objects of the module with a brief description of each; select one to
+see its page.
 
 !syntax complete groups=LevelSetApp level=3
 

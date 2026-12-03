@@ -2,103 +2,126 @@
 
 ## Introduction
 
-The level set method is commonly used for front tracking problems [!cite](osher2006level). It is
-modeled with the multi-dimensional advection equation
+The level set method tracks a moving front [!cite](osher2006level). The front is a contour of a
+variable $u$ that is carried by a known velocity $\vec{v}$, which is the advection equation
 
 \begin{equation}
   \label{eqn:pure_advection}
   \frac{\partial u}{\partial t} + \vec{v}\cdot\nabla u = 0,
 \end{equation}
-where $t$ is time, $\vec{v}$ is a known velocity field, and $u$ is the variable representing the
-interface. Traditionally $u$ is taken to be the signed distance from the interface.  This problem
-poses significant challenges: numerical stabilization techniques must be employed to avoid
-node-to-node oscillations, and intermediate re-initialization steps must be undertaken to evolve the
-interface in a physically-consistent manner.
+where $t$ is time. Traditionally $u$ is the signed distance from the front. The Galerkin finite
+element method needs stabilization to avoid node-to-node oscillations, and $u$ loses its shape as it
+is carried, so it must be restored, or "re-initialized", from time to time. The module provides three
+methods, which the [examples](level_set/level_set_examples.md) compare:
 
-The basic requirements for solving the level set equation in MOOSE are summarized in the following
-milestone objectives:
-
-- Solve the level set equation numerically using the Galerkin finite element method.
-- Apply a standard stabilization scheme.
-- Implement a basic re-initialization scheme.
-
-In order to test and demonstrate the use of the level set module, a benchmark rotating bubble problem
-requiring each of the three aforementioned components was undertaken.
+- the level set equation alone ([Weak Form](#weak-form)), optionally with SUPG stabilization
+  ([Stabilization](#stabilization));
+- the conservative level set method, with a re-initialization after each time step
+  ([Reinitialization](#reinitialization));
+- the monolithic conservative level set method, which keeps $u$ a signed distance within a single
+  solve ([Monolithic Conservative Level Set](#monolithic-conservative-level-set)).
 
 ## Weak Form
 
-The weak form of [eqn:pure_advection] is: find $u_h \approx u$ such that
+The weak form of [eqn:pure_advection] is: find $u_h$ such that
 
 \begin{equation}
   \label{eqn:pure_advection_weak}
   \left(\frac{\partial u_h}{\partial t}, \psi_i\right) + (\vec{v} \cdot \nabla u_h, \psi_i) = 0
 \end{equation}
-
-holds for all admissible test functions, $\psi_i$.  Here $u_h$ is the finite element approximation to
-$u$, and we have employed the inner-product notation $(u,v) \equiv \int_{\Omega} uv \;\text{d}x$ for
-convenience.  Solving [eqn:pure_advection_weak] in MOOSE requires the addition of a single
-physics kernel for the second term on the left-hand side of [eqn:pure_advection_weak]. This
-kernel is included in the level set module as `LevelSetAdvection`, and allows one to use
-coupled variables to represent the velocity field.
+holds for every admissible test function $\psi_i$. Here $u_h$ is the finite element approximation of
+$u$ and $(u, v) \equiv \int_{\Omega} uv \;\text{d}x$. The second term is the
+[LevelSetAdvection](/LevelSetAdvection.md) kernel, which takes the velocity as a coupled variable.
 
 ## Stabilization
 
-As with any pure convection equation, implementing the level set equation with the Galerkin finite
-element method requires numerical stabilization if node-to-node oscillations are to be avoided and
-standard solution accuracy is to be maintained.  The level set module also includes kernels which
-implement the Streamline Upwind/Petrov-Galerkin (SUPG) stabilization method
-[!cite](brooks1982streamline,donea2003finite) for [eqn:pure_advection_weak], which is given by
+The Galerkin method for a pure advection equation oscillates from node to node. The module includes
+the Streamline Upwind/Petrov-Galerkin (SUPG) method [!cite](brooks1982streamline,donea2003finite),
+which for [eqn:pure_advection_weak] is
 
 \begin{equation}
   \label{eqn:supg}
   \left(\frac{\partial u_h}{\partial t} + \vec{v}\cdot\nabla u_h, \psi_i + \frac{h}{2\|\vec{v}\|}(\vec{v} \cdot \nabla\psi_i)\right) = 0,
 \end{equation}
-where $h$ is the element length, and $\|\vec{v}\|$ is the Euclidean
-norm of the velocity vector.  We note that the $h$-dependent terms add
-stability to the numerical scheme by introducing the
-symmetric, velocity-dependent artificial viscosity contribution:
+where $h$ is the element length and $\|\vec{v}\|$ is the Euclidean norm of the velocity. The
+$h$-dependent terms add the artificial diffusion
 
 \begin{equation}
   \left(\frac{h}{2\|\vec{v}\|} \vec{v}\cdot\nabla u_h, \vec{v} \cdot \nabla\psi_i \right)
 \end{equation}
-
-in a so-called "consistent" manner.  That is, if the true solution $u$ satisfies
-[eqn:pure_advection], it is easy to see, by inspection, that it will also satisfy [eqn:supg], since
-the strong form of the residual appears in the first ``slot'' of the inner product.  The
-stabilization terms are implemented in the code as two additional
-[kernels](syntax/Kernels/index.md): [LevelSetTimeDerivativeSUPG](/LevelSetTimeDerivativeSUPG.md) and
-[LevelSetAdvectionSUPG](/LevelSetAdvectionSUPG.md).
+along the streamlines. The method is consistent, since the residual of [eqn:pure_advection] is the
+first argument of the inner product. The added terms are the [LevelSetTimeDerivativeSUPG](/LevelSetTimeDerivativeSUPG.md) and
+[LevelSetAdvectionSUPG](/LevelSetAdvectionSUPG.md) kernels.
 
 ## Reinitialization
 
-The advected variable $u$ is often used to track a moving front, and therefore it is desirable that
-the total amount of $u$ present in $\Omega$ remain the same throughout the simulation.  This is
-equivalent to stating that the area within a given contour of $u$ does not change. It is also
-frequently desirable that $u$ remain a signed distance function throughout the course of the
-simulation.  There is a vast amount of research into methods which guarantee either conservation, the
-signed distance property, or both.  The level set module in MOOSE currently implements a conservative
-"re-initialization" algorithm that transforms $u_h$ into a smooth function in the range $[0, 1]$
-rather than a signed distance, which is useful for certain types of problems such as phase
-identification.
+The conservative level set method of [!cite](olsson2005conservative) conserves the area or volume
+inside the front. Its $u$ is a smoothed step, from 0 to 1 across the front over a width set by
+$\epsilon$, and the front is its 0.5 contour. After each time step a re-initialization restores the
+width of the step without moving the front.
 
-The weak form of the re-initialization equation is: find $U_h$ such that
+The weak form of the re-initialization is: find $U_h$ such that
 
 \begin{equation}
   \label{eqn:reinit_weak}
-  \left(\frac{\partial U_h}{\partial \tau}, \psi_i\right) + \left(\nabla\psi_i, (-f + \epsilon\nabla U_h\cdot\hat{n}_{\ast})\hat{n}_{\ast}\right) = 0,
+  \left(\frac{\partial U_h}{\partial \tau}, \psi_i\right) + \left(\nabla\psi_i, -f\hat{n}_{\ast} + \epsilon\nabla U_h\right) = 0
 \end{equation}
+holds for every admissible $\psi_i$, where $\tau$ is a pseudo time, $\hat{n}_{\ast}$ is the normal
+computed from $u_h$ at $\tau = 0$, $f \equiv U_h(1-U_h)$, and $U_h(\tau=0) = u_h$. The first term
+compresses the step along the normal and the second diffuses it. The modified formulation of
+[!cite](olsson2007conservative) diffuses along the normal only, with $\epsilon(\nabla U_h \cdot
+\hat{n}_{\ast})\hat{n}_{\ast}$ in place of $\epsilon\nabla U_h$, so that the front does not move
+along itself. Both are the [LevelSetOlssonReinitialization](/LevelSetOlssonReinitialization.md)
+kernel, which can take a continuous normal from [LevelSetNodalNormal](/LevelSetNodalNormal.md).
 
-holds for every admissible $\psi_i$, where $\tau$ is the pseudo time during the re-initialization,
-$\hat{n}_{\ast}$ is the normal vector computed from the level set variable $u_h$ at pseudo time
-$\tau=0$, $\epsilon$ is the interface thickness, $f\equiv U_h(1-U_h)$, and $U_h(\tau=0) =
-u_h$. Steady-state for $U_h$ is detected when
+The re-initialization is a sub-application ([LevelSetReinitializationMultiApp](/LevelSetReinitializationMultiApp.md))
+that is solved after each time step. It runs either to steady state, detected when
 
 \begin{equation}
   \label{eqn:steady_state}
   \frac{\|U_h^{m+1} - U_h^{m}\|}{\Delta\tau} < \delta,
 \end{equation}
-where $\delta$ is a problem-dependent tolerance, and $U_h^m \equiv U_h(\tau=m\Delta \tau)$.  When
-steady-state is achieved, $u_h$ is set equal to the re-initialized solution $U_h$, and the entire
-process is repeated at time $t+\Delta t$.
+where $\delta$ is a problem-dependent tolerance and $U_h^m \equiv U_h(\tau=m\Delta \tau)$
+([LevelSetOlssonTerminator](/LevelSetOlssonTerminator.md)), or for a fixed number of pseudo time
+steps. Then $u_h$ is set to $U_h$ and the next time step begins.
+
+## Monolithic Conservative Level Set
+
+The monolithic method of [!cite](quezada2019monolithic) needs no second solve. Its unknown $u_h$ is a
+signed distance, positive inside the front, and it conserves the integral of the smoothed sign
+
+\begin{equation}
+  S_\epsilon(u) = \begin{cases} -1, & u \le -\epsilon, \\ u/\epsilon + \sin(\pi u/\epsilon)/\pi, & |u| < \epsilon, \\ 1, & u \ge \epsilon. \end{cases}
+\end{equation}
+The weak form is: find $u_h$ such that
+
+\begin{equation}
+  \left(\frac{S_\epsilon(u_h) - S_\epsilon(u_h^{old})}{\Delta t}, \psi_i\right) - \left(S_\epsilon(u_h)\,\vec{v}, \nabla\psi_i\right) + \left(\nabla\psi_i, \lambda(\nabla u_h - \vec{q})\right) = 0
+\end{equation}
+holds for every admissible $\psi_i$. The three terms are the
+[LevelSetSignTimeDerivative](/LevelSetSignTimeDerivative.md),
+[LevelSetSignAdvection](/LevelSetSignAdvection.md) and
+[LevelSetDistancePenalty](/LevelSetDistancePenalty.md) kernels. The first two conserve
+$\int_\Omega S_\epsilon(u_h)\,d\Omega$ exactly. The third keeps $|\nabla u_h|$ near 1: $\vec{q}$ is a
+continuous approximation of the normal $\nabla u_h/|\nabla u_h|$
+([LevelSetNodalNormal](/LevelSetNodalNormal.md)), and $\lambda$ is a velocity set from the mesh size
+$h$, a velocity scale $U$ and the initial distance $d_0$, with mean $\bar{d}_0$, as
+$\lambda = hU/\max|d_0 - \bar{d}_0|$.
+Where the flow crosses the boundary, [LevelSetSignAdvectionBC](/LevelSetSignAdvectionBC.md) adds the
+boundary flux. The advection takes the velocity as a functor at its quadrature points; the examples
+give it the exact velocity through a functor material, and a velocity variable only for the CFL time
+step.
+
+The time scheme is implicit Euler or Crank-Nicolson. The penalty is evaluated at the new time
+under both,
+because outside the band $|u_h| < \epsilon$, where $S'_\epsilon = 0$, the average of Crank-Nicolson
+does not damp its error. The normal $\vec{q}$ is that of the middle of the step, found with
+fixed-point iterations ([LevelSetDistancePenalty](/LevelSetDistancePenalty.md)).
+
+## Adaptivity
+
+A [ValueRangeMarker](/ValueRangeMarker.md) can refine the mesh near the front, where $u_h$ is between
+two values, and [LevelSetMeshRefinementTransfer](/LevelSetMeshRefinementTransfer.md) gives the
+re-initialization the same mesh.
 
 !bibtex bibliography
