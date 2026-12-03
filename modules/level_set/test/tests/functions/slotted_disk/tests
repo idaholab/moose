@@ -1,0 +1,10 @@
+[Tests]
+  design = 'LevelSetSlottedDisk.md'
+  issues = '#8464'
+  [slotted_disk]
+    type = CSVDiff
+    input = slotted_disk.i
+    csvdiff = slotted_disk_out.csv
+    requirement = "The level set module shall compute the signed distance to Zalesak's slotted disk, positive inside the disk."
+  []
+[]
