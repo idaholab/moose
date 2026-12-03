@@ -13,6 +13,12 @@ and slip Coulomb behavior at the expense of worsening the convergence behavior. 
 `slip_tolerance` parameter can be chosen to limit the amount of relative slip
 at nodes that are not slipping (at the Coulomb limit).
 
+On a debonding interface, [!param](/UserObjects/PenaltyFrictionUserObject/cohesive_zone_uo) names a
+mortar cohesive zone model on the same interface, such as
+[BilinearMixedModeCohesiveZoneModel](/BilinearMixedModeCohesiveZoneModel.md). The Coulomb limit at
+each node is then multiplied by the cohesive damage, so that friction acts on the debonded part of
+the interface only [!cite](VENZAL202017).
+
 The tangential traction (or tractions for a three-dimensional problem) generated
 by this object contains Jacobian information as a consequence of using automatic
 differentiation objects. These tractions are directly applied on the contacting

@@ -14,6 +14,8 @@
 #include "AugmentedLagrangeInterface.h"
 #include "TwoVector.h"
 
+class MortarCohesiveZoneModelBase;
+
 /**
  * User object that computes tangential pressures due to friction using a penalty approach,
  * following J.C. Simo, T.A. Laursen, An augmented lagrangian treatment of contact problems
@@ -63,6 +65,17 @@ protected:
 
   /// The friction coefficient
   const Real _friction_coefficient;
+
+  /// The cohesive zone model whose damage limits the friction, or nullptr
+  const MortarCohesiveZoneModelBase * const _cohesive_zone_uo;
+
+  /**
+   * @param node_id A secondary node id
+   * @return The friction coefficient at the node: the cohesive damage times the friction
+   * coefficient when a cohesive zone model is coupled, so that friction acts on the debonded part
+   * of the interface only, and the friction coefficient otherwise
+   */
+  ADReal frictionCoefficient(dof_id_type node_id) const;
 
   // The maps below are keyed by node id so that they can be stored as restartable data. Recovery
   // must restore their keys as well as their values: the augmented Lagrange updates loop over every

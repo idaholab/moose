@@ -46,9 +46,6 @@ NormalMortarMechanicalContact::initialSetup()
 {
   ADMortarLagrangeConstraint::initialSetup();
 
-  if (!_weighted_gap_uo.usesNodalNormalDerivatives())
-    return;
-
   if (secondarySubdomain() != _weighted_gap_uo.secondarySubdomain() ||
       primarySubdomain() != _weighted_gap_uo.primarySubdomain())
     paramError("weighted_gap_uo",

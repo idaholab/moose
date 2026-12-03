@@ -84,12 +84,6 @@ ComputeFrictionalForceLMMechanicalContact::ComputeFrictionalForceLMMechanicalCon
     _3d(_has_disp_z)
 
 {
-  if (!_weighted_velocities_uo.usesNodalNormalDerivatives())
-    paramError("weighted_velocities_uo",
-               "Nodal-normal derivatives are not supported by user object '",
-               _weighted_velocities_uo.name(),
-               "'.");
-
   // The weighted-gap and weighted-velocity parameters may identify different user objects, so each
   // object's interface and displacement configuration must be validated.
   if (secondarySubdomain() != _weighted_velocities_uo.secondarySubdomain() ||

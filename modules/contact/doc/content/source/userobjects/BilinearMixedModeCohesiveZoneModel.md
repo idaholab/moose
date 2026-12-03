@@ -14,6 +14,101 @@ those presented in previous technical reports ([!cite](martin2022implement,recue
 which are in turn based on existing discretization approaches ([!cite](wohlmuth2011variationally,
 puso2008segment)).
 
+### Local interface frame
+
+The cohesive zone model and [MortarGenericTraction](/MortarGenericTraction.md) run on the
+undisplaced mesh, so the mortar segments pair each secondary point with the primary material point
+it is bonded to, and this pairing does not change during the simulation. At secondary node $j$, the
+local displacement jump is
+
+\begin{equation}
+  \tilde{\boldsymbol{\delta}}_{j} = \mathbf{Q}_{j}^{T} \left( \tilde{\mathbf{u}}_{j} +
+  \Delta\tilde{\mathbf{X}}_{j} \right) - \mathbf{Q}_{0,j}^{T} \Delta\tilde{\mathbf{X}}_{j},
+  \label{eq:local_jump}
+\end{equation}
+
+where $\tilde{\mathbf{u}}_{j}$ and $\Delta\tilde{\mathbf{X}}_{j}$ are the mortar-weighted
+differences, primary minus secondary, of the displacement and of the reference position of the
+paired points. $\Delta\tilde{\mathbf{X}}_{j}$ vanishes on a flat interface, whether or not the meshes
+match, and is nonzero where the faceted primary and secondary surfaces do not coincide, as on a
+curved interface with non-matching meshes, where its size is of the order of $h^{2} / R$ for element
+size $h$ and interface radius of curvature $R$. Under a deformation it adds an error of the order of
+the in-plane strain times $|\Delta\tilde{\mathbf{X}}_{j}|$ to the jump; a rigid motion leaves the
+jump unchanged. The frames are
+
+\begin{equation}
+  \mathbf{Q}_{j} = \mathbf{E}_{j}(\mathbf{x}), \qquad \mathbf{Q}_{0,j} = \mathbf{E}_{j}(\mathbf{X}),
+  \label{eq:current_frame}
+\end{equation}
+
+where $\mathbf{E}_{j}$ is an orthonormal frame built from the secondary faces that share node $j$,
+evaluated at the current positions $\mathbf{x}$ or at the reference positions $\mathbf{X}$. Its
+columns are the normal and the two tangent directions, $\mathbf{Q}_{j} = [\mathbf{n}_{j},
+\mathbf{s}_{1,j}, \mathbf{s}_{2,j}]$, and its first column is the nodal normal: the area vectors of these faces at node $j$, multiplied by the
+nodal quadrature weights, are summed and normalized. Mortar contact computes its nodal normals the
+same way [!citep](puso2004mortar,popp2009finite). In 2D the tangent is the normal rotated by $+90$
+degrees.
+In 3D the reference tangents are carried along by the rotation part of the surface deformation
+gradient at node $j$ (the polar decomposition of the in-plane stretch, averaged over the faces that
+share the node), so stretching the surface does not turn them. Because both frames come from the
+same face average, $\mathbf{Q}_{j} = \mathbf{Q}_{0,j}$ in the reference configuration, also on a
+faceted surface.
+
+If a rigid motion with rotation $\mathbf{R}$ is superposed on any state of the bonded bodies, the
+weighted relative position $\tilde{\mathbf{u}}_{j} + \Delta\tilde{\mathbf{X}}_{j}$ and the frame
+$\mathbf{Q}_{j}$ are both rotated by $\mathbf{R}$, so $\tilde{\boldsymbol{\delta}}_{j}$ in
+[eq:local_jump] does not change. In particular, a rigid motion of the reference configuration gives
+$\mathbf{Q}_{j} = \mathbf{R} \mathbf{Q}_{0,j}$ and $\tilde{\boldsymbol{\delta}}_{j} = \mathbf{0}$. This holds on any mesh, including curved and
+non-matching interfaces, and is the kinematic part of the frame indifference required of cohesive
+models at finite displacements [!citep](mosler2011thermodynamically).
+
+The local traction $\boldsymbol{\tau}_{j}$ from the constitutive law below is mapped to global
+coordinates with the same frame, $\mathbf{t}_{j} = \mathbf{Q}_{j} \boldsymbol{\tau}_{j}$, interpolated
+with the secondary shape functions and integrated over the undisplaced mortar segments. The
+traction is therefore a force per unit reference area, and the strengths and
+the fracture energies $G_{Ic}$ and $G_{IIc}$ are per unit reference area. This follows finite
+deformation interface formulations that integrate a nominal, first Piola-Kirchhoff traction over
+the undeformed interface [!citep](reinoso2014consistent, vandenbosch2008development), and in which
+the interface energy is a density per unit reference area [!citep](mosler2011thermodynamically). It
+describes an interface whose resistance to separation belongs to the material points, such as an
+adhesive layer or the atomic bonds across a grain boundary: stretching the interface in its plane
+does not change the energy needed to separate a given patch of material. The
+interface kernel cohesive zone models of the solid mechanics module define the traction per unit
+current area instead, so under an in-plane stretch their
+strengths and fracture energies differ from this model's by the ratio of current to reference
+interface area. The derivatives of $\mathbf{Q}_{j}$ with respect
+to the displacements are included through automatic differentiation, so the Jacobian is exact. A
+secondary surface that folds or inverts in its plane during the solve, for which the tangents are
+undefined, or a non-finite frame, jump, or traction cuts the time step. A mesh whose secondary
+faces cancel at a node in the reference configuration is an error.
+
+The frame at a secondary node depends on the displacements of every node of the secondary faces
+that share it, so its AD derivatives track more contributions than those of the jump alone. 2D
+interfaces and small first-order 3D interfaces run with the default AD derivative size; larger or
+second-order 3D interfaces may need a larger one, as described for mortar constraints in general in
+the [Constraints system](syntax/Constraints/index.md) documentation.
+
+The nodal jump and the nodal strengths are mortar integrals divided by the integral of the nodal
+test function over the mortar segments, the part of each secondary face that pairs with the primary
+surface. A node whose integral is not positive has no meaningful jump, and is reported as an error.
+This can happen in two ways:
+
+- Over a whole face, the standard test function of a TRI6 vertex integrates to zero, and that of
+  a QUAD8 corner to a negative value. With
+  [!param](/UserObjects/BilinearMixedModeCohesiveZoneModel/use_dual) set to `true`, the mortar
+  integrals are weighted, and the traction is interpolated, with the dual basis of the displacement
+  shape functions instead. On TRI6 and QUAD8 faces this is the transformed dual basis
+  [!citep](popp2012dual), whose nodal integrals over a whole face are positive. The displacements
+  keep their standard shape functions.
+- Second-order test functions are negative on part of a face, so on a face that the primary
+  surface only partly covers the integral of a vertex function can be zero or negative. The dual
+  basis is fitted to the covered part of each face, which keeps the integrals positive for small
+  overhangs but not in general. First-order test functions are nonnegative, so partly covered
+  first-order faces are always supported. Dual mortar methods resolve partial coverage for
+  first-order interpolation [!citep](popp2013improved); extending them to second-order
+  interpolation remains an open research topic, because the quadratic shape functions are not
+  positive.
+
 ### Quadratic failure criterion
 
 The softening of the interface in the bilinear mixed mode traction separation law is given by a quadratic failure criterion. The onset of softening of the interface takes place when the traction state reaches the following equality:
@@ -21,7 +116,10 @@ The softening of the interface in the bilinear mixed mode traction separation la
     {\left(\frac{<{\tilde{\sigma}_{N,j}}>}{N}\right)}^{2} + {\left(\frac{{\tilde{\tau}_{1,j}}}{T_{1}}\right)}^{2} + {\left(\frac{{\tilde{\tau}_{2,j}}}{T_{2}}\right)}^{2} = 1.0,
     \label{eq:tsl_softening}
 \end{equation}
-where $<{\tilde{\sigma}_{N,j}}>$, $\tilde{\tau}_{1,j}$, and $\tilde{\tau}_{2,j}$ are the (positive) normal traction, the shear traction along direction one, and the shear traction along direction two, respectively. These three traction components are computed at each node $j$ using interpolated, weighted quantities. $N$, $T_{1}$, and $T_{2}$ are the interlaminar tensile and shear strengths, which are model parameters.
+where $<{\tilde{\sigma}_{N,j}}>$, $\tilde{\tau}_{1,j}$, and $\tilde{\tau}_{2,j}$ are the (positive) normal traction, the shear traction along the first tangent $\mathbf{s}_{1,j}$, and the shear traction along the second tangent $\mathbf{s}_{2,j}$ of the local frame $\mathbf{Q}_{j}$, respectively. These three traction components are computed at each node $j$ using interpolated, weighted quantities. $N$, $T_{1}$, and $T_{2}$ are the interlaminar tensile and shear strengths. The model takes one
+shear strength, [!param](/UserObjects/BilinearMixedModeCohesiveZoneModel/shear_strength), so
+$T_{1} = T_{2}$ and the tangential response does not depend on the in-plane direction, which the
+tangential frame of a deformed 3D interface requires.
 
 ### Mode mixity
 
@@ -32,7 +130,7 @@ The displacement on the interface can be split into normal and tangential parts.
 \end{equation}
 where subscripts $N$, and $t1$ and $t2$ denote the normal direction and the two tangential directions, respectively.
 
-The formulation assumes that the interface traction generated by the displacements is proportional; in essence, a traction component is equal to a penalty factor times the displacement jump component ($\tau_{i} = K_{i}\delta_{i}$, where $K_{i}$ is the penalty factor). If $\tilde{\delta}_{N,j} \leq 0$, the mixity ratio is obtained as:
+The formulation assumes that the interface traction generated by the displacements is proportional; in essence, a traction component is equal to a penalty factor times the displacement jump component ($\tau_{i} = K_{i}\delta_{i}$, where $K_{i}$ is the penalty factor). If $\tilde{\delta}_{N,j} > 0$, the mixity ratio is obtained as:
 \begin{equation}
   \tilde{\beta} = \frac{\sqrt{\tilde{\delta}_{t1,j}^{2} + \tilde{\delta}_{t2,j}^{2}}}{\tilde{\delta}_{N,j}}.
   \label{eq:mixity_ratio}
@@ -151,15 +249,19 @@ Sudden degradation of stiffness may be give rise to the appearance of large disp
 
 ### Use standard mortar contact to enforce interpenetratation
 
-The standard cohesive zone model uses a penalty method to prevent penetration in compression. Alternatively, users may choose to use Mortar contact to enforce the normal constraint. To do this, set `set_compressive_traction_to_zero = true` to remove the compressive traction from the cohesive zone model, and then add the appropriate mortar contact blocks (e.g., [NormalMortarMechanicalContact](/NormalMortarMechanicalContact.md)) to handle normal enforcement.
+The standard cohesive zone model uses a penalty method to prevent penetration in compression. Alternatively, users may choose to use Mortar contact to enforce the normal constraint. To do this, set [!param](/UserObjects/BilinearMixedModeCohesiveZoneModel/set_compressive_traction_to_zero) to `true` to remove the compressive traction from the cohesive zone model, and add a [PenaltyWeightedGapUserObject](/PenaltyWeightedGapUserObject.md) on the displaced mesh, used by [NormalMortarMechanicalContact](/NormalMortarMechanicalContact.md), to handle normal enforcement.
 
-### Couple cohesive and frictional behaviors
+### Friction between debonded surfaces
 
-Under combined compressive and shear loading, the coupling between cohesive and frictional behavior, controlled by the interface damage variable, induces a progressive increase in frictional stress that accompanies the softening of the cohesive response [!cite](VENZAL202017). Because the `BilinearMixedModeCohesiveZoneModel` object inherits from [PenaltyWeightedGapUserObject](/PenaltyWeightedGapUserObject.md), it can compute frictional forces based on the damage variable. These frictional froces can then be used by [TangentialMortarMechanicalContact](/TangentialMortarMechanicalContact.md).
+The cohesive zone model does not compute contact or friction forces. For frictional contact, use a [PenaltyFrictionUserObject](/PenaltyFrictionUserObject.md) instead of the [PenaltyWeightedGapUserObject](/PenaltyWeightedGapUserObject.md), and add [TangentialMortarMechanicalContact](/TangentialMortarMechanicalContact.md) constraints that use it. Setting its [!param](/UserObjects/PenaltyFrictionUserObject/cohesive_zone_uo) to the cohesive zone user object limits the friction to the debonded part of the interface: the Coulomb limit at node $j$ becomes $\omega_{j} \mu p_{j}$, with $\omega_{j}$ the damage, $\mu$ the friction coefficient and $p_{j}$ the contact pressure. An intact interface then carries the cohesive traction only, and a fully debonded one Coulomb friction only. This is the linear case of the frictional cohesive zone model of [!cite](VENZAL202017), in which the cohesive traction acts on the intact and friction on the damaged fraction of the interface, as in [!cite](alfano2006combining).
 
 Example of usage:
 
 !listing modules/contact/test/tests/cohesive_zone_model/mortar_czm.i block=UserObjects/czm_uo
+
+A cohesive zone model combined with frictional contact:
+
+!listing modules/contact/test/tests/cohesive_zone_model/cohesive_friction.i block=UserObjects
 
 !syntax parameters /UserObjects/BilinearMixedModeCohesiveZoneModel
 

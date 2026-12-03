@@ -9,13 +9,12 @@
 
 #pragma once
 
-#include "CohesiveZoneModelBase.h"
-#include "TwoVector.h"
+#include "MortarCohesiveZoneModelBase.h"
 
 /**
  * User object that computes bilinear mixed mode traction separation law.
  */
-class BilinearMixedModeCohesiveZoneModel : virtual public CohesiveZoneModelBase
+class BilinearMixedModeCohesiveZoneModel : public MortarCohesiveZoneModelBase
 {
 public:
   static InputParameters validParams();
@@ -42,8 +41,6 @@ public:
 protected:
   virtual void computeQpProperties() override;
   virtual void computeQpIProperties() override;
-
-  virtual bool constrainedByOwner() const override { return false; }
 
   // @{
   // Compute CZM bilinear traction law.

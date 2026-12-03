@@ -92,12 +92,6 @@ ComputeWeightedGapLMMechanicalContact::ComputeWeightedGapLMMechanicalContact(
     _disp_z_var(_has_disp_z ? getVar("disp_z", 0) : nullptr),
     _weighted_gap_uo(getUserObject<WeightedGapUserObject>("weighted_gap_uo"))
 {
-  if (!_weighted_gap_uo.usesNodalNormalDerivatives())
-    paramError("weighted_gap_uo",
-               "Nodal-normal derivatives are not supported by user object '",
-               _weighted_gap_uo.name(),
-               "'.");
-
   // The user object and constraint must assemble the same interface and displacement variables.
   if (secondarySubdomain() != _weighted_gap_uo.secondarySubdomain() ||
       primarySubdomain() != _weighted_gap_uo.primarySubdomain())
