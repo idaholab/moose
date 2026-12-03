@@ -1,9 +1,8 @@
 # LevelSetOlssonPlane
 
 [!cite](olsson2005conservative) define a level set function ($\Phi$) that differs from the traditional
-signed distance function. They define a level set function ranging from 0 to 1 with a defined
-thickness ($\epsilon$), which is a commonly referred to as a smeared Heaviside function
-($H_{sm}(\Phi)$):
+signed distance function. It ranges from 0 to 1 across a defined thickness ($\epsilon$) and is
+commonly called a smeared Heaviside function ($H_{sm}(\Phi)$):
 
 \begin{equation}
 H_{sm}(\Phi) =
@@ -14,10 +13,10 @@ H_{sm}(\Phi) =
 \end{cases}
 \end{equation}
 
-Typically, the interface of the level set function is defined by the 0.5 contour and the interface or
-boundary layer is defined between 0 and 1.
+The interface is typically the 0.5 contour, and the boundary layer lies between 0 and 1.
 
-`LevelSetOlssonPlane` creates a plane that is defined by a point and a normal vector to the plane. The value is greater than 0.5 if the point is on the same side of the plane as the normal vector and less than 0.5 if it is on the opposite side.
+`LevelSetOlssonPlane` creates a plane defined by a point and the normal vector to the plane. The value is
+greater than 0.5 on the side of the plane the normal vector points to, and less than 0.5 on the other side.
 
 !listing modules/level_set/test/tests/functions/olsson_plane/olsson_plane.i block=Functions
 

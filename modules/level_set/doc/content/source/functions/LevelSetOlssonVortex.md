@@ -2,10 +2,9 @@
 
 !syntax description /Functions/LevelSetOlssonVortex
 
-One of the most often utilized benchmark problems for the level set equation involve a vortex
-velocity field in two-dimensions that result in a full reversal of the advected variable after some
-time. The LevelSetOlssonVortex provides the velocity in the x and y direction ($v_x$ and $v_y$)
-defined by [!cite](olsson2005conservative) as:
+A common benchmark problem for the level set equation is a two-dimensional vortex velocity field that
+fully reverses the advected variable after some time. LevelSetOlssonVortex provides the velocity in
+the x and y direction ($v_x$ and $v_y$) defined by [!cite](olsson2005conservative):
 
 \begin{equation}
 \begin{aligned}
@@ -14,9 +13,9 @@ v_y &= -\sin^2(\pi y) \sin(2\pi x)
 \end{aligned}
 \end{equation}
 
-There are two methods defined for reversing the velocity direction ("instantaneous" and "cosine"). The
-former simply switches the sine of the velocity at mid-point of the provided reversal time. The later
-applies a cosine multiplier so that the reversal is smooth.
+There are two methods to reverse the velocity direction, "instantaneous" and "cosine". The former
+switches the sign of the velocity at the midpoint of the reversal time. The latter applies a cosine
+multiplier so that the reversal is smooth.
 
 ## Example Input Syntax
 
