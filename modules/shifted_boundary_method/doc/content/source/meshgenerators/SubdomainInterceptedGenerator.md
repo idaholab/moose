@@ -55,13 +55,19 @@ When constructing domains with multiple geometric features, inclusions, or compo
 
 The following example demonstrates using `SubdomainInterceptedGenerator` to partition a 2D mesh across an inclined plane into subdomains 1 and 2, with `is_domain_inside_surface = true`:
 
-!listing modules/shifted_boundary_method/test/tests/shifted_cohesive_zone/angled_sczm_common.i start=[Mesh] end=[UserObjects] include-end=false
+!listing modules/shifted_boundary_method/test/tests/shifted_cohesive_zone/angled_sczm_common.i
+         start=[Mesh]
+         end=[UserObjects]
+         include-end=false
 
 ### Inverted Domain Orientation
 
 When `is_domain_inside_surface = false`, points on the positive side of the signed distance function are categorized into the inside subdomain:
 
-!listing modules/shifted_boundary_method/test/tests/shifted_cohesive_zone/sczm_triangle_mms.i start=[subdomain_intercepted] end=[break] include-end=false
+!listing modules/shifted_boundary_method/test/tests/shifted_cohesive_zone/sczm_triangle_mms.i
+         start=[subdomain_intercepted]
+         end=[break]
+         include-end=false
 
 !syntax parameters /Mesh/SubdomainInterceptedGenerator
 

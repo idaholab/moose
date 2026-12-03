@@ -85,8 +85,6 @@ public:
   virtual void execute() override;
   virtual void finalize() override;
 
-  virtual bool segregated() const override { return false; };
-
   /**
    * makes sure coefficient data gets communicated on both sides of a given boundary
    */

@@ -82,9 +82,6 @@ public:
 
   const INSFVVelocityVariable * vel() const { return _u; }
 
-  /// Bool of the Rhie Chow user object is used in monolithic/segregated approaches
-  virtual bool segregated() const = 0;
-
 protected:
   /**
    * A virtual method that allows us to only implement getVelocity once for free and porous flows

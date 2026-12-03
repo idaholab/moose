@@ -105,8 +105,7 @@ VolumetricFlowRate::initialSetup()
 {
   const auto * rc_base = dynamic_cast<const RhieChowInterpolatorBase *>(_rc_uo);
   if (_rc_uo && rc_base &&
-      rc_base->velocityInterpolationMethod() == Moose::FV::InterpMethod::RhieChow &&
-      !rc_base->segregated())
+      rc_base->velocityInterpolationMethod() == Moose::FV::InterpMethod::RhieChow)
   {
     // We must make sure the A coefficients in the Rhie Chow interpolator are present on
     // both sides of the boundaries so that interpolation coefficients may be computed
