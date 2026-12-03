@@ -26,8 +26,6 @@ public:
   void gatherRCData(const Elem &) override;
 
 protected:
-  ADReal computeSegregatedContribution() override;
-
 private:
   /// Viscosity functor
   const Moose::Functor<ADReal> & _mu;

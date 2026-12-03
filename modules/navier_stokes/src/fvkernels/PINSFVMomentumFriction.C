@@ -102,8 +102,7 @@ PINSFVMomentumFriction::PINSFVMomentumFriction(const InputParameters & params)
 // \nabla p = \mu D v + \frac{\rho}{2} F |v| v
 //
 // where v denotes the superficial velocity.
-// Both monolithic and segregated solves get multiplied by v in the gatherRCData and
-// computeSegregatedContribution methods respectively, it is the job of the
+// The coefficient gets multiplied by v in gatherRCData; it is the job of the
 // computeFrictionWCoefficient method to compute, for the Darcy term:
 //
 // \mu D
@@ -177,14 +176,6 @@ PINSFVMomentumFriction::computeFrictionWCoefficient(const Moose::ElemArg & elem_
   }
 
   return coefficient;
-}
-
-ADReal
-PINSFVMomentumFriction::computeSegregatedContribution()
-{
-  const auto & elem_arg = makeElemArg(_current_elem);
-  const auto state = determineState();
-  return raw_value(computeFrictionWCoefficient(elem_arg, state)) * _u_functor(elem_arg, state);
 }
 
 void

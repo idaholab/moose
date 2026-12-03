@@ -25,6 +25,9 @@ public:
 protected:
   virtual void initQpStatefulProperties() override;
   virtual void propagateQpStatefulProperties() override;
+  virtual void
+  computeStressInitialize(const GenericReal<is_ad> & effective_trial_stress,
+                          const GenericRankFourTensor<is_ad> & elasticity_tensor) override;
   virtual void updateState(GenericRankTwoTensor<is_ad> & strain_increment,
                            GenericRankTwoTensor<is_ad> & inelastic_strain_increment,
                            const GenericRankTwoTensor<is_ad> & /*rotation_increment*/,

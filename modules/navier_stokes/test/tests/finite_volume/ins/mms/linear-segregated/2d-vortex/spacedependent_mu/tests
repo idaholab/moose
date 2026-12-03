@@ -1,6 +1,6 @@
 [Tests]
   issues = '#27280'
-  design = 'INSFVMomentumDiffusion.md SIMPLENonlinearAssembly.md SIMPLE.md'
+  design = 'INSFVMomentumDiffusion.md SIMPLE.md'
   [newton]
     type = MMSTest
     input = test.py
@@ -14,22 +14,6 @@
     test_case = TestVortexNewtonDeviatoric
     min_parallel = 4
     requirement = 'The system shall be able to converge to analytic solutions using a Newton solver with space-dependent viscosity with the inclusion of the deviatoric stress tensor.'
-  []
-  [snl]
-    type = MMSTest
-    input = test.py
-    test_case = TestVortexSNL
-    min_parallel = 4
-    requirement = 'The system shall be able to converge to analytic solutions using a SIMPLE solver, with the nonlinear finite volume discretization, with space-dependent viscosity without the inclusion of the deviatoric stress tensor.'
-    heavy = true
-  []
-  [snl-deviatoric]
-    type = MMSTest
-    input = test.py
-    test_case = TestVortexSNLDeviatoric
-    min_parallel = 4
-    requirement = 'The system shall be able to converge to analytic solutions using a SIMPLE solver, with the nonlinear finite volume discretization, with space-dependent viscosity with the inclusion of the deviatoric stress tensor.'
-    heavy = true
   []
   [sl]
     type = MMSTest

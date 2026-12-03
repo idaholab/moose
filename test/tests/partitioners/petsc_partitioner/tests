@@ -5,8 +5,8 @@
   # At this point, we test against min, max, average, sum
   # Hopefully these measurements are good enough and also platform independent
 
-  [./ptscotch]
-    requirement = 'Make MOOSE support ptscotch via PETSc'
+  [ptscotch]
+    requirement = 'The system shall support ptscotch via PETSc'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_ptscotch_out.csv'
@@ -20,10 +20,10 @@
     valgrind = none
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./ptscotch_weight_element]
-    requirement = 'ptscotch shall support element-weighted graphs for balancing workload'
+  [ptscotch_weight_element]
+    requirement = 'The system shall support, using ptscotch, element-weighted graphs for balancing workload'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_ptscotch_weight_element_out.csv'
@@ -37,10 +37,10 @@
     valgrind = none
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./ptscotch_weight_side]
-    requirement = 'ptscotch shall support side-weighted graphs for minimizing communication'
+  [ptscotch_weight_side]
+    requirement = 'The system shall support, using ptscotch, side-weighted graphs for minimizing communication'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_ptscotch_weight_side_out.csv'
@@ -54,10 +54,10 @@
     valgrind = none
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./ptscotch_weight_both]
-    requirement = 'ptscotch shall take both side weights and element weights into consideration'
+  [ptscotch_weight_both]
+    requirement = 'The system shall, using ptscotch, take both side weights and element weights into consideration'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_ptscotch_weight_both_out.csv'
@@ -71,11 +71,11 @@
     valgrind = none
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1.5e-1'
-  [../]
+  []
 
   [ptscotch_weight_both_empty_partition]
     issues = '#33835'
-    requirement = 'ptscotch shall take both side weights and element weights into consideration '
+    requirement = 'The system shall, using ptscotch, take both side weights and element weights into consideration '
                   'when there are fewer mesh elements than partitions, leaving some partitions empty.'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
@@ -104,8 +104,8 @@
     rel_err = '1.5e-1'
   []
 
-  [./parmetis]
-    requirement = 'Make MOOSE support parmetis via PETSc'
+  [parmetis]
+    requirement = 'The system shall support parmetis via PETSc'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_parmetis_out.csv'
@@ -121,10 +121,10 @@
     max_parallel = 4
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./parmetis_weight_element]
-    requirement = 'Parmetis shall support element-weighted graphs for balancing workload'
+  [parmetis_weight_element]
+    requirement = 'The system shall support, using Parmetis, element-weighted graphs for balancing workload'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_parmetis_weight_element_out.csv'
@@ -136,10 +136,10 @@
     max_parallel = 4
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./parmetis_weight_side]
-    requirement = 'Parmetis shall support side-weighted graphs for minimizing communication'
+  [parmetis_weight_side]
+    requirement = 'The system shall support, using Parmetis, side-weighted graphs for minimizing communication'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_parmetis_weight_side_out.csv'
@@ -151,10 +151,10 @@
     max_parallel = 4
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '1e-1'
-  [../]
+  []
 
-  [./parmetis_weight_both]
-    requirement = 'Parmetis shall take side weights and element weights into consideration'
+  [parmetis_weight_both]
+    requirement = 'The system shall, using Parmetis, take side weights and element weights into consideration'
     type = 'CSVDiff'
     input = 'petsc_partitioner.i'
     csvdiff = 'petsc_partitioner_parmetis_weight_both_out.csv'
@@ -166,10 +166,10 @@
     max_parallel = 4
     # Do not need a high tolerance because mesh is small and parititioner is not accurate
     rel_err = '2e-1'
-  [../]
+  []
 
-  [./parmetis_presplit_mesh]
-    requirement = 'Parmetis shall support presplit'
+  [parmetis_presplit_mesh]
+    requirement = 'The system shall support presplit using Parmetis'
     type = 'CheckFiles'
     input = 'petsc_partitioner.i'
     cli_args = 'Mesh/Partitioner/part_package=parmetis Mesh/Partitioner/type=PartitionerWeightTest Mesh/parallel_type=replicated --split-file petsc_partitioner_parmetis_presplit --split-mesh 4,8'
@@ -178,9 +178,9 @@
     capabilities = 'petsc>=3.9.3 & parmetis'
     min_parallel = 2
     max_parallel = 2
-  [../]
+  []
 
-  [./chaco]
+  [chaco]
     requirement = 'The system shall support a serial partitioner Chaco'
     type = 'Exodiff'
     input = 'petsc_partitioner.i'
@@ -190,9 +190,9 @@
     capabilities = 'petsc>=3.9.0 & chaco & dof_id_bytes=4 & platform=darwin'
     min_parallel = 4
     max_parallel = 4
-  [../]
+  []
 
-  [./party]
+  [party]
     requirement = 'The system shall support a serial partitioner party'
     type = 'Exodiff'
     input = 'petsc_partitioner.i'
@@ -201,7 +201,7 @@
     capabilities = 'petsc>=3.9.3 & party'
     min_parallel = 4
     max_parallel = 4
-  [../]
+  []
 
   [lower_d_block]
     issues = '#34002'

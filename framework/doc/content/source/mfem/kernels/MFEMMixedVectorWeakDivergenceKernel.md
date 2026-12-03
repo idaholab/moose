@@ -10,7 +10,7 @@ Adds the domain integrator for integrating the bilinear form
 (-k \vec u, \vec\nabla v)_\Omega \,\,\, \forall \vec v \in V
 
 where $u \in H(\mathrm{curl})$ or $H(\mathrm{div})$, $v \in H^1$, and
-$k$ is a scalar coefficient.
+$k$ is a scalar, diagonal, or matrix coefficient.
 
 This term arises from the weak form of the divergence operator
 
