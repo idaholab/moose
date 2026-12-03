@@ -10,7 +10,6 @@
         input = parent.i
         capabilities = 'mfem'
         compute_devices = 'cpu cuda'
-        recover = false
         detail = 'running the inputs, and'
       []
       [verify]
@@ -20,7 +19,6 @@
                   OutputData/send_line_sample_0001.csv'
         prereq = MFEMCopyTransfer/test/run
         capabilities = 'mfem'
-        recover = false
         detail = 'checking the sub-application and parent application outputs against each other.'
       []
     []

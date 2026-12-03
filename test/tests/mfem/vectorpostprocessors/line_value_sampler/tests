@@ -9,7 +9,6 @@
     requirement = 'The system shall identify the input block when a line variable sampler is '
                   'configured with fewer than two points.'
     capabilities = 'mfem'
-    recover = false
     compute_devices = 'cpu cuda'
   []
   [MFEMVariableLineValueSamplerMultiVariable]
@@ -18,7 +17,6 @@
     csvdiff = 'OutputData/line_value_sampler_multi_variable_line_sampler_0001.csv'
     requirement = 'The system shall be able to sample multiple variables along a line using MFEM.'
     capabilities = 'mfem'
-    recover = false
     compute_devices = 'cpu cuda'
   []
   [MFEMComplexVariableLineValueSamplerMultiVariable]
@@ -27,7 +25,6 @@
     csvdiff = 'OutputData/complex_line_value_sampler_multi_variable_line_sampler_0001.csv'
     requirement = 'The system shall be able to sample multiple complex variables along a line using MFEM.'
     capabilities = 'mfem'
-    recover = false
     compute_devices = 'cpu cuda'
   []
 []

@@ -26,7 +26,6 @@
     issues = '#34196'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMPMGRejectsNonlinear]
     type = RunException

@@ -16,7 +16,6 @@
     capabilities = 'mfem & method!=dbg'
     compute_devices = 'cpu cuda'
     valgrind = heavy
-    recover = false
     min_slots = 2 # memory heavy, needs extra slot for --n-threads=2 coverage builds
   []
   [MFEMDiffusionLOR]
@@ -47,7 +46,6 @@
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     valgrind = heavy
-    recover = false
   []
   [MFEMHeatConductionLOR]
     type = CSVDiff
@@ -66,7 +64,6 @@
     requirement = 'The system shall have the ability to solve a transient heat conduction problem with Low-Order-Refined preconditioning set up from MOOSE and produce the same result as a native MFEM run.'
     capabilities = 'mfem & method!=dbg'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
 []
