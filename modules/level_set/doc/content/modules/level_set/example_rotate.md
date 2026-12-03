@@ -1,114 +1,65 @@
 # Rotating Circle
 
-The second example is a typical benchmark problem for the level set equation: a rotating bubble. The
-problem involves initializing $u_h$ (see [Theory](/level_set/theory.md)) with a "bubble" of radius 0.15 at
-$(0.0, 0.5)$ for $\Omega = [-1,1]^2$.  This bubble is then advected with the given velocity field
-$\vec{v}=(4y,-4x)$, so that, at $t=\pi/2$, the bubble should return to its original position.
+A bubble of radius 0.15 at $(0, 0.5)$ in $\Omega = [-1,1]^2$, with $\epsilon = 0.03$, turns with the
+velocity $\vec{v}=(4y,-4x)$ and returns to its original position at $t=\pi/2$. The mesh is 32 by 32
+elements refined twice, so the bubble's radius spans 9.6 elements of size $h = 1/64$. The input files
+are in `modules/level_set/examples/rotating_circle`.
 
+`circle_rotate.i` solves the level set equation alone (see [Theory](/level_set/theory.md)). The flow
+enters through half of each side, where the equation needs $u_h$; the bubble never comes near the
+walls, so $u_h = 0$ on all of them.
 
-## Level Set Equation
-
-[circle_rotate_out] show the results of solving the rotating bubble problem with the level set
-equation alone, which initially behaves in a consistent manner. However, near the end of the
-simulation node-to-node oscillations appear in the solution, which is evident in the contour lines
-shown in [circle_rotate_out].  As expected, these oscillations influence the area of the region
-encapsulated by the 0.5 level set contour as shown in [fig:area-compare] and discussed in the
-[Area Comparison](#area-comparison) section.
-
-The complete input file for running this portion of the example is included below and it may be
-executed as follows.
+!listing modules/level_set/examples/rotating_circle/circle_rotate.i block=Kernels BCs
+         id=rotate_plain link=False
+         caption=The kernels and boundary conditions of `circle_rotate.i`.
 
 ```bash
-cd ~/projects/moose/module/level_set/examples/rotating_circle
-../../level_set-opt -i rotating_circle.i
+cd ~/projects/moose/modules/level_set/examples/rotating_circle
+../../level_set-opt -i circle_rotate.i
 ```
 
-!listing modules/level_set/examples/rotating_circle/circle_rotate.i
+`circle_rotate_parent.i` adds SUPG stabilization and a re-initialization sub-application, with
+[Transfers](/Transfers/index.md) that copy $u_h$ to and from it. The sub-application solves the original
+formulation of [!cite](olsson2005conservative) with the continuous normal of
+[LevelSetNodalNormal](/LevelSetNodalNormal.md), in pseudo time steps of 0.003, up to 100, until
+[LevelSetOlssonTerminator](/LevelSetOlssonTerminator.md) detects a steady state.
 
-## Level Set Equation with SUPG
+!listing modules/level_set/examples/rotating_circle/circle_rotate_parent.i block=Kernels MultiApps
+         id=rotate_reinit link=False
+         caption=The kernels and re-initialization sub-application of `circle_rotate_parent.i`.
 
-Adding SUPG stabilization---set the [theory](/level_set/theory.md) for details---mitigates the oscillations
-present in the first step, as shown in [circle_rotate_supg_out]. Adding the SUPG stabilization is
-trivial simply add the time and advection SUPG kernels to the input file ([!file](circle_rotate_supg.i))
-shown previously, the kernels block will then appear as:
+!listing modules/level_set/examples/rotating_circle/circle_rotate_sub.i block=Kernels Problem UserObjects
+         id=rotate_reinit_sub link=False
+         caption=The kernels, problem, interface normal and terminator of `circle_rotate_sub.i`.
 
-!listing modules/level_set/examples/rotating_circle/circle_rotate_supg.i block=Kernels
+`circle_rotate_monolithic.i` solves the monolithic conservative level set of
+[!cite](quezada2019monolithic), with $\epsilon = 1.5h$. A boundary condition completes the advection
+where the flow crosses the boundary.
 
-Adding the stabilization improve the numerical solution but it suffers from a loss of conservation of
-the phase field variable, as discussed in the [Area Comparison](#area-comparison) section and shown
-in [fig:area-compare].
+!listing modules/level_set/examples/rotating_circle/circle_rotate_monolithic.i block=FunctorMaterials BCs UserObjects Kernels
+         id=rotate_monolithic link=False
+         caption=The velocity, boundary condition, interface normal and kernels of `circle_rotate_monolithic.i`.
 
-## Level Set Equation with Reinitialization
+## Results
 
-Adding reinitialization, in this case the scheme proposed by [!cite](olsson2007conservative), requires
-the use of the MOOSE [MultiApp](/MultiApps/index.md). The enable reinitialization two input files are
-required: a parent and sub-application.
+!table id=rotate_results caption=The error of each method: the area where the computed and exact
+       bubbles differ (% of the bubble's area), the change in the computed area at $t = \pi/2$ and its
+       largest change (%), and the range of $u_h$ (not given for the monolithic method, whose $u_h$
+       is a distance).
+| Method | Error, $t = \pi/4$ | Error, $t = \pi/2$ | Area change | Largest area change | Range of $u_h$ |
+| :- | -: | -: | -: | -: | :-: |
+| Level set | 1.1 | 2.0 | $-0.14$ | 0.14 | 0.00 to 0.99 |
+| SUPG and reinitialization | 3.1 | 6.2 | 0.13 | 0.24 | 0.00 to 0.99 |
+| Monolithic | 1.1 | 1.3 | $-0.15$ | 0.16 | - |
 
-The parent input file must add the necessary [MultiApps](/MultiApps/index.md) and
-[Transfers](/Transfers/index.md) blocks. For the problem at hand ([!file](circle_rotate_parent.i)) this
-easily accomplished by adding the following to the input file from the first step (i.e., do not
-include the SUPG kernels).
+!media level_set/example_rotate_area.png
+       id=rotate_area
+       style=width:60%;margin-left:auto;margin-right:auto;
+       caption=The change in the area of the computed bubble.
 
-!listing modules/level_set/examples/rotating_circle/circle_rotate_parent.i
-         start=[MultiApps]
-         end=[Outputs]
-
-Next, the sub-application input file must be created, which is shown below. This input file mimics
-the parent input file closely, with three notable exceptions. First, the
-[Kernels](syntax/Kernels/index.md) block utilize the time derivative and a new object,
-[LevelSetOlssonReinitialization](/LevelSetOlssonReinitialization.md), that implements the
-reinitialization scheme of [!cite](olsson2007conservative). Second, the [Problem](/Problem/index.md) is
-set to use the [LevelSetReinitializationProblem](/LevelSetReinitializationProblem.md). Finally, the
-[UserObjects](/UserObjects/index.md) block includes a terminator,
-[LevelSetOlssonTerminator](/LevelSetOlssonTerminator.md), which is responsible for stopping the
-reinitialization solve when steady-state is achieved according to the criteria defined by
-[!cite](olsson2007conservative).
-
-!listing modules/level_set/examples/rotating_circle/circle_rotate_sub.i
-
-[circle_rotate_parent_out] shows the results of the bubble problem with reinitialization, the result
-looks similar to the SUPG result. However, if you consider the area conservation discussed in the
-[Area Comparison](#area-comparison) section, the reinitialization scheme yields the superior solution
-for this problem.
-
-!media level_set/circle_rotate_out.mp4
-       id=circle_rotate_out
-       style=width:32%;margin-right:2%;float:left;
-       caption=Results from solving the rotating circle problem with the level set equation alone.
-
-!media level_set/circle_rotate_supg_out.mp4
-       id=circle_rotate_supg_out
-       style=width:32%;margin-right:2%;float:left;
-       caption=Results from solving the rotating circle problem with the level set equation using
-               SUPG stabilization.
-
-!media level_set/circle_rotate_master_out.mp4
-       id=circle_rotate_parent_out
-       style=width:32%;float:left;
-       caption=Results from solving the rotating circle problem with the level set equation with
-               reinitialization.
-
-## Area Comparison id=area-comparison
-
-[fig:area-compare] is a plot of the area of the circle during the three simulations. Note that in the
-unstabilized, un-reinitialized level set equation, both area conservation and stability issues are
-readily apparent. The instabilities are especially obvious in [fig:area-compare], where the drastic
-area changes are due to numerical oscillations in the solution field. Adding SUPG stabilization helps
-ameliorate the stability concern but it suffers from loss of area conservation. The re-initialization
-scheme is both stable and area-conserving.
-
-!media level_set/area_comparison.png
-       id=fig:area-compare
-       style=width:50%;float:right;margin-left:20px;
-       caption=Comparison of area inside the bubble during simulations.
-
-The re-initialization methods performs well, but it is computationally expensive and picking the
-pseudo timestep size $\Delta \tau$, steady-state criteria $\delta$, and interface thickness
-$\epsilon$ correctly for the re-initialization problem is a non-trivial difficulty. Nevertheless, the
-level set module provides a valuable starting point and proof-of-concept for other researchers
-interested in the method, and the existing algorithm can no doubt be tuned to the needs of specific
-applications in terms of conservation and computational cost requirements.
-
-
+Rotation carries the bubble without deforming it, so every method returns it within a few percent
+and keeps its area within 0.25%. The monolithic method returns it within 1.3% and the level set
+equation alone within 2.0%. With SUPG and reinitialization the bubble lags by half an element and
+returns 6.2% off.
 
 !bibtex bibliography
