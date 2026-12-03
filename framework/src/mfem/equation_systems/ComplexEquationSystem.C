@@ -195,9 +195,9 @@ ComplexEquationSystem::ApplyComplexEssentialConstraint(const std::string & var_n
   global_ess_tdofs.Sort();
   global_ess_tdofs.Unique();
   if (global_ess_tdofs.Size() != num_ess_tdofs)
-    mooseError("Duplicate essential true degrees of freedom for variable '",
-               var_name,
-               "'. Check for overlapping essential constraints or boundary conditions.");
+    mooseWarning("Duplicate essential true degrees of freedom for variable '",
+                 var_name,
+                 "'. Check for overlapping essential constraints or boundary conditions.");
 }
 
 void
