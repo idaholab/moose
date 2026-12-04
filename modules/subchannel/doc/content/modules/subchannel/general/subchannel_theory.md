@@ -539,11 +539,11 @@ command line or through the `[Executioner]` block override them.
 !table id=scm-petsc-prefixes caption=PETSc options prefixes of the SCM solvers.
 | Prefix | Solver | Defaults |
 | - | - | - |
-| `scm_crossflow_` | Crossflow SNES of the segregated algorithms | JFNK, matrix-free, no preconditioner |
-| `scm_mdot_` | Mass flow KSP of the implicit-segregated algorithm | Jacobi preconditioner |
-| `scm_pressure_` | Pressure KSP of the implicit-segregated algorithm | Jacobi preconditioner |
+| `scm_crossflow_` | Crossflow SNES of the segregated algorithms | Newton with backtracking line search, JFNK with matrix-free GMRES, no preconditioner |
+| `scm_mdot_` | Mass flow KSP of the implicit-segregated algorithm | GMRES, Jacobi preconditioner |
+| `scm_pressure_` | Pressure KSP of the implicit-segregated algorithm | GMRES, Jacobi preconditioner |
 | `scm_monolithic_` | Flow KSP of the monolithic algorithm | FGMRES, [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) |
-| `scm_enthalpy_` | Enthalpy KSP of the implicit algorithms | Jacobi preconditioner |
+| `scm_enthalpy_` | Enthalpy KSP of the implicit algorithms | GMRES, Jacobi preconditioner |
 
 !media media_scripts/scm_solver_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
