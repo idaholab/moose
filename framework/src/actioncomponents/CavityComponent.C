@@ -384,6 +384,13 @@ CavityComponent::addMeshGenerators()
           _components_to_enclose.end())
         continue;
 
+      // Avoid deleting if connected component does not have a mesh
+      // Avoid adding the same deletion next to the same connected component twice
+      const auto mg_name = name() + "_rm_overlap_" + conn_name;
+      if (!conn_comp->hasMesh() ||
+          std::find(_mg_names.begin(), _mg_names.end(), mg_name) != _mg_names.end())
+        continue;
+
       InputParameters proxy_del_params = _factory.getValidParams("DeleteElementsNearMeshGenerator");
       proxy_del_params.set<MeshGeneratorName>("input") = _mg_names.back();
       // only delete from the cavity
@@ -393,15 +400,8 @@ CavityComponent::addMeshGenerators()
       proxy_del_params.set<MeshGeneratorName>("proximity_mesh") =
           conn_comp->getOwnMeshMeshGeneratorName();
       proxy_del_params.set<Real>("distance") = 1e-10;
-      const auto mg_name = name() + "_rm_overlap_" + conn_name;
-      // Avoid deleting if connected component does not have a mesh
-      // Avoid adding the same deletion next to the same connected component twice
-      if (!conn_comp->getOwnMeshMeshGeneratorName().empty() &&
-          std::find(_mg_names.begin(), _mg_names.end(), mg_name) == _mg_names.end())
-      {
-        addMeshGenerator(
-            "DeleteElementsNearMeshGenerator", "rm_overlap_" + conn_name, proxy_del_params);
-      }
+      addMeshGenerator(
+          "DeleteElementsNearMeshGenerator", "rm_overlap_" + conn_name, proxy_del_params);
     }
   }
   // Last mesh generator gives the component's mesh

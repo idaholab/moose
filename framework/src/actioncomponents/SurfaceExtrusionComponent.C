@@ -12,11 +12,11 @@
 #include "RotationMatrix.h"
 
 registerMooseAction("MooseApp", SurfaceExtrusionComponent, "add_mesh_generator");
-// SurfaceExtrusionComponent is an example of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", SurfaceExtrusionComponent, "init_component_physics");
-// SurfaceExtrusionComponent is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", SurfaceExtrusionComponent, "add_material");
-// SurfaceExtrusionComponent is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", SurfaceExtrusionComponent, "check_integrity");
 registerActionComponent("MooseApp", SurfaceExtrusionComponent);
 
@@ -117,6 +117,11 @@ SurfaceExtrusionComponent::addMeshGenerators()
       mooseWarning("1D surface extrusion currently does not support radial expansion");
 
     // Extract the surface mesh
+    if (!connected_comp.hasMesh())
+      paramError("connected_component",
+                 "Component '",
+                 connected_comp.name(),
+                 "' does not generate a mesh to extrude a surface from");
     InputParameters lowD_params = _factory.getValidParams("LowerDBlockFromSidesetGenerator");
     // use the own mesh generator to get the smallest mesh suitable
     lowD_params.set<MeshGeneratorName>("input") = connected_comp.getOwnMeshMeshGeneratorName();

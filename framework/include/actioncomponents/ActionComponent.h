@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "Action.h"
 #include "ActionWarehouse.h"
 #include "InputParametersChecksUtils.h"
@@ -45,11 +44,17 @@ public:
   {
     _top_mg_name = mg_name;
   }
+  /// Whether this component generates a mesh of its own
+  bool hasMesh() const { return !_own_mesh_mg_name.empty(); }
   /// Return the name of the mesh generator that gives the mesh for this component
-  /// This will likely always be one of the mesh generators of the component.
-  /// If the component does not have a mesh, should be the empty string.
-  MeshGeneratorName getOwnMeshMeshGeneratorName() const { return _own_mesh_mg_name; }
-  /// Set the name of the final mesh generator that contains this component
+  /// This will likely be one of the mesh generators of the component.
+  MeshGeneratorName getOwnMeshMeshGeneratorName() const
+  {
+    if (!hasMesh())
+      mooseError("Component '", name(), "' does not generate a mesh of its own");
+    return _own_mesh_mg_name;
+  }
+  /// Set the name of the mesh generator that gives the mesh for this component
   void setOwnMeshMeshGeneratorName(const MeshGeneratorName & mg_name)
   {
     _own_mesh_mg_name = mg_name;
