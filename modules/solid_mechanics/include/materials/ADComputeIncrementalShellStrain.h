@@ -178,6 +178,9 @@ protected:
 
   /// Rotation matrix material property
   ADMaterialProperty<RankTwoTensor> * _transformation_matrix;
+  /// Rotation matrix material property of the previous step, used to carry the value computed in
+  /// computeGMatrix() across the elements that do not recompute it
+  const MaterialProperty<RankTwoTensor> * _transformation_matrix_old;
 
   /// simulation variables
   ADRealVectorValue _x2;

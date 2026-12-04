@@ -148,6 +148,8 @@ ADComputeIncrementalShellStrain::ADComputeIncrementalShellStrain(const InputPara
   _total_global_strain.resize(_t_points.size());
 
   _transformation_matrix = &declareADProperty<RankTwoTensor>("transformation_matrix_element");
+  _transformation_matrix_old =
+      &getMaterialPropertyOldByName<RankTwoTensor>("transformation_matrix_element");
 
   for (unsigned int i = 0; i < _t_points.size(); ++i)
   {
@@ -237,6 +239,10 @@ ADComputeIncrementalShellStrain::computeProperties()
 
   for (unsigned int i = 0; i < _2d_points.size(); ++i)
   {
+    // Only computeGMatrix(), called from initQpStatefulProperties(), assigns this, so it has to be
+    // restored here for the elements that do not recompute it
+    (*_transformation_matrix)[i] = (*_transformation_matrix_old)[i];
+
     for (unsigned int j = 0; j < _t_points.size(); ++j)
     {
       (*_ge[j])[i] = (*_ge_old[j])[i];
@@ -267,6 +273,9 @@ ADComputeIncrementalShellStrain::computeProperties()
         for (unsigned int temp2 = 0; temp2 < 20; ++temp2)
           _strain_vector(temp1) += (*_B[j])[i](temp1, temp2) * _soln_vector(temp2);
       }
+      // The through-thickness component (2, 2) is not assigned below, so it has to be zeroed
+      // explicitly
+      (*_strain_increment[j])[i].zero();
       (*_strain_increment[j])[i](0, 0) = _strain_vector(0);
       (*_strain_increment[j])[i](1, 1) = _strain_vector(1);
       (*_strain_increment[j])[i](0, 1) = _strain_vector(2);
