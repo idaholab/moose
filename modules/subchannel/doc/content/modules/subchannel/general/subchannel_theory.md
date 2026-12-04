@@ -570,16 +570,17 @@ The enthalpy update of the inner iteration can be relaxed:
 where $\vec{h}^{\,*}$ is the solution of the enthalpy equation, $\alpha_h$ is set by
 [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) and defaults to one. The temperature is
 recovered from the relaxed enthalpy, $\vec{T}^{\,\ell+1} = \vec{T}(\vec{p},\vec{h}^{\,\ell+1})$, so
-that temperature and enthalpy stay consistent. The temperature convergence measure uses the
-unrelaxed enthalpy,
+that temperature and enthalpy stay consistent. The relaxed temperature change is scaled by
+$1/\alpha_h$ in the temperature convergence measure,
 
 \begin{equation}
 \epsilon_T =
-\frac{\left\|\vec{T}(\vec{p},\vec{h}^{\,*})-\vec{T}^{\,\ell}\right\|_2}
-{\left\|\vec{T}^{\,\ell}\right\|_2 + 10^{-14}},
+\frac{\left\|\vec{T}^{\,\ell+1}-\vec{T}^{\,\ell}\right\|_2}
+{\alpha_h\left(\left\|\vec{T}^{\,\ell}\right\|_2 + 10^{-14}\right)},
 \end{equation}
 
-so changing `h_relaxation` does not redefine `T_tol`.
+so that it approximates the unrelaxed temperature change and changing `h_relaxation` does not
+redefine `T_tol`.
 
 After all blocks have been processed, SCM checks pressure convergence. The segregated algorithms
 use the relative field change

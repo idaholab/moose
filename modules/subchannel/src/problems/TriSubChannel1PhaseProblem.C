@@ -335,6 +335,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
+  const auto h_old = saveValues(*_h_soln, first_node, last_node);
   const Real & wire_lead_length = _tri_sch_mesh.getWireLeadLength();
   const Real & wire_diameter = _tri_sch_mesh.getWireDiameter();
   const Real & pitch = _subchannel_mesh.getPitch();
@@ -1070,4 +1071,5 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(this->solveAndPopulateEnthalpy(
         _hc_sys_h_mat, _hc_sys_h_rhs, first_node, last_node, "h_sys_"));
   }
+  relaxh(iblock, h_old);
 }

@@ -244,6 +244,7 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
+  const auto h_old = saveValues(*_h_soln, first_node, last_node);
   if (iblock == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
@@ -553,4 +554,5 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(this->solveAndPopulateEnthalpy(
         _hc_sys_h_mat, _hc_sys_h_rhs, first_node, last_node, "h_sys_"));
   }
+  relaxh(iblock, h_old);
 }

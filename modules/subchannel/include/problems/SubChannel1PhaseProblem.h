@@ -140,13 +140,20 @@ protected:
   void computeDP(int iblock);
   /// Computes Pressure per channel for block iblock
   void computeP(int iblock);
-  /// Computes Enthalpy per channel for block iblock
+  /// Computes and relaxes Enthalpy per channel for block iblock
   virtual void computeh(int iblock) = 0;
-  /// Relaxes the enthalpy of block iblock against its values before computeh and computes the
-  /// temperature from the relaxed enthalpy
-  /// @param h_old The block enthalpy before computeh, ordered by axial level then channel
-  /// @return The normalized norm of (T(p, h) - T_prev), with h the unrelaxed enthalpy
-  Real computeT(int iblock, const std::vector<Real> & h_old);
+  /// Relaxes the enthalpy of block iblock against its values before the enthalpy update
+  /// @param h_old The block enthalpy before the update, ordered by axial level then channel
+  void relaxh(int iblock, const std::vector<Real> & h_old);
+  /// Computes Temperature per channel for block iblock from the enthalpy
+  /// @return The normalized norm of (T - T_prev) divided by h_relaxation, so that the measure
+  /// approximates the unrelaxed temperature change and h_relaxation does not redefine T_tol
+  Real computeT(int iblock);
+  /// Returns the values of a solution field at axial levels first_node to last_node (inclusive),
+  /// ordered by axial level then channel
+  std::vector<Real> saveValues(const SolutionHandle & solution,
+                               unsigned int first_node,
+                               unsigned int last_node) const;
   /// Computes Density per channel for block iblock
   void computeRho(int iblock);
   /// Computes Viscosity per channel for block iblock
