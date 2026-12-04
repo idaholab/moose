@@ -13,11 +13,11 @@
 #include "MooseUtils.h"
 
 registerMooseAction("MooseApp", ComponentJunction, "add_mesh_generator");
-// ComponentJunction is an example of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", ComponentJunction, "init_component_physics");
-// ComponentJunction is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", ComponentJunction, "add_material");
-// ComponentJunction is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", ComponentJunction, "check_integrity");
 registerActionComponent("MooseApp", ComponentJunction);
 
@@ -273,7 +273,9 @@ ComponentJunction::addMeshGenerators()
       const bool reverse_end = getParam<bool>("reverse_second_component_direction");
       aeg_params.set<RealVectorValue>("start_extrusion_direction") =
           reverse_start ? -start_direction : start_direction;
-      // note: different convention than spline
+      // The extruder takes the direction the extrusion travels in, which at the end of the
+      // junction points back towards the second component, the opposite of the sign convention
+      // the spline uses for its end direction
       aeg_params.set<RealVectorValue>("end_extrusion_direction") =
           reverse_end ? end_direction : -end_direction;
 

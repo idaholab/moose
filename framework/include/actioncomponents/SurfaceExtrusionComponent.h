@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "ActionComponent.h"
 #include "ComponentPhysicsInterface.h"
 #include "ComponentMaterialPropertyInterface.h"

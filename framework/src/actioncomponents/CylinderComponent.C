@@ -14,11 +14,11 @@
 registerMooseAction("MooseApp", CylinderComponent, "add_mesh_generator");
 // Sets the RZ coordinate system on the cylinder blocks
 registerMooseAction("MooseApp", CylinderComponent, "setup_component");
-// CylinderComponent is an example of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", CylinderComponent, "init_component_physics");
-// CylinderComponent is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", CylinderComponent, "add_material");
-// CylinderComponent is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", CylinderComponent, "check_integrity");
 registerActionComponent("MooseApp", CylinderComponent);
 

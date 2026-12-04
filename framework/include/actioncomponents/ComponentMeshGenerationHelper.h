@@ -14,9 +14,8 @@
 #include "MooseTypes.h"
 
 /**
- * Helper class to help Components be located with the orientation and position we want.
- * The template argument is the dimension: 0D components don't need to be re-oriented,
- * while 1D, 2D and 3D components could need this feature.
+ * Helper class to add the mesh generators forming a Component's mesh, with options to report
+ * and output the intermediate meshes.
  */
 class ComponentMeshGenerationHelper : public virtual ActionComponent
 {

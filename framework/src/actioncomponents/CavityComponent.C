@@ -12,11 +12,11 @@
 #include "RotationMatrix.h"
 
 registerMooseAction("MooseApp", CavityComponent, "add_mesh_generator");
-// CavityComponent is an example of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", CavityComponent, "init_component_physics");
-// CavityComponent is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", CavityComponent, "add_material");
-// CavityComponent is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", CavityComponent, "check_integrity");
 registerActionComponent("MooseApp", CavityComponent);
 
@@ -30,8 +30,7 @@ CavityComponent::validParams()
   params += ComponentBoundaryConditionInterface::validParams();
   params += ComponentMeshGenerationHelper::validParams();
   params.addClassDescription(
-      "Cavity component meshing around selected components. The mesh will be formed around the "
-      "component mesh and thus the cavity surface mesh must be larger than the component. If these "
+      "Cavity component meshing between a surface mesh and enclosed components. If these "
       "enclosed components are connected to "
       "other components inside the enclosure, the cavity mesh will be trimmed to avoid overlapping "
       "with these other components");
@@ -45,8 +44,8 @@ CavityComponent::validParams()
   // Geometry
   params.addRequiredParam<MeshGeneratorName>(
       "enclosing_surface_mesh_mg",
-      "Mesh generator providing the enclosing surface mesh. Should provide a line mesh in 2D, a "
-      "surface mesh in 3D");
+      "Mesh generator providing the enclosing surface mesh. For a 2D cavity, provide a line mesh. "
+      "For a 3D cavity, provide a surface mesh.");
   params.addParam<std::vector<ComponentName>>(
       "enclosed_components",
       "Components to enclose with the surface mesh. Their outer boundary will be enclosed");
