@@ -32,6 +32,8 @@ n_cells = 20
 
 [SubChannel]
   type = QuadSubChannel1PhaseProblem
+  # Its crossflow solve does not converge with upwind
+  interpolation_scheme = central_difference
   fp = water
   n_blocks = 1
   P_tol = 1e-6
