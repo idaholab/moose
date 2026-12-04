@@ -532,6 +532,10 @@ space discretization is converged.
 
 In all three algorithms the enthalpy is solved separately, after the flow solve of a block.
 
+Each PETSc solver of SCM reads its PETSc options under its own prefix; the solvers of each
+algorithm, their defaults, and their prefixes are listed in
+[PETSc options of the SCM solvers](petsc_options.md).
+
 !media media_scripts/scm_solver_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
     id=scm-solver-flowchart

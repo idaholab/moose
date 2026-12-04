@@ -231,7 +231,7 @@ protected:
    * @param rhs          PETSc vector (right-hand side)
    * @param first_node   inclusive start axial node index
    * @param last_node    inclusive end axial node index
-   * @param ksp_prefix   options prefix for KSP (e.g. "h_sys_"), may be nullptr
+   * @param ksp_prefix   options prefix for KSP (e.g. "scm_enthalpy_"), may be nullptr
    */
   PetscErrorCode solveAndPopulateEnthalpy(
       Mat A, Vec rhs, unsigned int first_node, unsigned int last_node, const char * ksp_prefix);
