@@ -65,6 +65,112 @@ Next, a [NEML2BatchIndexGenerator](NEML2BatchIndexGenerator.md) and a [NEML2Mode
 
 The last step is creating the `NEML2ToMOOSE` retrievers to retrieve NEML2 model outputs (and their derivatives) back to MOOSE. This step is similar to [creating MOOSEToNEML2 gatherers](NEML2Action.md#gatherer).
 
+## Evaluation-domain implementation id=domain-implementation
+
+See the [user-facing NEML2 syntax](syntax/NEML2/index.md#domains) for selecting evaluation domains and
+the rules for valid boundaries and interfaces. This section documents only how `NEML2Action`
+implements those selections in the objects it constructs.
+
+The action passes each domain setting to the generated objects as follows:
+
+| NEML2 sub-block setting | Gatherers and index generator | Output retrievers |
+| :---------------------- | :---------------------------- | :---------------- |
+| `block = <blocks>` | `block = <blocks>` | Restricts the volume retriever when `volume = true` |
+| `volume = <bool>` | `volume = <bool>` | Creates a volume retriever when `true` |
+| `boundary = <sidesets>` | `boundaries = <sidesets>`; creates one batch span for the owning-element side | The side retriever reads that owning-element span |
+| `interface = <sidesets>` | `interface_boundaries = <sidesets>`; creates one batch span for each adjacent element | The side retriever reads the corresponding span in the current and neighbor material contexts |
+
+Before constructing these objects, the action resolves sideset keywords and validates the selection
+against the rules in the user-facing documentation. It reduces the sideset classification across MPI
+ranks, so the generated gatherers, batch index generator, and retrievers receive only resolved,
+explicit sideset lists.
+
++Batch layout.+ The gatherers and the index generator are domain user objects with the same spatial
+restrictions, so they visit the same locations in the same order. Each visited location receives one
+contiguous span of the NEML2 batch, with one entry per quadrature point:
+
+- a volume span for each element when `volume = true`,
+- a side span for each `(element ID, side)` pair on a selected boundary whose owning element is in
+  the NEML2 domain,
+- two side spans for each face on a selected interface (where the elements on both sides are in the
+  NEML2 domain), one for each of the two elements.
+
+Volume spans are keyed by element ID and side spans by `(element ID, side)`, in separate maps. A
+retriever never converts between the two, because volume and side quadrature points do not coincide.
+
++Retrievers.+ Both retriever types are ordinary [MOOSE `Material` objects](syntax/Materials/index.md),
+not separate "block material" or "boundary material" classes:
+
+- With `volume = true`, each output has a `Material` restricted to the subdomains selected by `block`.
+  This retriever reads volume spans in element interiors and matching side spans when MOOSE
+  [evaluates it on a selected face](syntax/Materials/index.md#evaluation-of-material-properties-on-element-faces).
+- When `boundary` or `interface` is nonempty, each output also has a `Material` restricted to the
+  sorted, deduplicated union of those sidesets. This retriever reads only matching side spans.
+
++Safety checks.+ A retriever stops with an error if
+
+- no span exists for the current element or element side, which means the location was not selected;
+- the span size differs from the number of quadrature points in the current quadrature rule.
+
++Interface material inputs.+
+
++Why a separate setting is needed.+ MOOSE stores material properties in different data stores:
+
+- An ordinary `Material` supplies properties through volume, face, or neighbor material data,
+  depending on where it is reinitialized. NEML2 input gatherers use these data stores by default.
+- An [MOOSE `InterfaceMaterial`](syntax/Materials/index.md#interface-material-objects) supplies
+  properties only through interface material data during internal-interface evaluation.
+
+Consequently, a NEML2 gatherer cannot read an `InterfaceMaterial` property through its default data
+path. Listing that property in [!param](/NEML2/interface_material_inputs) makes the action configure
+the corresponding gatherer to read from interface material data instead.
+
++Three separate roles are involved.+
+
+1. A user-defined `InterfaceMaterial` produces a MOOSE material property. It is declared separately
+   in `[Materials]`.
+2. A generated NEML2 input gatherer reads that property. `interface_material_inputs` selects its data
+   store; it does not create a material or select a sideset.
+3. A generated NEML2 output retriever writes the model outputs back as MOOSE material properties.
+   It does not provide the model inputs.
+
+The following tested input demonstrates the complete data flow:
+
+!listing test/tests/neml2/interface_materials/linear_cohesive_interface.i
+         start=[Materials]
+         end=[InterfaceKernels]
+         include-end=false
+         id=interface-material-input-example
+         caption=Using a property from a MOOSE `InterfaceMaterial` as a NEML2 input.
+
++Reading the example.+
+
+1. `JumpInterfaceMaterial` produces the MOOSE property `jump` on the `A_B` sideset.
+2. `inputs = 'jump'` maps this MOOSE property to a NEML2 model input.
+3. `interface_material_inputs = 'jump'` makes the generated gatherer read `jump` from interface
+   material data.
+4. `interface = 'A_B'` selects where all model inputs are gathered and the NEML2 model is evaluated.
+5. After the evaluation, a generated output retriever writes the NEML2 output `q` back as a MOOSE
+   material property. `SimpleCohesiveFlux` then consumes `q`.
+
+!alert note title=Input source and evaluation domain are different settings
+- `interface_material_inputs` identifies the data source of selected +inputs+.
+- `interface` identifies the internal sidesets where the complete NEML2 evaluation occurs and where
+  its +outputs+ are made available.
+
+
+!alert-end!
+
++Valid evaluation domain.+ Interface material data is unavailable in element interiors and on
+external boundaries. A NEML2 sub-block that uses `interface_material_inputs` must therefore evaluate
+interfaces only:
+
+- set `volume = false`,
+- leave `boundary` empty, and
+- list the internal sidesets in `interface`.
+
+The action reports an input error if volume or boundary evaluation is also requested.
+
 ## Debugging a failed constitutive update id=dump
 
 A NEML2 constitutive update can fail to converge for some elements -- a *recoverable* return-map failure (a Newton divergence or max-iterations in the material solve). MOOSE then cuts the time step and retries, so the exact inputs that triggered the failure are normally lost by the time the run ends. Set [!param](/NEML2/dump_inputs_on_failure) to `true` to capture them: on each failed update the executor serializes the whole local batch of NEML2 input tensors (strains, temperature, old state, model parameters, ...) to a per-rank TorchScript file `<model>_count<c>_rank<r>.pt`.

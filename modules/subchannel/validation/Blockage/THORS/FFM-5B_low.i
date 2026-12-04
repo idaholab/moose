@@ -52,12 +52,11 @@ P_out = 2.0e5 # Pa
   compute_viscosity = true
   compute_power = true
   # These blockage cases do not converge to 1e-6 or 1e-5: the temperature and pressure errors stall
-  # near 5e-6 to 9e-5 and then oscillate. 3e-5 is the tightest tolerance both flow cases reach with
-  # the blockage model below. The previous 1e-4 stopped up to 9e-4 away from the 3e-5 result.
+  # near 5e-6 to 9e-5 and then oscillate. 3e-5 is the tightest tolerance the low flow case reaches
+  # with the blockage model below. The previous 1e-4 stopped up to 9e-4 away from the 3e-5 result.
   P_tol = 3.0e-5
   T_tol = 3.0e-5
-  # Fewer coupled-solve retries than the default of 0.1, and the high flow case converges at 3e-5
-  # only with it
+  # Fewer coupled-solve retries than the default of 0.1
   crossflow_equation_relaxation = 0.5
   implicit = true
   segregated = false

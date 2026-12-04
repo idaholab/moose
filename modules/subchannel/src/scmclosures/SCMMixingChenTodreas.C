@@ -255,7 +255,7 @@ SCMMixingChenTodreas::computeBlockMixingParameters(const unsigned int first_node
       (pitch - pin_diameter - wire_diameter / 6.0) / (pitch - pin_diameter);
   const Real perimeter_ratio_edge_corner = (0.5 * dpgap - wire_diameter / 144.0) / dpgap;
 
-  for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+  for (const auto iz : make_range(first_node, last_node + 1))
   {
     // Flow split of each subchannel type lumped over the axial cell, as in the PCTD model,
     // where the flow split is defined per subchannel type: sum of the mass flow rates over sum of

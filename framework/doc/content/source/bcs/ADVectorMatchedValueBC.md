@@ -13,7 +13,7 @@ the form
   -\nabla^2 \vec{u} &= \vec{f}_1 && \quad \in \Omega \\
   -\nabla^2 \vec{v} &= \vec{f}_2 && \quad \in \Omega \\
   \frac{\partial \vec{u}}{\partial n} &= \vec{h}_1 && \quad \in \partial \Omega_N \\
-  \frac{\partial \vec{v|}{\partial n} &= \vec{h}_2 && \quad \in \partial \Omega_N \\
+  \frac{\partial \vec{v}}{\partial n} &= \vec{h}_2 && \quad \in \partial \Omega_N \\
   \vec{u} &= \vec{v} && \quad \in \partial \Omega_D,
 \end{aligned}
 \end{equation}

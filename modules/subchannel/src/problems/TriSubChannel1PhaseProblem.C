@@ -89,9 +89,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
         std::acos(wire_lead_length /
                   std::sqrt(Utility::pow<2>(wire_lead_length) +
                             Utility::pow<2>(libMesh::pi * (pin_diameter + wire_diameter))));
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -201,9 +201,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
       }
     }
     // update map of gap between pins (gij) based on: Dpin, displacement
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_gap = 0; i_gap < _n_gaps; i_gap++)
+      for (const auto i_gap : make_range(_n_gaps))
       {
         auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
         auto pin_1 = gap_pins.first;
@@ -244,9 +244,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
     }
   }
 
-  for (unsigned int iz = 1; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(1u, _n_cells + 1))
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
       auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -334,7 +334,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (iblock == 0)
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
       auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
@@ -349,7 +349,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (!_implicit_bool)
   {
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto z_grid = _subchannel_mesh.getZGrid();
       auto dz = z_grid[iz] - z_grid[iz - 1];
@@ -357,7 +357,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       Real edge_flux_ave = 0.0;
       Real mdot_sum = 0.0;
       Real si_sum = 0.0;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -371,7 +371,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       edge_flux_ave = mdot_sum / si_sum;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -447,21 +447,8 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           }
 
           // compute the radial heat conduction through the gaps
-          Real dist_ij = pitch;
-
-          if (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::EDGE)
-          {
-            dist_ij = pitch;
-          }
-          else if ((subch_type_i == EChannelType::CORNER && subch_type_j == EChannelType::EDGE) ||
-                   (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::CORNER))
-          {
-            dist_ij = pitch;
-          }
-          else
-          {
-            dist_ij = pitch / std::sqrt(3);
-          }
+          // Distance between the subchannel centers
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
 
           auto thcon_i = _fp->k_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
           auto thcon_j = _fp->k_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
@@ -563,7 +550,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(MatZeroEntries(_hc_sys_h_mat));
     LibmeshPetscCall(VecZeroEntries(_hc_sys_h_rhs));
 
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
       auto pitch = _subchannel_mesh.getPitch();
@@ -573,7 +560,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       // Calculation of average mass flux of all periphery subchannels, used by the sweep flow
       Real mdot_sum = 0.0;
       Real si_sum = 0.0;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -585,7 +572,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       const Real edge_flux_ave = mdot_sum / si_sum;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -893,23 +880,8 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_right_ct, ADD_VALUES));
 
           // Radial heat conduction
-          auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch);
-          auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch);
-          Real dist_ij = pitch;
-
-          if (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::EDGE)
-          {
-            dist_ij = pitch;
-          }
-          else if ((subch_type_i == EChannelType::CORNER && subch_type_j == EChannelType::EDGE) ||
-                   (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::CORNER))
-          {
-            dist_ij = pitch;
-          }
-          else
-          {
-            dist_ij = pitch / std::sqrt(3);
-          }
+          // Distance between the subchannel centers
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
 
           auto Sij = dz * _subchannel_mesh.getGapWidth(iz, i_gap);
           auto K_i = thermalConductivity(node_in_i);
