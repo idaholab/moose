@@ -2792,9 +2792,10 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
     ++_lu_solves_since_factorization[iblock];
     // The retries lower the iteration cap; the next solve starts from the configured tolerances
     LibmeshPetscCall(KSPSetTolerances(ksp, rtol, atol, dtol, maxit));
+    // The kept solver is owned by _lu_ksp, so the destroy below only clears the local handle
+    ksp = NULL;
   }
-  else
-    LibmeshPetscCall(KSPDestroy(&ksp));
+  LibmeshPetscCall(KSPDestroy(&ksp));
   for (PetscInt i = 0; i < Q * Q; i++)
     LibmeshPetscCall(MatDestroy(&mat_array[i]));
   for (PetscInt i = 0; i < Q; i++)
