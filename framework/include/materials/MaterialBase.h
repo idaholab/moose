@@ -111,9 +111,9 @@ public:
    * Sets every floating point component of the properties this object declares to NaN, at every
    * quadrature point.
    *
-   * This is called just before computeProperties() in devel and debug builds so that a property
-   * component that computeQpProperties() fails to assign poisons its consumers instead of
-   * silently carrying the value computed on a previous element.
+   * This is called just before computeProperties() so that a property component that
+   * computeQpProperties() fails to assign poisons its consumers instead of silently carrying the
+   * value computed on a previous element.
    */
   virtual void setPropertiesToNaN();
 
