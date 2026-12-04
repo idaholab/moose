@@ -143,3 +143,69 @@ TEST(MultiAppTests, OldRevamp)
   if (!msg.empty())
     FAIL() << msg;
 }
+
+TEST(MultiAppTests, RanksPerNode)
+{
+  // Two nodes with three ranks each, interleaved to check that eligibility follows the hardware
+  // IDs rather than the rank numbering
+  const std::vector<unsigned int> hardware_ids = {0, 1, 0, 1, 0, 1};
+
+  // Only the first two ranks of each node (ranks 0-3) get apps, one app each
+  for (const auto rank : index_range(hardware_ids))
+  {
+    const auto config = rankConfig(rank, hardware_ids, 2, 4, 1, 999);
+    if (rank < 4)
+    {
+      EXPECT_EQ(config.num_local_apps, 1u);
+      EXPECT_EQ(config.first_local_app_index, rank);
+      EXPECT_TRUE(config.is_first_local_rank);
+    }
+    else
+    {
+      EXPECT_EQ(config.num_local_apps, 0u);
+      EXPECT_FALSE(config.is_first_local_rank);
+    }
+  }
+
+  // The eligible ranks are partitioned as if they were the only ones: with 1 rank per node, the
+  // 5 apps are split 3 + 2 over ranks 0 and 1
+  for (const auto rank : index_range(hardware_ids))
+  {
+    const auto config = rankConfig(rank, hardware_ids, 1, 5, 1, 999);
+    const auto reference = rankConfig(std::min<processor_id_type>(rank, 1), 2, 5, 1, 999);
+    if (rank < 2)
+    {
+      EXPECT_EQ(config.num_local_apps, reference.num_local_apps);
+      EXPECT_EQ(config.first_local_app_index, reference.first_local_app_index);
+    }
+    else
+      EXPECT_EQ(config.num_local_apps, 0u);
+  }
+
+  // A limit at or above the number of ranks per node matches the unrestricted partitioning
+  for (const auto rank : index_range(hardware_ids))
+  {
+    const auto config = rankConfig(rank, hardware_ids, 3, 2, 1, 999, true);
+    const auto reference = rankConfig(rank, hardware_ids.size(), 2, 1, 999, true);
+    EXPECT_EQ(config.num_local_apps, reference.num_local_apps);
+    EXPECT_EQ(config.first_local_app_index, reference.first_local_app_index);
+    EXPECT_EQ(config.num_local_sims, reference.num_local_sims);
+    EXPECT_EQ(config.first_local_sim_index, reference.first_local_sim_index);
+    EXPECT_EQ(config.is_first_local_rank, reference.is_first_local_rank);
+  }
+
+  // Excluded ranks are skipped before counting the ranks of each node: with ranks 0 and 1 (the
+  // first rank of each node) excluded, 1 rank per node gives the 2 apps to ranks 2 and 3
+  const std::vector<bool> excluded = {true, true, false, false, false, false};
+  for (const auto rank : index_range(hardware_ids))
+  {
+    const auto config = rankConfig(rank, hardware_ids, 1, 2, 1, 999, false, excluded);
+    if (rank == 2 || rank == 3)
+    {
+      EXPECT_EQ(config.num_local_apps, 1u);
+      EXPECT_EQ(config.first_local_app_index, rank - 2);
+    }
+    else
+      EXPECT_EQ(config.num_local_apps, 0u);
+  }
+}
