@@ -40,6 +40,9 @@ public:
   /// Copy the stored values into @a qf, re-projecting the source first if invalidated.
   void Project(mfem::QuadratureFunction & qf) override;
 
+  /// Make @a vec reference the stored values, re-projecting the source first if invalidated.
+  void Project(mfem::CoefficientVector & vec) override;
+
 private:
   /// Project the source coefficient into the quadrature function if invalidated.
   void Refresh();

@@ -34,6 +34,17 @@
                   'integration rule.'
     capabilities = 'mfem'
   []
+  [MFEMScalarQuadratureFunctionPartialAssembly]
+    type = CSVDiff
+    input = quadrature_function_partial_assembly.i
+    csvdiff = OutputData/QuadratureFunctionPartialAssembly.csv
+    design = 'MFEMScalarQuadratureFunction.md'
+    issues = '#34596'
+    requirement = 'The system shall project the stored values of a quadrature function coefficient '
+                  'before they are used by a partially assembled operator.'
+    capabilities = 'mfem'
+    recover = false
+  []
   [CylindricalCoefficients]
     type = CSVDiff
     input = cylindrical_coefficients.i
