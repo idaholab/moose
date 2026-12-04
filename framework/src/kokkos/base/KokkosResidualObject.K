@@ -35,6 +35,7 @@ ResidualObject::validParams()
   params.addCoupledVar("displacements", "The displacements");
 
   params.addPrivateParam<bool>(MooseBase::kokkos_object_param, true);
+  params.addPrivateParam<bool>("_allow_multi_variable", true);
 
   return params;
 }
@@ -74,6 +75,8 @@ ResidualObject::getMooseVariables(Moose::VarFieldType field_type)
   for (const auto & name : names)
     vars.push_back(
         &_subproblem.getVariable(_tid, name, Moose::VarKindType::VAR_SOLVER, field_type));
+
+  checkVariableSpecification(*this, vars);
 
   for (unsigned int i = 1; i < vars.size(); ++i)
   {

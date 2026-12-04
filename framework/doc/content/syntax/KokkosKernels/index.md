@@ -119,6 +119,10 @@ One example is neutronics, where there are multiple flux variables representing 
 It is desired to keep the flux variable of each group as separate standard variables, so that they can be individually coupled to other objects.
 Using an array variable here makes it cumbersome to access the flux solution of each group.
 
+A single array variable can also be given through `variable` or `variables`, in which case the kernel operates on each array component independently and `datum.comp()` is the array component.
+An array variable cannot be listed together with other variables in `variables`.
+Couplings among the components of the array variable are not computed.
+
 !alert note
 All other Kokkos-MOOSE residual objects such as [BCs](syntax/KokkosBCs/index.md) and [NodalKernels](syntax/KokkosNodalKernels/index.md), including those using automatic differentiation (AD), also support operating on multiple variables with the same restrictions.
 Vector variable objects currently support only a single variable.

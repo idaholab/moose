@@ -20,7 +20,7 @@ Kernel::validParams()
 }
 
 Kernel::Kernel(const InputParameters & parameters)
-  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY),
     _test(),
     _grad_test(),
     _phi(),
@@ -34,7 +34,7 @@ Kernel::Kernel(const InputParameters & parameters)
 void
 Kernel::computeResidual()
 {
-  _thread.resize(_num_local_residual_threads, _vars.size(), numKokkosBlockElements());
+  _thread.resize(_num_local_residual_threads, _kokkos_var.components(), numKokkosBlockElements());
 
   Policy policy(0, _thread.size());
 
@@ -49,7 +49,7 @@ Kernel::computeJacobian()
 {
   if (DispatcherRegistry::hasUserMethod<JacobianLoop>(type()))
   {
-    _thread.resize(_num_local_jacobian_threads, _vars.size(), numKokkosBlockElements());
+    _thread.resize(_num_local_jacobian_threads, _kokkos_var.components(), numKokkosBlockElements());
 
     Policy policy(0, _thread.size());
 
@@ -63,14 +63,14 @@ Kernel::computeJacobian()
   {
     auto & sys = kokkosSystem(_kokkos_var.sys());
 
-    for (unsigned int i = 1; i < _vars.size(); ++i)
+    for (unsigned int i = 1; i < _kokkos_var.components(); ++i)
       if (sys.getFieldCoupling(_kokkos_var.var(0)).size() !=
           sys.getFieldCoupling(_kokkos_var.var(i)).size())
         mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
                    "off-diagonal coupling variables.");
 
     _thread.resize(_num_local_jacobian_threads,
-                   _vars.size(),
+                   _kokkos_var.components(),
                    sys.getFieldCoupling(_kokkos_var.var()).size(),
                    numKokkosBlockElements());
 
@@ -86,14 +86,15 @@ Kernel::computeJacobian()
   {
     auto & sys = kokkosSystem(_kokkos_var.sys());
 
-    for (unsigned int i = 1; i < _vars.size(); ++i)
+    for (unsigned int i = 1; i < _kokkos_var.components(); ++i)
       if (sys.getScalarCoupling(_kokkos_var.var(0)).size() !=
           sys.getScalarCoupling(_kokkos_var.var(i)).size())
         mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
                    "off-diagonal scalar coupling variables.");
 
-    _thread.resize(
-        _vars.size(), sys.getScalarCoupling(_kokkos_var.var()).size(), numKokkosBlockElements());
+    _thread.resize(_kokkos_var.components(),
+                   sys.getScalarCoupling(_kokkos_var.var()).size(),
+                   numKokkosBlockElements());
 
     Policy policy(0, _thread.size());
 

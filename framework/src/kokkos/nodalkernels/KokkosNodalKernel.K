@@ -20,7 +20,7 @@ NodalKernel::validParams()
 }
 
 NodalKernel::NodalKernel(const InputParameters & parameters)
-  : NodalKernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+  : NodalKernelBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY),
     _u(_kokkos_var, true),
     _boundary_restricted(boundaryRestricted())
 {
@@ -30,7 +30,7 @@ NodalKernel::NodalKernel(const InputParameters & parameters)
 void
 NodalKernel::computeResidual()
 {
-  _thread.resize(_vars.size(),
+  _thread.resize(_kokkos_var.components(),
                  _boundary_restricted ? numKokkosBoundaryNodes() : numKokkosBlockNodes());
 
   Policy policy(0, _thread.size());
@@ -46,7 +46,7 @@ NodalKernel::computeJacobian()
 {
   if (DispatcherRegistry::hasUserMethod<JacobianLoop>(type()))
   {
-    _thread.resize(_vars.size(),
+    _thread.resize(_kokkos_var.components(),
                    _boundary_restricted ? numKokkosBoundaryNodes() : numKokkosBlockNodes());
 
     Policy policy(0, _thread.size());
@@ -61,13 +61,13 @@ NodalKernel::computeJacobian()
   {
     auto & sys = kokkosSystem(_kokkos_var.sys());
 
-    for (unsigned int i = 1; i < _vars.size(); ++i)
+    for (unsigned int i = 1; i < _kokkos_var.components(); ++i)
       if (sys.getFieldCoupling(_kokkos_var.var(0)).size() !=
           sys.getFieldCoupling(_kokkos_var.var(i)).size())
         mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
                    "off-diagonal coupling variables.");
 
-    _thread.resize(_vars.size(),
+    _thread.resize(_kokkos_var.components(),
                    sys.getFieldCoupling(_kokkos_var.var()).size(),
                    _boundary_restricted ? numKokkosBoundaryNodes() : numKokkosBlockNodes());
 
