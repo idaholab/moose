@@ -193,4 +193,19 @@ TEST(MultiAppTests, RanksPerNode)
     EXPECT_EQ(config.first_local_sim_index, reference.first_local_sim_index);
     EXPECT_EQ(config.is_first_local_rank, reference.is_first_local_rank);
   }
+
+  // Excluded ranks are skipped before counting the ranks of each node: with ranks 0 and 1 (the
+  // first rank of each node) excluded, 1 rank per node gives the 2 apps to ranks 2 and 3
+  const std::vector<bool> excluded = {true, true, false, false, false, false};
+  for (const auto rank : index_range(hardware_ids))
+  {
+    const auto config = rankConfig(rank, hardware_ids, 1, 2, 1, 999, false, excluded);
+    if (rank == 2 || rank == 3)
+    {
+      EXPECT_EQ(config.num_local_apps, 1u);
+      EXPECT_EQ(config.first_local_app_index, rank - 2);
+    }
+    else
+      EXPECT_EQ(config.num_local_apps, 0u);
+  }
 }
