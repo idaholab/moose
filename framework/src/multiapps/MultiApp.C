@@ -40,6 +40,8 @@
 #include <fstream>
 #include <iomanip>
 #include <iterator>
+#include <optional>
+#include <unordered_map>
 #include <set>
 
 // Call to "uname"
@@ -146,6 +148,14 @@ MultiApp::validParams()
       "min_procs_per_app > 0",
       "Minimum number of processors to give to each App in this "
       "MultiApp.  Useful for larger, distributed mesh solves.");
+  params.addRangeCheckedParam<processor_id_type>(
+      "ranks_per_node",
+      std::numeric_limits<processor_id_type>::max(),
+      "ranks_per_node > 0",
+      "Only the first (lowest) 'ranks_per_node' ranks on each compute node are given Apps of this "
+      "MultiApp; the other ranks own none. 'min_procs_per_app' and 'max_procs_per_app' apply to "
+      "these ranks only. Useful for limiting the Apps to as many ranks per node as there are "
+      "GPUs.");
   params.addParam<bool>(
       "wait_for_first_app_init",
       false,
@@ -268,7 +278,7 @@ MultiApp::validParams()
   params.addParamNamesToGroup("positions positions_file positions_objects run_in_position "
                               "output_in_position",
                               "Positions / transformations of the MultiApp frame of reference");
-  params.addParamNamesToGroup("min_procs_per_app max_procs_per_app", "Parallelism");
+  params.addParamNamesToGroup("min_procs_per_app max_procs_per_app ranks_per_node", "Parallelism");
   params.addParamNamesToGroup("reset_time reset_apps", "Reset MultiApp");
   params.addParamNamesToGroup("move_time move_apps move_positions", "Timed move of MultiApps");
   params.addParamNamesToGroup("relaxation_factor transformed_variables transformed_postprocessors "
@@ -305,6 +315,7 @@ MultiApp::MultiApp(const InputParameters & parameters)
     _bounding_box_padding(getParam<Point>("bounding_box_padding")),
     _max_procs_per_app(getParam<processor_id_type>("max_procs_per_app")),
     _min_procs_per_app(getParam<processor_id_type>("min_procs_per_app")),
+    _ranks_per_node(getParam<processor_id_type>("ranks_per_node")),
     _output_in_position(getParam<bool>("output_in_position")),
     _global_time_offset(getParam<Real>("global_time_offset")),
     _reset_times(getParam<std::vector<Real>>("reset_time")),
@@ -338,6 +349,12 @@ MultiApp::MultiApp(const InputParameters & parameters)
                "This MultiApps has been set to not use positions, "
                "but a 'positions' parameter has been set.");
 
+  // The rank restriction is applied in init(num_apps, batch_mode), which Sampler-type MultiApps
+  // (the only ones not using positions) bypass with a rank configuration computed by their Sampler
+  if (isParamSetByUser("ranks_per_node") && !_use_positions)
+    paramError("ranks_per_node",
+               "Not supported for MultiApps whose ranks are assigned by a Sampler");
+
   if ((_reset_apps.size() > 0 && _reset_times.size() == 0) ||
       (_reset_apps.size() == 0 && _reset_times.size() > 0))
     mooseError("reset_time and reset_apps may only be specified together");
@@ -352,8 +369,13 @@ MultiApp::MultiApp(const InputParameters & parameters)
 void
 MultiApp::init(unsigned int num_apps, bool batch_mode)
 {
-  auto config = rankConfig(
-      processor_id(), n_processors(), num_apps, _min_procs_per_app, _max_procs_per_app, batch_mode);
+  auto config = rankConfig(processor_id(),
+                           _app.rankMap().rankHardwareIds(),
+                           _ranks_per_node,
+                           num_apps,
+                           _min_procs_per_app,
+                           _max_procs_per_app,
+                           batch_mode);
   init(num_apps, config);
 }
 
@@ -1441,6 +1463,39 @@ rankConfig(processor_id_type rank,
   if (batch_mode)
     return {n_local_apps, app_index, 1, slot_num, is_first_local_rank, my_first_rank};
   return {n_local_apps, app_index, n_local_apps, app_index, is_first_local_rank, my_first_rank};
+}
+
+LocalRankConfig
+rankConfig(processor_id_type rank,
+           const std::vector<unsigned int> & rank_hardware_ids,
+           processor_id_type ranks_per_node,
+           dof_id_type napps,
+           processor_id_type min_app_procs,
+           processor_id_type max_app_procs,
+           bool batch_mode)
+{
+  mooseAssert(rank < rank_hardware_ids.size(), "rank must be smaller than the number of procs");
+
+  // Count the ranks eligible for apps (the first ranks_per_node ranks of each node) and find the
+  // index of this rank among them
+  processor_id_type n_eligible = 0;
+  std::optional<processor_id_type> my_eligible_index;
+  std::unordered_map<unsigned int, processor_id_type> node_rank_count;
+  for (const auto r : index_range(rank_hardware_ids))
+    if (node_rank_count[rank_hardware_ids[r]]++ < ranks_per_node)
+    {
+      if (r == rank)
+        my_eligible_index = n_eligible;
+      ++n_eligible;
+    }
+
+  // Ineligible ranks don't have any apps running on them
+  if (!my_eligible_index)
+    return {0, 0, 0, 0, false, 0};
+
+  // Partition the apps among the eligible ranks as if they were the only ones
+  return rankConfig(
+      *my_eligible_index, n_eligible, napps, min_app_procs, max_app_procs, batch_mode);
 }
 
 void
