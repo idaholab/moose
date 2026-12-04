@@ -10,7 +10,6 @@
 
 #include "Assembly.h"
 #include "FEProblem.h"
-#include "MooseException.h"
 #include "MooseMain.h"
 #include "MooseMesh.h"
 
@@ -71,5 +70,5 @@ TEST_F(AssemblyReinitDualTest, ReinitOnlyRequestedTypes)
   // Requesting SECOND LAGRANGE dual shapes adds its singular Gram matrix diag(1, 1, 0): two
   // quadrature points for three shape functions
   assembly.feDualPhiLower<Real>(libMesh::FEType(libMesh::SECOND, libMesh::LAGRANGE));
-  EXPECT_THROW(assembly.reinitDual(side.get(), points, weights, false), MooseException);
+  EXPECT_THROW(assembly.reinitDual(side.get(), points, weights, false), MooseRuntimeError);
 }

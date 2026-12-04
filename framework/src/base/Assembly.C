@@ -2363,13 +2363,13 @@ Assembly::reinitDual(const Elem * elem,
         continue;
       }
 
-      mooseException("The dual basis on secondary element ",
-                     elem->id(),
-                     " cannot be computed: ",
-                     pts.size(),
-                     " mortar quadrature points cover it, fewer than its ",
-                     FEInterface::n_shape_functions(fe_type, elem),
-                     " shape functions. Increase 'segment_quadrature'.");
+      mooseError("The dual basis on secondary element ",
+                 elem->id(),
+                 " cannot be computed: ",
+                 pts.size(),
+                 " mortar quadrature points cover it, fewer than its ",
+                 FEInterface::n_shape_functions(fe_type, elem),
+                 " shape functions. Increase 'segment_quadrature'.");
     }
 
     // We use customized quadrature rule for integration along the mortar segment elements
