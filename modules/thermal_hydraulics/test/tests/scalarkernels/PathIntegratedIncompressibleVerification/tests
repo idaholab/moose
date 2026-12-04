@@ -1,6 +1,6 @@
 [Tests]
-  issues = '#33691 #33953'
   [friction_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADfriction.i
     csvdiff = 'ADfriction_out.csv'
@@ -8,6 +8,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from friction losses without other head loss sources.'
   []
   [friction_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADfrictionCP.i
     csvdiff = 'ADfrictionCP_out.csv'
@@ -15,6 +16,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from friction losses without other head loss sources.'
   []
   [forms_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADforms.i
     csvdiff = 'ADforms_out.csv'
@@ -23,6 +25,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from friction losses and forms losses.'
   []
   [forms_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADformsCP.i
     csvdiff = 'ADformsCP_out.csv'
@@ -31,6 +34,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from friction losses and forms losses.'
   []
   [grav_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADgrav.i
     csvdiff = 'ADgrav_out.csv'
@@ -39,6 +43,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from friction losses and gravity losses.'
   []
   [grav_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADgravCP.i
     csvdiff = 'ADgravCP_out.csv'
@@ -47,6 +52,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from friction losses and gravity losses.'
   []
   [pump_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADpump.i
     csvdiff = 'ADpump_out.csv'
@@ -55,6 +61,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from friction losses and pump gain.'
   []
   [pump_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADpumpCP.i
     csvdiff = 'ADpumpCP_out.csv'
@@ -63,6 +70,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from friction losses and pump gain.'
   []
   [full_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADfull.i
     csvdiff = 'ADfull_out.csv'
@@ -71,6 +79,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from a combination of momentum sources/sinks.'
   []
   [full_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADfullCP.i
     csvdiff = 'ADfullCP_out.csv'
@@ -79,6 +88,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from a combination of momentum sources/sinks.'
   []
   [full_regularADexp]
+    issues = '#33691'
     type = CSVDiff
     input = ADfull_exp.i
     csvdiff = 'ADfull_exp_out.csv'
@@ -87,6 +97,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel with explicit state properties must converge to the analytical mass flow rate resulting from a combination of momentum sources/sinks.'
   []
   [full_CPADexp]
+    issues = '#33691'
     type = CSVDiff
     input = ADfullCP_exp.i
     csvdiff = 'ADfullCP_exp_out.csv'
@@ -95,6 +106,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel with explicit state properties must converge to the analytical mass flow rate resulting from a combination of momentum sources/sinks.'
   []
   [reverse_flow_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADregular_reverse.i
     csvdiff = 'ADregular_reverse_out.csv'
@@ -103,6 +115,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from friction, forms, and gravity while mass flows in the opposite direction.'
   []
   [reverse_flow_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADcoupledpressure_reverse.i
     csvdiff = 'ADcoupledpressure_reverse_out.csv'
@@ -111,6 +124,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from friction, forms, and gravity while mass flows in the opposite direction.'
   []
   [twoseg_regularAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADregular_twoseg.i
     csvdiff = 'ADregular_twoseg_out.csv'
@@ -118,6 +132,7 @@
     requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel must converge to the analytical mass flow rate resulting from any combination of source and sink terms over N segments.'
   []
   [twoseg_CPAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADcoupledpressure_twoseg.i
     csvdiff = 'ADcoupledpressure_twoseg_out.csv'
@@ -125,6 +140,7 @@
     requirement = 'Given a prescribed pressure drop, the AD coupled pressure flow path kernel must converge to the analytical mass flow rate resulting from any combination of source and sink terms over N segments.'
   []
   [heatAD]
+    issues = '#33691'
     type = CSVDiff
     input = ADheat.i
     csvdiff = 'ADheat_out.csv'
@@ -132,6 +148,7 @@
     requirement = 'Given prescribed inlet, outlet, and wall temperatures as well as pressure drop, the flow path momentum and AD energy kernels must converge approximately to the analytical temperature.'
   []
   [heatADexp]
+    issues = '#33691'
     type = CSVDiff
     input = ADheat_exp.i
     csvdiff = 'ADheat_exp_out.csv'
@@ -140,6 +157,7 @@
     requirement = 'Given prescribed inlet, outlet, and wall temperatures as well as pressure drop, the flow path momentum and AD energy kernels must converge approximately to the analytical temperature with explicit property integration.'
   []
   [heatAD_reverse]
+    issues = '#33691'
     type = CSVDiff
     input = ADheatreverse.i
     csvdiff = 'ADheatreverse_out.csv'
@@ -148,6 +166,7 @@
     requirement = 'Given prescribed inlet, outlet, and wall temperatures as well as pressure drop resulting in reverse flow, the flow path momentum and AD energy kernels must converge approximately to the analytical temperature.'
   []
   [heatAD_twoseg]
+    issues = '#33691'
     type = CSVDiff
     input = ADheat_twoseg.i
     csvdiff = 'ADheat_twoseg_out.csv'
@@ -155,6 +174,7 @@
     requirement = 'Given prescribed inlet, outlet, and wall temperatures as well as pressure drop, the flow path momentum and AD energy kernels must converge approximately to the analytical temperature of 2 segments.'
   []
   [heatAD_threeseg]
+    issues = '#33691'
     type = CSVDiff
     input = ADheat_threeseg.i
     csvdiff = 'ADheat_threeseg_out.csv'
@@ -162,6 +182,7 @@
     requirement = 'Given prescribed inlet, outlet, and wall temperatures as well as pressure drop, the flow path momentum and AD energy kernels must converge approximately to the analytical temperature of 3 segments.'
   []
   [pipewall_ambientAD]
+    issues = '#33953'
     type = CSVDiff
     input = ADpipewall_ambient.i
     csvdiff = 'ADpipewall_ambient_out.csv'
@@ -173,6 +194,7 @@
                   'steady-state wall temperatures.'
   []
   [pipewall_secondaryAD]
+    issues = '#33953'
     type = CSVDiff
     input = ADpipewall_secondary.i
     csvdiff = 'ADpipewall_secondary_out.csv'
@@ -186,6 +208,7 @@
                   'transfer arrangement.'
   []
   [pipewall_ambient_radiationAD]
+    issues = '#33953'
     type = CSVDiff
     input = ADpipewall_ambient_radiation.i
     csvdiff = 'ADpipewall_ambient_radiation_out.csv'
@@ -198,6 +221,7 @@
                   'parallel convective and radiative paths.'
   []
   [pipewall_heatfluxAD]
+    issues = '#33953'
     type = CSVDiff
     input = ADpipewall_heatflux.i
     csvdiff = 'ADpipewall_heatflux_out.csv'
@@ -207,5 +231,16 @@
                   'flux, the AD pipe inner-wall and outer-wall heat flux kernels must '
                   'converge approximately to the analytical two-radial-node '
                   'series-resistance steady-state wall temperatures.'
+  []
+  [mhd_loss_coeffAD]
+    issues = '#34080'
+    type = CSVDiff
+    input = mhd_loss_coeff.i
+    csvdiff = 'mhd_loss_coeff_out.csv'
+    design = 'ADMHDFormLossFunctorMaterial.md ADIncompressibleMomentumSPScalarKernel.md'
+    requirement = 'Given a prescribed pressure drop, the AD regular flow path kernel with the '
+                  'magnetohydrodynamic forms loss functor material must converge to the '
+                  'analytical mass flow rate resulting from friction losses and '
+                  'magnetohydrodynamic losses.'
   []
 []
