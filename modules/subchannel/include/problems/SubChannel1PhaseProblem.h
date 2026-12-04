@@ -141,7 +141,9 @@ protected:
   /// Computes Pressure per channel for block iblock
   void computeP(int iblock);
   /// Computes and relaxes Enthalpy per channel for block iblock
-  virtual void computeh(int iblock) = 0;
+  void computeh(int iblock);
+  /// Solves the enthalpy conservation equation for block iblock
+  virtual void solveh(int iblock) = 0;
   /// Relaxes the enthalpy of block iblock against its values before the enthalpy update
   /// @param h_old The block enthalpy before the update, ordered by axial level then channel
   void relaxh(int iblock, const std::vector<Real> & h_old);

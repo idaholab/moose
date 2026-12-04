@@ -1535,6 +1535,14 @@ SubChannel1PhaseProblem::saveValues(const SolutionHandle & solution,
 }
 
 void
+SubChannel1PhaseProblem::computeh(int iblock)
+{
+  const auto h_old = saveValues(*_h_soln, iblock * _block_size + 1, (iblock + 1) * _block_size);
+  solveh(iblock);
+  relaxh(iblock, h_old);
+}
+
+void
 SubChannel1PhaseProblem::relaxh(int iblock, const std::vector<Real> & h_old)
 {
   if (_h_relaxation == 1.0)
