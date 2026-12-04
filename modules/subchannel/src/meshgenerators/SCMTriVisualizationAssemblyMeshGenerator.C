@@ -103,7 +103,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
     mooseError("Total bundle length must be greater than zero");
 
   Real dz = L / _n_cells;
-  for (unsigned int i = 0; i < _n_cells + 1; i++)
+  for (const auto i : make_range(_n_cells + 1))
     _z_grid.push_back(dz * i);
 
   // x coordinate for the first position
@@ -134,14 +134,14 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
   unsigned int k = 0; // initialize the fuel Pin counter index
   _pins_in_rings.resize(_n_rings);
   _pins_in_rings[0].push_back(k++);
-  for (unsigned int i = 1; i < _n_rings; i++)
-    for (unsigned int j = 0; j < i * 6; j++)
+  for (const auto i : make_range(1u, _n_rings))
+    for ([[maybe_unused]] const auto j : make_range(i * 6))
       _pins_in_rings[i].push_back(k++);
   //  Given the number of pins and number of fuel Pin rings, the number of subchannels can be
   //  computed as follows:
   unsigned int chancount = 0;
   // Summing internal channels
-  for (unsigned int j = 0; j < _n_rings - 1; j++)
+  for (const auto j : make_range(_n_rings - 1))
     chancount += j * 6;
   // Adding external channels to the total count
   _n_channels = chancount + _nrods - 1 + (_n_rings - 1) * 6 + 6;
@@ -151,10 +151,10 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
   _subch_type.resize(_n_channels);
   _subchannel_position.resize(_n_channels);
 
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     _subchannel_position[i].reserve(3);
-    for (unsigned int j = 0; j < 3; j++)
+    for ([[maybe_unused]] const auto j : make_range(3u))
     {
       _subchannel_position.at(i).push_back(0.0);
     }
@@ -162,10 +162,10 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
 
   // create the subchannels
   k = 0; // initialize the subchannel counter index
-  for (unsigned int i = 1; i < _n_rings; i++)
+  for (const auto i : make_range(1u, _n_rings))
   {
     // find the closest Pin at back ring
-    for (unsigned int j = 0; j < _pins_in_rings[i].size(); j++)
+    for (const auto j : index_range(_pins_in_rings[i]))
     {
       if (j == _pins_in_rings[i].size() - 1)
       {
@@ -187,7 +187,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
       }
       dist0 = 1.0e+5;
       _chan_to_pin_map[k].push_back(_pins_in_rings[i - 1][0]);
-      for (unsigned int l = 0; l < _pins_in_rings[i - 1].size(); l++)
+      for (const auto l : index_range(_pins_in_rings[i - 1]))
       {
         dist = std::sqrt(pow(_pin_position[_pins_in_rings[i - 1][l]](0) - avg_coor_x, 2) +
                          pow(_pin_position[_pins_in_rings[i - 1][l]](1) - avg_coor_y, 2));
@@ -204,7 +204,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
     }
 
     // find the closest Pin at front ring
-    for (unsigned int j = 0; j < _pins_in_rings[i].size(); j++)
+    for (const auto j : index_range(_pins_in_rings[i]))
     {
       if (j == _pins_in_rings[i].size() - 1)
       {
@@ -243,7 +243,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
       {
         dist0 = 1.0e+5;
         _chan_to_pin_map[k].push_back(_pins_in_rings[i + 1][0]);
-        for (unsigned int l = 0; l < _pins_in_rings[i + 1].size(); l++)
+        for (const auto l : index_range(_pins_in_rings[i + 1]))
         {
           dist = std::sqrt(pow(_pin_position[_pins_in_rings[i + 1][l]](0) - avg_coor_x, 2) +
                            pow(_pin_position[_pins_in_rings[i + 1][l]](1) - avg_coor_y, 2));
@@ -266,7 +266,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
   // set the subchannel positions
   Real _duct_to_pin_gap =
       0.5 * (_flat_to_flat - (_n_rings - 1) * _pitch * std::sqrt(3.0) - _pin_diameter);
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     if (_subch_type[i] == EChannelType::CENTER)
     {
@@ -281,7 +281,7 @@ SCMTriVisualizationAssemblyMeshGenerator::SCMTriVisualizationAssemblyMeshGenerat
     }
     else if (_subch_type[i] == EChannelType::EDGE)
     {
-      for (unsigned int j = 0; j < _n_channels; j++)
+      for (const auto j : make_range(_n_channels))
       {
         if (_subch_type[j] == EChannelType::CENTER &&
             ((_chan_to_pin_map[i][0] == _chan_to_pin_map[j][0] &&
@@ -345,7 +345,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generatePin(std::unique_ptr<MeshBase> 
   // triangular prism sectors.
   std::vector<std::vector<Node *>> nodes;
   nodes.resize(_n_cells + 1);
-  for (unsigned int k = 0; k < _n_cells + 1; k++)
+  for (const auto k : make_range(_n_cells + 1))
   {
     const Real elev = _z_grid[k];
     nodes[k].push_back(mesh_base->add_point(Point(center(0), center(1), elev)));
@@ -359,8 +359,8 @@ SCMTriVisualizationAssemblyMeshGenerator::generatePin(std::unique_ptr<MeshBase> 
   }
 
   // Add the pin volume elements, linking matching radial sectors between adjacent axial levels.
-  for (unsigned int k = 0; k < _n_cells; k++)
-    for (unsigned int i = 0; i < _num_sectors; i++)
+  for (const auto k : make_range(_n_cells))
+    for (const auto i : make_range(_num_sectors))
     {
       Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
       elem->subdomain_id() = _pin_block_id;
@@ -461,7 +461,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, theta_res_square + 1> circle_points_square;
   {
     Real theta = 0;
-    for (unsigned int i = 0; i < theta_res_square + 1; i++)
+    for (const auto i : make_range(theta_res_square + 1))
     {
       circle_points_square[i](0) = radius * std::cos(theta);
       circle_points_square[i](1) = radius * std::sin(theta);
@@ -471,7 +471,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, theta_res_triangle + 1> circle_points_triangle;
   {
     Real theta = 0;
-    for (unsigned int i = 0; i < theta_res_triangle + 1; i++)
+    for (const auto i : make_range(theta_res_triangle + 1))
     {
       circle_points_triangle[i](0) = radius * std::cos(theta);
       circle_points_triangle[i](1) = radius * std::sin(theta);
@@ -519,7 +519,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   center_points[0] = Point(0, 0, 0);
   {
     unsigned int start;
-    for (unsigned int i = 0; i < 3; i++)
+    for (const auto i : make_range(3u))
     {
       if (i == 0)
         start = 5 * (m_sixth);
@@ -527,7 +527,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
         start = 1 * (m_sixth);
       if (i == 2)
         start = 3 * (m_sixth);
-      for (unsigned int ii = 0; ii < points_per_sixth; ii++)
+      for (const auto ii : make_range(points_per_sixth))
       {
         auto c_pt = circle_points_triangle[start - ii];
         center_points[i * points_per_sixth + ii + 1] = triangle_centers[i] + c_pt;
@@ -546,7 +546,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, points_per_corner> corner_points{};
   corner_points[0] = Point(0, 0, 0);
   {
-    for (unsigned int ii = 0; ii < points_per_sixth; ii++)
+    for (const auto ii : make_range(points_per_sixth))
     {
       auto c_pt = circle_points_triangle[1 * m_quarter - ii];
       corner_points[ii + 1] = quadrant_centers_corner[0] + c_pt;
@@ -583,12 +583,12 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, points_per_side> side_points{};
   side_points[0] = Point(0, 0, 0);
   {
-    for (unsigned int ii = 0; ii < points_per_quadrant; ii++)
+    for (const auto ii : make_range(points_per_quadrant))
     {
       auto c_pt = circle_points_square[m_quarter - ii];
       side_points[ii + 1] = quadrant_centers_sides[0] + c_pt;
     }
-    for (unsigned int ii = 0; ii < points_per_quadrant; ii++)
+    for (const auto ii : make_range(points_per_quadrant))
     {
       auto c_pt = circle_points_square[2 * m_quarter - ii];
       side_points[points_per_quadrant + ii + 1] = quadrant_centers_sides[1] + c_pt;
@@ -601,7 +601,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
 
   int point_counter = 0;
   unsigned int node_id = 0;
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     //    Real offset_x = _flat_to_flat / 2.0;
     //    Real offset_y = _flat_to_flat / 2.0;
@@ -625,7 +625,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
 
         // Get rotation angle for current subchannel
         Real dot_prod = 0;
-        for (unsigned int lp = 0; lp < 2; lp++)
+        for (const auto lp : make_range(2u))
           dot_prod += base_center_orientation(lp) * subchannel_side(lp);
         auto theta =
             std::acos(dot_prod / (base_center_orientation.norm() * subchannel_side.norm()));
@@ -655,7 +655,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
         }
 
         // Assigning points for center channels
-        for (unsigned int i = 0; i < points_per_center; i++)
+        for (const auto i : make_range(points_per_center))
         {
           auto new_point = rotatePoint(center_points[i], theta) + p0 + z0;
           if (_verbose)
@@ -687,7 +687,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
 
         // Get rotation angle for current subchannel
         Real dot_prod = 0;
-        for (unsigned int lp = 0; lp < 2; lp++)
+        for (const auto lp : make_range(2u))
           dot_prod += base_center_orientation(lp) * subchannel_side(lp);
         auto theta =
             std::acos(dot_prod / (base_center_orientation.norm() * subchannel_side.norm()));
@@ -709,7 +709,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
         }
 
         // Assigning points for center channels
-        for (unsigned int i = 0; i < points_per_side; i++)
+        for (const auto i : make_range(points_per_side))
         {
           auto new_point = rotatePoint(side_points[i], theta) + p0 + z0;
           if (_verbose)
@@ -740,7 +740,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
 
         // Get rotation angle for current subchannel
         Real dot_prod = 0;
-        for (unsigned int lp = 0; lp < 2; lp++)
+        for (const auto lp : make_range(2u))
           dot_prod += base_center_orientation(lp) * subchannel_side(lp);
         auto theta =
             std::acos(dot_prod / (base_center_orientation.norm() * subchannel_side.norm()));
@@ -762,7 +762,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
         }
 
         // Assigning points for center channels
-        for (unsigned int i = 0; i < points_per_corner; i++)
+        for (const auto i : make_range(points_per_corner))
         {
           auto new_point = rotatePoint(corner_points[i], theta) + p0 + z0;
           if (_verbose)
@@ -786,7 +786,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
   unsigned int number_of_center = 0;
   unsigned int elems_per_channel = 0;
   unsigned int points_per_channel = 0;
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     auto subch_type = getSubchannelType(i);
     if (subch_type == EChannelType::CORNER)
@@ -813,7 +813,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
       if (_verbose)
         _console << "Center" << std::endl;
     }
-    for (unsigned int iz = 0; iz < _n_cells; iz++)
+    for (const auto iz : make_range(_n_cells))
     {
       unsigned int elapsed_points = number_of_corner * points_per_corner * (_n_cells + 1) +
                                     number_of_side * points_per_side * (_n_cells + 1) +
@@ -824,7 +824,7 @@ SCMTriVisualizationAssemblyMeshGenerator::generate()
       // index of the central node at top of cell
       unsigned int indx2 = (iz + 1) * points_per_channel + elapsed_points;
 
-      for (unsigned int i = 0; i < elems_per_channel; i++)
+      for (const auto i : make_range(elems_per_channel))
       {
         Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
         elem->subdomain_id() = _subchannel_block_id;
@@ -886,8 +886,8 @@ SCMTriVisualizationAssemblyMeshGenerator::rotatePoint(Point b, Real theta)
   A[2] = {0.0, 0.0, 1.0};
 
   Point rotated_vector = Point(0.0, 0.0, 0.0);
-  for (unsigned int i = 0; i < 3; i++)
-    for (unsigned int j = 0; j < 3; j++)
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
       rotated_vector(i) += A[i][j] * b(j);
 
   return rotated_vector;

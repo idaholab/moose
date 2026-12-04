@@ -52,7 +52,7 @@ SubChannelDelta::execute()
 
   auto mass_flow_in = 0.0;
   auto sum_Delta_mass_flow_in = 0.0;
-  for (unsigned int i_ch = 0; i_ch < n_channels; i_ch++)
+  for (const auto i_ch : make_range(n_channels))
   {
     auto * node_in = _mesh.getChannelNode(i_ch, 0);
     auto * node_out = _mesh.getChannelNode(i_ch, nz);
