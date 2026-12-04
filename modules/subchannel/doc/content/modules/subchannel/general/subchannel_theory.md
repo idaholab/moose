@@ -532,6 +532,19 @@ space discretization is converged.
 
 In all three algorithms the enthalpy is solved separately, after the flow solve of a block.
 
+Each PETSc solver of SCM reads its PETSc options under its own prefix, listed in
+[scm-petsc-prefixes]. The defaults are set before the options are read, so options passed on the
+command line or through the `[Executioner]` block override them.
+
+!table id=scm-petsc-prefixes caption=PETSc options prefixes of the SCM solvers.
+| Prefix | Solver | Defaults |
+| - | - | - |
+| `scm_crossflow_` | Crossflow SNES of the segregated algorithms | JFNK, matrix-free, no preconditioner |
+| `scm_mdot_` | Mass flow KSP of the implicit-segregated algorithm | Jacobi preconditioner |
+| `scm_pressure_` | Pressure KSP of the implicit-segregated algorithm | Jacobi preconditioner |
+| `scm_monolithic_` | Flow KSP of the monolithic algorithm | FGMRES, [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) |
+| `scm_enthalpy_` | Enthalpy KSP of the implicit algorithms | Jacobi preconditioner |
+
 !media media_scripts/scm_solver_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
     id=scm-solver-flowchart

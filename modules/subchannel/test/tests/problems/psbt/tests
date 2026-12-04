@@ -78,4 +78,34 @@
     issues = '#33723'
     requirement = 'The system shall solve a PSBT-type case with the monolithic algorithm over several axial blocks.'
   []
+  [petsc_prefixes]
+    type = RunApp
+    input = psbt_implicit.i
+    cli_args = "Outputs/active='' -scm_mdot_ksp_initial_guess_nonzero 0 "
+               "-scm_pressure_ksp_initial_guess_nonzero 0 -scm_enthalpy_ksp_initial_guess_nonzero 0 "
+               "-scm_crossflow_snes_lag_jacobian 1 -options_left"
+    expect_out = 'There are no unused options.'
+    match_literal = true
+    capabilities = 'method!=dbg'
+    valgrind = NONE
+    recover = false
+    max_threads = 1
+    # The crossflow solve does not converge in every iteration; remove once #34306 is fixed
+    allow_warnings = true
+    issues = '#34513'
+    requirement = 'The system shall read the PETSc options of the segregated mass flow, pressure, and crossflow solves and of the enthalpy solve under a separate prefix for each solve.'
+  []
+  [monolithic_fieldsplit_lu_override]
+    type = RunApp
+    input = psbt_monolithic.i
+    cli_args = "SubChannel/monolithic_preconditioner=fieldsplit_lu Outputs/active='' "
+               "-scm_monolithic_fieldsplit_0_pc_type ilu -scm_monolithic_fieldsplit_0_ksp_view"
+    expect_out = 'PC Object: \(scm_monolithic_fieldsplit_0_\) 1 MPI process\s+type: ilu'
+    capabilities = 'method!=dbg'
+    valgrind = NONE
+    recover = false
+    max_threads = 1
+    issues = '#34513'
+    requirement = 'The system shall allow PETSc options to override the exact factorization of a field split of the monolithic solve.'
+  []
 []
