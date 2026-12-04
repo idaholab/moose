@@ -92,7 +92,7 @@ private:
 
 /**
  * Writeable access to a pointwise AD property at a quadrature point, which stores the value and
- * the derivatives of a dual number of the declaring material with respect to its slots
+ * the derivatives of a dual number of the declaring material with respect to its true slots
  * @tparam ADDatum The AD datum type of the declaring material, which fixes its number of derivative
  * slots
  */
@@ -107,7 +107,7 @@ public:
    * Constructor
    * @param value The property holding the value
    * @param derivatives The property holding the derivatives
-   * @param map The storage index of the derivative with respect to each slot of the material
+   * @param map The storage index of the derivative with respect to each true slot of the material
    * @param datum The AD datum object of the current thread
    * @param qp The local quadrature point index
    */
@@ -118,7 +118,9 @@ public:
                                           const unsigned int qp)
     : _value(value, datum, qp),
       _derivatives(derivatives, datum, qp),
-      _map(map)
+      _map(map),
+      _datum(datum),
+      _qp(qp)
   {
   }
 
@@ -130,19 +132,24 @@ public:
 
 private:
   /**
-   * Store the derivative with respect to a slot
-   * @param slot The slot
+   * Store the derivative with respect to a true slot
+   * @param slot The true slot
    * @param d The derivative
+   * @param add Whether to add the derivative to the stored one
    */
-  KOKKOS_FUNCTION void store(const unsigned int slot, const Real d);
+  KOKKOS_FUNCTION void store(const unsigned int slot, const Real d, const bool add);
 
   /// Value of the property
   MaterialPropertyValue<Real, 0> _value;
   /// Derivatives of the property
   MaterialPropertyValue<Real, 1> _derivatives;
-  /// Storage index of the derivative with respect to each slot of the material, or
+  /// Storage index of the derivative with respect to each true slot of the material, or
   /// libMesh::invalid_uint for a slot outside the input list
   const Array<unsigned int> & _map;
+  /// AD datum object of the current thread
+  ADDatum & _datum;
+  /// Local quadrature point index
+  const unsigned int _qp;
 };
 
 template <typename ADDatum>
@@ -151,18 +158,39 @@ ADMaterialPropertyValue<ADDatum>::operator=(const DenseADReal<slots> & dual)
 {
   _value = denseADValue(dual);
 
-  KOKKOS_ASSERT(_map.size() >= slots);
+  // The dual slots of the chained instantiation map to the true slots. One dual slot may
+  // contribute to several true slots.
+  if constexpr (ADDatum::chained)
+  {
+    for (unsigned int m = 0; m < _derivatives.n(0); ++m)
+      _derivatives(m) = 0;
 
-  for (unsigned int s = 0; s < slots; ++s)
-    store(s, denseADDerivative(dual, s));
+    const DenseADReal<slots> f[1] = {dual};
+    _datum.chainDerivatives(_qp,
+                            f,
+                            [&](unsigned int, const unsigned int slot, const Real d)
+                            { store(slot, d, true); });
+  }
+  else
+  {
+    KOKKOS_ASSERT(_map.size() >= slots);
+
+    for (unsigned int s = 0; s < slots; ++s)
+      store(s, denseADDerivative(dual, s), false);
+  }
 }
 
 template <typename ADDatum>
 KOKKOS_FUNCTION void
-ADMaterialPropertyValue<ADDatum>::store(const unsigned int slot, const Real d)
+ADMaterialPropertyValue<ADDatum>::store(const unsigned int slot, const Real d, const bool add)
 {
   if (_map[slot] != libMesh::invalid_uint)
-    _derivatives(_map[slot]) = d;
+  {
+    if (add)
+      _derivatives(_map[slot]) += d;
+    else
+      _derivatives(_map[slot]) = d;
+  }
 #ifndef NDEBUG
   else if (d != 0)
     ::Kokkos::abort("A Kokkos AD material property has a derivative with respect to a "
@@ -175,8 +203,9 @@ ADMaterialPropertyValue<ADDatum>::store(const unsigned int slot, const Real d)
  * A pointwise AD material property, declared by a Kokkos AD material. The value is an ordinary
  * property of the declared name, which any consumer reads; the derivatives are a companion property
  * named by adDerivativesPropertyName(), with one entry per slot of the declaring material, or per
- * slot of the inputs of the property when its declaration lists them. The record of the companion
- * lists the quadrature point quantity of each block of stored derivatives in each subdomain.
+ * slot of the inputs of the property when its declaration lists them, followed by the displacement
+ * slots when the material carries them. The record of the companion lists the quadrature point
+ * quantity of each block of stored derivatives in each subdomain.
  * @tparam T The property data type
  */
 template <typename T>

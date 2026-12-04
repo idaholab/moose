@@ -1395,6 +1395,8 @@ registerADResidualObjectDispatchers(const std::string & objectname)
                                                                                                    \
     Moose::Kokkos::DispatcherRegistry::setProperty(                                                \
         "max_ad_slots", objectname, classname::max_ad_slots);                                      \
+    Moose::Kokkos::DispatcherRegistry::setProperty(                                                \
+        "max_ad_displaced_slots", objectname, Moose::Kokkos::ad_displaced_slots<classname>);       \
                                                                                                    \
     return 0;                                                                                      \
   }                                                                                                \

@@ -55,5 +55,5 @@ KOKKOS_FUNCTION void
 KokkosADChainedMaterial::computeQpProperties(const unsigned int qp, ADDatum & datum) const
 {
   const auto p = _p(datum, qp);
-  _q(datum, qp) = p * p + _c * _v(datum, qp) + _g * datum.q_point(qp);
+  _q(datum, qp) = p * p + _c * _v(datum, qp) + _g * datum.adQPoint(qp);
 }

@@ -52,8 +52,14 @@ ADMaterial::resolveADSlots()
 
   const unsigned int max_slots = DispatcherRegistry::getProperty("max_ad_slots", type());
 
-  _ad_setup.assign(*this, max_slots, kokkosMesh());
+  _ad_setup.assign(*this,
+                   max_slots,
+                   DispatcherRegistry::getProperty("max_ad_displaced_slots", type()),
+                   _deformation.displacements(),
+                   kokkosMesh());
   _ad_slots = _ad_setup.tables();
+
+  const unsigned int displacement_slots = _ad_slots.hasDisplacements() ? AD_DISPLACEMENT_SLOTS : 0;
 
   for (auto & declaration : _ad_properties)
   {
@@ -67,7 +73,7 @@ ADMaterial::resolveADSlots()
     if (declaration.inputs.empty())
     {
       // Every slot is stored at its own index
-      width = max_slots;
+      width = max_slots + displacement_slots;
 
       for (const auto s : make_range(width))
         map[s] = s;
@@ -76,10 +82,10 @@ ADMaterial::resolveADSlots()
     }
     else
     {
-      // The listed inputs are stored consecutively in the order of the list. An accessor that
-      // carries no derivatives keeps its storage, which stays zero. A listed property stands for
-      // the slot blocks of this material that its inputs map to on any subdomain. Each slot block
-      // is stored once.
+      // The listed inputs are stored consecutively in the order of the list, and the displacement
+      // slots follow them. An accessor that carries no derivatives keeps its storage, which stays
+      // zero. A listed property stands for the slot blocks of this material that its inputs map
+      // to on any subdomain. Each slot block is stored once.
       std::vector<std::pair<const ADSlotBlock *, unsigned int>> listed;
 
       auto add_block = [&](const unsigned int first, const bool gradient)
@@ -121,7 +127,8 @@ ADMaterial::resolveADSlots()
                 0, input.index(), mesh.getContiguousSubdomainID(subdomain));
 
             for (const auto & block : inputs)
-              if (slots[block.first] != libMesh::invalid_uint)
+              if (block.displacement_component == libMesh::invalid_uint &&
+                  slots[block.first] != libMesh::invalid_uint)
                 add_block(slots[block.first], block.gradient);
           }
         }
@@ -132,6 +139,19 @@ ADMaterial::resolveADSlots()
         moved.first = index;
         stored.push_back(moved);
       }
+
+      for (const auto s : make_range(max_slots, max_slots + displacement_slots))
+        map[s] = width + s - max_slots;
+
+      for (const auto & block : _ad_slots.hostBlocks(0))
+        if (block.displacement_component != libMesh::invalid_uint)
+        {
+          auto moved = block;
+          moved.first = width + block.first - max_slots;
+          stored.push_back(moved);
+        }
+
+      width += displacement_slots;
     }
 
     map.copyToDevice();

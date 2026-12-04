@@ -82,13 +82,21 @@ public:
               const Mesh & mesh);
   /**
    * Assign the slots of all registered accessors of a material and the slot maps of the AD
-   * material properties it reads, in one slot table
+   * material properties it reads, in one slot table. Then assign the displacement slots and the
+   * dual slots of the displaced instantiation.
    * @param object The material, for error messages
    * @param max_slots The number of derivative slots declared by the material, which the accessors
-   * and the property inputs share
+   * and the property inputs may occupy ahead of the displacement slots
+   * @param max_displaced_slots The number of dual slots of the instantiation carrying the
+   * displacement derivatives
+   * @param displacements The displacement variable of the current configuration
    * @param mesh The Kokkos mesh, which numbers the subdomains of the slot maps
    */
-  void assign(const MooseObject & object, unsigned int max_slots, const Mesh & mesh);
+  void assign(const MooseObject & object,
+              unsigned int max_slots,
+              unsigned int max_displaced_slots,
+              const Variable & displacements,
+              const Mesh & mesh);
 
   /**
    * Get the slot tables of the components of the residual variable, or the slot table of a material

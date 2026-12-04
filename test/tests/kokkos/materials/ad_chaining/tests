@@ -3,7 +3,7 @@
   design = 'KokkosMaterials/index.md'
 
   [jacobian]
-    requirement = 'The Kokkos system shall assemble exact Jacobians by automatic differentiation of kernels and boundary conditions reading a material property computed by a chain of materials, each computing its property by automatic differentiation from a property of the previous one, composing the derivatives with respect to coupled variables through the chain,'
+    requirement = 'The Kokkos system shall assemble exact Jacobians by automatic differentiation of kernels and boundary conditions reading a material property computed by a chain of materials, each computing its property by automatic differentiation from a property of the previous one, composing the derivatives with respect to coupled variables and to the displacements through the chain,'
     [cartesian]
       type = PetscJacobianTester
       input = 'kokkos_ad_material_chaining.i'
@@ -15,7 +15,15 @@
       type = PetscJacobianTester
       input = 'kokkos_ad_material_chaining.i'
       cli_args = 'Mesh/coord_type=RZ'
-      detail = 'in axisymmetric coordinates, and'
+      detail = 'in axisymmetric coordinates,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [reference]
+      type = PetscJacobianTester
+      input = 'kokkos_ad_material_chaining.i'
+      cli_args = 'Materials/k/use_displaced_mesh=false'
+      detail = 'with every material of the chain on the reference configuration, and'
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda'
     []

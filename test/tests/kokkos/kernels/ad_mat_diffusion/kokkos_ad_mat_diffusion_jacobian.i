@@ -1,8 +1,9 @@
 # Jacobian of Kokkos AD diffusion with a diffusivity k = k0 + a T^2 + g . x from a Kokkos AD
-# material. The material carries derivatives with respect to T, which reach the Jacobian of a kernel
-# of T and of a kernel of u, which k does not depend on. A second material, restricted to one block,
-# depends on a second variable c on that block. Boundary fluxes read the face values of the
-# properties.
+# material. The material on the current configuration carries derivatives with respect to T and to
+# the displacements, which reach the Jacobian of a kernel on the current configuration and of a
+# kernel on the reference configuration alike. A second material, restricted to one block, depends
+# on a second variable c on that block. Boundary fluxes read the face values of the properties on
+# both configurations.
 
 [Mesh]
   [gen]
@@ -20,6 +21,7 @@
     bottom_left = '1.5 0 0'
     top_right = '2 1 0'
   []
+  displacements = 'disp_x disp_y'
 []
 
 [Variables]
@@ -41,15 +43,28 @@
       function = '2 + x - y'
     []
   []
+  [disp_x]
+    [InitialCondition]
+      type = FunctionIC
+      function = '0.1 * x * y + 0.2 * x'
+    []
+  []
+  [disp_y]
+    [InitialCondition]
+      type = FunctionIC
+      function = '0.2 * x * x + 0.5 * y'
+    []
+  []
 []
 
 [Kernels]
-  [T]
+  [current]
     type = KokkosADMatDiffusion
     variable = T
     diffusivity = k
+    use_displaced_mesh = true
   []
-  [u]
+  [reference]
     type = KokkosADMatDiffusion
     variable = u
     diffusivity = k
@@ -59,16 +74,25 @@
     variable = c
     diffusivity = kc
   []
+  [disp_x]
+    type = KokkosDiffusion
+    variable = disp_x
+  []
+  [disp_y]
+    type = KokkosDiffusion
+    variable = disp_y
+  []
 []
 
 [BCs]
-  [T]
+  [current]
     type = KokkosADMatNeumannBC
     variable = T
     boundary = 'right top'
     property = k
+    use_displaced_mesh = true
   []
-  [u]
+  [reference]
     type = KokkosADMatNeumannBC
     variable = u
     boundary = 'right top'
@@ -90,6 +114,7 @@
     a = 0.5
     g = '0.3 -0.7 0'
     property_name = k
+    use_displaced_mesh = true
   []
   [kc_0]
     type = KokkosADQuadraticMaterial

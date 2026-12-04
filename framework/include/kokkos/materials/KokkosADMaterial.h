@@ -31,15 +31,17 @@ namespace Moose::Kokkos
  * number of derivative slots.
  *
  * The derivative directions are those of an AD residual object: one slot for each value and three
- * for each gradient of a nonlinear variable at its current state. The derived class declares an
- * upper bound on the number of slots as
+ * for each reference gradient of a nonlinear variable at its current state, followed on the
+ * current configuration by the displacement slots. The derived class declares an upper bound on
+ * the number of accessor slots as
  *
  *   static constexpr unsigned int max_ad_slots = ...;
  *
  * and creates its accessors with adCoupledValue() and adCoupledGradient(). A pointwise AD material
  * property declared by another AD material, read with getKokkosADMaterialProperty(), carries the
  * derivatives with respect to the inputs of its own material, which share the slots of the
- * accessors reading the same quantities and count toward max_ad_slots.
+ * accessors reading the same quantities and count toward max_ad_slots. A dependence on the
+ * displacements adds the displacement slots, even on the reference configuration.
  *
  * The slots of AD materials are resolved before the properties are allocated, in an order in which
  * every material comes after the declarers of the AD properties it reads, so that the stored
@@ -61,7 +63,7 @@ public:
 
   /**
    * The parallel computation entry functions called by Kokkos, which evaluate the properties with
-   * dual numbers
+   * the dual numbers of the configuration of the material
    */
   ///@{
   using Material::operator();
@@ -84,8 +86,8 @@ protected:
    * @param inputs The AD accessors of the quantities the property depends on, and the readers of
    * the AD properties it depends on through all of their inputs, which size its stored
    * derivatives; when empty, the property stores the derivatives with respect to every slot of this
-   * material. Debug builds abort when a derivative with respect to a quantity outside the list is
-   * nonzero.
+   * material. The displacement slots are always stored when this material carries them. Debug
+   * builds abort when a derivative with respect to a quantity outside the list is nonzero.
    * @returns The AD material property
    */
   template <typename T>
@@ -116,12 +118,14 @@ private:
   std::set<const ADMaterial *> adPropertyDeclarers() const;
   /**
    * Evaluate the properties at the quadrature points of an element or side
+   * @tparam chained Whether the instantiation carries the displacement derivatives. Its dual slots
+   * then hold intermediate quantities, which the chain rule maps to the true slots.
    * @tparam displaced Whether the material is posed on the current configuration
    * @param elem The contiguous element ID
    * @param side The side index, or libMesh::invalid_uint for the element
    * @param material The material of the final derived type
    */
-  template <typename Derived, bool displaced>
+  template <typename Derived, bool chained, bool displaced>
   KOKKOS_FUNCTION void computeADProperties(const ContiguousElementID elem,
                                            const unsigned int side,
                                            const Derived & material) const;
@@ -173,9 +177,10 @@ ADMaterial::declareKokkosADProperty(const std::string & name,
   auto & declaration = _ad_properties.emplace_back();
   declaration.derivatives_name = adDerivativesPropertyName(prop_name);
   declaration.inputs = inputs;
-  // Every slot has a storage index, whose values and the number of stored derivatives are fixed
-  // when the slots are resolved
-  declaration.map.create(DispatcherRegistry::getProperty("max_ad_slots", type()));
+  // Every true slot, including the displacement slots, has a storage index, whose values and the
+  // number of stored derivatives are fixed when the slots are resolved
+  declaration.map.create(DispatcherRegistry::getProperty("max_ad_slots", type()) +
+                         AD_DISPLACEMENT_SLOTS);
 
   return ADMaterialProperty<T>(declareKokkosPropertyByName<T>(prop_name),
                                declareKokkosPropertyByName<T, 1>(declaration.derivatives_name, {0}),
@@ -216,13 +221,16 @@ ADMaterial::adCoupledGradient(const std::string & var_name, const unsigned int c
   return gradient;
 }
 
-template <typename Derived, bool displaced>
+template <typename Derived, bool chained, bool displaced>
 KOKKOS_FUNCTION void
 ADMaterial::computeADProperties(const ContiguousElementID elem,
                                 const unsigned int side,
                                 const Derived & material) const
 {
-  using ADDatum = ADMaterialDatum<Derived::max_ad_slots, false, displaced>;
+  // The chained datum holds the chain record of the intermediate slots at one quadrature point
+  using ADDatum = ADMaterialDatum<chained ? ad_displaced_slots<Derived> : Derived::max_ad_slots,
+                                  chained,
+                                  displaced>;
   const ADSlotTable table(_ad_slots, 0);
 
   ADDatum ad_datum(table,
@@ -237,7 +245,12 @@ ADMaterial::computeADProperties(const ContiguousElementID elem,
       _constant_option == PropertyConstantOption::NONE ? ad_datum.n_qps() : 1;
 
   for (unsigned int qp = 0; qp < num_qps; ++qp)
+  {
+    if constexpr (chained)
+      ad_datum.chain() = ADChainRecord<ADDatum::slots>{};
+
     material.template computeQpProperties<Derived, ADDatum>(qp, ad_datum);
+  }
 }
 
 template <typename Derived>
@@ -246,10 +259,21 @@ ADMaterial::dispatchADProperties(const ContiguousElementID elem,
                                  const unsigned int side,
                                  const Derived & material) const
 {
+  // A material that carries displacement slots, because it is posed on the current configuration
+  // or reads a property that depends on the displacements, evaluates the chained instantiation
+  const bool chained = _ad_slots.hasDisplacements();
+
   if (_deformation.displaced())
-    computeADProperties<Derived, true>(elem, side, material);
+  {
+    if (chained)
+      computeADProperties<Derived, true, true>(elem, side, material);
+    else
+      computeADProperties<Derived, false, true>(elem, side, material);
+  }
+  else if (chained)
+    computeADProperties<Derived, true, false>(elem, side, material);
   else
-    computeADProperties<Derived, false>(elem, side, material);
+    computeADProperties<Derived, false, false>(elem, side, material);
 }
 
 template <typename Derived>

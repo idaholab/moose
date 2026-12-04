@@ -12,7 +12,8 @@
 #include "KokkosADMaterial.h"
 
 /**
- * Test AD material with a property depending on a coupled variable and on the position:
+ * Test AD material with a property depending on a coupled variable and on the position on the
+ * configuration of the material:
  *
  *   k = k0 + a T^2 + b S + g . x
  *
@@ -45,6 +46,8 @@ private:
   const Real _b;
   /// Coefficient vector of the position
   const Moose::Kokkos::Real3 _g;
+  /// Whether to read the position as plain reals, which aborts on the current configuration
+  const bool _plain_q_point;
   /// The property
   Moose::Kokkos::ADMaterialProperty<Real> _k;
 
@@ -59,6 +62,12 @@ KOKKOS_FUNCTION void
 KokkosADQuadraticMaterial::computeQpProperties(const unsigned int qp, ADDatum & datum) const
 {
   const auto T = _T(datum, qp);
-  const auto x = datum.q_point(qp);
-  _k(datum, qp) = _k0 + _a * T * T + _b * _S(datum, qp) + _g * x;
+
+  if (_plain_q_point)
+  {
+    const auto x = datum.q_point(qp);
+    _k(datum, qp) = _k0 + _a * T * T + _b * _S(datum, qp) + _g * x;
+  }
+  else
+    _k(datum, qp) = _k0 + _a * T * T + _b * _S(datum, qp) + _g * datum.adQPoint(qp);
 }

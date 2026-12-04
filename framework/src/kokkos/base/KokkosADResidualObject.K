@@ -84,9 +84,13 @@ ADSlotSetup::assign(const MooseObject & object,
 }
 
 void
-ADSlotSetup::assign(const MooseObject & object, const unsigned int max_slots, const Mesh & mesh)
+ADSlotSetup::assign(const MooseObject & object,
+                    const unsigned int max_slots,
+                    const unsigned int max_displaced_slots,
+                    const Variable & displacements,
+                    const Mesh & mesh)
 {
-  assignSlots(object, nullptr, max_slots, max_slots, Variable(), &mesh);
+  assignSlots(object, nullptr, max_slots, max_displaced_slots, displacements, &mesh);
 }
 
 void

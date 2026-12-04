@@ -3,7 +3,7 @@
   design = 'KokkosADMatDiffusion.md'
 
   [jacobian]
-    requirement = 'The Kokkos system shall assemble exact Jacobians by automatic differentiation of kernels and boundary conditions reading material properties computed by automatic differentiation, including the derivatives of the properties with respect to coupled variables, and for properties declared by different materials on different blocks,'
+    requirement = 'The Kokkos system shall assemble exact Jacobians by automatic differentiation of kernels and boundary conditions reading material properties computed by automatic differentiation, including the derivatives of the properties with respect to coupled variables and to the displacements, for objects on the current and on the reference configuration and for properties declared by different materials on different blocks,'
     [cartesian]
       type = PetscJacobianTester
       input = 'kokkos_ad_mat_diffusion_jacobian.i'
@@ -22,7 +22,7 @@
     [constant]
       type = PetscJacobianTester
       input = 'kokkos_ad_mat_diffusion_jacobian.i'
-      cli_args = 'Kernels/T/diffusivity=1 BCs/u/property=2.5'
+      cli_args = 'Kernels/current/diffusivity=1 BCs/reference/property=2.5'
       detail = 'with constant values given in place of property names, and'
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda'
