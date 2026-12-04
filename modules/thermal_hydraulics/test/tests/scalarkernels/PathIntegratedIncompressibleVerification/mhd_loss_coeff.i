@@ -46,17 +46,16 @@ t_w = 0.001
 []
 
 [FunctorMaterials]
-  [k_mhd]
+  [KMHD]
     type = ADMHDFormLossFunctorMaterial
-    K_name = KMHD
-    temperature = T1
+    T_fluid = T1
     mass_flow_rate = m1
-    inlet_temperature = T1
-    outlet_temperature = T1
-    area = ${area1}
+    T_fluid_inlet = T1
+    T_fluid_outlet = T1
+    flow_area = ${area1}
     field_strength = ${B}
-    fp = lead
-    perimeter = ${peri1}
+    fluid_properties = lead
+    wetted_perimeter = ${peri1}
     reference_pressure = ${Pin}
     sigma_f = ${sigma_lead}
     sigma_w = ${sigma_steel}
@@ -74,7 +73,7 @@ t_w = 0.001
     reference_pressure = ${Pin}
     fp = 'lead'
     areas = '${area1}'
-    perimeters = '${fparse 2*3.14159* ${R}}'
+    perimeters = '${peri1}'
     lengths = '${len1}'
     height_changes = '${dH}'
     forms_losses = KMHD
@@ -135,7 +134,7 @@ t_w = 0.001
   []
   [analytical_mdot]
     type = ParsedPostprocessor
-    expression = 'sqrt(-(${dP} + ${rho} * ${gravity} * ${len1} * sin(${dH}) - ${pump}) / (f * ${len1} / 4 / ${R} / ${rho} / ${area1}^2 + (${forms} + Kmhd) / 2 / ${rho} / ${area1}^2))'
+    expression = 'sqrt(-(${dP} + ${rho} * ${gravity} * ${dH} - ${pump}) / (f * ${len1} / 4 / ${R} / ${rho} / ${area1}^2 + (${forms} + Kmhd) / 2 / ${rho} / ${area1}^2))'
     pp_names = 'f Kmhd'
     execute_on = 'TIMESTEP_END'
   []

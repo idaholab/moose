@@ -212,15 +212,20 @@ An optional standalone term for radiative heat transfer [ADPipeOuterWallRadiatio
 
 ## Magnetohydrodynamic losses
 
-A [functor material](/FunctorMaterials/index.md) is provided to compute additional momentum losses occurring from magnetohydrodynamic (MHD) effects, [ADMHDFormLossFunctorMaterial](/FunctorMaterials/ADMHDFormLossFunctorMaterial.md). The formulation is based on the ATHENA/RELAP MHD loss model [!citep](tolli1993) as implemented by McCarthy [!citep](mccarthy1991):
+A [functor material](/FunctorMaterials/index.md) is provided to compute additional momentum losses occurring from magnetohydrodynamic (MHD) effects, [ADMHDFormLossFunctorMaterial.md]. The formulation is based on the ATHENA/RELAP MHD loss model [!citep](tolli1993) as implemented by McCarthy [!citep](mccarthy1991):
 
 !equation id=mhd_loss
-K_{MHD} = \frac{2 L \sigma_f B^2}{G} \left( \frac{1}{M-1} + \frac{\phi}{1 + \phi} \right)
+K_{MHD} = \frac{2 L f_{config} \sigma_f B^2}{G} \left( \frac{1}{M-1} + \frac{\phi}{1 + \phi + \delta} \right)
 
 where
 
+- $f_{config}$ is a multiplicative factor on the loss, and $\delta$ is an additive term in the denominator of the wall contribution,
+- $L$ is the segment length,
+- $G = (|\dot{m}| / A)(\rho / \rho_{\text{ref}})$ is the mass flux magnitude, where $\dot{m}$ is the segment mass flow rate, $A$ is the flow area, $\rho$ is the fluid density, and $\rho_{\text{ref}}$ is the density of the reference liquid ($\rho_{\text{ref}} = \rho$ if none is given). It is bounded below by $10^{-3}$ kg/(m$^2$ s) to remain finite at zero flow,
 - $\sigma_f$ is the fluid electrical conductivity, and
 - $B$ is the magnetic field strength.
+
+The implementation fixes $f_{config} = 1$ and $\delta = 0$, which assumes a circular duct and a uniform magnetic field perpendicular to the flow. These two terms are not user-adjustable.
 
 The nondimensional parameter $M$ is the Hartmann number, defined as:
 

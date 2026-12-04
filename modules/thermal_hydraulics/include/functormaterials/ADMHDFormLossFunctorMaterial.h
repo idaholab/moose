@@ -21,24 +21,20 @@ class ADMHDFormLossFunctorMaterial : public FunctorMaterial
 public:
   ADMHDFormLossFunctorMaterial(const InputParameters & parameters);
   static InputParameters validParams();
-  virtual void initialSetup() override;
 
 protected:
-  /// Spatial argument used for every functor evaluation
-  Moose::ElemPointArg functorArg() const { return {_functor_elem, _functor_point, false}; }
-
-  /// Fluid properties object
+  /// Fluid properties of the flowing fluid
   const SinglePhaseFluidProperties & _fp;
+  /// Fluid properties of the pure liquid
+  const SinglePhaseFluidProperties * _fp_ref;
   /// Coupled temperature variable
   const ADVariableValue & _T;
   /// Coupled mass flow rate through the segment
   const ADVariableValue & _m;
   /// Coupled temperature of the upstream segment
-  const VariableValue & _Tup;
+  const ADVariableValue & _Tup;
   /// Coupled temperature of the downstream segment
-  const VariableValue & _Tdown;
-  /// Property state integration flag
-  const bool _is_implicit;
+  const ADVariableValue & _Tdown;
   /// System reference pressure
   const Moose::Functor<ADReal> & _Pref;
   /// Flow area of the segment
@@ -55,8 +51,4 @@ protected:
   const Moose::Functor<ADReal> & _tw;
   /// Magnetic field strength
   const Moose::Functor<ADReal> & _B;
-  /// Point at which spatially varying functors are evaluated
-  const Point _functor_point;
-  /// Element containing _functor_point (nullptr if outside the mesh / not on this process)
-  const Elem * _functor_elem = nullptr;
 };
