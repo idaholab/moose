@@ -39,7 +39,11 @@ CavityComponent::validParams()
                                      dims,
                                      "Dimension of the cavity. 2 for a 2D cavity, and 3 for "
                                      "a 3D cavity");
-  params.addParam<SubdomainName>("block", "Block name for the cavity");
+  params.addParam<SubdomainName>(
+      "block",
+      "Block name for the cavity. If not provided, the cavity elements keep the subdomain id "
+      "assigned by the triangulation, which is the first one free in the enclosing and component "
+      "meshes, and are left unnamed");
 
   // Geometry
   params.addRequiredParam<MeshGeneratorName>(
@@ -49,26 +53,27 @@ CavityComponent::validParams()
   params.addParam<std::vector<ComponentName>>(
       "enclosed_components",
       "Components to enclose with the surface mesh. Their outer boundary will be enclosed");
-  params.addParam<Point>("recenter_surface_mesh_to",
-                         Point(0, 0, 0),
-                         "Whether to center the enclosing surface mesh around "
+  params.addParam<Point>("recenter_enclosing_surface_mesh_to",
+                         "If provided, re-center the enclosing surface mesh around "
                          "this position before meshing the cavity. The center of the enclosing "
                          "mesh is computed from its bounding box, not its centroid");
 
   // Discretization
-  params.addRangeCheckedParam<Real>("target_element_volume",
-                                    0,
-                                    "target_element_volume>=0",
-                                    "Target element volume (area in 2D). 0 for no target");
+  params.addRangeCheckedParam<Real>(
+      "target_element_volume",
+      "target_element_volume>0",
+      "Target element volume (3D cavity) or area (2D cavity). If not provided, the "
+      "triangulation does not refine the cavity elements towards a target size");
   params.addParam<unsigned int>(
       "n_boundary_layers",
       0,
       "Number of boundary layers in between the components and the bulk mesh of the cavity");
-  params.addParam<Real>("boundary_layer_width", "Total width of the meshed boundary layer");
+  params.addParam<Real>("total_boundary_layer_thickness",
+                        "Total thickness of the meshed boundary layer");
 
-  params.addParamNamesToGroup("target_element_volume n_boundary_layers boundary_layer_width",
-                              "Discretization");
-  params.addParamNamesToGroup("enclosing_surface_mesh_mg recenter_surface_mesh_to",
+  params.addParamNamesToGroup(
+      "target_element_volume n_boundary_layers total_boundary_layer_thickness", "Discretization");
+  params.addParamNamesToGroup("enclosing_surface_mesh_mg recenter_enclosing_surface_mesh_to",
                               "Enclosing mesh geometry");
 
   return params;
@@ -81,8 +86,8 @@ CavityComponent::CavityComponent(const InputParameters & params)
     ComponentInitialConditionInterface(params),
     ComponentBoundaryConditionInterface(params),
     ComponentMeshGenerationHelper(params),
-    _target_elem_volume(getParam<Real>("target_element_volume")),
-    _center_surface_mesh(getParam<Point>("recenter_surface_mesh_to")),
+    _target_elem_volume(
+        isParamValid("target_element_volume") ? getParam<Real>("target_element_volume") : 0),
     _surface_mesh_mg(getParam<MeshGeneratorName>("enclosing_surface_mesh_mg")),
     _components_to_enclose(getParam<std::vector<ComponentName>>("enclosed_components"))
 {
@@ -113,7 +118,7 @@ CavityComponent::addMeshGenerators()
 
   // Displace the surface mesh if requested
   MeshGeneratorName enclosure_surface_mg = _surface_mesh_mg;
-  if (isParamSetByUser("recenter_surface_mesh_to"))
+  if (isParamValid("recenter_enclosing_surface_mesh_to"))
   {
     // Re-center the mesh to the origin
     InputParameters params = _factory.getValidParams("TransformGenerator");
@@ -124,7 +129,8 @@ CavityComponent::addMeshGenerators()
     // Re-center to the user-input coordinates
     params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<MooseEnum>("transform") = "TRANSLATE";
-    params.set<RealVectorValue>("vector_value") = _center_surface_mesh;
+    params.set<RealVectorValue>("vector_value") =
+        getParam<Point>("recenter_enclosing_surface_mesh_to");
     addMeshGenerator("TransformGenerator", "translated", params);
     enclosure_surface_mg = _mg_names.back();
   }
@@ -168,16 +174,16 @@ CavityComponent::addMeshGenerators()
     ext_params.set<std::vector<unsigned int>>("num_layers") = {
         getParam<unsigned int>("n_boundary_layers")};
     ext_params.set<MeshGeneratorName>("input") = _mg_names.back();
-    if (isParamValid("boundary_layer_width"))
+    if (isParamValid("total_boundary_layer_thickness"))
     {
       // The node normals of a 2D surface point away from the component, but those of the 1D loop
       // bounding a 2D component point into it, so we extrude backwards along them to grow the
       // layer outwards in both cases
-      const auto width = getParam<Real>("boundary_layer_width");
-      ext_params.set<std::vector<Real>>("heights") = {_dimension == 3 ? width : -width};
+      const auto thickness = getParam<Real>("total_boundary_layer_thickness");
+      ext_params.set<std::vector<Real>>("heights") = {_dimension == 3 ? thickness : -thickness};
     }
     else
-      paramError("boundary_layer_width", "Must be passed if n_boundary_layers > 0");
+      paramError("total_boundary_layer_thickness", "Must be passed if n_boundary_layers > 0");
     ext_params.set<BoundaryName>("bottom_boundary") = name() + "_base_layer";
     ext_params.set<BoundaryName>("top_boundary") = name() + "_boundary_layers";
     ext_params.set<bool>("extrude_along_node_normals") = true;

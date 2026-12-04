@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "ActionComponent.h"
 #include "ComponentPhysicsInterface.h"
 #include "ComponentMaterialPropertyInterface.h"
@@ -37,10 +36,9 @@ protected:
   virtual void addMeshGenerators() override;
   virtual void checkIntegrity() override;
 
-  /// Target element volume for cavity meshing
+  /// Target element volume for cavity meshing. 0 when unset, which the Delaunay generators
+  /// take as 'do not refine towards a target size'
   const Real _target_elem_volume;
-  /// Point to re-center the surface mesh on
-  const Point _center_surface_mesh;
   /// Name of the mesh generator providing the surface (enclosure) mesh
   const MeshGeneratorName _surface_mesh_mg;
   /// Names of the components to enclose in the cavity

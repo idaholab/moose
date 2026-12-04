@@ -104,7 +104,7 @@ TEST(ActionComponentTest, cavityDimension)
                                  "Cavity not implemented for 0D and 1D");
 }
 
-TEST(ActionComponentTest, cavityBoundaryLayerWidth)
+TEST(ActionComponentTest, cavityBoundaryLayerThickness)
 {
   EXPECT_MOOSEERROR_MSG_CONTAINS(
       runInput("cavity.i", {"ActionComponents/cavity/n_boundary_layers=2"}),

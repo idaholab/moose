@@ -50,10 +50,10 @@
       unit_test = ActionComponentTest.cavityDimension
       detail = 'is requested in 0D or 1D,'
     []
-    [boundary_layer_width]
+    [boundary_layer_thickness]
       type = GoogleTest
-      unit_test = ActionComponentTest.cavityBoundaryLayerWidth
-      detail = 'or requests boundary layers without specifying their width.'
+      unit_test = ActionComponentTest.cavityBoundaryLayerThickness
+      detail = 'or requests boundary layers without specifying their thickness.'
     []
   []
 
