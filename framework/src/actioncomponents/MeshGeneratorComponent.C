@@ -13,11 +13,11 @@
 
 registerActionComponent("MooseApp", MeshGeneratorComponent);
 registerMooseAction("MooseApp", MeshGeneratorComponent, "add_mesh_generator");
-// MeshGeneratorComponent is an exmaple of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "init_component_physics");
-// MeshGeneratorComponent is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "add_material");
-// MeshGeneratorComponent  is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "check_integrity");
 
 InputParameters

@@ -1,0 +1,70 @@
+{
+    "reporters": {
+        "mesh_info": {
+            "type": "MeshInfo",
+            "values": {
+                "sidesets": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<short, std::pair<unsigned long long, unsigned int>>, MeshInfo::DomainInfoItems>"
+                },
+                "subdomains": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<unsigned short, unsigned long long>, MeshInfo::DomainInfoItems>"
+                }
+            }
+        }
+    },
+    "time_steps": [
+        {
+            "mesh_info": {
+                "sidesets": null,
+                "subdomains": null
+            },
+            "time": 0.0,
+            "time_step": 0
+        },
+        {
+            "mesh_info": {
+                "sidesets": [
+                    {
+                        "id": 1,
+                        "name": "cyl_outer",
+                        "volume": 25.812024827570358
+                    },
+                    {
+                        "id": 2,
+                        "name": "cyl_bottom_boundary",
+                        "volume": 3.1415926535897927
+                    },
+                    {
+                        "id": 3,
+                        "name": "cyl_top_boundary",
+                        "volume": 3.1415926535897922
+                    },
+                    {
+                        "id": 4,
+                        "name": "cavity_outer",
+                        "volume": 264.0
+                    },
+                    {
+                        "id": 5,
+                        "name": "hole_bdy_cyl_translated",
+                        "volume": 32.095210134749955
+                    }
+                ],
+                "subdomains": [
+                    {
+                        "id": 3,
+                        "name": "cyl_to_tet",
+                        "volume": 12.566370614359187
+                    },
+                    {
+                        "id": 4,
+                        "name": "cavity",
+                        "volume": 275.4336293856411
+                    }
+                ]
+            },
+            "time": 1.0,
+            "time_step": 1
+        }
+    ]
+}

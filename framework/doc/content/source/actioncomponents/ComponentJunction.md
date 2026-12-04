@@ -15,10 +15,10 @@ in contact.
 
 This components inherits from the following interfaces to help facilitate the definition of equations on its geometry:
 
-- [ComponentPhysicsInterface.md] to define [Physics](syntax/Physics/index.md)
-- [ComponentMaterialPropertyInterface.md] to define functor-based material properties on that component
-- [ComponentInitialConditionInterface.md] to define initial conditions for the variables defined on that component
-- [ComponentBoundaryConditionInterface.md] to define boundary conditions for the variables defined on that component
+- [ComponentPhysicsInterface.md]
+- [ComponentMaterialPropertyInterface.md]
+- [ComponentInitialConditionInterface.md]
+- [ComponentBoundaryConditionInterface.md]
 
 ## Additional details on the extrude_boundary option
 

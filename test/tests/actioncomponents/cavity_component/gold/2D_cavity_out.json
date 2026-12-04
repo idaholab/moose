@@ -1,0 +1,154 @@
+{
+    "reporters": {
+        "mesh_info": {
+            "type": "MeshInfo",
+            "values": {
+                "sidesets": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<short, std::pair<unsigned long long, unsigned int>>, MeshInfo::DomainInfoItems>"
+                },
+                "subdomains": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<unsigned short, unsigned long long>, MeshInfo::DomainInfoItems>"
+                }
+            }
+        }
+    },
+    "time_steps": [
+        {
+            "mesh_info": {
+                "sidesets": null,
+                "subdomains": null
+            },
+            "time": 0.0,
+            "time_step": 0
+        },
+        {
+            "mesh_info": {
+                "sidesets": [
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 4.0,
+                                "y": 1.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": 4.0,
+                                "y": -1.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 1,
+                        "name": "cyl_top_boundary",
+                        "volume": 2.0
+                    },
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 4.0,
+                                "y": 1.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": 0.0,
+                                "y": -1.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 2,
+                        "name": "cyl_outer",
+                        "volume": 8.0
+                    },
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 0.0,
+                                "y": 1.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": 0.0,
+                                "y": -1.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 3,
+                        "name": "cyl_bottom_boundary",
+                        "volume": 2.0
+                    },
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 4.0,
+                                "y": 1.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": 0.0,
+                                "y": -1.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 7,
+                        "name": "hole_bdy_cyl_translated",
+                        "volume": 12.0
+                    },
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 6.0,
+                                "y": 3.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": -2.0,
+                                "y": -3.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 8,
+                        "name": "cavity_outer",
+                        "volume": 28.0
+                    }
+                ],
+                "subdomains": [
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 4.0,
+                                "y": 1.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": 0.0,
+                                "y": -1.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 0,
+                        "name": "cyl",
+                        "volume": 8.0
+                    },
+                    {
+                        "bounding_box": {
+                            "max": {
+                                "x": 6.0,
+                                "y": 3.0,
+                                "z": 0.0
+                            },
+                            "min": {
+                                "x": -2.0,
+                                "y": -3.0,
+                                "z": 0.0
+                            }
+                        },
+                        "id": 1,
+                        "name": "cavity",
+                        "volume": 40.0
+                    }
+                ]
+            },
+            "time": 1.0,
+            "time_step": 1
+        }
+    ]
+}

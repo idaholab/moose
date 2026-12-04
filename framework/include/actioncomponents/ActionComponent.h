@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "Action.h"
 #include "ActionWarehouse.h"
 #include "InputParametersChecksUtils.h"
@@ -49,6 +48,21 @@ public:
   void setCurrentTopLevelMeshGeneratorName(const MeshGeneratorName & mg_name)
   {
     _top_mg_name = mg_name;
+  }
+  /// Whether this component generates a mesh of its own
+  bool hasMesh() const { return !_own_mesh_mg_name.empty(); }
+  /// Return the name of the mesh generator that gives the mesh for this component
+  /// This will likely be one of the mesh generators of the component.
+  MeshGeneratorName getOwnMeshMeshGeneratorName() const
+  {
+    if (!hasMesh())
+      mooseError("Component '", name(), "' does not generate a mesh of its own");
+    return _own_mesh_mg_name;
+  }
+  /// Set the name of the mesh generator that gives the mesh for this component
+  void setOwnMeshMeshGeneratorName(const MeshGeneratorName & mg_name)
+  {
+    _own_mesh_mg_name = mg_name;
   }
 
   /// Returns the subdomains for the component mesh, if any
@@ -134,6 +148,9 @@ protected:
   std::vector<MeshGeneratorName> _mg_names;
   /// Name of the top-most mesh generator in the hierarchy of MGs on top of the ones generating this component
   MeshGeneratorName _top_mg_name;
+  /// Name of the mesh generator that gives the mesh for just this component. This can different from
+  /// the top-most mesh generator, because the top-most mesh generator could be stitching to another
+  MeshGeneratorName _own_mesh_mg_name;
 
   /// Names of the blocks the component is comprised of
   std::vector<SubdomainName> _blocks;
