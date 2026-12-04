@@ -138,94 +138,19 @@ CavityComponent::addMeshGenerators()
   // Build boundary layers before filling the surface / volume
   if (getParam<unsigned int>("n_boundary_layers") > 0)
   {
-    // Gather outer boundaries
-    std::vector<BoundaryName> gathered_exerior_bdies;
-    MeshGeneratorName comp_final_mg = "";
-    for (const auto & comp_name : _components_to_enclose)
-    {
-      const auto & component = _awh.getAction<ActionComponent>(comp_name);
-      if (comp_final_mg == "")
-        comp_final_mg = component.getCurrentTopLevelMeshGeneratorName();
-      else if (comp_final_mg != component.getCurrentTopLevelMeshGeneratorName())
-        paramError("enclosed_components",
-                   "Disconnected components not supported for boundary layers at this time");
+    addBoundaryLayerMesh();
 
-      for (const auto & bdy_name : component.outerSurfaceBoundaries())
-        gathered_exerior_bdies.push_back(bdy_name);
-    }
-
-    // Extract the surface into a mesh, the format that the extruder expects it
-    InputParameters lowD_params = _factory.getValidParams("LowerDBlockFromSidesetGenerator");
-    lowD_params.set<MeshGeneratorName>("input") = comp_final_mg;
-    auto lowD_block_name = name() + "lowD_for_boundary_layer";
-    if (isParamValid("block"))
-      lowD_block_name = getParam<SubdomainName>("block") + "_transition_layer";
-    lowD_params.set<SubdomainName>("new_block_name") = lowD_block_name;
-    lowD_params.set<std::vector<BoundaryName>>("sidesets") = gathered_exerior_bdies;
-    addMeshGenerator("LowerDBlockFromSidesetGenerator", "create_lowerD", lowD_params);
-
-    InputParameters blockToMesh_params = _factory.getValidParams("BlockToMeshConverterGenerator");
-    blockToMesh_params.set<MeshGeneratorName>("input") = _mg_names.back();
-    blockToMesh_params.set<std::vector<SubdomainName>>("target_blocks") = {lowD_block_name};
-    addMeshGenerator("BlockToMeshConverterGenerator", "lowerD_into_block", blockToMesh_params);
-
-    // Create a boundary layer by extruding from the component surfaces
-    InputParameters ext_params = _factory.getValidParams("AdvancedExtruderGenerator");
-    ext_params.set<std::vector<unsigned int>>("num_layers") = {
-        getParam<unsigned int>("n_boundary_layers")};
-    ext_params.set<MeshGeneratorName>("input") = _mg_names.back();
-    if (isParamValid("total_boundary_layer_thickness"))
-    {
-      // The node normals of a 2D surface point away from the component, but those of the 1D loop
-      // bounding a 2D component point into it, so we extrude backwards along them to grow the
-      // layer outwards in both cases
-      const auto thickness = getParam<Real>("total_boundary_layer_thickness");
-      ext_params.set<std::vector<Real>>("heights") = {_dimension == 3 ? thickness : -thickness};
-    }
-    else
-      paramError("total_boundary_layer_thickness", "Must be passed if n_boundary_layers > 0");
-    ext_params.set<BoundaryName>("bottom_boundary") = name() + "_base_layer";
-    ext_params.set<BoundaryName>("top_boundary") = name() + "_boundary_layers";
-    ext_params.set<bool>("extrude_along_node_normals") = true;
-    addMeshGenerator("AdvancedExtruderGenerator", "boundary_layers", ext_params);
-    const auto blayer_mg_name = _mg_names.back();
-
-    if (_dimension == 3)
-    {
-      // Add a transition layer on the side that will connect to the tets
-      InputParameters tet_layer_params =
-          _factory.getValidParams("BoundaryElementConversionGenerator");
-      tet_layer_params.set<MeshGeneratorName>("input") = _mg_names.back();
-      tet_layer_params.set<std::vector<BoundaryName>>("boundary_names") = {name() +
-                                                                           "_boundary_layers"};
-      addMeshGenerator(
-          "BoundaryElementConversionGenerator", "tet_transition_layer", tet_layer_params);
-    }
-
-    // replace the holes and boundaries
+    // replace the holes and boundaries, the boundary layers are attached onto the
+    // component surface
     // NOTE: we only support a single connected (by mesh generation) component at this time
     holes_mgs.clear();
     // we are going to rely on BoundaryElementConversionGenerator and all_tri giving the same
-    // tetrahedralization of the boundary here.
-    holes_mgs.push_back(blayer_mg_name);
+    // tetrahedralization of the boundary here. Otherwise, the meshes will not match.
+    holes_mgs.push_back(_dimension == 3 ? *std::prev(_mg_names.end(), 2) : _mg_names.back());
     holes_boundaries.clear();
     holes_boundaries.push_back(name() + "_boundary_layers");
     cavity_inner_boundaries.clear();
     cavity_inner_boundaries.push_back(name() + "_base_layer");
-
-    if (isParamValid("block"))
-    {
-      const auto block_name = getParam<SubdomainName>("block");
-      // In 3D the BoundaryElementConversionGenerator splits the layer's outer elements into
-      // tets and pyramids, each in their own subdomain. In 2D the layer keeps its own block
-      if (_dimension == 3)
-      {
-        _blocks.push_back(block_name + "_transition_layer_to_tet");
-        _blocks.push_back(block_name + "_transition_layer_to_pyramid");
-      }
-      else
-        _blocks.push_back(block_name + "_transition_layer");
-    }
   }
 
   // Create the cavity mesh using a general meshes (for now, Delaunay triangulation or
@@ -414,6 +339,87 @@ CavityComponent::addMeshGenerators()
     comp.addConnectedComponent(*this);
     for (auto * component : comp.getConnectedComponents())
       component->setCurrentTopLevelMeshGeneratorName(_top_mg_name);
+  }
+}
+
+void
+CavityComponent::addBoundaryLayerMesh()
+{
+  // Gather outer boundaries
+  std::vector<BoundaryName> gathered_exerior_bdies;
+  MeshGeneratorName comp_final_mg = "";
+  for (const auto & comp_name : _components_to_enclose)
+  {
+    const auto & component = _awh.getAction<ActionComponent>(comp_name);
+    if (comp_final_mg == "")
+      comp_final_mg = component.getCurrentTopLevelMeshGeneratorName();
+    else if (comp_final_mg != component.getCurrentTopLevelMeshGeneratorName())
+      paramError("enclosed_components",
+                 "Disconnected components not supported for boundary layers at this time");
+
+    for (const auto & bdy_name : component.outerSurfaceBoundaries())
+      gathered_exerior_bdies.push_back(bdy_name);
+  }
+
+  // Extract the surface into a mesh, the format that the extruder expects it
+  InputParameters lowD_params = _factory.getValidParams("LowerDBlockFromSidesetGenerator");
+  lowD_params.set<MeshGeneratorName>("input") = comp_final_mg;
+  auto lowD_block_name = name() + "lowD_for_boundary_layer";
+  if (isParamValid("block"))
+    lowD_block_name = getParam<SubdomainName>("block") + "_transition_layer";
+  lowD_params.set<SubdomainName>("new_block_name") = lowD_block_name;
+  lowD_params.set<std::vector<BoundaryName>>("sidesets") = gathered_exerior_bdies;
+  addMeshGenerator("LowerDBlockFromSidesetGenerator", "create_lowerD", lowD_params);
+
+  InputParameters blockToMesh_params = _factory.getValidParams("BlockToMeshConverterGenerator");
+  blockToMesh_params.set<MeshGeneratorName>("input") = _mg_names.back();
+  blockToMesh_params.set<std::vector<SubdomainName>>("target_blocks") = {lowD_block_name};
+  addMeshGenerator("BlockToMeshConverterGenerator", "lowerD_into_block", blockToMesh_params);
+
+  // Create a boundary layer by extruding from the component surfaces
+  InputParameters ext_params = _factory.getValidParams("AdvancedExtruderGenerator");
+  ext_params.set<std::vector<unsigned int>>("num_layers") = {
+      getParam<unsigned int>("n_boundary_layers")};
+  ext_params.set<MeshGeneratorName>("input") = _mg_names.back();
+  if (isParamValid("total_boundary_layer_thickness"))
+  {
+    // The node normals of a 2D surface point away from the component, but those of the 1D loop
+    // bounding a 2D component point into it, so we extrude backwards along them to grow the
+    // layer outwards in both cases
+    const auto thickness = getParam<Real>("total_boundary_layer_thickness");
+    ext_params.set<std::vector<Real>>("heights") = {_dimension == 3 ? thickness : -thickness};
+  }
+  else
+    paramError("total_boundary_layer_thickness", "Must be passed if n_boundary_layers > 0");
+  ext_params.set<BoundaryName>("bottom_boundary") = name() + "_base_layer";
+  ext_params.set<BoundaryName>("top_boundary") = name() + "_boundary_layers";
+  ext_params.set<bool>("extrude_along_node_normals") = true;
+  addMeshGenerator("AdvancedExtruderGenerator", "boundary_layers", ext_params);
+
+  if (_dimension == 3)
+  {
+    // Add a transition layer on the side that will connect to the tets
+    InputParameters tet_layer_params =
+        _factory.getValidParams("BoundaryElementConversionGenerator");
+    tet_layer_params.set<MeshGeneratorName>("input") = _mg_names.back();
+    tet_layer_params.set<std::vector<BoundaryName>>("boundary_names") = {name() +
+                                                                         "_boundary_layers"};
+    addMeshGenerator(
+        "BoundaryElementConversionGenerator", "tet_transition_layer", tet_layer_params);
+  }
+
+  if (isParamValid("block"))
+  {
+    const auto block_name = getParam<SubdomainName>("block");
+    // In 3D the BoundaryElementConversionGenerator splits the layer's outer elements into
+    // tets and pyramids, each in their own subdomain. In 2D the layer keeps its own block
+    if (_dimension == 3)
+    {
+      _blocks.push_back(block_name + "_transition_layer_to_tet");
+      _blocks.push_back(block_name + "_transition_layer_to_pyramid");
+    }
+    else
+      _blocks.push_back(block_name + "_transition_layer");
   }
 }
 

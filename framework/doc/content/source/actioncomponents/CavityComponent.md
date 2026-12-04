@@ -18,10 +18,9 @@ It offers the following options:
 - the target element volume (area in 2D) can be set using the [!param](/ActionComponents/CavityComponent/target_element_volume) parameter
 - the enclosing mesh can be automatically recentered using a [TransformGenerator.md]'s `TRANSLATE_CENTER` option using the [!param](/ActionComponents/CavityComponent/recenter_enclosing_surface_mesh_to) parameter
 - extruded boundary layers can be added inside the cavity mesh using [!param](/ActionComponents/CavityComponent/n_boundary_layers) parameter.
-  In 3D, when the component mesh is made of hexahedrals, we need to form a transition layer to be able to stitch to the cavity's tetrahedral elements.
-  This transition layer is only created when boundary layers are requested. Without
-  [!param](/ActionComponents/CavityComponent/n_boundary_layers), the cavity instead tetrahedralizes
-  the component surface itself so that it matches the cavity elements, and no transition layer is needed
+
+!alert note
+In 3D, when the component mesh is made of hexahedrals, we need to form a transition layer to be able to stitch to the cavity's tetrahedral elements. This transition layer is only created when boundary layers are requested. Without [!param](/ActionComponents/CavityComponent/n_boundary_layers), the cavity instead uses the "surface" conversion option of the [XYZDelaunayTriangulator.md]. This converts the component surface itself into a mix of tetrahedrals and pyramids, so that it matches the cavity elements, and no transition layer is needed
 
 This component inherits from the following interfaces:
 

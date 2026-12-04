@@ -36,6 +36,9 @@ protected:
   virtual void addMeshGenerators() override;
   virtual void checkIntegrity() override;
 
+  /// Creates the mesh generators for boundary layers
+  void addBoundaryLayerMesh();
+
   /// Target element volume for cavity meshing. 0 when unset, which the Delaunay generators
   /// take as 'do not refine towards a target size'
   const Real _target_elem_volume;
