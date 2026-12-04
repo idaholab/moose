@@ -45,7 +45,7 @@ SCMTHPowerPostprocessor::execute()
   Real power_in = 0.0;
   Real power_out = 0.0;
 
-  for (unsigned int i_ch = 0; i_ch < n_channels; i_ch++)
+  for (const auto i_ch : make_range(n_channels))
   {
     auto * node_in = _mesh.getChannelNode(i_ch, 0);
     auto * node_out = _mesh.getChannelNode(i_ch, n_cells);

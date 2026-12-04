@@ -39,8 +39,8 @@ SCMPinPowerPostprocessor::execute()
   const auto nz = _mesh.getNumOfAxialCells();
   const auto n_channels = _mesh.getNumOfChannels();
   auto power = 0.0;
-  for (unsigned int iz = 1; iz < nz + 1; iz++)
-    for (unsigned int i_ch = 0; i_ch < n_channels; i_ch++)
+  for (const auto iz : make_range(1u, nz + 1))
+    for (const auto i_ch : make_range(n_channels))
       power += _scm_problem.getAddedHeatPin(i_ch, iz);
   _value = power;
 }

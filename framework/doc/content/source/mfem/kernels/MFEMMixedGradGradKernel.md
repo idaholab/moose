@@ -15,7 +15,7 @@ $k$ is a scalar, diagonal, or matrix coefficient.
 This term arises from the weak form of the Laplacian operator
 
 !equation
-\nabla\cdot k \vec\nabla u
+-\vec\nabla \cdot \left( k \vec\nabla u \right)
 
 ## Example Input File Syntax
 

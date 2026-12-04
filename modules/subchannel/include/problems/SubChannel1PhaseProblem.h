@@ -524,10 +524,10 @@ SubChannel1PhaseProblem::populateDenseFromVector(const Vec & x,
 
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       loc_solution(i_l, iz) = xx[iz_ind * cross_dimension + i_l];
     }
@@ -549,10 +549,10 @@ SubChannel1PhaseProblem::populateVectorFromHandle(Vec & x,
 
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
       xx[iz_ind * cross_dimension + i_l] = loc_solution(loc_node);
@@ -574,10 +574,10 @@ SubChannel1PhaseProblem::populateVectorFromDense(Vec & x,
   PetscScalar * xx;
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       xx[iz_ind * cross_dimension + i_l] = loc_solution(i_l, iz);
     }
@@ -598,10 +598,10 @@ SubChannel1PhaseProblem::populateSolutionChan(const Vec & x,
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
   Node * loc_node;
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
       loc_solution.set(loc_node, xx[iz_ind * cross_dimension + i_l]);

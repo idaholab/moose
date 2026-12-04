@@ -89,7 +89,7 @@ SCMTriDuctMeshGenerator::ductCorners(std::vector<Point> & corners,
 {
   corners.resize(TriSubChannelMesh::N_CORNERS);
   Real r_corner = flat_to_flat / 2. / std::cos(libMesh::pi / 6.);
-  for (size_t i = 0; i < TriSubChannelMesh::N_CORNERS; i++)
+  for (const auto i : make_range(TriSubChannelMesh::N_CORNERS))
   {
     Real theta = i * libMesh::pi / 3.;
     Point corner = {r_corner * std::cos(theta), r_corner * std::sin(theta)};
@@ -123,7 +123,7 @@ SCMTriDuctMeshGenerator::ductCrossSec(std::vector<Point> & cross_sec,
                start_offset,
                "). Check 'nrings', 'pitch', and duct side length.");
 
-  for (size_t i = 0; i < corners.size(); i++)
+  for (const auto i : index_range(corners))
   {
     const Point left = corners[i];
     const Point right = corners[(i + 1) % corners.size()];
@@ -158,8 +158,8 @@ SCMTriDuctMeshGenerator::ductPoints(std::vector<Point> & points,
                                     const std::vector<Real> & z_layers) const
 {
   points.resize(cross_sec.size() * z_layers.size());
-  for (size_t i = 0; i < z_layers.size(); i++)
-    for (size_t j = 0; j < cross_sec.size(); j++)
+  for (const auto i : index_range(z_layers))
+    for (const auto j : index_range(cross_sec))
       points[ductPointIndex(cross_sec.size(), i, j)] =
           Point(cross_sec[j](0), cross_sec[j](1), z_layers[i]);
 }
@@ -170,11 +170,11 @@ SCMTriDuctMeshGenerator::ductElems(std::vector<std::vector<size_t>> & elem_point
                                    unsigned int points_per_layer) const
 {
   elem_point_indices.clear();
-  for (unsigned int i = 0; i < n_layers - 1; i++)
+  for (const auto i : make_range(n_layers - 1))
   {
     unsigned int bottom = i;
     unsigned int top = i + 1;
-    for (unsigned int j = 0; j < points_per_layer; j++)
+    for (const auto j : make_range(points_per_layer))
     {
       unsigned int left = j;
       unsigned int right = (j + 1) % points_per_layer;
@@ -209,7 +209,7 @@ SCMTriDuctMeshGenerator::buildDuct(std::unique_ptr<MeshBase> & mesh,
     elem->subdomain_id() = block;
 
     // Set the 4 nodes of the QUAD4
-    for (unsigned int i = 0; i < 4; ++i)
+    for (const auto i : make_range(4u))
     {
       const auto idx = elem_indices[i];
       mooseAssert(idx < duct_nodes.size(), "Element node index out of range.");

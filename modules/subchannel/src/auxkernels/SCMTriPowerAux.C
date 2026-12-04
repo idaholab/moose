@@ -127,7 +127,7 @@ SCMTriPowerAux::computeShapeIntegral()
 
   _shape_integral.resize(n_pins, 1);
   _shape_integral.setZero();
-  for (unsigned int iz = 1; iz < nz + 1; iz++)
+  for (const auto iz : make_range(1u, nz + 1))
   {
     // Compute axial location of nodes.
     auto z2 = z_grid[iz];
@@ -136,7 +136,7 @@ SCMTriPowerAux::computeShapeIntegral()
         MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
     {
       // cycle through pins
-      for (unsigned int i_pin = 0; i_pin < n_pins; i_pin++)
+      for (const auto i_pin : make_range(n_pins))
       {
         // Evaluate the axial shape at this pin's nodes, where computeValue() assigns q_prime and
         // the solver integrates it, so the correction also holds for shapes that vary between pins
