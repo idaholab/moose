@@ -40,6 +40,7 @@ private:
   // General user objects are not dispatched
   virtual void computeUserObject() override final {}
   virtual ThreadID numUserObjectThreads() const override final { return 0; }
+  virtual bool onCurrentConfiguration() const override final { return false; }
 };
 
 } // namespace Moose::Kokkos

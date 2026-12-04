@@ -40,7 +40,7 @@ DirichletBCBaseTempl<is_ad>::presetSolution(TagID tag)
 
   Policy policy(0, _thread.size());
 
-  auto dispatcher = DispatcherRegistry::build<PresetLoop>(this, this->type());
+  auto dispatcher = this->template buildDeformationDispatcher<PresetLoop>(this);
 
   dispatcher->parallelFor(policy);
 }

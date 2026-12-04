@@ -40,6 +40,17 @@ template <typename Operation>
 using TeamMember = typename TeamPolicy<Operation>::member_type;
 
 /**
+ * Function tag of a loop compiled for one deformation. The instantiation on the reference
+ * configuration compiles out the displaced geometry of its Datum.
+ * @tparam Loop The function tag of the loop
+ * @tparam displaced Whether the loop runs on the current configuration
+ */
+template <typename Loop, bool displaced>
+struct DeformationLoop
+{
+};
+
+/**
  * Untyped team policy description, from which a team dispatcher builds the policy of its operation
  */
 struct TeamLaunch
@@ -889,6 +900,25 @@ public:
   }
 
   /**
+   * Register the dispatchers of a loop of a functor on the reference and on the current
+   * configuration
+   * @tparam Loop The function tag of the loop
+   * @tparam Object The functor class type
+   * @param name The registered object type name
+   */
+  template <typename Loop, typename Object>
+  static void addDeformationDispatcher(const std::string & name);
+
+  /**
+   * Register the reducers of a loop of a functor on the reference and on the current configuration
+   * @tparam Loop The function tag of the loop
+   * @tparam Object The functor class type
+   * @param name The registered object type name
+   */
+  template <typename Loop, typename Object>
+  static void addDeformationReducer(const std::string & name);
+
+  /**
    * Set whether the user has overriden the hook method associated with an operation of a functor
    * @tparam Operation The function tag of operator()
    * @param name The registered object type name
@@ -899,6 +929,15 @@ public:
   {
     getDispatcher<Operation>(name)->hasUserMethod(flag);
   }
+  /**
+   * Set whether the user has overriden the hook method associated with a loop of a functor on both
+   * configurations
+   * @tparam Loop The function tag of the loop
+   * @param name The registered object type name
+   * @param flag Whether the user has overriden the hook method
+   */
+  template <typename Loop>
+  static void hasDeformationUserMethod(const std::string & name, const bool flag);
 
   /**
    * Get whether the user has overriden the hook method associated with an operation of a functor
@@ -910,6 +949,17 @@ public:
   static bool hasUserMethod(const std::string & name)
   {
     return getDispatcher<Operation>(name)->hasUserMethod();
+  }
+  /**
+   * Get whether the user has overriden the hook method associated with a loop of a functor
+   * @tparam Loop The function tag of the loop
+   * @param name The registered object type name
+   * @returns Whether the user has overriden the hook method
+   */
+  template <typename Loop>
+  static bool hasDeformationUserMethod(const std::string & name)
+  {
+    return hasUserMethod<DeformationLoop<Loop, false>>(name);
   }
 
   /**
@@ -943,6 +993,21 @@ public:
   static std::unique_ptr<DispatcherBase> build(const void * object, const std::string & name)
   {
     return getDispatcher<Operation>(name)->build(object);
+  }
+  /**
+   * Build and get the dispatcher of a loop of a functor compiled for its deformation
+   * @tparam Loop The function tag of the loop
+   * @param object The pointer to the functor
+   * @param name The registered object type name
+   * @param displaced Whether the functor is posed on the current configuration
+   * @returns The dispatcher
+   */
+  template <typename Loop>
+  static std::unique_ptr<DispatcherBase>
+  buildDeformation(const void * object, const std::string & name, const bool displaced)
+  {
+    return displaced ? build<DeformationLoop<Loop, true>>(object, name)
+                     : build<DeformationLoop<Loop, false>>(object, name);
   }
 
 private:
@@ -983,6 +1048,30 @@ private:
    */
   std::map<std::pair<std::string, std::string>, unsigned int> _properties;
 };
+
+template <typename Loop, typename Object>
+void
+DispatcherRegistry::addDeformationDispatcher(const std::string & name)
+{
+  addDispatcher<DeformationLoop<Loop, false>, Object>(name);
+  addDispatcher<DeformationLoop<Loop, true>, Object>(name);
+}
+
+template <typename Loop, typename Object>
+void
+DispatcherRegistry::addDeformationReducer(const std::string & name)
+{
+  addReducer<DeformationLoop<Loop, false>, Object>(name);
+  addReducer<DeformationLoop<Loop, true>, Object>(name);
+}
+
+template <typename Loop>
+void
+DispatcherRegistry::hasDeformationUserMethod(const std::string & name, const bool flag)
+{
+  hasUserMethod<DeformationLoop<Loop, false>>(name, flag);
+  hasUserMethod<DeformationLoop<Loop, true>>(name, flag);
+}
 
 template <typename T, typename = void>
 struct has_split_linear_fv_flux_dispatchers : std::false_type
@@ -1080,8 +1169,8 @@ registerPrecomputeDispatchers(const std::string & objectname,
                               const bool has_user_method,
                               const unsigned int stored_size)
 {
-  using Reference = typename Object::template DeformationLoop<Loop, false>;
-  using Displaced = typename Object::template DeformationLoop<Loop, true>;
+  using Reference = DeformationLoop<Loop, false>;
+  using Displaced = DeformationLoop<Loop, true>;
 
   DispatcherRegistry::addTeamDispatcher<Reference, Object>(objectname);
   DispatcherRegistry::addTeamDispatcher<Displaced, Object>(objectname);
@@ -1140,13 +1229,16 @@ registerResidualObjectDispatchers(const std::string & objectname)
   }
   else
   {
-    DispatcherRegistry::addDispatcher<typename Object::ResidualLoop, Object>(objectname);
-    DispatcherRegistry::addDispatcher<typename Object::JacobianLoop, Object>(objectname);
-    DispatcherRegistry::addDispatcher<typename Object::OffDiagJacobianLoop, Object>(objectname);
-    DispatcherRegistry::hasUserMethod<typename Object::JacobianLoop>(
+    DispatcherRegistry::addDeformationDispatcher<typename Object::ResidualLoop, Object>(
+        objectname);
+    DispatcherRegistry::addDeformationDispatcher<typename Object::JacobianLoop, Object>(
+        objectname);
+    DispatcherRegistry::addDeformationDispatcher<typename Object::OffDiagJacobianLoop, Object>(
+        objectname);
+    DispatcherRegistry::hasDeformationUserMethod<typename Object::JacobianLoop>(
         objectname,
         &Object::template computeQpJacobian<Object> != Object::template defaultJacobian<Object>());
-    DispatcherRegistry::hasUserMethod<typename Object::OffDiagJacobianLoop>(
+    DispatcherRegistry::hasDeformationUserMethod<typename Object::OffDiagJacobianLoop>(
         objectname,
         &Object::template computeQpOffDiagJacobian<Object> !=
             Object::template defaultOffDiagJacobian<Object>());
@@ -1226,10 +1318,8 @@ template <typename Loop, typename Object>
 void
 registerDeformationTeamDispatchers(const std::string & objectname)
 {
-  DispatcherRegistry::addTeamDispatcher<typename Object::template DeformationLoop<Loop, false>,
-                                        Object>(objectname);
-  DispatcherRegistry::addTeamDispatcher<typename Object::template DeformationLoop<Loop, true>,
-                                        Object>(objectname);
+  DispatcherRegistry::addTeamDispatcher<DeformationLoop<Loop, false>, Object>(objectname);
+  DispatcherRegistry::addTeamDispatcher<DeformationLoop<Loop, true>, Object>(objectname);
 }
 
 /**
@@ -1260,11 +1350,54 @@ registerADResidualObjectDispatchers(const std::string & objectname)
         objectname);
   }
   else
-    DispatcherRegistry::addDispatcher<typename Object::ResidualLoop, Object>(objectname);
+    DispatcherRegistry::addDeformationDispatcher<typename Object::ResidualLoop, Object>(
+        objectname);
 
   DispatcherRegistry::setProperty("max_ad_slots", objectname, Object::max_ad_slots);
   DispatcherRegistry::setProperty(
       "max_ad_displaced_slots", objectname, ad_displaced_slots<Object>);
+}
+
+/**
+ * Register the dispatchers of a material on the reference and on the current configuration. A
+ * material computing pointwise AD properties evaluates them with or without the displacement
+ * derivatives, which its slots decide, so it gets one property loop per (chained, displaced) pair.
+ * @tparam Object The material type
+ * @param objectname The registered object name
+ */
+template <typename Object>
+void
+registerMaterialDispatchers(const std::string & objectname)
+{
+  const bool has_init = &Object::template initQpStatefulProperties<Object> !=
+                        Object::template defaultInitStateful<Object>();
+
+  auto add_init = [&](auto init)
+  {
+    using Init = decltype(init);
+    DispatcherRegistry::addDeformationDispatcher<Init, Object>(objectname);
+    DispatcherRegistry::hasDeformationUserMethod<Init>(objectname, has_init);
+  };
+  add_init(typename Object::ElementInit{});
+  add_init(typename Object::SideInit{});
+  add_init(typename Object::NeighborInit{});
+
+  auto add_compute = [&](auto compute)
+  {
+    using Compute = decltype(compute);
+    if constexpr (Object::uses_ad_properties)
+    {
+      using Unchained = typename Object::template ADComputeLoop<Compute, false>;
+      using Chained = typename Object::template ADComputeLoop<Compute, true>;
+      DispatcherRegistry::addDeformationDispatcher<Unchained, Object>(objectname);
+      DispatcherRegistry::addDeformationDispatcher<Chained, Object>(objectname);
+    }
+    else
+      DispatcherRegistry::addDeformationDispatcher<Compute, Object>(objectname);
+  };
+  add_compute(typename Object::ElementCompute{});
+  add_compute(typename Object::SideCompute{});
+  add_compute(typename Object::NeighborCompute{});
 }
 
 } // namespace Moose::Kokkos
@@ -1347,27 +1480,7 @@ registerADResidualObjectDispatchers(const std::string & objectname)
 #define callRegisterKokkosMaterialFunction(classname, objectname)                                  \
   static char registerKokkosMaterial##classname()                                                  \
   {                                                                                                \
-    using namespace Moose::Kokkos;                                                                 \
-                                                                                                   \
-    DispatcherRegistry::addDispatcher<classname::ElementInit, classname>(objectname);              \
-    DispatcherRegistry::addDispatcher<classname::SideInit, classname>(objectname);                 \
-    DispatcherRegistry::addDispatcher<classname::NeighborInit, classname>(objectname);             \
-    DispatcherRegistry::addDispatcher<classname::ElementCompute, classname>(objectname);           \
-    DispatcherRegistry::addDispatcher<classname::SideCompute, classname>(objectname);              \
-    DispatcherRegistry::addDispatcher<classname::NeighborCompute, classname>(objectname);          \
-                                                                                                   \
-    DispatcherRegistry::hasUserMethod<classname::ElementInit>(                                     \
-        objectname,                                                                                \
-        &classname::initQpStatefulProperties<classname> !=                                         \
-            classname::defaultInitStateful<classname>());                                          \
-    DispatcherRegistry::hasUserMethod<classname::SideInit>(                                        \
-        objectname,                                                                                \
-        &classname::initQpStatefulProperties<classname> !=                                         \
-            classname::defaultInitStateful<classname>());                                          \
-    DispatcherRegistry::hasUserMethod<classname::NeighborInit>(                                    \
-        objectname,                                                                                \
-        &classname::initQpStatefulProperties<classname> !=                                         \
-            classname::defaultInitStateful<classname>());                                          \
+    Moose::Kokkos::registerMaterialDispatchers<classname>(objectname);                             \
                                                                                                    \
     return 0;                                                                                      \
   }                                                                                                \
@@ -1444,12 +1557,12 @@ registerADResidualObjectDispatchers(const std::string & objectname)
   {                                                                                                \
     using namespace Moose::Kokkos;                                                                 \
                                                                                                    \
-    DispatcherRegistry::addDispatcher<classname::DefaultLoop, classname>(objectname);              \
-    DispatcherRegistry::addReducer<classname::ReducerLoop, classname>(objectname);                 \
+    DispatcherRegistry::addDeformationDispatcher<classname::DefaultLoop, classname>(objectname);   \
+    DispatcherRegistry::addDeformationReducer<classname::ReducerLoop, classname>(objectname);      \
                                                                                                    \
-    DispatcherRegistry::hasUserMethod<classname::DefaultLoop>(                                     \
+    DispatcherRegistry::hasDeformationUserMethod<classname::DefaultLoop>(                          \
         objectname, &classname::execute<classname> != classname::defaultExecute<classname>());     \
-    DispatcherRegistry::hasUserMethod<classname::ReducerLoop>(                                     \
+    DispatcherRegistry::hasDeformationUserMethod<classname::ReducerLoop>(                          \
         objectname, &classname::reduce<classname> != classname::defaultReduce<classname>());       \
                                                                                                    \
     return 0;                                                                                      \
@@ -1480,3 +1593,17 @@ registerADResidualObjectDispatchers(const std::string & objectname)
                                                                                                    \
   [[maybe_unused]] static char combineNames(kokkos_##classname##_##operation, __COUNTER__) =       \
       registerKokkos##classname##operation()
+
+#define registerKokkosAdditionalDeformationOperation(classname, operation)                         \
+  static char registerKokkosDeformation##classname##operation()                                    \
+  {                                                                                                \
+    using namespace Moose::Kokkos;                                                                 \
+                                                                                                   \
+    DispatcherRegistry::addDeformationDispatcher<classname::operation, classname>(#classname);     \
+                                                                                                   \
+    return 0;                                                                                      \
+  }                                                                                                \
+                                                                                                   \
+  [[maybe_unused]] static char combineNames(kokkos_deformation_##classname##_##operation,          \
+                                            __COUNTER__) =                                         \
+      registerKokkosDeformation##classname##operation()

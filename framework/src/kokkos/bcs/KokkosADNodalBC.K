@@ -69,7 +69,7 @@ ADNodalBC::dispatch()
   Policy policy(0, _thread.size());
 
   if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
+    _residual_dispatcher = buildDeformationDispatcher<ResidualLoop>(this);
 
   _residual_dispatcher->parallelFor(policy);
 }

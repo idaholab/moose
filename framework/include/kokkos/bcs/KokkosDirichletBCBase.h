@@ -62,8 +62,10 @@ public:
   /**
    * The preset function called by Kokkos
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(PresetLoop, const ThreadID tid, const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<PresetLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & bc) const;
 
   template <typename Derived, typename DatumType>
   KOKKOS_FUNCTION auto computeQpResidual(const unsigned int qp, DatumType & datum) const;
@@ -114,9 +116,11 @@ DirichletBCBaseTempl<is_ad>::makeNodalValue()
 }
 
 template <bool is_ad>
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-DirichletBCBaseTempl<is_ad>::operator()(PresetLoop, const ThreadID tid, const Derived & bc) const
+DirichletBCBaseTempl<is_ad>::operator()(DeformationLoop<PresetLoop, displaced>,
+                                        const ThreadID tid,
+                                        const Derived & bc) const
 {
   auto comp = _thread(tid, 0);
   auto node = kokkosBoundaryNodeID(_thread(tid, 1));
@@ -132,6 +136,7 @@ DirichletBCBaseTempl<is_ad>::operator()(PresetLoop, const ThreadID tid, const De
                       _kokkos_var,
                       _kokkos_var.var(comp),
                       this->_deformation,
+                      std::bool_constant<displaced>{},
                       comp);
 
   sys.getVectorDofValue(dof, _solution_tag) =
@@ -158,8 +163,8 @@ typedef DirichletBCBaseTempl<true> ADDirichletBCBase;
 
 #define registerKokkosDirichletBC(app, classname)                                                  \
   registerKokkosResidualObject(app, classname);                                                    \
-  registerKokkosAdditionalOperation(classname, PresetLoop)
+  registerKokkosAdditionalDeformationOperation(classname, PresetLoop)
 
 #define registerKokkosADDirichletBC(app, classname)                                                \
   registerKokkosADResidualObject(app, classname);                                                  \
-  registerKokkosAdditionalOperation(classname, PresetLoop)
+  registerKokkosAdditionalDeformationOperation(classname, PresetLoop)

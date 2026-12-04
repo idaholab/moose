@@ -21,6 +21,20 @@ ADMaterial::validParams()
 
 ADMaterial::ADMaterial(const InputParameters & parameters) : Material(parameters) {}
 
+std::unique_ptr<DispatcherBase>
+ADMaterial::buildComputeDispatcher(const MaterialDataType data_type)
+{
+  switch (data_type)
+  {
+    case Moose::BLOCK_MATERIAL_DATA:
+      return buildADComputeDispatcher<ElementCompute>();
+    case Moose::FACE_MATERIAL_DATA:
+      return buildADComputeDispatcher<SideCompute>();
+    default:
+      return buildADComputeDispatcher<NeighborCompute>();
+  }
+}
+
 std::set<const ADMaterial *>
 ADMaterial::adPropertyDeclarers() const
 {

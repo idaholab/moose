@@ -36,7 +36,8 @@ UserObject::computeUserObject()
   Policy policy(0, numUserObjectThreads());
 
   if (!_user_object_dispatcher)
-    _user_object_dispatcher = DispatcherRegistry::build<DefaultLoop>(this, type());
+    _user_object_dispatcher =
+        DispatcherRegistry::buildDeformation<DefaultLoop>(this, type(), onCurrentConfiguration());
 
   _user_object_dispatcher->parallelFor(policy);
 }

@@ -52,6 +52,8 @@ class ADMaterial : public Material
 public:
   static InputParameters validParams();
 
+  static constexpr bool uses_ad_properties = true;
+
   ADMaterial(const InputParameters & parameters);
 
   /**
@@ -62,22 +64,28 @@ public:
   void resolveADSlots();
 
   /**
-   * The parallel computation entry functions called by Kokkos, which evaluate the properties with
-   * the dual numbers of the configuration of the material
+   * Kokkos function tag of a property loop compiled with or without the displacement derivatives
+   * @tparam Compute The function tag of the property loop of the elements or faces
+   * @tparam chained Whether the loop carries the displacement derivatives
    */
-  ///@{
+  template <typename Compute, bool chained>
+  struct ADComputeLoop
+  {
+  };
+
+  /**
+   * The parallel computation entry function called by Kokkos, which evaluates the properties with
+   * the dual numbers of the instantiation
+   */
   using Material::operator();
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(ElementCompute, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(SideCompute, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(NeighborCompute, const ThreadID tid, const Derived & material) const;
-  ///@}
+  template <typename Derived, typename Compute, bool chained, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ADComputeLoop<Compute, chained>, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
 
 protected:
+  std::unique_ptr<DispatcherBase> buildComputeDispatcher(MaterialDataType data_type) override;
+
   /**
    * Declare a pointwise AD material property, which stores the value and the derivatives with
    * respect to the slots of this material
@@ -130,15 +138,13 @@ private:
                                            const unsigned int side,
                                            const Derived & material) const;
   /**
-   * Evaluate the properties with the instantiation matching the configuration of the material
-   * @param elem The contiguous element ID
-   * @param side The side index, or libMesh::invalid_uint for the element
-   * @param material The material of the final derived type
+   * Build the dispatcher of a property loop compiled for the slots and the deformation of this
+   * material
+   * @tparam Compute The function tag of the property loop of the elements or faces
+   * @returns The dispatcher
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void dispatchADProperties(const ContiguousElementID elem,
-                                            const unsigned int side,
-                                            const Derived & material) const;
+  template <typename Compute>
+  std::unique_ptr<DispatcherBase> buildADComputeDispatcher();
 
   /// Registration of the AD accessors created during construction
   ADSlotSetup _ad_setup;
@@ -253,56 +259,33 @@ ADMaterial::computeADProperties(const ContiguousElementID elem,
   }
 }
 
-template <typename Derived>
-KOKKOS_FUNCTION void
-ADMaterial::dispatchADProperties(const ContiguousElementID elem,
-                                 const unsigned int side,
-                                 const Derived & material) const
+template <typename Compute>
+std::unique_ptr<DispatcherBase>
+ADMaterial::buildADComputeDispatcher()
 {
   // A material that carries displacement slots, because it is posed on the current configuration
   // or reads a property that depends on the displacements, evaluates the chained instantiation
-  const bool chained = _ad_slots.hasDisplacements();
-
-  if (_deformation.displaced())
-  {
-    if (chained)
-      computeADProperties<Derived, true, true>(elem, side, material);
-    else
-      computeADProperties<Derived, false, true>(elem, side, material);
-  }
-  else if (chained)
-    computeADProperties<Derived, true, false>(elem, side, material);
-  else
-    computeADProperties<Derived, false, false>(elem, side, material);
+  return _ad_slots.hasDisplacements() ? buildDeformationDispatcher<ADComputeLoop<Compute, true>>()
+                                      : buildDeformationDispatcher<ADComputeLoop<Compute, false>>();
 }
 
-template <typename Derived>
+template <typename Derived, typename Compute, bool chained, bool displaced>
 KOKKOS_FUNCTION void
-ADMaterial::operator()(ElementCompute, const ThreadID tid, const Derived & material) const
+ADMaterial::operator()(DeformationLoop<ADComputeLoop<Compute, chained>, displaced>,
+                       const ThreadID tid,
+                       const Derived & material) const
 {
   // When constant option is subdomain, elem is an arbitrary element in each subdomain, and thus
   // datum is invalid
-  auto elem = kokkosElementID(tid);
+  if constexpr (std::is_same_v<Compute, ElementCompute>)
+    computeADProperties<Derived, chained, displaced>(
+        kokkosElementID(tid), libMesh::invalid_uint, material);
+  else
+  {
+    auto [elem, side] = kokkosElementSideID(tid);
 
-  dispatchADProperties(elem, libMesh::invalid_uint, material);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-ADMaterial::operator()(SideCompute, const ThreadID tid, const Derived & material) const
-{
-  auto [elem, side] = kokkosElementSideID(tid);
-
-  dispatchADProperties(elem, side, material);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-ADMaterial::operator()(NeighborCompute, const ThreadID tid, const Derived & material) const
-{
-  auto [elem, side] = kokkosElementSideID(tid);
-
-  dispatchADProperties(elem, side, material);
+    computeADProperties<Derived, chained, displaced>(elem, side, material);
+  }
 }
 
 } // namespace Moose::Kokkos

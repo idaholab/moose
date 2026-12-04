@@ -82,13 +82,18 @@ public:
    * The parallel computation entry functions called by Kokkos
    */
   ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(JacobianLoop, const ThreadID tid, const Derived & bc) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ResidualLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<JacobianLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<OffDiagJacobianLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & bc) const;
   ///@}
 
 protected:
@@ -98,9 +103,11 @@ protected:
   const VectorVariableValue _u;
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-VectorNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const
+VectorNodalBC::operator()(DeformationLoop<ResidualLoop, displaced>,
+                          const ThreadID tid,
+                          const Derived & bc) const
 {
   auto node = kokkosBoundaryNodeID(tid);
   auto & sys = kokkosSystem(_kokkos_var.sys());
@@ -108,8 +115,13 @@ VectorNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) 
   if (!sys.isNodalDefined(node, _kokkos_var.var()))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(), _deformation);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      _kokkos_var.var(),
+                      _deformation,
+                      std::bool_constant<displaced>{});
 
   Real3 local_re = bc.template computeQpResidual<Derived>(0, datum);
 
@@ -117,9 +129,11 @@ VectorNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) 
     accumulateTaggedVectorNodalResidual(false, local_re(comp), node, comp);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-VectorNodalBC::operator()(JacobianLoop, const ThreadID tid, const Derived & bc) const
+VectorNodalBC::operator()(DeformationLoop<JacobianLoop, displaced>,
+                          const ThreadID tid,
+                          const Derived & bc) const
 {
   auto node = kokkosBoundaryNodeID(tid);
   auto & sys = kokkosSystem(_kokkos_var.sys());
@@ -127,8 +141,13 @@ VectorNodalBC::operator()(JacobianLoop, const ThreadID tid, const Derived & bc) 
   if (!sys.isNodalDefined(node, _kokkos_var.var()))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(), _deformation);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      _kokkos_var.var(),
+                      _deformation,
+                      std::bool_constant<displaced>{});
 
   Real3 local_ke = bc.template computeQpJacobian<Derived>(0, datum);
 
@@ -136,9 +155,11 @@ VectorNodalBC::operator()(JacobianLoop, const ThreadID tid, const Derived & bc) 
     accumulateTaggedVectorNodalMatrix(false, local_ke(comp), node, comp, comp, _kokkos_var.var());
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-VectorNodalBC::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & bc) const
+VectorNodalBC::operator()(DeformationLoop<OffDiagJacobianLoop, displaced>,
+                          const ThreadID tid,
+                          const Derived & bc) const
 {
   auto node = kokkosBoundaryNodeID(_thread(tid, 1));
   auto & sys = kokkosSystem(_kokkos_var.sys());
@@ -147,7 +168,13 @@ VectorNodalBC::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived
   if (!sys.isNodalDefined(node, _kokkos_var.var()))
     return;
 
-  AssemblyDatum datum(node, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, _deformation);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::bool_constant<displaced>{});
 
   Real3 local_ke = bc.template computeQpOffDiagJacobian<Derived>(jvar, 0, datum);
 

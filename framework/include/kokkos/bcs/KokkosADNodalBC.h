@@ -58,8 +58,10 @@ public:
    * The parallel computation entry function called by Kokkos for each component of the BC variable
    * and boundary node
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ResidualLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & bc) const;
 
 protected:
   /**
@@ -102,9 +104,11 @@ ADNodalBC::adNodalValue()
   return value;
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ADNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const
+ADNodalBC::operator()(DeformationLoop<ResidualLoop, displaced>,
+                      const ThreadID tid,
+                      const Derived & bc) const
 {
   auto comp = _thread(tid, 0);
   auto node = kokkosBoundaryNodeID(_thread(tid, 1));
@@ -121,6 +125,7 @@ ADNodalBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) cons
                                                _kokkos_var,
                                                _kokkos_var.var(comp),
                                                _deformation,
+                                               std::bool_constant<displaced>{},
                                                comp);
 
   const auto local_re = bc.template computeQpResidual<Derived>(0, datum);

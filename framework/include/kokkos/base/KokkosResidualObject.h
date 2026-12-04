@@ -87,16 +87,6 @@ public:
   /// Largest tile size of DisplacementJacobianLoop
   static constexpr unsigned int max_displacement_tile = DisplacementScratchLayout::max_tile;
   ///@}
-  /**
-   * Kokkos function tag of a loop of a precompute or AD object compiled for one deformation.
-   * The identity instantiation compiles out the displaced geometry of its Datum.
-   * @tparam Loop The function tag of the loop
-   * @tparam displaced Whether the loop runs on the current configuration
-   */
-  template <typename Loop, bool displaced>
-  struct DeformationLoop
-  {
-  };
 
   virtual const MooseVariableBase & variable() const override
   {
@@ -438,7 +428,7 @@ protected:
   void dispatchDisplacementJacobian(ThreadID n_items, unsigned int max_qps);
 
   /**
-   * Build the dispatcher of a loop of a precompute or AD object compiled for its deformation
+   * Build the dispatcher of a loop compiled for the deformation of this object
    * @tparam Loop The function tag of the loop
    * @param object The pointer to the functor of the final derived type
    * @returns The dispatcher
@@ -446,14 +436,14 @@ protected:
   template <typename Loop>
   std::unique_ptr<DispatcherBase> buildDeformationDispatcher(const void * object) const;
   /**
-   * Get whether a precompute object defines the hooks that a loop assembles
+   * Get whether this object defines the hooks of a loop compiled per deformation
    * @tparam Loop The function tag of the loop
    * @returns Whether the object defines the hooks
    */
   template <typename Loop>
   bool hasDeformationUserMethod() const
   {
-    return DispatcherRegistry::hasUserMethod<DeformationLoop<Loop, false>>(type());
+    return DispatcherRegistry::hasDeformationUserMethod<Loop>(type());
   }
 
 private:
@@ -719,9 +709,7 @@ template <typename Loop>
 std::unique_ptr<DispatcherBase>
 ResidualObject::buildDeformationDispatcher(const void * object) const
 {
-  return _deformation.displaced()
-             ? DispatcherRegistry::build<DeformationLoop<Loop, true>>(object, type())
-             : DispatcherRegistry::build<DeformationLoop<Loop, false>>(object, type());
+  return DispatcherRegistry::buildDeformation<Loop>(object, type(), _deformation.displaced());
 }
 
 template <PrecomputeFamily family, bool is_vector, typename Object, typename Team>

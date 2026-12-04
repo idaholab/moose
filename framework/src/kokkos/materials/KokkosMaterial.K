@@ -51,37 +51,37 @@ Material::initStatefulProperties(unsigned int)
 {
   if ((!_bnd && !_neighbor) || _constant_option == PropertyConstantOption::SUBDOMAIN)
   {
-    if (!DispatcherRegistry::hasUserMethod<ElementInit>(type()))
+    if (!DispatcherRegistry::hasDeformationUserMethod<ElementInit>(type()))
       return;
 
     Policy policy(0, numKokkosElements());
 
     if (!_init_dispatcher)
-      _init_dispatcher = DispatcherRegistry::build<ElementInit>(this, type());
+      _init_dispatcher = buildDeformationDispatcher<ElementInit>();
 
     _init_dispatcher->parallelFor(policy);
   }
   else if (_bnd && !_neighbor)
   {
-    if (!DispatcherRegistry::hasUserMethod<SideInit>(type()))
+    if (!DispatcherRegistry::hasDeformationUserMethod<SideInit>(type()))
       return;
 
     Policy policy(0, numKokkosElementSides());
 
     if (!_init_dispatcher)
-      _init_dispatcher = DispatcherRegistry::build<SideInit>(this, type());
+      _init_dispatcher = buildDeformationDispatcher<SideInit>();
 
     _init_dispatcher->parallelFor(policy);
   }
   else
   {
-    if (!DispatcherRegistry::hasUserMethod<NeighborInit>(type()))
+    if (!DispatcherRegistry::hasDeformationUserMethod<NeighborInit>(type()))
       return;
 
     Policy policy(0, numKokkosElementSides());
 
     if (!_init_dispatcher)
-      _init_dispatcher = DispatcherRegistry::build<NeighborInit>(this, type());
+      _init_dispatcher = buildDeformationDispatcher<NeighborInit>();
 
     _init_dispatcher->parallelFor(policy);
   }
@@ -95,7 +95,7 @@ Material::computeProperties()
     Policy policy(0, numKokkosElements());
 
     if (!_compute_dispatcher)
-      _compute_dispatcher = DispatcherRegistry::build<ElementCompute>(this, type());
+      _compute_dispatcher = buildComputeDispatcher(Moose::BLOCK_MATERIAL_DATA);
 
     _compute_dispatcher->parallelFor(policy);
   }
@@ -104,7 +104,7 @@ Material::computeProperties()
     Policy policy(0, numKokkosElementSides());
 
     if (!_compute_dispatcher)
-      _compute_dispatcher = DispatcherRegistry::build<SideCompute>(this, type());
+      _compute_dispatcher = buildComputeDispatcher(Moose::FACE_MATERIAL_DATA);
 
     _compute_dispatcher->parallelFor(policy);
   }
@@ -113,9 +113,23 @@ Material::computeProperties()
     Policy policy(0, numKokkosElementSides());
 
     if (!_compute_dispatcher)
-      _compute_dispatcher = DispatcherRegistry::build<NeighborCompute>(this, type());
+      _compute_dispatcher = buildComputeDispatcher(Moose::NEIGHBOR_MATERIAL_DATA);
 
     _compute_dispatcher->parallelFor(policy);
+  }
+}
+
+std::unique_ptr<DispatcherBase>
+Material::buildComputeDispatcher(const MaterialDataType data_type)
+{
+  switch (data_type)
+  {
+    case Moose::BLOCK_MATERIAL_DATA:
+      return buildDeformationDispatcher<ElementCompute>();
+    case Moose::FACE_MATERIAL_DATA:
+      return buildDeformationDispatcher<SideCompute>();
+    default:
+      return buildDeformationDispatcher<NeighborCompute>();
   }
 }
 
