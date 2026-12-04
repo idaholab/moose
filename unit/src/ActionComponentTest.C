@@ -72,6 +72,16 @@ TEST(ActionComponentTest, cylinderRZCoordinates)
   EXPECT_EQ(direction, RealVectorValue(0, 1, 0));
 }
 
+TEST(ActionComponentTest, cylinderRZDimension)
+{
+  // RZ coordinates are only set on the blocks of a 2D cylinder
+  EXPECT_MOOSEERROR_MSG_CONTAINS(runInput("cylinder.i",
+                                          {"ActionComponents/cyl/dimension=3",
+                                           "ActionComponents/cyl/n_sectors=2",
+                                           "ActionComponents/cyl/use_RZ_coordinates=true"}),
+                                 "Only supported for a 2D cylinder");
+}
+
 TEST(ActionComponentTest, cylinderRZBlock)
 {
   // The RZ axis is set per subdomain, so the cylinder must have a named subdomain

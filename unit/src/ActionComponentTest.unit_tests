@@ -29,6 +29,11 @@
       unit_test = ActionComponentTest.cylinderRZBlock
       detail = 'uses RZ coordinates without a named subdomain,'
     []
+    [rz_dimension]
+      type = GoogleTest
+      unit_test = ActionComponentTest.cylinderRZDimension
+      detail = 'uses RZ coordinates outside of 2D,'
+    []
     [rotation_rz]
       type = GoogleTest
       unit_test = ActionComponentTest.cylinderRotationRZ

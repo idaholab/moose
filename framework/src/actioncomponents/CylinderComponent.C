@@ -38,7 +38,11 @@ CylinderComponent::validParams()
                                      "Dimension of the cylinder. 0 for a point (not implemented), "
                                      "1 for an (axial) 1D line, 2 for a 2D cylinder, and 3 for "
                                      "a 3D cylinder");
-  params.addParam<bool>("use_RZ_coordinates", false, "Whether to use RZ coordinates");
+  params.addParam<bool>("use_RZ_coordinates",
+                        false,
+                        "Whether to use RZ coordinates. Only supported for a 2D cylinder, which is "
+                        "then meshed over a radius of (0, R) rather than the (-R, R) diameter "
+                        "used in XY coordinates");
   params.addParam<SubdomainName>("block", "Block name for the cylinder");
 
   // Geometry
@@ -92,6 +96,11 @@ CylinderComponent::CylinderComponent(const InputParameters & params)
   _dimension = getParam<MooseEnum>("dimension");
   // The other component interfaces add their required task
   addRequiredTask("add_mesh_generator");
+
+  // RZ coordinates are set on the blocks of a 2D mesh spanning a radius, which is not the
+  // geometry a 1D or 3D cylinder is meshed with
+  if (getParam<bool>("use_RZ_coordinates") && _dimension != 2)
+    paramError("use_RZ_coordinates", "Only supported for a 2D cylinder");
 }
 
 void
