@@ -263,6 +263,23 @@ MaterialBase::computeQpProperties()
 }
 
 void
+MaterialBase::setPropertiesToNaN()
+{
+  auto & storage = materialData().getMaterialPropertyStorage();
+  auto & props = materialData().props();
+
+  // Only the active properties are poisoned. A material is only obliged to assign the properties
+  // that a consumer asked for; several gate work on isPropertyActive() and legitimately leave the
+  // inactive ones alone.
+  for (const auto prop_id : _active_prop_ids)
+    // A stateful property's current state is filled by MaterialData::swap() from the values stored
+    // for this element, so it is defined on entry and a material may legitimately leave it alone,
+    // for instance to carry it unchanged through a step
+    if (!storage.getPropRecord(prop_id).stateful())
+      props[prop_id].setToNaN();
+}
+
+void
 MaterialBase::resetProperties()
 {
   for (_qp = 0; _qp < qRule().n_points(); ++_qp)

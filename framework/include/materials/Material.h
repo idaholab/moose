@@ -88,6 +88,8 @@ public:
 
   virtual void computeProperties() override;
 
+  virtual void setPropertiesToNaN() override;
+
   ///@{
   /**
    * Retrieve the property through a given input parameter key with a fallback

@@ -443,7 +443,15 @@ void
 MaterialData::reinit(const MatContainer & mats)
 {
   for (const auto & mat : mats)
+  {
+    // Poison the properties this material is responsible for so that a component it fails to
+    // assign is not silently read as the value computed on a previously visited element. This is
+    // a correctness check only, so it is restricted to devel and debug builds.
+#ifndef NDEBUG
+    mat->setPropertiesToNaN();
+#endif
     mat->computeProperties();
+  }
 }
 
 #ifdef MOOSE_KOKKOS_SCOPE

@@ -19,6 +19,9 @@
 #include "libmesh/compare_types.h"
 #include "libmesh/point.h"
 
+#include <limits>
+#include <type_traits>
+
 namespace MathUtils
 {
 
@@ -452,6 +455,58 @@ mooseSetToZero(std::vector<Real> & vec)
 {
   for (auto & v : vec)
     v = 0.;
+}
+
+namespace internal
+{
+/// Whether \p T can be multiplied in place by a Real
+template <typename T, typename = void>
+struct HasScalarMultiplyAssign : std::false_type
+{
+};
+template <typename T>
+struct HasScalarMultiplyAssign<T,
+                               decltype(void(std::declval<T &>() *= std::declval<const Real &>()))>
+  : std::true_type
+{
+};
+
+/// Whether \p T can be iterated over with a range-based for loop
+template <typename T, typename = void>
+struct IsIterable : std::false_type
+{
+};
+template <typename T>
+struct IsIterable<T,
+                  decltype(void(std::begin(std::declval<T &>()) != std::end(std::declval<T &>())))>
+  : std::true_type
+{
+};
+}
+
+/**
+ * Set every floating point component of \p v to NaN, recursing into containers.
+ *
+ * Components that have no NaN representation, for instance the characters of a std::string or the
+ * entries of a std::vector<unsigned int>, are left untouched.
+ */
+template <typename T>
+void
+setToNaN(T & v)
+{
+  // Integral types have no NaN to set them to
+  if constexpr (std::is_integral_v<T>)
+    return;
+  else if constexpr (internal::HasScalarMultiplyAssign<T>::value)
+    // Multiplying by NaN yields NaN for any prior value, finite or not, so this single expression
+    // covers Real, the AD types, and every vector/tensor type that defines a scalar operator*=,
+    // without needing to know how to index into each of them
+    v *= std::numeric_limits<Real>::quiet_NaN();
+  else if constexpr (internal::IsIterable<T>::value)
+    // Note that the entries of a std::vector<bool> bind here as proxies, for which both branches
+    // above are ill-formed, so they are left untouched
+    for (auto && entry : v)
+      setToNaN(entry);
 }
 
 /**

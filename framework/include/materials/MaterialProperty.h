@@ -19,6 +19,7 @@
 #include "MooseError.h"
 #include "UniqueStorage.h"
 #include "MooseUtils.h"
+#include "MathUtils.h"
 
 #include "libmesh/libmesh_common.h"
 #include "libmesh/tensor_value.h"
@@ -74,6 +75,13 @@ public:
   virtual void swap(PropertyValue & rhs) = 0;
 
   virtual bool isAD() const = 0;
+
+  /**
+   * Sets every floating point component of every entry of the property to NaN.
+   *
+   * Entries of a type that has no floating point content, e.g. a std::string, are left untouched.
+   */
+  virtual void setToNaN() = 0;
 
   /**
    * Copy the value of a Property from one specific to a specific qp in this Property.
@@ -169,6 +177,8 @@ public:
   virtual void load(std::istream & stream) override final;
 
   virtual void swap(PropertyValue & rhs) override final;
+
+  virtual void setToNaN() override final;
 
   const std::type_info & typeID() const override final;
 
@@ -314,6 +324,14 @@ MaterialPropertyBase<T, is_ad>::swap(PropertyValue & rhs)
   this->resize(different_type_prop->size());
   for (const auto qp : make_range(this->size()))
     moose::internal::rawValueEqualityHelper(this->_value[qp], (*different_type_prop)[qp]);
+}
+
+template <typename T, bool is_ad>
+inline void
+MaterialPropertyBase<T, is_ad>::setToNaN()
+{
+  for (const auto i : index_range(_value))
+    MathUtils::setToNaN(_value[i]);
 }
 
 template <typename T, bool is_ad>
