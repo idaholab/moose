@@ -64,6 +64,12 @@ ComputePolycrystalElasticityTensor::computeQpElasticityTensor()
 
   // Calculate elasticity tensor
   _elasticity_tensor[_qp].zero();
+
+  // No grain dominates this point until an order parameter exceeds 0.5 below, and at a point where
+  // none does the rotation is left unassigned, so start from the identity (no rotation)
+  if (_crysrot)
+    (*_crysrot)[_qp] = RankTwoTensor::Identity();
+
   Real sum_h = 0.0;
   for (MooseIndex(op_to_grains) op_index = 0; op_index < op_to_grains.size(); ++op_index)
   {
