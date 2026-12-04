@@ -36,22 +36,6 @@ protected:
    */
   virtual bool shouldDelete(const Elem * elem) = 0;
 
-  /**
-   * Whether the neighbor pointers of the remaining elements are valid after the deletion, so that
-   * they do not have to be found again afterwards.
-   *
-   * When an element is deleted, the pointer to it in each of its neighbors is set to nullptr. That
-   * is the valid state of a side without a neighbor, which is what finding the neighbors again
-   * would also give, so deleting a neighbor does not make the neighbor pointers invalid.
-   *
-   * This is not the case, and false is returned, when:
-   * - the mesh is distributed, as the neighbors of the deleted elements may be remote elements
-   *   and the partitioning has to be done again
-   * - the mesh has disjoint neighbor boundary pairs, whose neighbors are only set when finding
-   *   the neighbors
-   */
-  bool neighborsStayValid(const MeshBase & mesh) const;
-
   ///  Assign a boundary name to the cut surface?
   const bool _assign_boundary;
 

@@ -259,39 +259,16 @@ ElementDeletionGeneratorBase::generate()
    * Action that we need to re-prepare the mesh.
    */
   mesh->contract();
-  if (neighborsStayValid(*mesh))
-  {
-    // The neighbor pointers were kept up to date while deleting above, so they do not need to be
-    // found again, which is the most expensive part of preparing a large mesh. Everything else that
-    // deleting elements invalidates is prepared again, including the partitioning, as the nodes
-    // that are used by the elements of a processor may have changed.
-    mesh->unset_is_partitioned();
-    mesh->unset_has_synched_id_counts();
-    mesh->unset_has_removed_orphaned_nodes();
-    mesh->unset_has_cached_elem_data();
-    mesh->unset_has_boundary_id_sets();
-    mesh->unset_has_reinit_ghosting_functors();
-    mesh->complete_preparation();
-  }
-  else
-    mesh->prepare_for_use();
+
+  // The neighbors of the remaining elements are still valid: the neighbors of the deleted elements
+  // were set to nullptr above, so the neighbor flag is left set. The following are not, and are
+  // prepared again by the consumer of this mesh.
+  mesh->unset_is_partitioned();
+  mesh->unset_has_synched_id_counts();
+  mesh->unset_has_removed_orphaned_nodes();
+  mesh->unset_has_cached_elem_data();
+  mesh->unset_has_boundary_id_sets();
+  mesh->unset_has_reinit_ghosting_functors();
 
   return dynamic_pointer_cast<MeshBase>(mesh);
-}
-
-bool
-ElementDeletionGeneratorBase::neighborsStayValid(const MeshBase & mesh) const
-{
-  // Distributed meshes rely on the full preparation for load balancing the partitioning and for
-  // the remote elements that are linked to deleted elements
-  if (!mesh.is_replicated())
-    return false;
-
-#ifdef LIBMESH_ENABLE_PERIODIC
-  // Neighbors across disjoint boundary pairs are only determined when neighbors are found
-  if (mesh.get_disjoint_neighbor_boundary_pairs())
-    return false;
-#endif
-
-  return true;
 }

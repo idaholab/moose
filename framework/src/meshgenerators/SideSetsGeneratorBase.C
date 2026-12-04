@@ -114,16 +114,8 @@ SideSetsGeneratorBase::setup(MeshBase & mesh)
 
   // The mesh needs to be prepared to know its dimension and neighbors. Only the steps that are
   // marked as needed are performed, so that a chain of sideset generators does not rebuild the
-  // neighbors of the whole mesh each time. After a sideset generator, only the cached boundary id
-  // sets are usually stale. Regenerating them is all that is needed; complete_preparation() would
-  // also count the unpartitioned elements and nodes of the whole mesh just to set a flag that is
-  // already set.
-  const bool prepared = mesh.is_prepared();
-  auto only_boundary_id_sets_stale = mesh.preparation();
-  only_boundary_id_sets_stale.has_boundary_id_sets = true;
-  if (!prepared && only_boundary_id_sets_stale)
-    mesh.get_boundary_info().regenerate_id_sets();
-  else if (!prepared)
+  // neighbors of the whole mesh each time.
+  if (!mesh.is_prepared())
   {
     // Sideset generators do not change element or node ids, so the renumbering that
     // complete_preparation() would otherwise always do at its end is not needed. Renumbering
