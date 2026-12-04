@@ -110,6 +110,12 @@ Debug builds abort when a derivative with respect to a quantity outside the list
 Kernels, boundary conditions, and other AD materials read the property with `getKokkosADMaterialProperty<T>(name)`.
 The stored derivatives then compose into the Jacobian of the reader, through any number of materials.
 The slots of the AD materials are resolved in an order in which every material comes after the declarers of the AD properties it reads, and a cycle is an error.
+
+An AD material with `use_displaced_mesh = true` is posed on the [current configuration](syntax/KokkosKernels/index.md#kokkos_current_configuration).
+When a displacement component carries derivatives, its properties also store the derivatives with respect to the displacements.
+A material on the reference configuration that reads such a property carries them too.
+The two flags of the datum type, `ADDatum::chained` and `ADDatum::displaced`, have the same meaning as for the AD kernels, and each pair is compiled separately.
+The material reads the position with `datum.adQPoint(qp)`, which returns dual numbers only when both flags are `true`.
 See `KokkosADQuadraticMaterial` for an example:
 
 !listing test/include/kokkos/materials/KokkosADQuadraticMaterial.h id=kokkos-ad-quadratic-mat-header

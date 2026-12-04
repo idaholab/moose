@@ -179,6 +179,43 @@ See the following source codes of `KokkosTimeDerivative` for an example of a tim
 !listing framework/src/kokkos/kernels/KokkosTimeDerivative.K id=kokkos-time-derivative-source language=cpp
          caption=The `KokkosTimeDerivative` source file.
 
+## Current Configuration id=kokkos_current_configuration
+
+Kokkos-MOOSE has no displaced mesh.
+Every Kokkos object integrates on the reference mesh, and `use_displaced_mesh = true` poses its weak form on the current configuration $\mathbf{x} = \mathbf{X} + \mathbf{u}(\mathbf{X})$ given by the displacements of the `[Mesh]` block.
+The datum composes the deformation gradient $\mathbf{F} = \mathbf{I} + \nabla_X \mathbf{u}$ into the geometry that it gives the object:
+
+!equation
+dv = J dV, \quad \nabla_x = \mathbf{F}^{-T} \nabla_X, \quad \mathbf{n} da = J \mathbf{F}^{-T} \mathbf{N} dA.
+
+`datum.JxW(qp)`, `datum.q_point(qp)`, the normals, and the gradients of variables and shape functions are thus on the current configuration, and an object needs no change to run there.
+For an isoparametric displacement field, this gives the same quadrature as on a mesh whose nodes move by $\mathbf{u}$.
+The `Moose::Kokkos::Deformation` class holds the displacements, and `datum.deformation()` returns it.
+Each loop is compiled once for the reference and once for the current configuration, so a loop on the reference configuration pays nothing for the deformation.
+Materials, nodal kernels, and user objects take `use_displaced_mesh` too. Auxiliary kernels are always on the reference configuration.
+
+When a displacement is a nonlinear variable that the coupling matrix couples to the residual variable, the base class assembles the Jacobian with respect to the displacements.
+It evaluates the Jacobian and off-diagonal Jacobian hooks along the variation of the gradients, and adds the variations of the quadrature weight, of the element map, and of the test function gradients.
+A residual that reads the quadrature point coordinates or the normals also depends on the displacements through them, and it defines the matching hooks:
+
+```cpp
+template <typename Derived>
+KOKKOS_FUNCTION Real precomputeQpPositionJacobianValue(const Real3 & dx,
+                                                       const unsigned int qp,
+                                                       AssemblyDatum & datum) const;
+template <typename Derived>
+KOKKOS_FUNCTION Real precomputeQpNormalJacobianValue(const Real3 & dn,
+                                                     const unsigned int qp,
+                                                     AssemblyDatum & datum) const;
+```
+
+These hooks return the derivative of the residual coefficient along a variation `dx` of the quadrature point position or `dn` of the normal, and have `Grad` and `Curl` variants.
+An object that reads the position or the normals without the matching hook aborts when it evaluates its Jacobian with respect to the displacements.
+See `KokkosDirectionalNeumannBC` for a normal hook:
+
+!listing framework/include/kokkos/bcs/KokkosDirectionalNeumannBC.h id=kokkos-directional-neumann-bc
+         caption=The `KokkosDirectionalNeumannBC` header file.
+
 ## Automatic Differentiation id=kokkos_ad_kernel
 
 Kokkos-MOOSE kernels also support [automatic differentiation (AD)](automatic_differentiation/index.md).
@@ -215,6 +252,18 @@ Every other accessor, such as one reading an auxiliary variable, a constant, or 
 The Jacobian therefore contains exactly the blocks the coupling matrix requests.
 An object whose accessors receive more directions than its `max_ad_slots` errors during setup.
 A residual computed without the Jacobian instantiates the hooks with zero slots, where `DenseADReal<0>` is `Real`, so the hooks must also compile for `slots = 0`.
+
+An AD kernel or integrated boundary condition with `use_displaced_mesh = true` is posed on the [current configuration](#kokkos_current_configuration), and needs no change to run there.
+When a displacement component carries derivatives, the hooks are evaluated with the datum type `ADDatum::chained` set to `true`.
+Its dual slots are intermediate directions: one for each coupled value, three for each gradient on the current configuration, one for each AD material property, and three for the quadrature point position.
+After the hooks, the base class maps these directions to the values, the reference gradients, and the displacements with the chain rule through the deformation gradient.
+It then adds the variation of the quadrature weight and of the element map.
+The number of intermediate directions defaults to `max_ad_slots + 3`.
+A kernel that reads fewer, for example one that never calls `datum.adQPoint(qp)`, can declare the exact number as `static constexpr unsigned int max_ad_displaced_slots`, which narrows its dual numbers.
+`ADDatum::displaced` is `true` on the current configuration.
+When no displacement component carries derivatives, for example when the displacements are auxiliary variables, `ADDatum::chained` is `false` and the hooks read the geometry of the current configuration as plain values.
+An AD object reads the position with `datum.adQPoint(qp)`, which returns dual numbers when `ADDatum::chained` and `ADDatum::displaced` are both `true`, and plain reals otherwise. `datum.q_point(qp)` carries no derivatives, so it aborts on the current configuration when the displacements carry derivatives.
+Both flags are compile-time constants, so a hook can branch on them with `if constexpr`.
 
 !syntax list /Kernels objects=True actions=False subsystems=False
 
