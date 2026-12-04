@@ -85,7 +85,7 @@ together, by default with a field-split preconditioner and crossflow damping
   `-scm_monolithic_`, for example `-scm_monolithic_ksp_monitor` to follow its convergence. With
   `fieldsplit_lu`, the factorization of a split can be replaced, for example with
   `-scm_monolithic_fieldsplit_0_pc_type ilu`. The prefixes of the other solvers are listed in
-  the [Algorithm](subchannel_theory.md#scm-petsc-prefixes) section of the theory manual.
+  [PETSc options of the SCM solvers](petsc_options.md).
 
 ## The displacement variable
 
