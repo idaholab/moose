@@ -46,9 +46,10 @@ namespace Moose::Kokkos
  * declaring material: those coupled to the kernel variable share the slots of the accessors reading
  * the same quantities and count toward max_ad_slots. An object of several variables has one slot
  * table per variable, so that each variable differentiates with respect to the quantities coupled
- * to it, and the accessors of the kernel variable read the variable of the team. A residual
- * computed without the Jacobian instantiates the hooks with zero slots, where DenseADReal<0> is
- * Real.
+ * to it, and the accessors of the kernel variable read the variable of the team. A dependence on
+ * the displacements selects the instantiation carrying the displacement slots even on the
+ * reference configuration. A residual computed without the Jacobian instantiates the hooks with
+ * zero slots, where DenseADReal<0> is Real.
  */
 class ADKernel : public KernelBase
 {
@@ -67,6 +68,13 @@ public:
   struct ResidualAndJacobianLoop
   {
   };
+  /**
+   * Kokkos function tag of the residual and Jacobian when a displacement component is seeded,
+   * whose dual numbers also carry the displacement slots
+   */
+  struct DisplacementSeededLoop
+  {
+  };
 
   /**
    * Constructor
@@ -82,16 +90,28 @@ public:
    * The team operation called by Kokkos for each team of elements when the Jacobian is
    * computed
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualAndJacobianLoop,
-                                  const TeamMember<ResidualAndJacobianLoop> & team,
-                                  const Derived & kernel) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void
+  operator()(DeformationLoop<ResidualAndJacobianLoop, displaced>,
+             const TeamMember<DeformationLoop<ResidualAndJacobianLoop, displaced>> & team,
+             const Derived & kernel) const;
+  /**
+   * The team operation called by Kokkos for each team of elements when the Jacobian is
+   * computed and a displacement component is seeded
+   */
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void
+  operator()(DeformationLoop<DisplacementSeededLoop, displaced>,
+             const TeamMember<DeformationLoop<DisplacementSeededLoop, displaced>> & team,
+             const Derived & kernel) const;
   /**
    * The team operation called by Kokkos for each team when only the residual is computed
    */
-  template <typename Derived>
+  template <typename Derived, bool displaced>
   KOKKOS_FUNCTION void
-  operator()(ResidualLoop, const TeamMember<ResidualLoop> & team, const Derived & kernel) const;
+  operator()(DeformationLoop<ResidualLoop, displaced>,
+             const TeamMember<DeformationLoop<ResidualLoop, displaced>> & team,
+             const Derived & kernel) const;
 
   /**
    * Get the slot tables of the AD accessors of the components of the residual variable
@@ -203,10 +223,10 @@ ADKernel::getKokkosADMaterialProperty(const std::string & name)
   return reader;
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ADKernel::operator()(ResidualAndJacobianLoop,
-                     const TeamMember<ResidualAndJacobianLoop> & team,
+ADKernel::operator()(DeformationLoop<ResidualAndJacobianLoop, displaced>,
+                     const TeamMember<DeformationLoop<ResidualAndJacobianLoop, displaced>> & team,
                      const Derived & kernel) const
 {
   const ADElemThreads elem_threads(team, _ad_layout, numKokkosBlockElements());
@@ -214,24 +234,26 @@ ADKernel::operator()(ResidualAndJacobianLoop,
   const auto comp = elem_threads.comp();
   const ADSlotTable table(_ad_slots, comp);
 
-  ADAssemblyDatum<Derived::max_ad_slots> datum(table,
-                                               elem,
-                                               static_cast<unsigned int>(libMesh::invalid_uint),
-                                               kokkosAssembly(),
-                                               kokkosSystems(),
-                                               _kokkos_var,
-                                               _kokkos_var.var(comp),
-                                               _deformation,
-                                               comp);
+  using ADDatum = ADAssemblyDatum<Derived::max_ad_slots, false, displaced>;
+  ADDatum datum(table,
+                elem,
+                static_cast<unsigned int>(libMesh::invalid_uint),
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
 
   assembleADTerms(
       kernel, team, elem_threads, datum, table, _computing_residual, _computing_jacobian);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ADKernel::operator()(ResidualLoop,
-                     const TeamMember<ResidualLoop> & team,
+ADKernel::operator()(DeformationLoop<DisplacementSeededLoop, displaced>,
+                     const TeamMember<DeformationLoop<DisplacementSeededLoop, displaced>> & team,
                      const Derived & kernel) const
 {
   const ADElemThreads elem_threads(team, _ad_layout, numKokkosBlockElements());
@@ -239,15 +261,45 @@ ADKernel::operator()(ResidualLoop,
   const auto comp = elem_threads.comp();
   const ADSlotTable table(_ad_slots, comp);
 
-  ADAssemblyDatum<0> datum(table,
-                           elem,
-                           static_cast<unsigned int>(libMesh::invalid_uint),
-                           kokkosAssembly(),
-                           kokkosSystems(),
-                           _kokkos_var,
-                           _kokkos_var.var(comp),
-                           _deformation,
-                           comp);
+  // The datum holds the chain record of the intermediate slots at one quadrature point
+  using ADDatum = ADAssemblyDatum<ad_displaced_slots<Derived>, true, displaced>;
+  ADDatum datum(table,
+                elem,
+                static_cast<unsigned int>(libMesh::invalid_uint),
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
+
+  assembleADTerms(
+      kernel, team, elem_threads, datum, table, _computing_residual, _computing_jacobian);
+}
+
+template <typename Derived, bool displaced>
+KOKKOS_FUNCTION void
+ADKernel::operator()(DeformationLoop<ResidualLoop, displaced>,
+                     const TeamMember<DeformationLoop<ResidualLoop, displaced>> & team,
+                     const Derived & kernel) const
+{
+  const ADElemThreads elem_threads(team, _ad_layout, numKokkosBlockElements());
+  const auto elem = kokkosBlockElementID(elem_threads.item());
+  const auto comp = elem_threads.comp();
+  const ADSlotTable table(_ad_slots, comp);
+
+  using ADDatum = ADAssemblyDatum<0, false, displaced>;
+  ADDatum datum(table,
+                elem,
+                static_cast<unsigned int>(libMesh::invalid_uint),
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
 
   assembleADTerms(kernel, team, elem_threads, datum, table, true, false);
 }

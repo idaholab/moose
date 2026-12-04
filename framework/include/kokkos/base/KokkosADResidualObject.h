@@ -27,7 +27,11 @@ namespace Moose::Kokkos
  * slot blocks of the same quantities, shared with the accessors. An accessor of a variable with
  * several components reads the component of the residual variable. A material has no residual
  * variable and one slot table: each request whose variable is a nonlinear variable at its current
- * state receives a slot block, and its consumers drop the blocks their coupling excludes.
+ * state receives a slot block, and its consumers drop the blocks their coupling excludes. A table
+ * also receives the displacement slots when the object is posed on the current configuration, or
+ * reads a property that depends on the displacements, and a displacement component is seeded for
+ * it. Then every table receives the dual slots of the instantiation carrying the displacement
+ * derivatives.
  */
 class ADSlotSetup
 {
@@ -58,16 +62,23 @@ public:
   void assign(const MooseObject & object, const Variable & ivar, unsigned int max_slots);
   /**
    * Assign the slots of all registered accessors and the slot maps of all registered AD material
-   * properties, one slot table per component of the residual variable
+   * properties, one slot table per component of the residual variable. Then assign the
+   * displacement slots, of the current configuration or of the properties that depend on the
+   * displacements, and the dual slots of the displaced instantiation.
    * @param object The residual object, for error messages
    * @param ivar The Kokkos residual variable
    * @param max_slots The number of derivative slots declared by the residual object, which the
-   * accessors and the property inputs share
+   * accessors and the property inputs may occupy ahead of the displacement slots
+   * @param max_displaced_slots The number of dual slots of the instantiation carrying the
+   * displacement derivatives
+   * @param displacements The displacement variable of the current configuration
    * @param mesh The Kokkos mesh, which numbers the subdomains of the slot maps
    */
   void assign(const MooseObject & object,
               const Variable & ivar,
               unsigned int max_slots,
+              unsigned int max_displaced_slots,
+              const Variable & displacements,
               const Mesh & mesh);
   /**
    * Assign the slots of all registered accessors of a material and the slot maps of the AD
@@ -99,12 +110,29 @@ private:
    * @param object The object, for error messages
    * @param ivar The Kokkos residual variable, or nullptr for a material
    * @param max_slots The number of derivative slots declared by the object
+   * @param max_displaced_slots The number of dual slots of the instantiation carrying the
+   * displacement derivatives
+   * @param displacements The displacement variable of the current configuration
    * @param mesh The Kokkos mesh, or nullptr for an object that reads no AD material properties
    */
   void assignSlots(const MooseObject & object,
                    const Variable * ivar,
                    unsigned int max_slots,
+                   unsigned int max_displaced_slots,
+                   const Variable & displacements,
                    const Mesh * mesh);
+  /**
+   * Assign the dual slots of the instantiation carrying the displacement derivatives in the table
+   * of a component, once its true slots are assigned
+   * @param object The object, for error messages
+   * @param icomp The component of the residual variable
+   * @param max_displaced_slots The number of dual slots of the instantiation
+   * @param displaced Whether the object is posed on the current configuration
+   */
+  void assignDualSlots(const MooseObject & object,
+                       unsigned int icomp,
+                       unsigned int max_displaced_slots,
+                       bool displaced);
 
   /**
    * Whether a component of a variable carries derivatives for a component of the residual

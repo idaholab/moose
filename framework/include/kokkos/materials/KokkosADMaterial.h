@@ -116,14 +116,25 @@ private:
   std::set<const ADMaterial *> adPropertyDeclarers() const;
   /**
    * Evaluate the properties at the quadrature points of an element or side
+   * @tparam displaced Whether the material is posed on the current configuration
+   * @param elem The contiguous element ID
+   * @param side The side index, or libMesh::invalid_uint for the element
+   * @param material The material of the final derived type
+   */
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void computeADProperties(const ContiguousElementID elem,
+                                           const unsigned int side,
+                                           const Derived & material) const;
+  /**
+   * Evaluate the properties with the instantiation matching the configuration of the material
    * @param elem The contiguous element ID
    * @param side The side index, or libMesh::invalid_uint for the element
    * @param material The material of the final derived type
    */
   template <typename Derived>
-  KOKKOS_FUNCTION void computeADProperties(const ContiguousElementID elem,
-                                           const unsigned int side,
-                                           const Derived & material) const;
+  KOKKOS_FUNCTION void dispatchADProperties(const ContiguousElementID elem,
+                                            const unsigned int side,
+                                            const Derived & material) const;
 
   /// Registration of the AD accessors created during construction
   ADSlotSetup _ad_setup;
@@ -205,16 +216,22 @@ ADMaterial::adCoupledGradient(const std::string & var_name, const unsigned int c
   return gradient;
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
 ADMaterial::computeADProperties(const ContiguousElementID elem,
                                 const unsigned int side,
                                 const Derived & material) const
 {
-  using ADDatum = ADMaterialDatum<Derived::max_ad_slots>;
+  using ADDatum = ADMaterialDatum<Derived::max_ad_slots, false, displaced>;
   const ADSlotTable table(_ad_slots, 0);
 
-  ADDatum ad_datum(table, elem, side, kokkosAssembly(), kokkosSystems(), _deformation);
+  ADDatum ad_datum(table,
+                   elem,
+                   side,
+                   kokkosAssembly(),
+                   kokkosSystems(),
+                   _deformation,
+                   std::bool_constant<displaced>{});
 
   const unsigned int num_qps =
       _constant_option == PropertyConstantOption::NONE ? ad_datum.n_qps() : 1;
@@ -225,13 +242,25 @@ ADMaterial::computeADProperties(const ContiguousElementID elem,
 
 template <typename Derived>
 KOKKOS_FUNCTION void
+ADMaterial::dispatchADProperties(const ContiguousElementID elem,
+                                 const unsigned int side,
+                                 const Derived & material) const
+{
+  if (_deformation.displaced())
+    computeADProperties<Derived, true>(elem, side, material);
+  else
+    computeADProperties<Derived, false>(elem, side, material);
+}
+
+template <typename Derived>
+KOKKOS_FUNCTION void
 ADMaterial::operator()(ElementCompute, const ThreadID tid, const Derived & material) const
 {
   // When constant option is subdomain, elem is an arbitrary element in each subdomain, and thus
   // datum is invalid
   auto elem = kokkosElementID(tid);
 
-  computeADProperties(elem, libMesh::invalid_uint, material);
+  dispatchADProperties(elem, libMesh::invalid_uint, material);
 }
 
 template <typename Derived>
@@ -240,7 +269,7 @@ ADMaterial::operator()(SideCompute, const ThreadID tid, const Derived & material
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  computeADProperties(elem, side, material);
+  dispatchADProperties(elem, side, material);
 }
 
 template <typename Derived>
@@ -249,7 +278,7 @@ ADMaterial::operator()(NeighborCompute, const ThreadID tid, const Derived & mate
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  computeADProperties(elem, side, material);
+  dispatchADProperties(elem, side, material);
 }
 
 } // namespace Moose::Kokkos

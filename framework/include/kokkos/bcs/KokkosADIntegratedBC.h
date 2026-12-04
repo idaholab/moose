@@ -47,9 +47,10 @@ namespace Moose::Kokkos
  * declaring material: those coupled to the BC variable share the slots of the accessors reading
  * the same quantities and count toward max_ad_slots. An object of several variables has one slot
  * table per variable, so that each variable differentiates with respect to the quantities coupled
- * to it, and the accessors of the BC variable read the variable of the team. A residual
- * computed without the Jacobian instantiates the hooks with zero slots, where DenseADReal<0> is
- * Real.
+ * to it, and the accessors of the BC variable read the variable of the team. A dependence on
+ * the displacements selects the instantiation carrying the displacement slots even on the
+ * reference configuration. A residual computed without the Jacobian instantiates the hooks with
+ * zero slots, where DenseADReal<0> is Real.
  */
 class ADIntegratedBC : public IntegratedBCBase
 {
@@ -68,6 +69,13 @@ public:
   struct ResidualAndJacobianLoop
   {
   };
+  /**
+   * Kokkos function tag of the residual and Jacobian when a displacement component is seeded,
+   * whose dual numbers also carry the displacement slots
+   */
+  struct DisplacementSeededLoop
+  {
+  };
 
   /**
    * Constructor
@@ -83,16 +91,28 @@ public:
    * The team operation called by Kokkos for each team of boundary sides when the Jacobian is
    * computed
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualAndJacobianLoop,
-                                  const TeamMember<ResidualAndJacobianLoop> & team,
-                                  const Derived & bc) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void
+  operator()(DeformationLoop<ResidualAndJacobianLoop, displaced>,
+             const TeamMember<DeformationLoop<ResidualAndJacobianLoop, displaced>> & team,
+             const Derived & bc) const;
+  /**
+   * The team operation called by Kokkos for each team of boundary sides when the Jacobian is
+   * computed and a displacement component is seeded
+   */
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void
+  operator()(DeformationLoop<DisplacementSeededLoop, displaced>,
+             const TeamMember<DeformationLoop<DisplacementSeededLoop, displaced>> & team,
+             const Derived & bc) const;
   /**
    * The team operation called by Kokkos for each team when only the residual is computed
    */
-  template <typename Derived>
+  template <typename Derived, bool displaced>
   KOKKOS_FUNCTION void
-  operator()(ResidualLoop, const TeamMember<ResidualLoop> & team, const Derived & bc) const;
+  operator()(DeformationLoop<ResidualLoop, displaced>,
+             const TeamMember<DeformationLoop<ResidualLoop, displaced>> & team,
+             const Derived & bc) const;
 
   /**
    * Get the slot tables of the AD accessors of the components of the residual variable
@@ -204,35 +224,67 @@ ADIntegratedBC::getKokkosADMaterialProperty(const std::string & name)
   return reader;
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ADIntegratedBC::operator()(ResidualAndJacobianLoop,
-                           const TeamMember<ResidualAndJacobianLoop> & team,
-                           const Derived & bc) const
+ADIntegratedBC::operator()(
+    DeformationLoop<ResidualAndJacobianLoop, displaced>,
+    const TeamMember<DeformationLoop<ResidualAndJacobianLoop, displaced>> & team,
+    const Derived & bc) const
 {
   const ADElemThreads elem_threads(team, _ad_layout, numKokkosBoundarySides());
   const auto [elem, side] = kokkosBoundaryElementSideID(elem_threads.item());
   const auto comp = elem_threads.comp();
   const ADSlotTable table(_ad_slots, comp);
 
-  ADAssemblyDatum<Derived::max_ad_slots> datum(table,
-                                               elem,
-                                               side,
-                                               kokkosAssembly(),
-                                               kokkosSystems(),
-                                               _kokkos_var,
-                                               _kokkos_var.var(comp),
-                                               _deformation,
-                                               comp);
+  using ADDatum = ADAssemblyDatum<Derived::max_ad_slots, false, displaced>;
+  ADDatum datum(table,
+                elem,
+                side,
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
 
   assembleADTerms(
       bc, team, elem_threads, datum, table, _computing_residual, _computing_jacobian);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ADIntegratedBC::operator()(ResidualLoop,
-                           const TeamMember<ResidualLoop> & team,
+ADIntegratedBC::operator()(
+    DeformationLoop<DisplacementSeededLoop, displaced>,
+    const TeamMember<DeformationLoop<DisplacementSeededLoop, displaced>> & team,
+    const Derived & bc) const
+{
+  const ADElemThreads elem_threads(team, _ad_layout, numKokkosBoundarySides());
+  const auto [elem, side] = kokkosBoundaryElementSideID(elem_threads.item());
+  const auto comp = elem_threads.comp();
+  const ADSlotTable table(_ad_slots, comp);
+
+  // The datum holds the chain record of the intermediate slots at one quadrature point
+  using ADDatum = ADAssemblyDatum<ad_displaced_slots<Derived>, true, displaced>;
+  ADDatum datum(table,
+                elem,
+                side,
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
+
+  assembleADTerms(
+      bc, team, elem_threads, datum, table, _computing_residual, _computing_jacobian);
+}
+
+template <typename Derived, bool displaced>
+KOKKOS_FUNCTION void
+ADIntegratedBC::operator()(DeformationLoop<ResidualLoop, displaced>,
+                           const TeamMember<DeformationLoop<ResidualLoop, displaced>> & team,
                            const Derived & bc) const
 {
   const ADElemThreads elem_threads(team, _ad_layout, numKokkosBoundarySides());
@@ -240,15 +292,17 @@ ADIntegratedBC::operator()(ResidualLoop,
   const auto comp = elem_threads.comp();
   const ADSlotTable table(_ad_slots, comp);
 
-  ADAssemblyDatum<0> datum(table,
-                           elem,
-                           side,
-                           kokkosAssembly(),
-                           kokkosSystems(),
-                           _kokkos_var,
-                           _kokkos_var.var(comp),
-                           _deformation,
-                           comp);
+  using ADDatum = ADAssemblyDatum<0, false, displaced>;
+  ADDatum datum(table,
+                elem,
+                side,
+                kokkosAssembly(),
+                kokkosSystems(),
+                _kokkos_var,
+                _kokkos_var.var(comp),
+                _deformation,
+                std::bool_constant<displaced>{},
+                comp);
 
   assembleADTerms(bc, team, elem_threads, datum, table, true, false);
 }

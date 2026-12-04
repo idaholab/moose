@@ -226,7 +226,9 @@ private:
 /**
  * Read access to a pointwise AD material property by a pointwise AD object, which assembles the
  * stored value and derivatives into a dual number of the slots of the reader through the slot map
- * of the subdomain
+ * of the subdomain. In the displaced instantiation, the property holds a dual slot of its own. The
+ * reader records the stored derivatives, which the chain rule after the hooks maps to the true
+ * slots.
  */
 class ADMaterialPropertyReader
 {
@@ -301,12 +303,29 @@ ADMaterialPropertyReader::operator()(ADDatum & datum, const unsigned int qp) con
     const auto & table = datum.table();
     const auto begin = table.propertySlotsBegin(_index, datum.subdomain());
     const auto end = table.propertySlotsEnd(_index, datum.subdomain());
-    const auto derivatives = _derivatives(datum, qp);
 
-    for (unsigned int s = begin; s < end; ++s)
-      if (const auto slot = table.propertySlot(s); slot != libMesh::invalid_uint)
-        constexprIndex<slots>(slot,
-                              [&](auto t) { result.derivatives()[t] += derivatives(s - begin); });
+    // The displaced instantiation seeds the dual slot of the property and records its stored
+    // derivatives, which the chain rule maps to the true slots
+    if constexpr (ADDatum::chained)
+    {
+      auto & chain = datum.chain();
+      constexprIndex<slots>(table.propertyDual(_index),
+                            [&](auto s)
+                            {
+                              result.derivatives()[s] = 1;
+                              if (begin != end)
+                                chain.derivatives[s] = &_derivatives(datum, qp)(0);
+                            });
+    }
+    else
+    {
+      const auto derivatives = _derivatives(datum, qp);
+
+      for (unsigned int s = begin; s < end; ++s)
+        if (const auto slot = table.propertySlot(s); slot != libMesh::invalid_uint)
+          constexprIndex<slots>(slot,
+                                [&](auto t) { result.derivatives()[t] += derivatives(s - begin); });
+    }
   }
 
   return result;

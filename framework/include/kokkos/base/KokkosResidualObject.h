@@ -149,6 +149,9 @@ protected:
   std::unique_ptr<DispatcherBase> _offdiag_jacobian_scalar_dispatcher;
   /// Dispatcher of the residual and Jacobian of a pointwise AD object
   std::unique_ptr<DispatcherBase> _residual_and_jacobian_dispatcher;
+  /// Dispatcher of the residual and Jacobian of a pointwise AD object when a displacement
+  /// component is seeded
+  std::unique_ptr<DispatcherBase> _displacement_seeded_dispatcher;
   /// Dispatchers of the Jacobian with respect to the displacements of a precompute object on the
   /// current configuration, one per tile size
   std::array<std::unique_ptr<DispatcherBase>, DisplacementScratchLayout::max_tile>
@@ -371,11 +374,13 @@ protected:
    *   C_t(qp, j) = sum_s df_t/ds dq_s/dU_j
    *   J_ij       = sum_qp (C_v(qp, j) psi_i + C_g(qp, j) . grad_xi psi_i)
    *
-   * where the slots s of the variable hold its value (dq/dU_j = phi_j) or its gradient, whose
-   * derivatives the scratch stores mapped to the reference element (dq_k/dU_j = d phi_j / d xi_k).
-   * Each entry of a column accumulates once per chunk of quadrature points.
+   * where the slots s of the variable hold its value (dq/dU_j = phi_j) or its gradient on the
+   * reference configuration, whose derivatives the scratch stores mapped to the reference element
+   * (dq_k/dU_j = d phi_j / d xi_k). Each entry of a column accumulates once per chunk of quadrature
+   * points.
    * @tparam ADDatum The AD datum type of the instantiation, which fixes the number of derivative
-   * slots
+   * slots. In the instantiation carrying the displacement derivatives, the dual slots hold
+   * intermediate quantities, which the chain rule maps to the true slots.
    * @param object The residual object of the final derived type
    * @param team The team handle
    * @param elem_threads The element threads that assemble the element or side
@@ -403,7 +408,7 @@ protected:
    * @param dispatcher The team dispatcher
    * @param n_items The number of elements or sides
    * @param max_qps The maximum number of quadrature points of an element or side
-   * @param slots The number of derivative slots of the scratch layout
+   * @param slots The number of true slots of the scratch layout
    * @param tables The slot table of each component of the residual variable, whose column variables
    * size the Jacobian contraction
    */
@@ -870,9 +875,11 @@ ResidualObject::assembleADTerms(const Object & object,
   constexpr auto term_size = ADScratchLayout::term_size;
   constexpr auto slots = ADDatum::slots;
 
+  // The scratch holds the derivatives with respect to the true slots. Outside the displaced
+  // instantiation, the dual slots are the true slots.
   const auto & layout = _ad_layout;
-  KOKKOS_ASSERT(layout.slots == slots);
-  constexpr auto qp_size = ADScratchLayout::qpSize(slots);
+  KOKKOS_ASSERT(ADDatum::chained || layout.slots == slots);
+  const auto qp_size = ADScratchLayout::qpSize(ADDatum::chained ? layout.slots : slots);
 
   const auto n_qps = datum.n_qps();
   const auto elem_reals = layout.elemReals();
@@ -893,7 +900,7 @@ ResidualObject::assembleADTerms(const Object & object,
   // thread-private
   if (elem_threads.active())
     for (unsigned int qp = elem_threads.rank(); qp < n_qps; qp += elem_threads.size())
-      evaluateADTerms(object, datum, table, qp, &scratch(qp * qp_size));
+      evaluateADTerms(object, datum, table, layout.slots, qp, &scratch(qp * qp_size));
   team.team_barrier();
 
   const auto & assembly = datum.assembly();

@@ -31,7 +31,12 @@ ADIntegratedBC::initialSetup()
   IntegratedBCBase::initialSetup();
 
   _max_ad_slots = DispatcherRegistry::getProperty("max_ad_slots", type());
-  _ad_setup.assign(*this, _kokkos_var, _max_ad_slots, kokkosMesh());
+  _ad_setup.assign(*this,
+                   _kokkos_var,
+                   _max_ad_slots,
+                   DispatcherRegistry::getProperty("max_ad_displaced_slots", type()),
+                   _deformation.displacements(),
+                   kokkosMesh());
   _ad_slots = _ad_setup.tables();
 }
 
@@ -72,15 +77,30 @@ ADIntegratedBC::dispatch()
   if (!_computing_jacobian)
   {
     if (!_residual_dispatcher)
-      _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
+      _residual_dispatcher = buildDeformationDispatcher<ResidualLoop>(this);
 
     dispatchADTeams(*_residual_dispatcher, n_items, max_qps, 0, _ad_slots);
+  }
+  // An object posed on the current configuration, or reading a property that depends on the
+  // displacements, dispatches the instantiation whose dual numbers also carry the displacement
+  // slots, provided that a displacement component is seeded for a component of the residual
+  // variable
+  else if (_ad_slots.hasDisplacements())
+  {
+    if (!_displacement_seeded_dispatcher)
+      _displacement_seeded_dispatcher = buildDeformationDispatcher<DisplacementSeededLoop>(this);
+
+    dispatchADTeams(*_displacement_seeded_dispatcher,
+                    n_items,
+                    max_qps,
+                    _max_ad_slots + AD_DISPLACEMENT_SLOTS,
+                    _ad_slots);
   }
   else
   {
     if (!_residual_and_jacobian_dispatcher)
       _residual_and_jacobian_dispatcher =
-          DispatcherRegistry::build<ResidualAndJacobianLoop>(this, type());
+          buildDeformationDispatcher<ResidualAndJacobianLoop>(this);
 
     dispatchADTeams(*_residual_and_jacobian_dispatcher, n_items, max_qps, _max_ad_slots, _ad_slots);
   }

@@ -1197,9 +1197,45 @@ struct HasMaxADSlots<Object, std::void_t<decltype(Object::max_ad_slots)>> : std:
 ///@}
 
 /**
- * Register the dispatchers of a pointwise AD residual object and record its max_ad_slots. A team
- * object gets a residual dispatcher without slots and a residual and Jacobian dispatcher with the
- * slots.
+ * Number of dual slots of the displaced instantiation of a pointwise AD object. It is the optional
+ * max_ad_displaced_slots of the object. The default leaves room for the quadrature point position.
+ */
+///@{
+template <typename Object, typename = void>
+struct ADDisplacedSlots
+{
+  static constexpr unsigned int value = Object::max_ad_slots + AD_POSITION_SLOTS;
+};
+template <typename Object>
+struct ADDisplacedSlots<Object, std::void_t<decltype(Object::max_ad_displaced_slots)>>
+{
+  static constexpr unsigned int value = Object::max_ad_displaced_slots;
+};
+template <typename Object>
+inline constexpr unsigned int ad_displaced_slots = ADDisplacedSlots<Object>::value;
+///@}
+
+/**
+ * Register the team dispatchers of a loop of an AD object on the reference and on the current
+ * configuration
+ * @tparam Loop The function tag of the loop
+ * @tparam Object The functor class type
+ * @param objectname The registered object type name
+ */
+template <typename Loop, typename Object>
+void
+registerDeformationTeamDispatchers(const std::string & objectname)
+{
+  DispatcherRegistry::addTeamDispatcher<typename Object::template DeformationLoop<Loop, false>,
+                                        Object>(objectname);
+  DispatcherRegistry::addTeamDispatcher<typename Object::template DeformationLoop<Loop, true>,
+                                        Object>(objectname);
+}
+
+/**
+ * Register the dispatchers of a pointwise AD residual object and record its max_ad_slots and
+ * max_ad_displaced_slots. A team object gets a residual dispatcher without slots, a residual and
+ * Jacobian dispatcher with the slots, and one with the displacement slots.
  * @tparam Object The residual object type
  * @param objectname The registered object name
  */
@@ -1213,17 +1249,22 @@ registerADResidualObjectDispatchers(const std::string & objectname)
                 "each coupled value and three for each coupled gradient.");
 
   // Team AD objects compile the residual alone without slots, and the residual and Jacobian with
-  // the slots
+  // and without the displacement slots, which they dispatch when a displacement component is
+  // seeded. Each loop is compiled once per configuration.
   if constexpr (Object::uses_team_dispatch)
   {
-    DispatcherRegistry::addTeamDispatcher<typename Object::ResidualLoop, Object>(objectname);
-    DispatcherRegistry::addTeamDispatcher<typename Object::ResidualAndJacobianLoop, Object>(
+    registerDeformationTeamDispatchers<typename Object::ResidualLoop, Object>(objectname);
+    registerDeformationTeamDispatchers<typename Object::ResidualAndJacobianLoop, Object>(
+        objectname);
+    registerDeformationTeamDispatchers<typename Object::DisplacementSeededLoop, Object>(
         objectname);
   }
   else
     DispatcherRegistry::addDispatcher<typename Object::ResidualLoop, Object>(objectname);
 
   DispatcherRegistry::setProperty("max_ad_slots", objectname, Object::max_ad_slots);
+  DispatcherRegistry::setProperty(
+      "max_ad_displaced_slots", objectname, ad_displaced_slots<Object>);
 }
 
 } // namespace Moose::Kokkos

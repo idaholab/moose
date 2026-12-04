@@ -66,6 +66,17 @@ constexpr unsigned int AD_GRADIENT_SLOTS = 3;
 ///@}
 
 /**
+ * Number of derivative slots of the displacements of the current configuration: the value and the
+ * reference gradient of each of the three components
+ */
+constexpr unsigned int AD_DISPLACEMENT_SLOTS = 3 * (AD_VALUE_SLOTS + AD_GRADIENT_SLOTS);
+
+/**
+ * Number of dual slots of the quadrature point position on the current configuration
+ */
+constexpr unsigned int AD_POSITION_SLOTS = 3;
+
+/**
  * Call a function with each index below a bound, passed as a std::integral_constant. Derivatives
  * of dual numbers indexed by it then stay in registers.
  * @tparam n The bound

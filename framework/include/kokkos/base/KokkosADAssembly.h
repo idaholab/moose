@@ -26,9 +26,10 @@ namespace Moose::Kokkos
  *   [qp][4 (1 + s)]          d f_value / d slot s
  *   [qp][4 (1 + s) + 1 .. 3] d f_grad / d slot s
  *
- * The gradient coefficient is contracted with the reference test function gradient. The
- * derivatives with respect to a gradient slot block are mapped to the reference element as well,
- * so that they contract with the reference trial function gradient.
+ * The gradient coefficient is contracted with the reference test function gradient, so that the
+ * variation of the test function gradient with the displacements is carried by the derivatives of
+ * the mapped coefficient. The derivatives with respect to a gradient slot block are mapped to the
+ * reference element as well, so that they contract with the reference trial function gradient.
  *
  * The Jacobian contraction follows, in four planes, one per entry of a term set. For a chunk of
  * quadrature points and one column variable, plane t holds at [qp][j] the derivatives of entry t
@@ -200,13 +201,17 @@ hasADTerm(const unsigned int t)
 
 /**
  * Evaluate the residual hooks of a pointwise AD residual object at one quadrature point and store
- * the JxW-weighted coefficients and their derivatives with respect to the slots into scratch
+ * the JxW-weighted coefficients and their derivatives with respect to the true slots into scratch.
+ * The instantiation carrying the displacement derivatives evaluates the hooks with intermediate
+ * dual slots and maps their derivatives to the true slots with the chain rule.
  * @param object The residual object of the final derived type
  * @param ad_datum The AD datum of the thread
  * @param table The slot table of the residual variable
+ * @param true_slots The number of true slots of the scratch layout
  * @param qp The local quadrature point index
  * @param scratch The scratch entries of the quadrature point
- * @tparam ADDatum The AD datum type, which fixes the number of derivative slots
+ * @tparam ADDatum The AD datum type, which fixes the number of derivative slots and whether they
+ * are intermediate slots
  *
  * The function is force-inlined, together with its caller ResidualObject::assembleADTerms. A
  * separate device function would take the AD datum by reference and place it in local memory.
@@ -216,6 +221,7 @@ KOKKOS_FORCEINLINE_FUNCTION void
 evaluateADTerms(const Object & object,
                 ADDatum & ad_datum,
                 const ADSlotTable & table,
+                const unsigned int true_slots,
                 const unsigned int qp,
                 Real * scratch)
 {
@@ -229,11 +235,18 @@ evaluateADTerms(const Object & object,
   // Each call visits a new quadrature point, so the cache of the previous one is never read again
   ad_datum.resetTransform();
 
+  // The chain record holds the plain values of the intermediate slots at this quadrature point
+  if constexpr (ADDatum::chained)
+    ad_datum.chain() = ADChainRecord<slots>{};
+
+  // The coefficients are linear in JxW and in the map to the reference element, whose variation
+  // with the displacements the displaced instantiation adds after the hooks
   const Real JxW = ad_datum.JxW(qp);
   const auto & dxi_dx = ad_datum.dxi_dx(qp);
 
   // An absent hook contributes zero coefficients
   DenseADReal<slots> f[term_size] = {0, 0, 0, 0};
+  [[maybe_unused]] Real3 grad;
 
   if constexpr (HasADResidualValue<Object, ADDatum>::value)
     f[0] = JxW * object.template precomputeQpResidualValue<Object, ADDatum>(qp, ad_datum);
@@ -246,16 +259,42 @@ evaluateADTerms(const Object & object,
     const DenseADReal3<slots> mapped = dxi_dx.transpose() * g;
 
     for (unsigned int k = 0; k < 3; ++k)
+    {
       f[1 + k] = mapped(k);
+      grad(k) = denseADValue(g(k));
+    }
   }
 
-  for (unsigned int t = 0; t < term_size; ++t)
-    storeADCoefficient<slots>(scratch, t, f[t]);
+  if constexpr (!ADDatum::chained)
+    for (unsigned int t = 0; t < term_size; ++t)
+      storeADCoefficient<slots>(scratch, t, f[t]);
+  else
+  {
+    Real coef[term_size];
+    for (unsigned int t = 0; t < term_size; ++t)
+    {
+      coef[t] = denseADValue(f[t]);
+      scratch[t] = coef[t];
+    }
 
-  // A gradient slot holds a component of the physical gradient, whose variation with a DOF is the
-  // reference trial function gradient mapped by dxi/dx. Applying the map to the derivatives once
-  // per quadrature point lets them contract with the reference trial function gradient directly.
+    for (unsigned int i = term_size; i < term_size * (1 + true_slots); ++i)
+      scratch[i] = 0;
+
+    auto add = [&](const unsigned int t, const unsigned int slot, const Real d)
+    { scratch[term_size * (1 + slot) + t] += d; };
+
+    ad_datum.chainDerivatives(qp, f, add);
+    ad_datum.geometryDerivatives(qp, coef, grad, add);
+  }
+
+  // A gradient slot holds a component of the gradient on the reference configuration, whose
+  // variation with a DOF is the reference trial function gradient mapped by dxi/dx. Applying the
+  // map to the derivatives once per quadrature point lets them contract with the reference trial
+  // function gradient directly.
   if constexpr (slots > 0)
+  {
+    const auto & reference_dxi_dx = ad_datum.reference_dxi_dx(qp);
+
     for (unsigned int b = 0; b < table.numBlocks(); ++b)
       if (const auto & block = table.block(b); block.gradient)
         for (unsigned int t = 0; t < term_size; ++t)
@@ -266,8 +305,10 @@ evaluateADTerms(const Object & object,
           const Real d2 = d[2 * term_size];
 
           for (unsigned int m = 0; m < 3; ++m)
-            d[m * term_size] = d0 * dxi_dx(0, m) + d1 * dxi_dx(1, m) + d2 * dxi_dx(2, m);
+            d[m * term_size] = d0 * reference_dxi_dx(0, m) + d1 * reference_dxi_dx(1, m) +
+                               d2 * reference_dxi_dx(2, m);
         }
+  }
 }
 
 /**
