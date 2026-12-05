@@ -446,7 +446,7 @@ MaterialData::reinit(const MatContainer & mats)
   {
     // Poison the properties this material is responsible for so that a component it fails to
     // assign is not silently read as the value computed on a previously visited element
-    mat->setPropertiesToNaN();
+    mat->setPropertiesToUncomputed();
     mat->computeProperties();
   }
 }

@@ -106,7 +106,7 @@ Material::subdomainSetup()
 }
 
 void
-Material::setPropertiesToNaN()
+Material::setPropertiesToUncomputed()
 {
   // A SUBDOMAIN-constant material computes its properties in subdomainSetup() and does nothing in
   // computeProperties(), so poisoning them per element would destroy the values it is expected to
@@ -114,7 +114,7 @@ Material::setPropertiesToNaN()
   if (_constant_option == ConstantTypeEnum::SUBDOMAIN)
     return;
 
-  MaterialBase::setPropertiesToNaN();
+  MaterialBase::setPropertiesToUncomputed();
 }
 
 void

@@ -10,8 +10,10 @@
 #include "gtest/gtest.h"
 #include <vector>
 #include <array>
+#include <string>
 
 #include "MathUtils.h"
+#include "RankTwoTensor.h"
 
 TEST(MathUtilsTest, pow)
 {
@@ -202,4 +204,73 @@ TEST(MathUtilsTest, smootherStep)
   EXPECT_NEAR(smootherStep<ComputeType::derivative>(2.0, start, end), 0.0, 1e-5);
   EXPECT_NEAR(smootherStep<ComputeType::value>(x, start, end), val, 1e-5);
   EXPECT_NEAR(smootherStep<ComputeType::derivative>(x, start, end), deriv, 1e-5);
+}
+
+TEST(MathUtilsTest, setToUncomputed)
+{
+  using namespace MathUtils;
+
+  // Types with a NaN get one
+  Real r = 1.5;
+  setToUncomputed(r);
+  EXPECT_TRUE(std::isnan(r));
+
+  ADReal ad = 1.5;
+  setToUncomputed(ad);
+  EXPECT_TRUE(std::isnan(MetaPhysicL::raw_value(ad)));
+
+  RealVectorValue v(1.0, 2.0, 3.0);
+  setToUncomputed(v);
+  for (const auto i : make_range(unsigned(LIBMESH_DIM)))
+    EXPECT_TRUE(std::isnan(v(i)));
+
+  RankTwoTensor t;
+  t.fillFromInputVector({1, 2, 3, 4, 5, 6, 7, 8, 9});
+  setToUncomputed(t);
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      EXPECT_TRUE(std::isnan(t(i, j)));
+
+  // bool has no NaN, so false stands in
+  bool b = true;
+  setToUncomputed(b);
+  EXPECT_FALSE(b);
+
+  // The other integral types have no NaN either, and are left alone
+  unsigned int u = 7;
+  setToUncomputed(u);
+  EXPECT_EQ(u, 7u);
+
+  int i = -7;
+  setToUncomputed(i);
+  EXPECT_EQ(i, -7);
+
+  // Containers recurse per entry
+  std::vector<Real> vr = {1.0, 2.0};
+  setToUncomputed(vr);
+  for (const auto & e : vr)
+    EXPECT_TRUE(std::isnan(e));
+
+  std::vector<std::vector<Real>> vvr = {{1.0}, {2.0, 3.0}};
+  setToUncomputed(vvr);
+  for (const auto & inner : vvr)
+    for (const auto & e : inner)
+      EXPECT_TRUE(std::isnan(e));
+
+  std::vector<unsigned int> vu = {1, 2};
+  setToUncomputed(vu);
+  EXPECT_EQ(vu[0], 1u);
+  EXPECT_EQ(vu[1], 2u);
+
+  // std::vector<bool> is bit packed, so it has its own overload, and the size is preserved
+  std::vector<bool> vb = {true, true, false};
+  setToUncomputed(vb);
+  EXPECT_EQ(vb.size(), 3u);
+  for (const auto e : vb)
+    EXPECT_FALSE(e);
+
+  // A type with neither representation is left alone rather than failing to compile
+  std::string s = "keep";
+  setToUncomputed(s);
+  EXPECT_EQ(s, "keep");
 }

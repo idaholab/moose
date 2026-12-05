@@ -77,11 +77,13 @@ public:
   virtual bool isAD() const = 0;
 
   /**
-   * Sets every floating point component of every entry of the property to NaN.
+   * Marks every component of every entry of the property as not yet computed: NaN for the types
+   * that have one, and zero for integral types such as bool, which do not.
    *
-   * Entries of a type that has no floating point content, e.g. a std::string, are left untouched.
+   * Components of a type that has neither, e.g. the characters of a std::string, are left
+   * untouched.
    */
-  virtual void setToNaN() = 0;
+  virtual void setToUncomputed() = 0;
 
   /**
    * Copy the value of a Property from one specific to a specific qp in this Property.
@@ -178,7 +180,7 @@ public:
 
   virtual void swap(PropertyValue & rhs) override final;
 
-  virtual void setToNaN() override final;
+  virtual void setToUncomputed() override final;
 
   const std::type_info & typeID() const override final;
 
@@ -328,10 +330,10 @@ MaterialPropertyBase<T, is_ad>::swap(PropertyValue & rhs)
 
 template <typename T, bool is_ad>
 inline void
-MaterialPropertyBase<T, is_ad>::setToNaN()
+MaterialPropertyBase<T, is_ad>::setToUncomputed()
 {
   for (const auto i : index_range(_value))
-    MathUtils::setToNaN(_value[i]);
+    MathUtils::setToUncomputed(_value[i]);
 }
 
 template <typename T, bool is_ad>

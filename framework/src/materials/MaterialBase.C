@@ -263,7 +263,7 @@ MaterialBase::computeQpProperties()
 }
 
 void
-MaterialBase::setPropertiesToNaN()
+MaterialBase::setPropertiesToUncomputed()
 {
   auto & storage = materialData().getMaterialPropertyStorage();
   auto & props = materialData().props();
@@ -276,7 +276,7 @@ MaterialBase::setPropertiesToNaN()
     // for this element, so it is defined on entry and a material may legitimately leave it alone,
     // for instance to carry it unchanged through a step
     if (!storage.getPropRecord(prop_id).stateful())
-      props[prop_id].setToNaN();
+      props[prop_id].setToUncomputed();
 }
 
 void

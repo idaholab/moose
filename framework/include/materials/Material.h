@@ -88,7 +88,7 @@ public:
 
   virtual void computeProperties() override;
 
-  virtual void setPropertiesToNaN() override;
+  virtual void setPropertiesToUncomputed() override;
 
   ///@{
   /**

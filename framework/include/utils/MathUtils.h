@@ -485,17 +485,24 @@ struct IsIterable<T,
 }
 
 /**
- * Set every floating point component of \p v to NaN, recursing into containers.
+ * Set every component of \p v to a value that marks it as not yet computed, recursing into
+ * containers: NaN for the types that have one, and false for bool, which does not.
  *
- * Components that have no NaN representation, for instance the characters of a std::string or the
+ * Components of any other type without a NaN, for instance the characters of a std::string or the
  * entries of a std::vector<unsigned int>, are left untouched.
  */
 template <typename T>
 void
-setToNaN(T & v)
+setToUncomputed(T & v)
 {
-  // Integral types have no NaN to set them to
-  if constexpr (std::is_integral_v<T>)
+  // bool has no NaN, so false stands in as its not-yet-computed value. This is weaker than a NaN:
+  // it does not poison what it flows into, and false may well be a legitimate value, so it only
+  // catches a consumer that checks for it.
+  if constexpr (std::is_same_v<T, bool>)
+    v = false;
+  // The remaining integral types are left untouched. They compile against the multiplication
+  // below, but converting a NaN to an integer is undefined behavior, so they must not reach it
+  else if constexpr (std::is_integral_v<T>)
     return;
   else if constexpr (internal::HasScalarMultiplyAssign<T>::value)
     // Multiplying by NaN yields NaN for any prior value, finite or not, so this single expression
@@ -503,10 +510,19 @@ setToNaN(T & v)
     // without needing to know how to index into each of them
     v *= std::numeric_limits<Real>::quiet_NaN();
   else if constexpr (internal::IsIterable<T>::value)
-    // Note that the entries of a std::vector<bool> bind here as proxies, for which both branches
-    // above are ill-formed, so they are left untouched
     for (auto && entry : v)
-      setToNaN(entry);
+      setToUncomputed(entry);
+}
+
+/**
+ * std::vector<bool> packs its entries into bits, so iterating it yields proxy references rather
+ * than bool lvalues and the generic implementation cannot bind them.
+ */
+template <>
+inline void
+setToUncomputed(std::vector<bool> & v)
+{
+  v.assign(v.size(), false);
 }
 
 /**
