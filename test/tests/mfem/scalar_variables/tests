@@ -5,7 +5,7 @@
            'TimeDependentEquationSystem.md MFEMWeakFormBase.md MFEMEigenproblem.md MFEMProblem.md '
            'MFEMBoundaryScalarCouplingBC.md MFEMVectorFEBoundaryFluxScalarCouplingBC.md '
            'MFEMVectorFEBoundaryTangentScalarCouplingBC.md'
-  issues = '#00000'
+  issues = '#34625'
   [solve]
     requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, alone or together with finite element fields, including'
     [lagrange_multiplier_neumann]
