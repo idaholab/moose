@@ -20,15 +20,19 @@ ADKernel::validParams()
 }
 
 ADKernel::ADKernel(const InputParameters & parameters)
-  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
-    _test(),
-    _grad_test(),
-    _phi(),
-    _grad_phi(),
-    _u(_kokkos_var),
-    _grad_u(_kokkos_var)
+  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD)
 {
   addMooseVariableDependency(_vars);
+}
+
+void
+ADKernel::initialSetup()
+{
+  KernelBase::initialSetup();
+
+  _max_ad_slots = DispatcherRegistry::getProperty("max_ad_slots", type());
+  _ad_setup.assign(*this, _kokkos_var, _max_ad_slots);
+  _ad_slots = _ad_setup.tables();
 }
 
 void
@@ -61,16 +65,25 @@ ADKernel::computeResidualAndJacobian()
 void
 ADKernel::dispatch()
 {
-  _thread.resize(_computing_jacobian ? _num_local_jacobian_threads : _num_local_residual_threads,
-                 _vars.size(),
-                 numKokkosBlockElements());
+  const auto n_items = numKokkosBlockElements();
+  const auto max_qps = kokkosAssembly().getMaxQpsPerElem();
 
-  Policy policy(0, _thread.size());
+  // A residual alone needs no derivatives, so it evaluates the hooks with plain reals
+  if (!_computing_jacobian)
+  {
+    if (!_residual_dispatcher)
+      _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
 
-  if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
+    dispatchADTeams(*_residual_dispatcher, n_items, max_qps, 0, _ad_slots);
+  }
+  else
+  {
+    if (!_residual_and_jacobian_dispatcher)
+      _residual_and_jacobian_dispatcher =
+          DispatcherRegistry::build<ResidualAndJacobianLoop>(this, type());
 
-  _residual_dispatcher->parallelFor(policy);
+    dispatchADTeams(*_residual_and_jacobian_dispatcher, n_items, max_qps, _max_ad_slots, _ad_slots);
+  }
 }
 
 } // namespace Moose::Kokkos

@@ -10,138 +10,214 @@
 #pragma once
 
 #include "KokkosIntegratedBCBase.h"
+#include "KokkosADResidualObject.h"
 
 namespace Moose::Kokkos
 {
 
 /**
- * The base class for a user to derive their own Kokkos integrated boundary conditions using
- * automatic differentiation (AD).
+ * The base class for a user to derive their own Kokkos integrated boundary conditions whose
+ * Jacobians are computed with pointwise automatic differentiation (AD).
  *
- * The user should define computeQpResidual() as inlined public methods in their derived class (not
- * virtual override). The signature of computeQpResidual() expected to be defined in the derived
- * class is as follows:
+ * The residual takes the form of a Kokkos integrated BC, defined through the
+ * precomputeQpResidualValue() and precomputeQpResidualGrad() hooks, of which at least one must be
+ * defined:
  *
- * @tparam Derived The object type
- * @param i The element-local DOF index
- * @param qp The local quadrature point index
- * @param datum The AssemblyDatum object of the current thread
- * @returns The residual contribution
+ * template <typename Derived, typename ADDatum>
+ * KOKKOS_FUNCTION DenseADReal<ADDatum::slots>
+ * precomputeQpResidualValue(const unsigned int qp, ADDatum & datum) const;
+ * template <typename Derived, typename ADDatum>
+ * KOKKOS_FUNCTION DenseADReal3<ADDatum::slots>
+ * precomputeQpResidualGrad(const unsigned int qp, ADDatum & datum) const;
  *
- * template <typename Derived>
- * KOKKOS_FUNCTION Moose::Kokkos::ADReal computeQpResidual(const unsigned int i,
- *                                                         const unsigned int qp,
- *                                                         AssemblyDatum & datum) const;
+ * where ADDatum is the AD datum type of the instantiation, whose member ADDatum::slots is the
+ * number of derivative slots.
  *
- * Note that computeQpJacobian() and computeQpOffDiagJacobian() are unused for AD integrated
- * boundary conditions.
+ * The derivative directions of the dual numbers are the quadrature point quantities the BC
+ * reads through its AD accessors: one slot for each value and three for each gradient of a
+ * nonlinear variable that the coupling matrix couples to the BC variable. The derived class
+ * declares an upper bound on that number as
+ *
+ *   static constexpr unsigned int max_ad_slots = ...;
+ *
+ * and creates its accessors with adCoupledValue(), adCoupledGradient(), adCoupledDot(), or their
+ * counterparts on the BC variable. An object of several variables has one slot table per
+ * variable, so that each variable differentiates with respect to the quantities coupled to it, and
+ * the accessors of the BC variable read the variable of the team. A residual computed without the
+ * Jacobian instantiates the hooks with zero slots, where DenseADReal<0> is Real.
  */
 class ADIntegratedBC : public IntegratedBCBase
 {
 public:
   static InputParameters validParams();
 
+  /// AD integrated BCs dispatch teams of boundary sides, whose threads share the quadrature
+  /// point terms of each side
+  static constexpr bool uses_team_dispatch = true;
+
+  /**
+   * Kokkos function tag of the residual and Jacobian, whose dual numbers carry the slots of the
+   * AD accessors. The residual alone runs the inherited ResidualLoop, whose hooks are evaluated
+   * with plain reals.
+   */
+  struct ResidualAndJacobianLoop
+  {
+  };
+
   /**
    * Constructor
    */
   ADIntegratedBC(const InputParameters & parameters);
 
+  virtual void initialSetup() override;
   virtual void computeResidual() override;
   virtual void computeJacobian() override;
   virtual void computeResidualAndJacobian() override;
 
   /**
-   * The parallel computation entry function called by Kokkos
+   * The team operation called by Kokkos for each team of boundary sides when the Jacobian is
+   * computed
    */
   template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const;
+  KOKKOS_FUNCTION void operator()(ResidualAndJacobianLoop,
+                                  const TeamMember<ResidualAndJacobianLoop> & team,
+                                  const Derived & bc) const;
+  /**
+   * The team operation called by Kokkos for each team when only the residual is computed
+   */
+  template <typename Derived>
+  KOKKOS_FUNCTION void
+  operator()(ResidualLoop, const TeamMember<ResidualLoop> & team, const Derived & bc) const;
 
   /**
-   * Compute residual
-   * @param bc The boundary condition object of the final derived type
-   * @param datum The AssemblyDatum object of the current thread
+   * Get the slot tables of the AD accessors of the components of the residual variable
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeResidualInternal(const Derived & bc, AssemblyDatum & datum) const;
+  const ADSlotTables & adSlotTables() const { return _ad_slots; }
 
 protected:
   /**
-   * Dispatch parallel calculation
+   * Create AD accessors of a coupled variable or of the BC variable
    */
-  virtual void dispatch();
+  ///@{
+  ADVariableValue adCoupledValue(const std::string & var_name, unsigned int comp = 0);
+  ADVariableGradient adCoupledGradient(const std::string & var_name, unsigned int comp = 0);
+  ADVariableValue adCoupledDot(const std::string & var_name, unsigned int comp = 0);
+  ADVariableValue adValue();
+  ADVariableGradient adGradient();
+  ADVariableValue adDot();
+  ///@}
 
+private:
   /**
-   * Current test function
+   * Dispatch the residual and Jacobian computation
    */
-  const ADVariableTestValue _test;
-  /**
-   * Gradient of the current test function
-   */
-  const ADVariableTestGradient _grad_test;
-  /**
-   * Current shape function
-   */
-  const ADVariablePhiValue _phi;
-  /**
-   * Gradient of the current shape function
-   */
-  const ADVariablePhiGradient _grad_phi;
-  /**
-   * Current solution at quadrature points
-   */
-  const ADVariableValue _u;
-  /**
-   * Gradient of the current solution at quadrature points
-   */
-  const ADVariableGradient _grad_u;
-  /**
-   * Whether computing residual
-   */
+  void dispatch();
+
+  /// Registration of the AD accessors created during construction
+  ADSlotSetup _ad_setup;
+  /// Slot tables of the AD accessors of the components of the residual variable
+  ADSlotTables _ad_slots;
+  /// Number of derivative slots declared by the derived class
+  unsigned int _max_ad_slots = 0;
+  /// Whether the residual is being computed
   bool _computing_residual = false;
-  /**
-   * Whether computing Jacobian
-   */
+  /// Whether the Jacobian is being computed
   bool _computing_jacobian = false;
 };
 
-template <typename Derived>
-KOKKOS_FUNCTION void
-ADIntegratedBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const
+inline ADVariableValue
+ADIntegratedBC::adCoupledValue(const std::string & var_name, const unsigned int comp)
 {
-  auto comp = _thread(tid, 1);
-  auto [elem, side] = kokkosBoundaryElementSideID(_thread(tid, 2));
+  ADVariableValue value(kokkosCoupledValue(var_name, comp));
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
+}
 
-  AssemblyDatum datum(
-      elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+inline ADVariableGradient
+ADIntegratedBC::adCoupledGradient(const std::string & var_name, const unsigned int comp)
+{
+  ADVariableGradient gradient(kokkosCoupledGradient(var_name, comp));
+  gradient.setRegistration(_ad_setup.add(gradient.variable(), true));
+  return gradient;
+}
 
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
+inline ADVariableValue
+ADIntegratedBC::adCoupledDot(const std::string & var_name, const unsigned int comp)
+{
+  ADVariableValue value(kokkosCoupledDot(var_name, comp));
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
+}
 
-  datum.do_derivatives(_computing_jacobian);
+inline ADVariableValue
+ADIntegratedBC::adValue()
+{
+  ADVariableValue value{VariableValue(_vars)};
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
+}
 
-  bc.computeResidualInternal(bc, datum);
+inline ADVariableGradient
+ADIntegratedBC::adGradient()
+{
+  ADVariableGradient gradient{VariableGradient(_vars)};
+  gradient.setRegistration(_ad_setup.add(gradient.variable(), true));
+  return gradient;
+}
+
+inline ADVariableValue
+ADIntegratedBC::adDot()
+{
+  ADVariableValue value{VariableValue(_vars, Moose::SOLUTION_DOT_TAG)};
+  value.setRegistration(_ad_setup.add(value.variable(), false));
+  return value;
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION void
-ADIntegratedBC::computeResidualInternal(const Derived & bc, AssemblyDatum & datum) const
+ADIntegratedBC::operator()(ResidualAndJacobianLoop,
+                           const TeamMember<ResidualAndJacobianLoop> & team,
+                           const Derived & bc) const
 {
-  const auto scaling_factor =
-      kokkosSystem(_kokkos_var.sys()).getVariableScalingFactor(_kokkos_var.var());
+  const ADElemThreads elem_threads(team, _ad_layout, numKokkosBoundarySides());
+  const auto [elem, side] = kokkosBoundaryElementSideID(elem_threads.item());
+  const auto comp = elem_threads.comp();
+  const ADSlotTable table(_ad_slots, comp);
 
-  for (unsigned int i = datum.local_thread_id(); i < datum.n_dofs(); i += datum.num_local_threads())
-  {
-    ADReal local_re = 0;
+  ADAssemblyDatum<Derived::max_ad_slots> datum(table,
+                                               elem,
+                                               side,
+                                               kokkosAssembly(),
+                                               kokkosSystems(),
+                                               _kokkos_var,
+                                               _kokkos_var.var(comp),
+                                               comp);
 
-    for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-      local_re += datum.JxW(qp) * bc.template computeQpResidual<Derived>(i, qp, datum);
+  assembleADTerms(
+      bc, team, elem_threads, datum, table, _computing_residual, _computing_jacobian);
+}
 
-    local_re *= scaling_factor;
+template <typename Derived>
+KOKKOS_FUNCTION void
+ADIntegratedBC::operator()(ResidualLoop,
+                           const TeamMember<ResidualLoop> & team,
+                           const Derived & bc) const
+{
+  const ADElemThreads elem_threads(team, _ad_layout, numKokkosBoundarySides());
+  const auto [elem, side] = kokkosBoundaryElementSideID(elem_threads.item());
+  const auto comp = elem_threads.comp();
+  const ADSlotTable table(_ad_slots, comp);
 
-    if (_computing_residual)
-      accumulateTaggedElementalResidual(local_re.value(), datum.elem().id, i, datum.comp());
-    if (_computing_jacobian)
-      accumulateTaggedElementalMatrix(local_re.derivatives(), datum, i, datum.comp());
-  }
+  ADAssemblyDatum<0> datum(table,
+                           elem,
+                           side,
+                           kokkosAssembly(),
+                           kokkosSystems(),
+                           _kokkos_var,
+                           _kokkos_var.var(comp),
+                           comp);
+
+  assembleADTerms(bc, team, elem_threads, datum, table, true, false);
 }
 
 } // namespace Moose::Kokkos

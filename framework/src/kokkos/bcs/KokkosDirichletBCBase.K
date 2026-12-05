@@ -24,7 +24,9 @@ DirichletBCBaseTempl<is_ad>::validParams()
 
 template <bool is_ad>
 DirichletBCBaseTempl<is_ad>::DirichletBCBaseTempl(const InputParameters & parameters)
-  : Base(parameters), _preset(this->template getParam<bool>("preset"))
+  : Base(parameters),
+    _preset(this->template getParam<bool>("preset")),
+    _nodal_value(makeNodalValue())
 {
 }
 

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "KokkosIntegratedBCBase.h"
+#include "KokkosPrecomputeHooks.h"
 
 namespace Moose::Kokkos
 {
@@ -17,11 +18,22 @@ namespace Moose::Kokkos
 /**
  * The base class for a user to derive their own Kokkos integrated boundary conditions on vector
  * variables.
+ *
+ * The residual is assembled from the coefficient hooks precomputeQpResidual{Value,Grad,Curl}(qp,
+ * datum), returning Real3, Real33, and Real3, respectively, of which at least one must be defined,
+ * with the optional Jacobian hooks precomputeQpJacobian{Value,Grad,Curl}(j, qp, datum) and
+ * precomputeQpOffDiagJacobian{Value,Grad,Curl}(j, jvar, qp, datum). Only the terms whose hooks
+ * are defined are assembled. KokkosPrecomputeHookTraits.h documents the hook families.
  */
 class VectorIntegratedBC : public IntegratedBCBase
 {
 public:
   static InputParameters validParams();
+
+  /// Vector integrated BCs assemble the products of precompute hooks with the test functions
+  static constexpr bool uses_precompute_hooks = true;
+  /// Vector objects assemble vector test functions
+  static constexpr bool uses_vector_test_functions = true;
 
   /**
    * Constructor
@@ -38,79 +50,11 @@ public:
   virtual void computeJacobian() override;
 
   /**
-   * Default methods to prevent compile errors even when these methods were not defined in the
-   * derived class
+   * The team operation called by Kokkos for each team of sides
    */
-  ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int /* i */,
-                                         const unsigned int /* j */,
-                                         const unsigned int /* qp */,
-                                         AssemblyDatum & /* datum */) const
-  {
-    ::Kokkos::abort("Default computeQpJacobian() should never be called. Make sure you properly "
-                    "redefined this method in your class without typos.");
-
-    return 0;
-  }
-  template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpOffDiagJacobian(const unsigned int /* i */,
-                                                const unsigned int /* j */,
-                                                const unsigned int /* jvar */,
-                                                const unsigned int /* qp */,
-                                                AssemblyDatum & /* datum */) const
-  {
-    ::Kokkos::abort(
-        "Default computeQpOffDiagJacobian() should never be called. Make sure you properly "
-        "redefined this method in your class without typos.");
-
-    return 0;
-  }
-  ///@}
-
-  /**
-   * Functions used to check if users have overriden the hook methods, whose calculations can be
-   * skipped when not overriden
-   */
-  ///@{
-  template <typename Derived>
-  static auto defaultJacobian()
-  {
-    return &VectorIntegratedBC::computeQpJacobian<Derived>;
-  }
-  template <typename Derived>
-  static auto defaultOffDiagJacobian()
-  {
-    return &VectorIntegratedBC::computeQpOffDiagJacobian<Derived>;
-  }
-  ///@}
-
-  /**
-   * The parallel computation entry functions called by Kokkos
-   */
-  ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(JacobianLoop, const ThreadID tid, const Derived & bc) const;
-  template <typename Derived>
+  template <typename Derived, typename Loop>
   KOKKOS_FUNCTION void
-  operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & bc) const;
-  ///@}
-
-  /**
-   * The parallel computation bodies that can be customized in the derived class by defining
-   * them in the derived class with the same signature.
-   */
-  ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeResidualInternal(const Derived & bc, AssemblyDatum & datum) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeJacobianInternal(const Derived & bc, AssemblyDatum & datum) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeOffDiagJacobianInternal(const Derived & bc,
-                                                      AssemblyDatum & datum) const;
-  ///@}
+  operator()(Loop, const TeamMember<Loop> & team, const Derived & bc) const;
 
 protected:
   /**
@@ -139,94 +83,15 @@ protected:
   const VectorVariableGradient _grad_u;
 };
 
-template <typename Derived>
+template <typename Derived, typename Loop>
 KOKKOS_FUNCTION void
-VectorIntegratedBC::operator()(ResidualLoop, const ThreadID tid, const Derived & bc) const
+VectorIntegratedBC::operator()(Loop, const TeamMember<Loop> & team, const Derived & bc) const
 {
-  auto [elem, side] = kokkosBoundaryElementSideID(_thread(tid, 1));
-
-  AssemblyDatum datum(
-      elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var());
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  bc.computeResidualInternal(bc, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorIntegratedBC::operator()(JacobianLoop, const ThreadID tid, const Derived & bc) const
-{
-  auto [elem, side] = kokkosBoundaryElementSideID(_thread(tid, 1));
-
-  AssemblyDatum datum(
-      elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var());
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  bc.computeJacobianInternal(bc, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorIntegratedBC::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & bc) const
-{
-  auto [elem, side] = kokkosBoundaryElementSideID(_thread(tid, 2));
-
-  auto & sys = kokkosSystem(_kokkos_var.sys());
-  auto jvar = sys.getFieldCoupling(_kokkos_var.var())[_thread(tid, 1)];
-
-  if (!sys.isVariableActive(jvar, kokkosMesh().getElementInfo(elem).subdomain))
-    return;
-
-  AssemblyDatum datum(elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar);
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  bc.computeOffDiagJacobianInternal(bc, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorIntegratedBC::computeResidualInternal(const Derived & bc, AssemblyDatum & datum) const
-{
-  ResidualObject::computeResidualInternal(
-      datum,
-      [&](Real * local_re, const unsigned int ib, const unsigned int ie)
-      {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_re[i] += datum.JxW(qp) * bc.template computeQpResidual<Derived>(i, qp, datum);
-      });
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorIntegratedBC::computeJacobianInternal(const Derived & bc, AssemblyDatum & datum) const
-{
-  ResidualObject::computeJacobianInternal(
-      datum,
-      [&](Real * local_ke, const unsigned int ib, const unsigned int ie, const unsigned int j)
-      {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_ke[i] += datum.JxW(qp) * bc.template computeQpJacobian<Derived>(i, j, qp, datum);
-      });
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorIntegratedBC::computeOffDiagJacobianInternal(const Derived & bc, AssemblyDatum & datum) const
-{
-  ResidualObject::computeJacobianInternal(
-      datum,
-      [&](Real * local_ke, const unsigned int ib, const unsigned int ie, const unsigned int j)
-      {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_ke[i] += datum.JxW(qp) * bc.template computeQpOffDiagJacobian<Derived>(
-                                               i, j, datum.jvar(), qp, datum);
-      });
+  precomputeTeamLoop<Loop>(
+      bc,
+      team,
+      numKokkosBoundarySides(),
+      [&](const ThreadID e) { return kokkosBoundaryElementSideID(e); });
 }
 
 } // namespace Moose::Kokkos

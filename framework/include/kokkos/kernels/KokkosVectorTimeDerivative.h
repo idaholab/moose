@@ -9,89 +9,80 @@
 
 #pragma once
 
-#include "KokkosVectorTimeKernelValue.h"
+#include "KokkosVectorTimeKernel.h"
 
-class KokkosVectorTimeDerivative : public Moose::Kokkos::VectorTimeKernelValue
+class KokkosVectorTimeDerivative : public Moose::Kokkos::VectorTimeKernel
 {
 public:
   static InputParameters validParams();
 
   KokkosVectorTimeDerivative(const InputParameters & parameters);
 
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeJacobianInternal(const Derived & kernel, AssemblyDatum & datum) const;
+  /**
+   * Compute the diagonal Jacobian. With lumping, each entry adds to the diagonal of its row.
+   */
+  template <typename Derived, typename Team>
+  KOKKOS_FUNCTION void computeJacobianInternal(const Derived & kernel,
+                                               const Team & team,
+                                               const Moose::Kokkos::ElemThreads & elem_threads,
+                                               bool active,
+                                               AssemblyDatum & datum) const;
 
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real3 precomputeQpResidual(const unsigned int qp,
-                                                            AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 precomputeQpResidualValue(const unsigned int qp,
+                                                                 AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real3
-  precomputeQpJacobian(const unsigned int j, const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 precomputeQpJacobianValue(const unsigned int j,
+                                                                 const unsigned int qp,
+                                                                 AssemblyDatum & datum) const;
 
 protected:
   const bool _lumping;
 };
 
-template <typename Derived>
+template <typename Derived, typename Team>
 KOKKOS_FUNCTION void
 KokkosVectorTimeDerivative::computeJacobianInternal(const Derived & kernel,
+                                                    const Team & team,
+                                                    const Moose::Kokkos::ElemThreads & elem_threads,
+                                                    const bool active,
                                                     AssemblyDatum & datum) const
 {
-  using Moose::Kokkos::MAX_CACHED_DOF;
+  using namespace Moose::Kokkos;
 
-  Real local_ke[MAX_CACHED_DOF];
+  const auto scaling_factor = kokkosSystem(datum.sys()).getVariableScalingFactor(datum.ivar());
 
-  const auto scaling_factor =
-      kokkosSystem(_kokkos_var.sys()).getVariableScalingFactor(_kokkos_var.var());
-
-  for (unsigned int j = datum.local_thread_id(); j < datum.n_jdofs();
-       j += datum.num_local_threads())
-  {
-    unsigned int num_batches = datum.n_idofs() / MAX_CACHED_DOF;
-
-    if (datum.n_idofs() % MAX_CACHED_DOF)
-      ++num_batches;
-
-    for (unsigned int batch = 0; batch < num_batches; ++batch)
-    {
-      unsigned int ib = batch * MAX_CACHED_DOF;
-      unsigned int ie = ::Kokkos::min(ib + MAX_CACHED_DOF, datum.n_idofs());
-
-      for (unsigned int i = ib; i < ie; ++i)
-        local_ke[i - ib] = 0;
-
-      for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
+  assemblePrecomputedTerms<PrecomputeFamily::Jacobian, true>(
+      kernel,
+      team,
+      elem_threads,
+      _precompute_layout,
+      active,
+      datum,
+      [&](const Real local_ke, const unsigned int i, const unsigned int j)
       {
-        Moose::Kokkos::Real3 value =
-            datum.JxW(qp) * kernel.template precomputeQpJacobian<Derived>(j, qp, datum);
-
-        for (unsigned int i = ib; i < ie; ++i)
-          local_ke[i - ib] += value * _test(datum, i, qp);
-      }
-
-      for (unsigned int i = ib; i < ie; ++i)
-        accumulateTaggedElementalMatrix(local_ke[i - ib] * scaling_factor,
+        accumulateTaggedElementalMatrix(local_ke * scaling_factor,
                                         datum.elem().id,
                                         i,
                                         _lumping ? i : j,
                                         datum.jvar(),
                                         datum.comp());
-    }
-  }
+      });
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Moose::Kokkos::Real3
-KokkosVectorTimeDerivative::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosVectorTimeDerivative::precomputeQpResidualValue(const unsigned int qp,
+                                                      AssemblyDatum & datum) const
 {
   return _u_dot(datum, qp);
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Moose::Kokkos::Real3
-KokkosVectorTimeDerivative::precomputeQpJacobian(const unsigned int j,
-                                                 const unsigned int qp,
-                                                 AssemblyDatum & datum) const
+KokkosVectorTimeDerivative::precomputeQpJacobianValue(const unsigned int j,
+                                                      const unsigned int qp,
+                                                      AssemblyDatum & datum) const
 {
   return _phi(datum, j, qp) * _du_dot_du;
 }

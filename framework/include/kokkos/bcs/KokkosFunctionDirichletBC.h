@@ -23,10 +23,8 @@ public:
 
   KokkosFunctionDirichletBCTempl(const InputParameters & parameters);
 
-  KOKKOS_FUNCTION Real computeValue(const unsigned int qp, AssemblyDatum & datum) const
-  {
-    return _func.value(_t, datum.q_point(qp));
-  }
+  template <typename Derived>
+  KOKKOS_FUNCTION auto computeValue(const unsigned int qp, AssemblyDatum & datum) const;
 
 protected:
   /// The function describing the Dirichlet condition
@@ -34,6 +32,20 @@ protected:
 
   using Moose::Kokkos::DirichletBCBaseTempl<is_ad>::_t;
 };
+
+template <bool is_ad>
+template <typename Derived>
+KOKKOS_FUNCTION auto
+KokkosFunctionDirichletBCTempl<is_ad>::computeValue(const unsigned int qp,
+                                                    AssemblyDatum & datum) const
+{
+  const Real value = _func.value(_t, datum.q_point(qp));
+
+  if constexpr (is_ad)
+    return Moose::Kokkos::DenseADReal<Derived::max_ad_slots>(value);
+  else
+    return value;
+}
 
 typedef KokkosFunctionDirichletBCTempl<false> KokkosFunctionDirichletBC;
 typedef KokkosFunctionDirichletBCTempl<true> KokkosADFunctionDirichletBC;
