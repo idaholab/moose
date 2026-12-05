@@ -55,9 +55,13 @@ ComputeEigenstrainBaseTempl<is_ad>::computeQpProperties()
 
   // Skip the eigenstrain calculation in step zero because no solution is computed during
   // the zeroth step, hence computing the eigenstrain in the zeroth step would result in
-  // an incorrect calculation of mechanical_strain, which is stateful.
+  // an incorrect calculation of mechanical_strain, which is stateful. The eigenstrain is
+  // zero for that step, which has to be assigned rather than assumed because the property
+  // is reused across elements.
   if (!_step_zero)
     computeQpEigenstrain();
+  else
+    _eigenstrain[_qp].zero();
 }
 
 template <bool is_ad>
