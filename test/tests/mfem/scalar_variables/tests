@@ -2,7 +2,9 @@
   design = 'MFEMScalarVariable.md MFEMScalarMassKernel.md MFEMScalarTimeDerivativeMassKernel.md '
            'MFEMScalarSourceKernel.md MFEMDomainScalarCouplingKernel.md '
            'MFEMVectorFEDomainScalarCouplingKernel.md MFEMScalarVariableValue.md EquationSystem.md '
-           'TimeDependentEquationSystem.md MFEMWeakFormBase.md MFEMEigenproblem.md MFEMProblem.md'
+           'TimeDependentEquationSystem.md MFEMWeakFormBase.md MFEMEigenproblem.md MFEMProblem.md '
+           'MFEMBoundaryScalarCouplingBC.md MFEMVectorFEBoundaryFluxScalarCouplingBC.md '
+           'MFEMVectorFEBoundaryTangentScalarCouplingBC.md'
   issues = '#00000'
   [solve]
     requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, alone or together with finite element fields, including'
@@ -72,6 +74,36 @@
       recover = false
       restep = false
       prereq = 'solve/lagrange_multiplier_nonlinear'
+    []
+    [lagrange_multiplier_boundary]
+      type = CSVDiff
+      input = lagrange_multiplier_boundary.i
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
+      detail = 'a Lagrange multiplier prescribing the integral of a scalar-valued solution over a boundary,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      prereq = 'solve/lagrange_multiplier_transient_nonlinear'
+    []
+    [lagrange_multiplier_normal_flux]
+      type = CSVDiff
+      input = lagrange_multiplier_normal_flux.i
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
+      detail = 'a Lagrange multiplier prescribing the flux of an H(div) conforming solution through a boundary,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      prereq = 'solve/lagrange_multiplier_boundary'
+    []
+    [lagrange_multiplier_tangential]
+      type = CSVDiff
+      input = lagrange_multiplier_tangential.i
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
+      detail = 'a Lagrange multiplier prescribing an integral of the tangential component of an H(curl) conforming solution over a boundary,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      prereq = 'solve/lagrange_multiplier_normal_flux'
     []
     [transient_circuit]
       type = CSVDiff
@@ -154,6 +186,15 @@
       cli_args = 'Kernels/multiplier/trial_variable=u'
       expect_err = 'Exactly one of \'variable\' and \'trial_variable\' must be an MFEM scalar variable.'
       detail = 'a kernel coupling field and scalar variables does not act on exactly one scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [coupling_bc_without_scalar]
+      type = RunException
+      input = lagrange_multiplier_boundary.i
+      cli_args = 'BCs/multiplier/trial_variable=u'
+      expect_err = 'Exactly one of \'variable\' and \'trial_variable\' must be an MFEM scalar variable.'
+      detail = 'a boundary condition coupling field and scalar variables does not act on exactly one scalar variable,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []

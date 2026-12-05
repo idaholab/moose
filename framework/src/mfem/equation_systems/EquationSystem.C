@@ -192,14 +192,21 @@ void
 EquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
 {
   const auto & trial_var_name = kernel->getTrialVariableName();
-  AddScalarKernelToMap(_scalar_kernels_map, trial_var_name, std::move(kernel));
+  AddToScalarMap(_scalar_kernels_map, trial_var_name, std::move(kernel));
 }
 
 void
 EquationSystem::AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel)
 {
   const auto & trial_var_name = kernel->getTrialVariableName();
-  AddScalarKernelToMap(_scalar_coupling_kernels_map, trial_var_name, std::move(kernel));
+  AddToScalarMap(_scalar_coupling_kernels_map, trial_var_name, std::move(kernel));
+}
+
+void
+EquationSystem::AddScalarCouplingBC(std::shared_ptr<MFEMScalarCouplingBC> bc)
+{
+  const auto & trial_var_name = bc->getTrialVariableName();
+  AddToScalarMap(_scalar_coupling_bcs_map, trial_var_name, std::move(bc));
 }
 
 void
@@ -218,14 +225,30 @@ void
 EquationSystem::RegisterScalarVariables(const MFEMScalarCouplingKernel & kernel,
                                         const std::string & trial_var_name)
 {
-  if (kernel.isScalarTest())
+  RegisterScalarCouplingVariables(
+      kernel.isScalarTest(), kernel.getTestVariableName(), trial_var_name);
+}
+
+void
+EquationSystem::RegisterScalarVariables(const MFEMScalarCouplingBC & bc,
+                                        const std::string & trial_var_name)
+{
+  RegisterScalarCouplingVariables(bc.isScalarTest(), bc.getTestVariableName(), trial_var_name);
+}
+
+void
+EquationSystem::RegisterScalarCouplingVariables(bool scalar_test,
+                                                const std::string & test_var_name,
+                                                const std::string & trial_var_name)
+{
+  if (scalar_test)
   {
-    AddNameIfMissing(_scalar_var_names, kernel.getTestVariableName());
+    AddNameIfMissing(_scalar_var_names, test_var_name);
     AddNameIfMissing(_scalar_coupled_field_var_names, trial_var_name);
   }
   else
   {
-    AddNameIfMissing(_scalar_coupled_field_var_names, kernel.getTestVariableName());
+    AddNameIfMissing(_scalar_coupled_field_var_names, test_var_name);
     AddNameIfMissing(_scalar_coupled_var_names, trial_var_name);
   }
 }
@@ -792,19 +815,8 @@ void
 EquationSystem::BuildScalarForms()
 {
   _scalar_coupling_lfs = NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>>();
-  for (const auto & [test_var_name, trial_kernels_map] : _scalar_coupling_kernels_map)
-  {
-    auto test_lfs = std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>();
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
-    {
-      const auto & field_var_name =
-          IsScalarVariable(test_var_name) ? trial_var_name : test_var_name;
-      test_lfs->Register(
-          trial_var_name,
-          BuildScalarCouplingForm(*_gfuncs->Get(field_var_name)->ParFESpace(), *kernels));
-    }
-    _scalar_coupling_lfs.Register(test_var_name, std::move(test_lfs));
-  }
+  BuildScalarCouplingForms(
+      _scalar_coupling_lfs, _scalar_coupling_kernels_map, _scalar_coupling_bcs_map);
 
   _scalar_matrix.SetSize(_scalar_var_names.size());
   _scalar_matrix = 0.0;
@@ -813,19 +825,57 @@ EquationSystem::BuildScalarForms()
   AddScalarKernelContributions(_scalar_kernels_map, _scalar_matrix, _scalar_rhs);
 }
 
-std::shared_ptr<mfem::ParLinearForm>
-EquationSystem::BuildScalarCouplingForm(
-    mfem::ParFiniteElementSpace & fespace,
-    const std::vector<std::shared_ptr<MFEMScalarCouplingKernel>> & kernels) const
+void
+EquationSystem::BuildScalarCouplingForms(
+    NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>> &
+        kernels_map,
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingBC>>>> &
+        bcs_map) const
 {
-  auto lf = std::make_shared<mfem::ParLinearForm>(&fespace);
-  for (const auto & kernel : kernels)
-    if (auto * integ = kernel->createCouplingLFIntegrator())
-      kernel->isSubdomainRestricted()
-          ? lf->AddDomainIntegrator(integ, kernel->getSubdomainMarkers())
-          : lf->AddDomainIntegrator(integ);
-  lf->Assemble();
-  return lf;
+  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+    {
+      auto & lf = GetScalarCouplingForm(lfs, test_var_name, trial_var_name);
+      for (const auto & kernel : *kernels)
+        if (auto * integ = kernel->createCouplingLFIntegrator())
+          kernel->isSubdomainRestricted()
+              ? lf.AddDomainIntegrator(integ, kernel->getSubdomainMarkers())
+              : lf.AddDomainIntegrator(integ);
+    }
+
+  for (const auto & [test_var_name, trial_bcs_map] : bcs_map)
+    for (const auto & [trial_var_name, bcs] : *trial_bcs_map)
+    {
+      auto & lf = GetScalarCouplingForm(lfs, test_var_name, trial_var_name);
+      for (const auto & bc : *bcs)
+        if (auto * integ = bc->createCouplingLFIntegrator())
+          bc->isBoundaryRestricted() ? lf.AddBoundaryIntegrator(integ, bc->getBoundaryMarkers())
+                                     : lf.AddBoundaryIntegrator(integ);
+    }
+
+  for (const auto & test_lfs : lfs)
+    for (const auto & trial_lf : *test_lfs.second)
+      trial_lf.second->Assemble();
+}
+
+mfem::ParLinearForm &
+EquationSystem::GetScalarCouplingForm(NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+                                      const std::string & test_var_name,
+                                      const std::string & trial_var_name) const
+{
+  if (!lfs.Has(test_var_name))
+    lfs.Register(test_var_name, std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>());
+  auto & test_lfs = lfs.GetRef(test_var_name);
+  if (!test_lfs.Has(trial_var_name))
+  {
+    const auto & field_var_name = IsScalarVariable(test_var_name) ? trial_var_name : test_var_name;
+    test_lfs.Register(
+        trial_var_name,
+        std::make_shared<mfem::ParLinearForm>(_gfuncs->Get(field_var_name)->ParFESpace()));
+    test_lfs.GetRef(trial_var_name) = 0.0;
+  }
+  return test_lfs.GetRef(trial_var_name);
 }
 
 void

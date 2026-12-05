@@ -12,8 +12,11 @@ voltages, and Lagrange multipliers for integral constraints.
 Each scalar variable has one equation. Terms involving only scalar variables are added with
 `[ScalarKernels]`, such as [MFEMScalarMassKernel.md], [MFEMScalarTimeDerivativeMassKernel.md] and
 [MFEMScalarSourceKernel.md]. Terms coupling a scalar variable to a finite element variable are added
-with kernels such as [MFEMDomainScalarCouplingKernel.md] and
-[MFEMVectorFEDomainScalarCouplingKernel.md], whose test or trial variable is the scalar variable.
+with kernels, such as [MFEMDomainScalarCouplingKernel.md] and
+[MFEMVectorFEDomainScalarCouplingKernel.md], for integrals over the domain, and with boundary
+conditions, such as [MFEMBoundaryScalarCouplingBC.md],
+[MFEMVectorFEBoundaryFluxScalarCouplingBC.md] and [MFEMVectorFEBoundaryTangentScalarCouplingBC.md],
+for integrals over boundaries. Their test or trial variable is the scalar variable.
 
 The value of a scalar variable is replicated on every rank, and in the solve it occupies one
 block, owned by rank 0, of the monolithic system matrix. Scalar variables require legacy

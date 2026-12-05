@@ -52,15 +52,20 @@ TimeDependentEquationSystem::AddKernel(std::shared_ptr<MFEMKernel> kernel)
 void
 TimeDependentEquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
 {
-  AddScalarKernelToMaps(std::move(kernel), _scalar_kernels_map, _td_scalar_kernels_map);
+  AddToScalarMaps(std::move(kernel), _scalar_kernels_map, _td_scalar_kernels_map);
 }
 
 void
 TimeDependentEquationSystem::AddScalarCouplingKernel(
     std::shared_ptr<MFEMScalarCouplingKernel> kernel)
 {
-  AddScalarKernelToMaps(
-      std::move(kernel), _scalar_coupling_kernels_map, _td_scalar_coupling_kernels_map);
+  AddToScalarMaps(std::move(kernel), _scalar_coupling_kernels_map, _td_scalar_coupling_kernels_map);
+}
+
+void
+TimeDependentEquationSystem::AddScalarCouplingBC(std::shared_ptr<MFEMScalarCouplingBC> bc)
+{
+  AddToScalarMaps(std::move(bc), _scalar_coupling_bcs_map, _td_scalar_coupling_bcs_map);
 }
 
 void
@@ -81,25 +86,14 @@ TimeDependentEquationSystem::BuildScalarForms()
   // Add couplings to time derivatives to the left hand side, and their values at the previous
   // timestep to the right hand side, as the trial variables have not yet been updated. The linear
   // forms of field variables are already assembled and scaled, so are added to directly.
-  for (const auto & [test_var_name, trial_kernels_map] : _td_scalar_coupling_kernels_map)
+  NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> td_lfs;
+  BuildScalarCouplingForms(td_lfs, _td_scalar_coupling_kernels_map, _td_scalar_coupling_bcs_map);
+  for (const auto & [test_var_name, trial_td_lfs] : td_lfs)
   {
     const bool scalar_test = IsScalarVariable(test_var_name);
-    if (!_scalar_coupling_lfs.Has(test_var_name))
-      _scalar_coupling_lfs.Register(test_var_name,
-                                    std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>());
-    auto & test_lfs = _scalar_coupling_lfs.GetRef(test_var_name);
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+    for (const auto & [trial_var_name, td_lf] : *trial_td_lfs)
     {
-      auto & fespace = *_gfuncs->Get(scalar_test ? trial_var_name : test_var_name)->ParFESpace();
-      const auto td_lf = BuildScalarCouplingForm(fespace, *kernels);
-
-      if (!test_lfs.Has(trial_var_name))
-      {
-        test_lfs.Register(trial_var_name, std::make_shared<mfem::ParLinearForm>(&fespace));
-        test_lfs.GetRef(trial_var_name) = 0.0;
-      }
-      test_lfs.GetRef(trial_var_name) += *td_lf;
-
+      GetScalarCouplingForm(_scalar_coupling_lfs, test_var_name, trial_var_name) += *td_lf;
       if (scalar_test)
         _scalar_rhs(ScalarVarIndex(test_var_name)) += (*td_lf)(_gfuncs->GetRef(trial_var_name));
       else

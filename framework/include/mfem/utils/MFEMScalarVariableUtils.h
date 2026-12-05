@@ -12,6 +12,7 @@
 #pragma once
 
 #include "MFEMContainers.h"
+#include "MooseTypes.h"
 #include "libmesh/ignore_warnings.h"
 #include "mfem.hpp"
 #include "libmesh/restore_warnings.h"
@@ -19,6 +20,7 @@
 #include <memory>
 
 class MooseBase;
+class InputParameters;
 
 /**
  * Utilities for MFEM scalar variables. Each scalar variable is a single global unknown whose true
@@ -52,6 +54,11 @@ scalarColumnMatrix(const mfem::ParFiniteElementSpace & fespace, const mfem::Vect
 
 /// Build the 1x1 HypreParMatrix with entry @p value, owned by rank 0.
 std::unique_ptr<mfem::HypreParMatrix> scalarScalarMatrix(MPI_Comm comm, mfem::real_t value);
+
+/// Name of whichever of the test variable 'variable' and the trial variable 'trial_variable' in
+/// @p parameters of an object coupling a field variable and a scalar variable is the field
+/// variable, erroring unless exactly one of them is a scalar variable.
+const VariableName & scalarCouplingFieldVariableName(const InputParameters & parameters);
 
 /// Error unless the scalar variable named by parameter 'variable' of @p object has an equation of
 /// its own, rather than being the time derivative of another scalar variable.

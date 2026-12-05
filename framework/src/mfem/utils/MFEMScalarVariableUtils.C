@@ -11,6 +11,7 @@
 
 #include "MFEMScalarVariableUtils.h"
 #include "MooseBase.h"
+#include "MFEMProblem.h"
 #include "libmesh/int_range.h"
 using libMesh::index_range;
 using libMesh::make_range;
@@ -113,6 +114,22 @@ scalarScalarMatrix(MPI_Comm comm, mfem::real_t value)
   const auto partitioning = scalarPartitioning(comm);
   return std::make_unique<mfem::HypreParMatrix>(
       comm, num_rows, 1, 1, I, J, &value, partitioning.data(), partitioning.data());
+}
+
+const VariableName &
+scalarCouplingFieldVariableName(const InputParameters & parameters)
+{
+  const auto & problem = cast_ref<const MFEMProblem &>(
+      *parameters.getCheckedPointerParam<SubProblem *>("_subproblem"));
+  const auto & scalar_variables = problem.getProblemData().scalar_variables;
+  const auto & test_var_name = parameters.get<VariableName>("variable");
+  const auto & trial_var_name = parameters.get<VariableName>("trial_variable");
+  const bool scalar_test = scalar_variables.Has(test_var_name);
+  if (scalar_test == scalar_variables.Has(trial_var_name))
+    parameters.paramError("trial_variable",
+                          "Exactly one of 'variable' and 'trial_variable' must be an MFEM scalar "
+                          "variable.");
+  return scalar_test ? trial_var_name : test_var_name;
 }
 
 void
