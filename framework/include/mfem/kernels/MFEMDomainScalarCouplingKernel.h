@@ -26,7 +26,7 @@ public:
 
   MFEMDomainScalarCouplingKernel(const InputParameters & parameters);
 
-  virtual mfem::LinearFormIntegrator * createLFIntegrator() override;
+  virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() override;
 
 protected:
   mfem::Coefficient & _coef;

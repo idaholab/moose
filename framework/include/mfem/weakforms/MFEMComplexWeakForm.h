@@ -32,6 +32,9 @@ protected:
 
   virtual void addKernel(const std::string & name, std::shared_ptr<MFEMKernel> kernel) override;
 
+  virtual void addScalarKernel(const std::string & name,
+                               std::shared_ptr<MFEMScalarKernel> kernel) override;
+
   virtual void addConstraint(const std::string & name,
                              std::shared_ptr<MFEMConstraint> constraint) override;
 

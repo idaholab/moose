@@ -47,7 +47,7 @@ public:
 
 protected:
   /// Construct a kernel whose subdomain restriction refers to the mesh of @p mesh_var_name,
-  /// for kernels whose test variable is not defined on a mesh.
+  /// for kernels whose test variable may not be defined on a mesh.
   MFEMKernel(const InputParameters & parameters, const VariableName & mesh_var_name);
 
   /// Name of (the test variable associated with) the weak form that the kernel is applied to.

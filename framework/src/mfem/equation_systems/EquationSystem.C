@@ -191,24 +191,20 @@ EquationSystem::IsScalarVariable(const std::string & var_name) const
 void
 EquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
 {
-  const auto & test_var_name = kernel->getTestVariableName();
   const auto & trial_var_name = kernel->getTrialVariableName();
-  RegisterScalarKernelVariables(*kernel, trial_var_name);
-  AddToNestedMap(_scalar_kernels_map, test_var_name, trial_var_name, std::move(kernel));
+  AddScalarKernelToMap(_scalar_kernels_map, trial_var_name, std::move(kernel));
 }
 
 void
 EquationSystem::AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel)
 {
-  const auto & test_var_name = kernel->getTestVariableName();
   const auto & trial_var_name = kernel->getTrialVariableName();
-  RegisterScalarCouplingKernelVariables(*kernel, trial_var_name);
-  AddToNestedMap(_scalar_coupling_kernels_map, test_var_name, trial_var_name, std::move(kernel));
+  AddScalarKernelToMap(_scalar_coupling_kernels_map, trial_var_name, std::move(kernel));
 }
 
 void
-EquationSystem::RegisterScalarKernelVariables(const MFEMScalarKernel & kernel,
-                                              const std::string & trial_var_name)
+EquationSystem::RegisterScalarVariables(const MFEMScalarKernel & kernel,
+                                        const std::string & trial_var_name)
 {
   AddNameIfMissing(_scalar_var_names, kernel.getTestVariableName());
   if (kernel.isBilinear())
@@ -219,8 +215,8 @@ EquationSystem::RegisterScalarKernelVariables(const MFEMScalarKernel & kernel,
 }
 
 void
-EquationSystem::RegisterScalarCouplingKernelVariables(const MFEMScalarCouplingKernel & kernel,
-                                                      const std::string & trial_var_name)
+EquationSystem::RegisterScalarVariables(const MFEMScalarCouplingKernel & kernel,
+                                        const std::string & trial_var_name)
 {
   if (kernel.isScalarTest())
   {
@@ -237,7 +233,7 @@ EquationSystem::RegisterScalarCouplingKernelVariables(const MFEMScalarCouplingKe
 void
 EquationSystem::AddNameIfMissing(std::vector<std::string> & names, const std::string & name)
 {
-  if (std::find(names.begin(), names.end(), name) == names.end())
+  if (!VectorContainsName(names, name))
     names.push_back(name);
 }
 
@@ -281,6 +277,8 @@ EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
   CheckConstrainedVariablesAreTrialVariables(_essential_bc_map);
   CheckConstrainedVariablesAreTrialVariables(_essential_constraint_map);
   CheckScalarCouplings();
+  if (HasScalarVariables() && _assembly_level != mfem::AssemblyLevel::LEGACY)
+    mooseError("MFEM scalar variables are only supported with legacy assembly.");
 
   for (auto & test_var_name : _test_var_names)
   {
@@ -412,9 +410,6 @@ EquationSystem::FormLinearSystem(mfem::OperatorHandle & op,
   mooseAssert(_test_var_names.size() == _trial_var_names.size(),
               "Number of test and trial variables must be the same for block matrix assembly.");
 
-  if (!_scalar_var_names.empty() && _assembly_level != mfem::AssemblyLevel::LEGACY)
-    mooseError("MFEM scalar variables are only supported with legacy assembly.");
-
   if (_assembly_level == mfem::AssemblyLevel::LEGACY)
     FormSystemMatrix(op, trueX, trueRHS);
   else
@@ -521,6 +516,7 @@ void
 EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS)
 {
   const auto num_fields = _trial_var_names.size();
+  scalarValuesToTrueVector(*_scalar_variables, _scalar_var_names, trueX, num_fields, _comm);
 
   for (const auto i : index_range(_scalar_var_names))
   {
@@ -528,8 +524,6 @@ EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & 
     auto & scalar_rhs = trueRHS.GetBlock(num_fields + i);
     if (scalarTrueVSize(_comm))
       scalar_rhs.HostWrite()[0] = _scalar_rhs(i);
-    scalarValueToTrueVector(
-        _scalar_variables->GetRef(scalar_var_name), trueX.GetBlock(num_fields + i), _comm);
 
     // Blocks coupling scalar variables, present where kernels couple them. Presence depends only
     // on the kernels, never on coefficient values, as building a block is collective. The
@@ -682,12 +676,8 @@ EquationSystem::SetTrialVariablesFromTrueVectors(const mfem::BlockVector & trueX
     trueX.GetBlock(i).SyncMemory(trueX);
     _gfuncs->Get(trial_var_name)->Distribute(&(trueX.GetBlock(i)));
   }
-  for (const auto i : index_range(_scalar_var_names))
-  {
-    const auto & block = trueX.GetBlock(_trial_var_names.size() + i);
-    block.SyncMemory(trueX);
-    scalarValueFromTrueVector(block, _scalar_variables->GetRef(_scalar_var_names[i]), _comm);
-  }
+  scalarValuesFromTrueVector(
+      trueX, _trial_var_names.size(), _scalar_var_names, *_scalar_variables, _comm);
   // Solution variables changed: stored projections of solution-dependent coefficients are stale.
   if (_coefficient_manager)
     _coefficient_manager->markSolutionChanged();
@@ -830,7 +820,7 @@ EquationSystem::BuildScalarCouplingForm(
 {
   auto lf = std::make_shared<mfem::ParLinearForm>(&fespace);
   for (const auto & kernel : kernels)
-    if (auto * integ = kernel->createLFIntegrator())
+    if (auto * integ = kernel->createCouplingLFIntegrator())
       kernel->isSubdomainRestricted()
           ? lf->AddDomainIntegrator(integ, kernel->getSubdomainMarkers())
           : lf->AddDomainIntegrator(integ);
@@ -872,8 +862,8 @@ EquationSystem::BuildEquationSystem()
 {
   BuildBilinearForms();
   BuildMixedBilinearForms();
-  BuildScalarForms();
   BuildLinearForms();
+  BuildScalarForms();
   BuildNonlinearForms();
 }
 

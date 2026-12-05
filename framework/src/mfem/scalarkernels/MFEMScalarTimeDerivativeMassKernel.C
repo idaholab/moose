@@ -18,8 +18,9 @@ InputParameters
 MFEMScalarTimeDerivativeMassKernel::validParams()
 {
   InputParameters params = MFEMScalarMassKernel::validParams();
-  params.addClassDescription("Adds the term $k \\dot{s}$ to the equation of an MFEM scalar "
-                             "variable, where $s$ is a scalar variable.");
+  params.addClassDescription(
+      "Adds the term $k \\dot{s}$ to the equation of an MFEM scalar "
+      "variable, where $s$ is a scalar variable and $k$ a function of time.");
   params.setDocString("trial_variable",
                       "Scalar variable $s$ whose time derivative is multiplied by the coefficient. "
                       "Defaults to 'variable'.");

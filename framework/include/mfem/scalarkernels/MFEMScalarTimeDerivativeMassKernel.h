@@ -17,7 +17,8 @@
  * \f[
  * k \dot{s}
  * \f]
- * in the equation of a scalar variable, where \f$s\f$ is a (possibly different) scalar variable.
+ * in the equation of a scalar variable, where \f$s\f$ is a (possibly different) scalar variable and
+ * \f$k\f$ a function of time.
  */
 class MFEMScalarTimeDerivativeMassKernel : public MFEMScalarMassKernel
 {

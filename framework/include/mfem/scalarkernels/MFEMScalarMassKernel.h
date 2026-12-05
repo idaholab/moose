@@ -17,7 +17,8 @@
  * \f[
  * k s
  * \f]
- * in the equation of a scalar variable, where \f$s\f$ is a (possibly different) scalar variable.
+ * in the equation of a scalar variable, where \f$s\f$ is a (possibly different) scalar variable and
+ * \f$k\f$ a function of time.
  */
 class MFEMScalarMassKernel : public MFEMScalarKernel
 {
@@ -30,13 +31,13 @@ public:
 
   virtual bool isBilinear() const override { return true; }
 
-  virtual mfem::real_t computeBilinearValue() override { return _coefficient; }
+  virtual mfem::real_t computeBilinearValue() const override { return functionValue(_coefficient); }
 
 protected:
   /// Name of the scalar variable multiplied by the coefficient.
   const VariableName _trial_var_name;
-  /// Coefficient multiplying the trial variable.
-  const mfem::real_t _coefficient;
+  /// Function of time providing the coefficient multiplying the trial variable.
+  const Function & _coefficient;
 };
 
 #endif

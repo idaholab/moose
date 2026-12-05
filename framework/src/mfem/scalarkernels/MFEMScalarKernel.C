@@ -11,6 +11,8 @@
 
 #include "MFEMScalarKernel.h"
 #include "MFEMProblem.h"
+#include "MFEMScalarVariableUtils.h"
+#include "Function.h"
 
 InputParameters
 MFEMScalarKernel::validParams()
@@ -29,11 +31,13 @@ MFEMScalarKernel::MFEMScalarKernel(const InputParameters & parameters)
   const auto & problem_data = getMFEMProblem().getProblemData();
   if (!problem_data.scalar_variables.Has(_test_var_name))
     paramError("variable", "'", _test_var_name, "' is not an MFEM scalar variable.");
-  if (problem_data.time_derivative_map.isTimeDerivative(_test_var_name))
-    paramError("variable",
-               "'",
-               _test_var_name,
-               "' is the time derivative of a scalar variable, so has no equation of its own.");
+  Moose::MFEM::checkScalarTestVariable(*this, problem_data.time_derivative_map);
+}
+
+mfem::real_t
+MFEMScalarKernel::functionValue(const Function & function) const
+{
+  return function.value(getMFEMProblem().getProblemData().coefficients.getTime(), Point());
 }
 
 #endif

@@ -35,7 +35,7 @@ MFEMVectorFEDomainScalarCouplingKernel::MFEMVectorFEDomainScalarCouplingKernel(
 }
 
 mfem::LinearFormIntegrator *
-MFEMVectorFEDomainScalarCouplingKernel::createLFIntegrator()
+MFEMVectorFEDomainScalarCouplingKernel::createCouplingLFIntegrator()
 {
   return new mfem::VectorFEDomainLFIntegrator(_vec_coef);
 }
