@@ -22,6 +22,7 @@
 #include "MFEMMixedBilinearFormKernel.h"
 #include "MFEMScalarKernel.h"
 #include "MFEMScalarCouplingKernel.h"
+#include "MFEMScalarCouplingBC.h"
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
 
@@ -64,6 +65,8 @@ public:
   virtual void AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel);
   /// Add kernel coupling a field variable and a scalar variable.
   virtual void AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel);
+  /// Add boundary condition coupling a field variable and a scalar variable.
+  virtual void AddScalarCouplingBC(std::shared_ptr<MFEMScalarCouplingBC> bc);
 
   /// Set the replicated values of the problem's scalar variables, which this system reads when
   /// assembling and sets after a solve, and the communicator over which they are replicated.
@@ -250,25 +253,45 @@ protected:
   /// time derivatives to the variables they are derivatives of
   void RegisterScalarVariables(const MFEMScalarCouplingKernel & kernel,
                                const std::string & trial_var_name);
+  /// Record the variables a scalar coupling boundary condition acts on, given its trial variable
+  /// after mapping time derivatives to the variables they are derivatives of
+  void RegisterScalarVariables(const MFEMScalarCouplingBC & bc, const std::string & trial_var_name);
+  /// Record the variables coupled by a kernel or boundary condition coupling a field variable and
+  /// a scalar variable, @p scalar_test indicating whether the test variable is the scalar one
+  void RegisterScalarCouplingVariables(bool scalar_test,
+                                       const std::string & test_var_name,
+                                       const std::string & trial_var_name);
   /// Append @p name to @p names unless already present
   void AddNameIfMissing(std::vector<std::string> & names, const std::string & name);
   /// Error unless every scalar variable both has an equation and is acted on in this system, and
   /// every field variable coupled to a scalar variable is a trial variable
   void CheckScalarCouplings() const;
 
-  /// Record the variables a scalar or scalar coupling kernel acts on, and add it to
-  /// @p kernels_map, keyed by test variable and @p trial_var_name, its trial variable after
-  /// mapping time derivatives to the variables they are derivatives of
+  /// Record the variables a scalar kernel, or a kernel or boundary condition coupling field and
+  /// scalar variables, acts on, and add it to @p objects_map, keyed by test variable and
+  /// @p trial_var_name, its trial variable after mapping time derivatives to the variables they
+  /// are derivatives of
   template <typename T>
-  void AddScalarKernelToMap(
-      NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & kernels_map,
-      const std::string & trial_var_name,
-      std::shared_ptr<T> kernel);
+  void AddToScalarMap(NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & objects_map,
+                      const std::string & trial_var_name,
+                      std::shared_ptr<T> object);
 
-  /// Assemble the linear form on @p fespace built from the integrators of coupling @p kernels
-  std::shared_ptr<mfem::ParLinearForm> BuildScalarCouplingForm(
-      mfem::ParFiniteElementSpace & fespace,
-      const std::vector<std::shared_ptr<MFEMScalarCouplingKernel>> & kernels) const;
+  /// Build and assemble in @p lfs the linear forms of the couplings between field and scalar
+  /// variables made by the domain integrators of @p kernels_map and the boundary integrators of
+  /// @p bcs_map, named according to test and trial variables
+  void BuildScalarCouplingForms(
+      NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+      const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>> &
+          kernels_map,
+      const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingBC>>>> &
+          bcs_map) const;
+
+  /// @returns The linear form in @p lfs coupling @p test_var_name and @p trial_var_name, adding a
+  /// zero one on the space of whichever of the two is the field variable if it is missing
+  mfem::ParLinearForm &
+  GetScalarCouplingForm(NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+                        const std::string & test_var_name,
+                        const std::string & trial_var_name) const;
 
   /// Add the coefficients and right hand sides of the scalar kernels in @p kernels_map to
   /// @p matrix and @p rhs, whose rows and columns are ordered as _scalar_var_names
@@ -438,6 +461,10 @@ protected:
   /// Kernels coupling field and scalar variables, named according to test and trial variables.
   NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>>
       _scalar_coupling_kernels_map;
+  /// Boundary conditions coupling field and scalar variables, named according to test and trial
+  /// variables.
+  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingBC>>>>
+      _scalar_coupling_bcs_map;
   /// Linear forms of field/scalar couplings, named according to test and trial variables. Each is
   /// on the space of whichever of the two is the field variable.
   NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> _scalar_coupling_lfs;
@@ -491,20 +518,20 @@ EquationSystem::CheckConstrainedVariablesAreTrialVariables(
 
 template <typename T>
 void
-EquationSystem::AddScalarKernelToMap(
-    NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & kernels_map,
+EquationSystem::AddToScalarMap(
+    NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & objects_map,
     const std::string & trial_var_name,
-    std::shared_ptr<T> kernel)
+    std::shared_ptr<T> object)
 {
-  RegisterScalarVariables(*kernel, trial_var_name);
-  const auto & test_var_name = kernel->getTestVariableName();
-  if (!kernels_map.Has(test_var_name))
-    kernels_map.Register(test_var_name,
+  RegisterScalarVariables(*object, trial_var_name);
+  const auto & test_var_name = object->getTestVariableName();
+  if (!objects_map.Has(test_var_name))
+    objects_map.Register(test_var_name,
                          std::make_shared<NamedFieldsMap<std::vector<std::shared_ptr<T>>>>());
-  auto & test_map = kernels_map.GetRef(test_var_name);
+  auto & test_map = objects_map.GetRef(test_var_name);
   if (!test_map.Has(trial_var_name))
     test_map.Register(trial_var_name, std::make_shared<std::vector<std::shared_ptr<T>>>());
-  test_map.GetRef(trial_var_name).push_back(std::move(kernel));
+  test_map.GetRef(trial_var_name).push_back(std::move(object));
 }
 
 template <class FormType>

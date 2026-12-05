@@ -27,29 +27,13 @@ MFEMScalarCouplingKernel::validParams()
 }
 
 MFEMScalarCouplingKernel::MFEMScalarCouplingKernel(const InputParameters & parameters)
-  : MFEMKernel(parameters, fieldVariableName(parameters)),
+  : MFEMKernel(parameters, Moose::MFEM::scalarCouplingFieldVariableName(parameters)),
     _trial_var_name(getParam<VariableName>("trial_variable")),
     _scalar_test(getMFEMProblem().getProblemData().scalar_variables.Has(_test_var_name))
 {
   if (_scalar_test)
     Moose::MFEM::checkScalarTestVariable(*this,
                                          getMFEMProblem().getProblemData().time_derivative_map);
-}
-
-const VariableName &
-MFEMScalarCouplingKernel::fieldVariableName(const InputParameters & parameters)
-{
-  const auto & problem = cast_ref<const MFEMProblem &>(
-      *parameters.getCheckedPointerParam<SubProblem *>("_subproblem"));
-  const auto & scalar_variables = problem.getProblemData().scalar_variables;
-  const auto & test_var_name = parameters.get<VariableName>("variable");
-  const auto & trial_var_name = parameters.get<VariableName>("trial_variable");
-  const bool scalar_test = scalar_variables.Has(test_var_name);
-  if (scalar_test == scalar_variables.Has(trial_var_name))
-    parameters.paramError("trial_variable",
-                          "Exactly one of 'variable' and 'trial_variable' must be an MFEM scalar "
-                          "variable.");
-  return scalar_test ? trial_var_name : test_var_name;
 }
 
 #endif

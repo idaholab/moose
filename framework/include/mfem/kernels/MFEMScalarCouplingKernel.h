@@ -51,11 +51,6 @@ protected:
   const VariableName _trial_var_name;
   /// Whether the test variable is the scalar variable.
   const bool _scalar_test;
-
-private:
-  /// Returns the name of whichever of the test and trial variables is not a scalar variable,
-  /// erroring unless exactly one of them is.
-  static const VariableName & fieldVariableName(const InputParameters & parameters);
 };
 
 #endif
