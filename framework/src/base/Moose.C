@@ -861,6 +861,7 @@ associateSyntaxInner(Syntax & syntax, ActionFactory & /*action_factory*/)
   registerSyntaxTask("AddMFEMWeakFormAction", "WeakForms/*", "add_mfem_weak_forms");
   syntax.registerSyntaxType("WeakForms/*", "MFEMWeakFormName");
   syntax.registerSyntaxType("Kernels/*", "MFEMKernelName");
+  syntax.registerSyntaxType("ScalarKernels/*", "MFEMScalarKernelName");
   syntax.registerSyntaxType("BCs/*", "MFEMBoundaryConditionName");
   syntax.registerSyntaxType("Constraints/*", "MFEMConstraintName");
   registerSyntaxTask("AddMFEMSubMeshAction", "SubMeshes/*", "add_mfem_submeshes");
