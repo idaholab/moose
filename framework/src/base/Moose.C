@@ -250,6 +250,7 @@ addActionTypes(Syntax & syntax)
   registerMooseObjectTask("setup_time_integrators",           TimeIntegrator,            false);
   registerMooseObjectTask("setup_time_integrator",            TimeIntegrator,            false);
   registerMooseObjectTask("add_convergence",                  Convergence,               false);
+  registerMooseObjectTask("add_null_space",                   NullSpace,                 false);
 
   registerMooseObjectTask("add_preconditioning",              MoosePreconditioner,       false);
   registerMooseObjectTask("add_field_split",                  Split,                     false);
@@ -442,6 +443,7 @@ addActionTypes(Syntax & syntax)
                            "(add_periodic_bc)"
                            "(add_gradient_method)"
                            "(add_user_object, add_corrector, add_mesh_modifier)"
+                           "(add_null_space)"
                            "(add_field_split)" // split objects required before field split preconditioner itself
                            "(add_preconditioning)" // preconditioner may introduce objects such as static condensation which influence the underlying types of tagged matrices
                            "(create_tagged_matrices)"
@@ -699,6 +701,7 @@ associateSyntaxInner(Syntax & syntax, ActionFactory & /*action_factory*/)
   registerSyntax("AddMeshDivisionAction", "MeshDivisions/*");
   syntax.registerSyntaxType("MeshDivisions/*", "MeshDivisionName");
   registerSyntax("AddConvergenceAction", "Convergence/*");
+  registerSyntax("AddNullSpaceAction", "NullSpaces/*");
   syntax.registerSyntaxType("Convergence/*", "ConvergenceName");
 
   registerSyntax("GlobalParamsAction", "GlobalParams");

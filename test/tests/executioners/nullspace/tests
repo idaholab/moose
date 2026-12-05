@@ -35,12 +35,39 @@
       detail = 'the variable associated with the nullspaces in one of multiple nonlinear systems.'
     []
   []
-  [constant_null_space_variable_error]
-    type = 'RunException'
-    input = 'singular.i'
-    cli_args = 'Problem/constant_null_space_variables=aux_v'
-    issues = '#34344'
-    expect_err = "Variable 'aux_v' is not in any nonlinear system."
-    requirement = "The system shall report an error if a variable requested to span a constant nullspace mode is not a nonlinear variable."
+  [mesh_change]
+    type = 'RunApp'
+    input = 'constant_null_space.i'
+    cli_args = "Adaptivity/steps=2 Adaptivity/marker=uniform "
+               "Adaptivity/Markers/uniform/type=UniformMarker Adaptivity/Markers/uniform/mark=REFINE "
+               "Outputs/csv=false Executioner/petsc_options=-ksp_test_null_space "
+               "Executioner/petsc_options_iname='-snes_type -ksp_type -pc_type -ksp_pc_side "
+               "-ksp_norm_type -nl0_mat_null_space_test_view' "
+               "Executioner/petsc_options_value='ksponly gmres jacobi left preconditioned true'"
+    # One solve on the initial mesh and one after each of the two refinements
+    expect_out = "(Null vector 0 is likely null vector.*){3}"
+    absent_out = "unlikely null vector"
+    issues = '#34529'
+    requirement = "The system shall rebuild the nullspace modes after the mesh changes."
+  []
+  [errors]
+    issues = '#34529'
+    requirement = "The system shall report an error if the variables of a nullspace object are"
+    [not_nonlinear]
+      type = 'RunException'
+      input = 'singular.i'
+      cli_args = 'NullSpaces/eigen_mode/variables=aux_v'
+      expect_err = "Variable 'aux_v' is not a field variable of a nonlinear system."
+      detail = 'not in a nonlinear system, or'
+    []
+    [two_systems]
+      type = 'RunException'
+      input = 'constant_null_space.i'
+      cli_args = "Problem/nl_sys_names='u w' Variables/u/solver_sys=u Variables/w/solver_sys=w "
+                 "NullSpaces/constant_u/variables='u w' NullSpaces/constant_u/functions='1 1'"
+      expect_err = "Variable 'w' is not a field variable of nonlinear system 'u', which holds "
+                   "variable 'u'."
+      detail = 'in more than one nonlinear system.'
+    []
   []
 []

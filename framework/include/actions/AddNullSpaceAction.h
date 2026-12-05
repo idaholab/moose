@@ -9,17 +9,17 @@
 
 #pragma once
 
-#include "Steady.h"
+#include "MooseObjectAction.h"
 
 /**
- * Steady excecutioner setting nullspace
+ * Add a NullSpace object to the simulation.
  */
-class SteadyWithNull : public Steady
+class AddNullSpaceAction : public MooseObjectAction
 {
 public:
   static InputParameters validParams();
 
-  SteadyWithNull(const InputParameters & parameters);
+  AddNullSpaceAction(const InputParameters & params);
 
-  virtual void init() override;
+  virtual void act() override;
 };
