@@ -331,7 +331,7 @@ TriSubChannel1PhaseProblem::computeConductionDiffusivity(const Node * node) cons
 }
 
 void
-TriSubChannel1PhaseProblem::computeh(int iblock)
+TriSubChannel1PhaseProblem::solveh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
