@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "MFEMObject.h"
+#include "MFEMVariableBase.h"
 
 /**
  * Constructs and stores the value of a scalar variable: a single global unknown, not associated
@@ -20,7 +20,7 @@
  * The value is replicated on every rank. In the true-DoF vectors of an MFEM solve, the scalar
  * variable occupies one block whose single entry is owned by rank 0.
  */
-class MFEMScalarVariable : public MFEMObject
+class MFEMScalarVariable : public MFEMVariableBase
 {
 public:
   static InputParameters validParams();
@@ -30,15 +30,9 @@ public:
   /// Returns a shared pointer to the replicated value of the scalar variable.
   std::shared_ptr<mfem::Vector> getValue() const { return _value; }
 
-  /// Returns the variable name corresponding to the time derivative of the scalar variable.
-  const VariableName & getTimeDerivativeName() const { return _time_derivative_name; }
-
 private:
   /// Replicated value of the scalar variable.
   const std::shared_ptr<mfem::Vector> _value;
-
-  /// Optional name of the time derivative to associate with this variable in transient problems.
-  const VariableName _time_derivative_name;
 };
 
 #endif

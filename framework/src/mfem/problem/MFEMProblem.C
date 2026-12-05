@@ -328,10 +328,7 @@ MFEMProblem::addVariable(const std::string & var_type,
   if (isTransient())
   {
     const auto time_derivative_var_name =
-        is_scalar
-            ? getMFEMObject<MFEMScalarVariable>("MooseVariableBase", var_name)
-                  .getTimeDerivativeName()
-            : getMFEMObject<MFEMVariable>("MooseVariableBase", var_name).getTimeDerivativeName();
+        getMFEMObject<MFEMVariableBase>("MooseVariableBase", var_name).getTimeDerivativeName();
     getProblemData().time_derivative_map.addTimeDerivativeAssociation(var_name,
                                                                       time_derivative_var_name);
     if (is_scalar)
