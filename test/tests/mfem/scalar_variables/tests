@@ -180,7 +180,8 @@
     [field_test_not_solved]
       type = RunException
       input = lagrange_multiplier_neumann.i
-      cli_args = 'Kernels/inactive="diffusion source"'
+      cli_args = 'Kernels/inactive="diffusion source constraint" '
+                 'ScalarKernels/mass/type=MFEMScalarMassKernel ScalarKernels/mass/variable=lambda'
       expect_err = 'Kernels couple MFEM variable \'u\' to a scalar variable, but it is not a trial variable of the equation system.'
       detail = 'a scalar variable is coupled to the equation of a field variable that is not solved for,'
       capabilities = 'mfem'
@@ -192,7 +193,35 @@
       cli_args = 'WeakForms/form/type=MFEMWeakForm '
                  'WeakForms/form/kernels="diffusion source multiplier constraint"'
       expect_err = 'The scalar kernels of a weak form that involves scalar variables must be listed when its kernels are.'
-      detail = 'a weak form involving scalar variables lists its kernels but not its scalar kernels, or'
+      detail = 'a weak form involving scalar variables lists its kernels but not its scalar kernels, including'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [unlisted_scalar_kernels_column_only]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'WeakForms/form/type=MFEMWeakForm '
+                 'WeakForms/form/kernels="diffusion source multiplier"'
+      expect_err = 'The scalar kernels of a weak form that involves scalar variables must be listed when its kernels are.'
+      detail = 'when the listed kernels involve scalar variables only as trial variables,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [time_derivative_scalar_kernel_equation]
+      type = RunException
+      input = transient_circuit.i
+      cli_args = 'ScalarKernels/inductance/variable=I_dot'
+      expect_err = '\'I_dot\' is the time derivative of a scalar variable, so has no equation of its own.'
+      detail = 'a scalar kernel adds to the equation of the time derivative of a scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [time_derivative_coupling_kernel_equation]
+      type = RunException
+      input = transient_circuit.i
+      cli_args = 'Kernels/emf/variable=I_dot'
+      expect_err = '\'I_dot\' is the time derivative of a scalar variable, so has no equation of its own.'
+      detail = 'a coupling kernel adds to the equation of the time derivative of a scalar variable, or'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []

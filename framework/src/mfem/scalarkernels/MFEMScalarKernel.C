@@ -26,8 +26,14 @@ MFEMScalarKernel::validParams()
 MFEMScalarKernel::MFEMScalarKernel(const InputParameters & parameters)
   : MFEMObject(parameters), _test_var_name(getParam<VariableName>("variable"))
 {
-  if (!getMFEMProblem().getProblemData().scalar_variables.Has(_test_var_name))
+  const auto & problem_data = getMFEMProblem().getProblemData();
+  if (!problem_data.scalar_variables.Has(_test_var_name))
     paramError("variable", "'", _test_var_name, "' is not an MFEM scalar variable.");
+  if (problem_data.time_derivative_map.isTimeDerivative(_test_var_name))
+    paramError("variable",
+               "'",
+               _test_var_name,
+               "' is the time derivative of a scalar variable, so has no equation of its own.");
 }
 
 #endif

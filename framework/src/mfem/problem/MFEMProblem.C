@@ -338,6 +338,18 @@ MFEMProblem::addVariable(const std::string & var_type,
   }
 }
 
+bool
+MFEMProblem::isScalarVariableType(const std::string & var_type)
+{
+  return var_type == "MFEMScalarVariable" || var_type == "MooseVariableScalar";
+}
+
+mfem::Vector &
+MFEMProblem::getScalarVariableValue(const std::string & name)
+{
+  return _problem_data.scalar_variables.GetRef(name);
+}
+
 void
 MFEMProblem::addScalarVariable(const std::string & var_type,
                                const std::string & var_name,

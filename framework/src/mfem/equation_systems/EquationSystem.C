@@ -170,6 +170,25 @@ EquationSystem::AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> 
 }
 
 void
+EquationSystem::SetScalarVariables(ScalarVariables & scalar_variables, MPI_Comm comm)
+{
+  _scalar_variables = &scalar_variables;
+  _comm = comm;
+}
+
+bool
+EquationSystem::HasScalarVariables() const
+{
+  return !_scalar_var_names.empty() || !_scalar_coupled_var_names.empty();
+}
+
+bool
+EquationSystem::IsScalarVariable(const std::string & var_name) const
+{
+  return _scalar_variables->Has(var_name);
+}
+
+void
 EquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
 {
   const auto & test_var_name = kernel->getTestVariableName();

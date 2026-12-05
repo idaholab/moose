@@ -424,10 +424,7 @@ public:
   /**
    * @returns a reference to the replicated value of an MFEM scalar variable
    */
-  mfem::Vector & getScalarVariableValue(const std::string & name)
-  {
-    return _problem_data.scalar_variables.GetRef(name);
-  }
+  mfem::Vector & getScalarVariableValue(const std::string & name);
 
   /**
    * Enumerates the supported numeric representations for MFEM variables and operators.
@@ -479,10 +476,7 @@ protected:
    * Whether a variable of type @p var_type is an MFEM scalar variable, either directly or as a
    * MOOSE variable of the SCALAR family.
    */
-  static bool isScalarVariableType(const std::string & var_type)
-  {
-    return var_type == "MFEMScalarVariable" || var_type == "MooseVariableScalar";
-  }
+  static bool isScalarVariableType(const std::string & var_type);
 
   struct MFEMSolverDefinition
   {

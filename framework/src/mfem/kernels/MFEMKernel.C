@@ -28,7 +28,10 @@ MFEMKernel::validParams()
 }
 
 MFEMKernel::MFEMKernel(const InputParameters & parameters)
-  : MFEMKernel(parameters, parameters.get<VariableName>("variable"))
+  : MFEMObject(parameters),
+    MFEMBlockRestrictable(parameters,
+                          getMFEMProblem().getMFEMVariableMesh(getParam<VariableName>("variable"))),
+    _test_var_name(getParam<VariableName>("variable"))
 {
 }
 
