@@ -246,7 +246,21 @@ limit $0.5 + Pe/12$ is used. The cell Peclet number depends on the equation:
 
 The quantities used to evaluate these Peclet numbers are themselves interpolated with $Pe = 0.5$.
 The interpolation scheme does not change the axial mass and enthalpy fluxes. Radial heat conduction
-is evaluated with the enthalpies of the top face, which keeps it implicit in the axial direction.
+through gap $ij$ is also a cell-center term,
+
+\begin{equation}
+\left(\frac{k}{c_p}\right)_{ij,k-1/2} \frac{S_{ij,k} \eta_{ij}}{L_{ij}} \left(h_{i,k-1/2} - h_{j,k-1/2}\right),
+\end{equation}
+
+where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of the two
+subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
+The enthalpy and $k/c_p$ of each subchannel are interpolated with the weight $\alpha$ of that
+subchannel, so the heat leaving one subchannel enters the other. The cell-center values follow
+`interpolation_scheme`. With `upwind` radial conduction uses the enthalpies of the inlet face, so
+it is explicit in the axial direction and stable only while the conduction over a cell is small
+compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
+Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
+to the faces of the cell.
 
 - Conservation of mass:
 
