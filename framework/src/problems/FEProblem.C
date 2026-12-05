@@ -70,9 +70,6 @@ FEProblem::FEProblem(const InputParameters & parameters)
   for (auto & solver_system : _solver_systems)
     solver_system->system().prefer_hash_table_matrix_assembly(_use_hash_table_matrix_assembly);
 
-  if (_num_nl_sys)
-    initNullSpaceVectors(parameters, _nl);
-
   es().parameters.set<FEProblem *>("_fe_problem") = this;
 
   // Create extra vectors if any

@@ -437,8 +437,6 @@ public:
   virtual void neighborSubdomainSetup(SubdomainID subdomain, const THREAD_ID tid);
 
   virtual void newAssemblyArray(std::vector<std::shared_ptr<SolverSystem>> & solver_systems);
-  virtual void initNullSpaceVectors(const InputParameters & parameters,
-                                    std::vector<std::shared_ptr<NonlinearSystemBase>> & nl);
 
   virtual void init() override;
   virtual void solve(const unsigned int nl_sys_num);
@@ -1984,36 +1982,20 @@ public:
   virtual void computeTransposeNullSpace(libMesh::NonlinearImplicitSystem & sys,
                                          std::vector<NumericVector<libMesh::Number> *> & sp);
   /**
-   * Append one mode per variable of \p vars in the current nonlinear system to \p sp. A mode is one
-   * basis vector of a subspace. It has one entry per degree of freedom of the system. Here each
-   * mode is one on the variable's degrees of freedom and zero elsewhere. This is the coefficient
-   * vector of a constant field of the variable for a basis that is a partition of unity, such as a
-   * Lagrange or a constant monomial basis. libMesh orthonormalizes the modes before it passes them
-   * to PETSc.
-   * @param vars The variables that each contribute one mode. Variables in other nonlinear
-   * systems are skipped.
-   * @param prefix The prefix of the name of the system vector that stores each mode
-   * @param sp The basis vectors of a subspace, such as the nullspace or the transpose nullspace of
-   * the Jacobian, that libMesh passes to PETSc
+   * Add a NullSpace object, which gives modes of the nullspace, the transpose nullspace, or the
+   * near nullspace of the Jacobian of one nonlinear system
    */
-  void appendConstantModes(const std::vector<VariableName> & vars,
-                           const std::string & prefix,
-                           std::vector<NumericVector<libMesh::Number> *> & sp);
+  void addNullSpace(const std::string & type, const std::string & name, InputParameters & params);
   /**
-   * Append the rigid body modes of the displacements in rigid_body_near_null_space_displacements
-   * to \p sp if \p nl holds them. The modes are the nodal values of the translations along and the
-   * rotations about the coordinate axes in the reference configuration, and are zero on the
-   * degrees of freedom of other variables. They are not orthonormalized.
-   * @param nl The nonlinear system whose vectors store the modes
-   * @param sp The basis vectors of a subspace, such as the near nullspace of the Jacobian
+   * Append the modes of the NullSpace objects of \p nl that belong to \p space to \p sp
+   * @param nl The nonlinear system
+   * @param space The space, one of the values of the NullSpace 'spaces' parameter
+   * @param sp The basis vectors of the space. libMesh orthonormalizes them before it passes them
+   * to PETSc.
    */
-  void appendRigidBodyModes(NonlinearSystemBase & nl,
+  void appendNullSpaceModes(const NonlinearSystemBase & nl,
+                            const std::string & space,
                             std::vector<NumericVector<libMesh::Number> *> & sp);
-  /// The displacement variables whose rigid body modes span part of the near nullspace
-  const std::vector<VariableName> & rigidBodyNearNullSpaceDisplacements() const
-  {
-    return _rigid_body_displacements;
-  }
   virtual void computePostCheck(libMesh::NonlinearImplicitSystem & sys,
                                 const NumericVector<libMesh::Number> & old_soln,
                                 NumericVector<libMesh::Number> & search_direction,
@@ -2379,18 +2361,6 @@ public:
   bool needInterfaceMaterialOnSide(BoundaryID bnd_id, const THREAD_ID tid);
   bool needInternalNeighborSideMaterial(SubdomainID subdomain_id, const THREAD_ID tid);
   ///@}
-
-  /**
-   * Dimension of the subspace spanned by vectors with a given prefix.
-   * @param prefix Prefix of the vectors spanning the subspace.
-   */
-  unsigned int subspaceDim(const std::string & prefix) const
-  {
-    if (_subspace_dim.count(prefix))
-      return _subspace_dim.find(prefix)->second;
-    else
-      return 0;
-  }
 
   /*
    * Return reference to function warehouse.
@@ -3291,9 +3261,6 @@ protected:
   Moose::Kokkos::Array<Moose::Kokkos::FESystem> _kokkos_fe_systems;
 #endif
 
-  /// Dimension of the subspace spanned by the vectors with a given prefix
-  std::map<std::string, unsigned int> _subspace_dim;
-
   /// The Assembly objects. The first index corresponds to the thread ID and the second index
   /// corresponds to the nonlinear system number
   std::vector<std::vector<std::unique_ptr<Assembly>>> _assembly;
@@ -3623,14 +3590,6 @@ protected:
 
   // loop state during projection of initial conditions
   unsigned short _current_ic_state;
-
-  /// Variables whose constant fields span part of the Jacobian nullspace
-  const std::vector<VariableName> _constant_null_space_vars;
-  /// Variables whose constant fields span part of the Jacobian transpose nullspace
-  const std::vector<VariableName> _constant_transpose_null_space_vars;
-  /// Displacement variables, in coordinate order, whose rigid body modes span part of the near
-  /// nullspace of the Jacobian
-  const std::vector<VariableName> _rigid_body_displacements;
 
   /// Whether to assemble matrices using hash tables instead of preallocating matrix memory. This
   /// can be a good option if the sparsity pattern changes throughout the course of the simulation
