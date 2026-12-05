@@ -40,6 +40,9 @@ namespace Moose::MFEM
 int
 scalarTrueVSize(MPI_Comm comm)
 {
+  mooseAssert(comm != MPI_COMM_NULL,
+              "MFEM scalar variables require the communicator they are replicated over, which an "
+              "EquationSystem receives from SetScalarVariables().");
   int rank;
   MPI_Comm_rank(comm, &rank);
   return rank == 0 ? 1 : 0;
@@ -52,11 +55,10 @@ scalarValuesToTrueVector(const ScalarVariables & scalar_variables,
                          int first_block,
                          MPI_Comm comm)
 {
-  if (!scalarTrueVSize(comm))
-    return;
   for (const auto i : index_range(names))
-    true_vector.GetBlock(first_block + i).HostWrite()[0] =
-        scalar_variables.GetRef(names[i]).HostRead()[0];
+    if (scalarTrueVSize(comm))
+      true_vector.GetBlock(first_block + i).HostWrite()[0] =
+          scalar_variables.GetRef(names[i]).HostRead()[0];
 }
 
 void
