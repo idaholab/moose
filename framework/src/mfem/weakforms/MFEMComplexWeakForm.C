@@ -59,6 +59,13 @@ MFEMComplexWeakForm::addKernel(const std::string & name, std::shared_ptr<MFEMKer
 }
 
 void
+MFEMComplexWeakForm::addScalarKernel(const std::string & name,
+                                     std::shared_ptr<MFEMScalarKernel> /*kernel*/)
+{
+  mooseError("Unsupported scalar kernel of name '", name, "' detected.");
+}
+
+void
 MFEMComplexWeakForm::addConstraint(const std::string & name,
                                    std::shared_ptr<MFEMConstraint> constraint)
 {

@@ -24,13 +24,15 @@ with as many entries as the field has degrees of freedom there, all owned by ran
 column whose entries are owned by the ranks owning the corresponding field degrees of freedom.
 
 Scalar variables are initialized to zero, or to the value of
-[!param](/Variables/MFEMScalarVariable/initial_condition). In transient problems a scalar variable
+[!param](/Variables/MFEMScalarVariable/initial_condition) or of a [ConstantIC.md] or
+[ScalarConstantIC.md] in `[ICs]`. In transient problems a scalar variable
 holding the time derivative is added, named `d<name>_dt` unless set by
 [!param](/Variables/MFEMScalarVariable/time_derivative). The value of a scalar variable is reported
 by [MFEMScalarVariableValue.md].
 
 Declaring a MOOSE variable of the `SCALAR` family in an `MFEMProblem` creates an
-`MFEMScalarVariable`.
+`MFEMScalarVariable` only, not a MOOSE scalar variable, so MOOSE objects that act on scalar
+variables, such as the [ScalarVariable.md] postprocessor, cannot be used with it.
 
 ## Example Input File Syntax
 

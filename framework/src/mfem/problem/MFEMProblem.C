@@ -922,12 +922,14 @@ MFEMProblem::addInitialCondition(const std::string & ic_name,
   {
     const auto & var_name = parameters.get<VariableName>("variable");
     if (ic_name != "ScalarConstantIC" && ic_name != "ConstantIC")
-      parameters.paramError("variable",
-                            "Initial conditions of type '",
-                            ic_name,
-                            "' cannot be applied to MFEM scalar variable '",
-                            var_name,
-                            "'. Use its 'initial_condition' parameter instead.");
+      parameters.paramError(
+          "variable",
+          "Initial conditions of type '",
+          ic_name,
+          "' cannot be applied to MFEM scalar variable '",
+          var_name,
+          "'. Use its 'initial_condition' parameter, or a ConstantIC or ScalarConstantIC, "
+          "instead.");
     getScalarVariableValue(var_name) = parameters.get<Real>("value");
     return;
   }

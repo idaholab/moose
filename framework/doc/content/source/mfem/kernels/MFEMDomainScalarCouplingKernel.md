@@ -5,8 +5,9 @@
 ## Overview
 
 Couples a scalar-valued finite element variable and an [MFEMScalarVariable.md]. Exactly one of
-[!param](/Kernels/MFEMDomainScalarCouplingKernel/variable), the test variable, and
-[!param](/Kernels/MFEMDomainScalarCouplingKernel/trial_variable) must be a scalar variable.
+the test variable [!param](/Kernels/MFEMDomainScalarCouplingKernel/variable) and the trial
+variable [!param](/Kernels/MFEMDomainScalarCouplingKernel/trial_variable) must be a scalar
+variable.
 
 When the trial variable is the scalar variable $s$, the kernel adds
 

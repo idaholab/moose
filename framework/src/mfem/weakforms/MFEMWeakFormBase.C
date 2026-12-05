@@ -82,15 +82,7 @@ MFEMWeakFormBase::initEquationSystem()
   // Scalar kernels define equations, as kernels do, so default to all scalar kernels added by the
   // user only when the kernels are defaulted too. Otherwise require them to be listed, rather than
   // silently dropping terms from the equations of scalar variables.
-  if (!isParamSetByUser("scalar_kernels") && _kernel_names.empty())
-    for (const auto & [_, kernel] : problem_data.scalar_kernels)
-      _equation_system->AddScalarKernel(kernel);
-  else if (!isParamSetByUser("scalar_kernels") && problem_data.scalar_kernels.size() &&
-           _equation_system->HasScalarVariables())
-    paramError("scalar_kernels",
-               "The scalar kernels of a weak form that involves scalar variables must be listed "
-               "when its kernels are.");
-  else
+  if (isParamSetByUser("scalar_kernels"))
     for (const auto & kernel_name : _scalar_kernel_names)
     {
       if (!problem_data.scalar_kernels.Has(kernel_name))
@@ -98,8 +90,15 @@ MFEMWeakFormBase::initEquationSystem()
                    "No scalar kernel named '",
                    kernel_name,
                    "' has been added to the problem.");
-      _equation_system->AddScalarKernel(problem_data.scalar_kernels.GetShared(kernel_name));
+      addScalarKernel(kernel_name, problem_data.scalar_kernels.GetShared(kernel_name));
     }
+  else if (_kernel_names.empty())
+    for (const auto & [kernel_name, kernel] : problem_data.scalar_kernels)
+      addScalarKernel(kernel_name, kernel);
+  else if (problem_data.scalar_kernels.size() && _equation_system->HasScalarVariables())
+    paramError("scalar_kernels",
+               "The scalar kernels of a weak form that involves scalar variables must be listed "
+               "when its kernels are.");
 
   if (_constraint_names.empty()) // default to all constraints added by user
     for (const auto & [constraint_name, constraint] : problem_data.constraints)

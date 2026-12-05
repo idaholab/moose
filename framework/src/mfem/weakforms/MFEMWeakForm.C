@@ -50,6 +50,13 @@ MFEMWeakForm::addKernel(const std::string & /*name*/, std::shared_ptr<MFEMKernel
 }
 
 void
+MFEMWeakForm::addScalarKernel(const std::string & /*name*/,
+                              std::shared_ptr<MFEMScalarKernel> kernel)
+{
+  _equation_system->AddScalarKernel(std::move(kernel));
+}
+
+void
 MFEMWeakForm::addConstraint(const std::string & name, std::shared_ptr<MFEMConstraint> constraint)
 {
   if (auto essential_constraint = std::dynamic_pointer_cast<MFEMEssentialConstraint>(constraint))

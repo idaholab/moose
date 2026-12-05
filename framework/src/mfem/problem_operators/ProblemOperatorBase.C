@@ -60,10 +60,11 @@ ProblemOperatorBase::Init()
   _true_solution.Update(_block_true_offsets_trial);
   for (const auto i : index_range(_trial_variables))
     _true_solution.GetBlock(i) = _trial_variables[i]->GetTrueVector();
-  for (const auto i : index_range(_scalar_var_names))
-    scalarValueToTrueVector(_problem_data.scalar_variables.GetRef(_scalar_var_names[i]),
-                            _true_solution.GetBlock(_trial_variables.size() + i),
-                            _problem_data.comm);
+  scalarValuesToTrueVector(_problem_data.scalar_variables,
+                           _scalar_var_names,
+                           _true_solution,
+                           _trial_variables.size(),
+                           _problem_data.comm);
   // Sync the flags from the global vector with the sub-vectors (copies to global vector location)
   _true_solution.SyncFromBlocks();
 
@@ -85,18 +86,11 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
     trial_var->GetTrueVector().SyncMemory(*_trial_true_vector);
     trial_var->SetFromTrueVector();
   }
-  for (const auto i : index_range(_scalar_var_names))
-  {
-    const auto block = _trial_variables.size() + i;
-    mfem::Vector true_block(*_trial_true_vector,
-                            _block_true_offsets_trial[block],
-                            _block_true_offsets_trial[block + 1] -
-                                _block_true_offsets_trial[block]);
-    true_block.SyncMemory(*_trial_true_vector);
-    scalarValueFromTrueVector(true_block,
-                              _problem_data.scalar_variables.GetRef(_scalar_var_names[i]),
-                              _problem_data.comm);
-  }
+  scalarValuesFromTrueVector(mfem::BlockVector(*_trial_true_vector, _block_true_offsets_trial),
+                             _trial_variables.size(),
+                             _scalar_var_names,
+                             _problem_data.scalar_variables,
+                             _problem_data.comm);
 }
 
 void

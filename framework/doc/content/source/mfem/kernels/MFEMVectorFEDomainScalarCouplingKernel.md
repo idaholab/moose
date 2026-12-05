@@ -5,8 +5,8 @@
 ## Overview
 
 Couples an $H(\mathrm{curl})$ or $H(\mathrm{div})$ conforming finite element variable and an
-[MFEMScalarVariable.md]. Exactly one of
-[!param](/Kernels/MFEMVectorFEDomainScalarCouplingKernel/variable), the test variable, and
+[MFEMScalarVariable.md]. Exactly one of the test variable
+[!param](/Kernels/MFEMVectorFEDomainScalarCouplingKernel/variable) and the trial variable
 [!param](/Kernels/MFEMVectorFEDomainScalarCouplingKernel/trial_variable) must be a scalar variable.
 
 When the trial variable is the scalar variable $s$, the kernel adds
@@ -21,12 +21,15 @@ the scalar variable, the kernel adds
 (\vec f, \vec u)_\Omega
 
 to the left hand side of the equation of the scalar variable, where $\vec u$ is the finite
-element trial variable and $\vec f$ is a vector coefficient.
+element trial variable and $\vec f$ is a vector coefficient. The trial variable may be the time
+derivative of either variable in transient problems.
 
-For example, with $\vec f$ the current density of a coil carrying unit current, the first form
-adds the source current density of a coil carrying the current $s$ to the equation of a magnetic
-vector potential $\vec A$, and the second form with trial variable $\partial \vec A / \partial t$
-adds the electromotive force induced in the coil to the equation of its current.
+For example, let $\vec J_0$ be the current density of a coil carrying unit current. With
+$\vec f = -\vec J_0$, the first form adds the source current density $s \vec J_0$ of a coil
+carrying the current $s$ to the equation of a magnetic vector potential $\vec A$, negated as it is
+on the left hand side. With $\vec f = \vec J_0$ and trial variable $\dot{\vec A}$, the second form
+adds the voltage $(\vec J_0, \dot{\vec A})_\Omega$ induced across the coil to the equation of its
+current.
 
 ## Example Input File Syntax
 

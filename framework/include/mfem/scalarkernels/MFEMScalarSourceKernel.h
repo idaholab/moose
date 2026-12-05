@@ -26,7 +26,7 @@ public:
 
   MFEMScalarSourceKernel(const InputParameters & parameters);
 
-  virtual mfem::real_t computeLinearValue() override;
+  virtual mfem::real_t computeLinearValue() const override { return functionValue(_function); }
 
 protected:
   /// Function of time providing the source.

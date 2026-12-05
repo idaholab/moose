@@ -1,7 +1,8 @@
 [Tests]
   design = 'MFEMScalarVariable.md MFEMScalarMassKernel.md MFEMScalarTimeDerivativeMassKernel.md '
            'MFEMScalarSourceKernel.md MFEMDomainScalarCouplingKernel.md '
-           'MFEMVectorFEDomainScalarCouplingKernel.md MFEMScalarVariableValue.md'
+           'MFEMVectorFEDomainScalarCouplingKernel.md MFEMScalarVariableValue.md EquationSystem.md '
+           'TimeDependentEquationSystem.md MFEMWeakFormBase.md MFEMEigenproblem.md MFEMProblem.md'
   issues = '#00000'
   [solve]
     requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, alone or together with finite element fields, including'
@@ -56,11 +57,27 @@
       recover = false
       prereq = 'solve/lagrange_multiplier_subdomain'
     []
+    [lagrange_multiplier_transient_nonlinear]
+      type = CSVDiff
+      input = lagrange_multiplier_nonlinear.i
+      # Starting from the exact solution, which is independent of time, keeps the solution exact
+      cli_args = 'Executioner/type=MFEMTransient Executioner/dt=1 Executioner/end_time=1 '
+                 'Kernels/dudt/type=MFEMTimeDerivativeMassKernel Kernels/dudt/variable=u '
+                 'ICs/u_ic/coefficient=exact'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
+      detail = 'the same Lagrange multiplier in a transient problem solved with Newton''s method,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      # A single timestep, so there is nothing to recover or restep
+      recover = false
+      restep = false
+      prereq = 'solve/lagrange_multiplier_nonlinear'
+    []
     [transient_circuit]
       type = CSVDiff
       input = transient_circuit.i
       csvdiff = 'transient_circuit_out.csv'
-      detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling, and'
+      detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
@@ -69,7 +86,16 @@
       type = CSVDiff
       input = mutual_inductance.i
       csvdiff = 'mutual_inductance_out.csv'
-      detail = 'circuit variables alone, coupled to each other through their time derivatives by a mutual inductance, and driven by a source given as a number in place of a function name.'
+      detail = 'circuit variables alone, coupled to each other through their time derivatives by a mutual inductance and driven by a source given as a number in place of a function name, and'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+    []
+    [time_dependent_coefficients]
+      type = CSVDiff
+      input = time_dependent_coefficients.i
+      csvdiff = 'time_dependent_coefficients_out.csv'
+      detail = 'scalar variables whose equations have coefficients and sources that are functions of time, given by name or as parsed expressions.'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false

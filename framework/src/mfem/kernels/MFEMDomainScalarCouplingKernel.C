@@ -34,7 +34,7 @@ MFEMDomainScalarCouplingKernel::MFEMDomainScalarCouplingKernel(const InputParame
 }
 
 mfem::LinearFormIntegrator *
-MFEMDomainScalarCouplingKernel::createLFIntegrator()
+MFEMDomainScalarCouplingKernel::createCouplingLFIntegrator()
 {
   return new mfem::DomainLFIntegrator(_coef);
 }

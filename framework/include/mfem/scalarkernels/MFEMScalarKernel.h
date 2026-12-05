@@ -36,12 +36,15 @@ public:
   virtual bool isBilinear() const { return false; }
 
   /// Coefficient of the trial variable on the left hand side of the equation.
-  virtual mfem::real_t computeBilinearValue() { return 0.0; }
+  virtual mfem::real_t computeBilinearValue() const { return 0.0; }
 
   /// Contribution to the right hand side of the equation.
-  virtual mfem::real_t computeLinearValue() { return 0.0; }
+  virtual mfem::real_t computeLinearValue() const { return 0.0; }
 
 protected:
+  /// Value of @p function at the origin, at the time at which MFEM coefficients are evaluated.
+  mfem::real_t functionValue(const Function & function) const;
+
   /// Name of the scalar variable labelling the equation this kernel contributes to.
   const VariableName & _test_var_name;
 };

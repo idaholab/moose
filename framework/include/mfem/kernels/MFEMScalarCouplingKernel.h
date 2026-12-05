@@ -16,12 +16,14 @@
 /**
  * Base class for kernels coupling an MFEM field variable and an MFEM scalar variable. Exactly one
  * of the test and trial variables is a scalar variable; the linear form integrator returned by
- * createLFIntegrator() acts on the finite element space of the other one, the field variable.
+ * createCouplingLFIntegrator() acts on the finite element space of the other one, the field
+ * variable.
  *
  * With a scalar trial variable \f$s\f$, the kernel adds \f$s\,l(v)\f$ to the left hand side of
  * the equation of the field test variable. With a scalar test variable, it adds \f$l(u)\f$ to the
  * left hand side of the equation of the scalar variable, where \f$u\f$ is the field trial
- * variable. Here \f$l\f$ is the linear form built from createLFIntegrator().
+ * variable. Here \f$l\f$ is the linear form built from createCouplingLFIntegrator(). The kernel
+ * contributes no other integrators.
  */
 class MFEMScalarCouplingKernel : public MFEMKernel
 {
@@ -29,6 +31,14 @@ public:
   static InputParameters validParams();
 
   MFEMScalarCouplingKernel(const InputParameters & parameters);
+
+  /// Create the integrator of the linear form coupling the field variable and the scalar variable.
+  /// Ownership managed by the caller.
+  virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() = 0;
+
+  virtual mfem::LinearFormIntegrator * createLFIntegrator() final { return nullptr; }
+  virtual mfem::BilinearFormIntegrator * createBFIntegrator() final { return nullptr; }
+  virtual mfem::NonlinearFormIntegrator * createNLIntegrator() final { return nullptr; }
 
   virtual const VariableName & getTrialVariableName() const override { return _trial_var_name; }
 

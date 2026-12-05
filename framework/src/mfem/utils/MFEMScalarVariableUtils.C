@@ -10,7 +10,9 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMScalarVariableUtils.h"
+#include "MooseBase.h"
 #include "libmesh/int_range.h"
+using libMesh::index_range;
 using libMesh::make_range;
 
 namespace
@@ -43,19 +45,35 @@ scalarTrueVSize(MPI_Comm comm)
 }
 
 void
-scalarValueToTrueVector(const mfem::Vector & value, mfem::Vector & true_block, MPI_Comm comm)
+scalarValuesToTrueVector(const ScalarVariables & scalar_variables,
+                         const std::vector<std::string> & names,
+                         mfem::BlockVector & true_vector,
+                         int first_block,
+                         MPI_Comm comm)
 {
-  if (scalarTrueVSize(comm))
-    true_block.HostWrite()[0] = value.HostRead()[0];
+  if (!scalarTrueVSize(comm))
+    return;
+  for (const auto i : index_range(names))
+    true_vector.GetBlock(first_block + i).HostWrite()[0] =
+        scalar_variables.GetRef(names[i]).HostRead()[0];
 }
 
 void
-scalarValueFromTrueVector(const mfem::Vector & true_block, mfem::Vector & value, MPI_Comm comm)
+scalarValuesFromTrueVector(const mfem::BlockVector & true_vector,
+                           int first_block,
+                           const std::vector<std::string> & names,
+                           ScalarVariables & scalar_variables,
+                           MPI_Comm comm)
 {
-  auto * const value_data = value.HostReadWrite();
-  if (scalarTrueVSize(comm))
-    value_data[0] = true_block.HostRead()[0];
-  MPI_Bcast(value_data, 1, mfem::MPITypeMap<mfem::real_t>::mpi_type, 0, comm);
+  for (const auto i : index_range(names))
+  {
+    const auto & true_block = true_vector.GetBlock(first_block + i);
+    true_block.SyncMemory(true_vector);
+    auto * const value_data = scalar_variables.GetRef(names[i]).HostReadWrite();
+    if (scalarTrueVSize(comm))
+      value_data[0] = true_block.HostRead()[0];
+    MPI_Bcast(value_data, 1, mfem::MPITypeMap<mfem::real_t>::mpi_type, 0, comm);
+  }
 }
 
 std::unique_ptr<mfem::HypreParMatrix>
@@ -95,6 +113,18 @@ scalarScalarMatrix(MPI_Comm comm, mfem::real_t value)
   const auto partitioning = scalarPartitioning(comm);
   return std::make_unique<mfem::HypreParMatrix>(
       comm, num_rows, 1, 1, I, J, &value, partitioning.data(), partitioning.data());
+}
+
+void
+checkScalarTestVariable(const MooseBase & object, const TimeDerivativeMap & time_derivative_map)
+{
+  const auto & var_name = object.getParam<VariableName>("variable");
+  if (time_derivative_map.isTimeDerivative(var_name))
+    object.paramError("variable",
+                      "'",
+                      var_name,
+                      "' is the time derivative of a scalar variable, so has no equation of its "
+                      "own.");
 }
 }
 

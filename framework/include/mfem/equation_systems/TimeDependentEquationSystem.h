@@ -47,25 +47,51 @@ protected:
   Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<mfem::ParMixedBilinearForm>>
       _td_mblfs; // named according to trial variable
 
-  /// Scalar and scalar coupling kernels acting on time derivatives, named according to test
-  /// variable and the time integral of the trial variable
+  /// Scalar kernels acting on time derivatives, named according to test variable and the time
+  /// integral of the trial variable
   Moose::MFEM::NamedFieldsMap<
       Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>>
       _td_scalar_kernels_map;
+  /// Scalar coupling kernels acting on time derivatives, named according to test variable and the
+  /// time integral of the trial variable
   Moose::MFEM::NamedFieldsMap<
       Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>>
       _td_scalar_coupling_kernels_map;
-  /// Linear forms of couplings with time derivatives of scalar variables in the equations of
-  /// field variables, (F ds/dt, v), named according to test and trial variables
-  Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<mfem::ParLinearForm>>
-      _td_scalar_coupling_lfs;
 
   /// Map between variable names and their time derivatives
   const Moose::MFEM::TimeDerivativeMap & _time_derivative_map;
 
 private:
+  /// Add a scalar or scalar coupling kernel to @p td_kernels_map if its trial variable is a time
+  /// derivative, and to @p kernels_map otherwise
+  template <typename T>
+  void AddScalarKernelToMaps(
+      std::shared_ptr<T> kernel,
+      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+          kernels_map,
+      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+          td_kernels_map);
+
   friend class TimeDependentEquationSystemProblemOperator;
 };
+
+template <typename T>
+void
+TimeDependentEquationSystem::AddScalarKernelToMaps(
+    std::shared_ptr<T> kernel,
+    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+        kernels_map,
+    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+        td_kernels_map)
+{
+  const auto & trial_var_name = kernel->getTrialVariableName();
+  if (_time_derivative_map.isTimeDerivative(trial_var_name))
+    AddScalarKernelToMap(td_kernels_map,
+                         _time_derivative_map.getTimeIntegralName(trial_var_name),
+                         std::move(kernel));
+  else
+    AddScalarKernelToMap(kernels_map, trial_var_name, std::move(kernel));
+}
 
 } // namespace Moose::MFEM
 

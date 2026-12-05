@@ -17,6 +17,7 @@
 class MFEMBoundaryCondition;
 class MFEMConstraint;
 class MFEMKernel;
+class MFEMScalarKernel;
 
 /**
  * Base class for MOOSE objects that construct objects derived from Moose::MFEM::EquationSystem.
@@ -41,6 +42,9 @@ protected:
                                     std::shared_ptr<MFEMBoundaryCondition> bc) = 0;
 
   virtual void addKernel(const std::string & name, std::shared_ptr<MFEMKernel> kernel) = 0;
+
+  virtual void addScalarKernel(const std::string & name,
+                               std::shared_ptr<MFEMScalarKernel> kernel) = 0;
 
   virtual void addConstraint(const std::string & name,
                              std::shared_ptr<MFEMConstraint> constraint) = 0;

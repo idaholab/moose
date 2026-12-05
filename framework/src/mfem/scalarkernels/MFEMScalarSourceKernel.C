@@ -11,7 +11,6 @@
 
 #include "MFEMScalarSourceKernel.h"
 #include "MFEMProblem.h"
-#include "Function.h"
 
 registerMooseObject("MooseApp", MFEMScalarSourceKernel);
 
@@ -29,12 +28,6 @@ MFEMScalarSourceKernel::validParams()
 MFEMScalarSourceKernel::MFEMScalarSourceKernel(const InputParameters & parameters)
   : MFEMScalarKernel(parameters), _function(getFunction("function"))
 {
-}
-
-mfem::real_t
-MFEMScalarSourceKernel::computeLinearValue()
-{
-  return _function.value(getMFEMProblem().getCoefficients().getTime(), Point());
 }
 
 #endif
