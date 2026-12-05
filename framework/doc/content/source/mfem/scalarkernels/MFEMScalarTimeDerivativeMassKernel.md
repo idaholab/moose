@@ -7,9 +7,9 @@
 Adds the term
 
 !equation
-k \dot{t}
+k \dot{s}
 
-to the left hand side of the equation of an [MFEMScalarVariable.md], where $t$ is the scalar
+to the left hand side of the equation of an [MFEMScalarVariable.md], where $s$ is the scalar
 variable [!param](/ScalarKernels/MFEMScalarTimeDerivativeMassKernel/trial_variable), defaulting to
 the scalar variable of the equation, and $k$ is a constant coefficient. For example, this is the
 voltage across an inductance in the equation of a circuit current.

@@ -20,8 +20,8 @@ MFEMVectorFEDomainScalarCouplingKernel::validParams()
   InputParameters params = MFEMScalarCouplingKernel::validParams();
   params.addClassDescription(
       "Couples an H(curl) or H(div) conforming MFEM field variable and an MFEM scalar variable, "
-      "adding $t\\,(\\vec f, \\vec v)_\\Omega$ to the equation of the field variable when the "
-      "scalar variable $t$ is the trial variable, or $(\\vec f, \\vec u)_\\Omega$ to the equation "
+      "adding $s\\,(\\vec f, \\vec v)_\\Omega$ to the equation of the field variable when the "
+      "scalar variable $s$ is the trial variable, or $(\\vec f, \\vec u)_\\Omega$ to the equation "
       "of the scalar variable when the field variable $\\vec u$ is the trial variable.");
   params.addParam<MFEMVectorCoefficientName>(
       "vector_coefficient", "1. 1. 1.", "Name of vector coefficient $\\vec f$.");

@@ -18,7 +18,7 @@
  * of the test and trial variables is a scalar variable; the linear form integrator returned by
  * createLFIntegrator() acts on the finite element space of the other one, the field variable.
  *
- * With a scalar trial variable \f$t\f$, the kernel adds \f$t\,l(v)\f$ to the left hand side of
+ * With a scalar trial variable \f$s\f$, the kernel adds \f$s\,l(v)\f$ to the left hand side of
  * the equation of the field test variable. With a scalar test variable, it adds \f$l(u)\f$ to the
  * left hand side of the equation of the scalar variable, where \f$u\f$ is the field trial
  * variable. Here \f$l\f$ is the linear form built from createLFIntegrator().

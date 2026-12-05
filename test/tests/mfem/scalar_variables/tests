@@ -11,7 +11,7 @@
       csvdiff = 'lagrange_multiplier_neumann_out.csv'
       detail = 'a Lagrange multiplier declared as a variable of the SCALAR family that enforces a zero mean on the solution of a problem with natural boundary conditions,'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       recover = false
     []
     [lagrange_multiplier_dirichlet]
@@ -20,7 +20,7 @@
       csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
       detail = 'a Lagrange multiplier prescribing the mean of a solution with nonzero essential boundary conditions,'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       recover = false
     []
     [lagrange_multiplier_listed_kernels]
@@ -32,7 +32,7 @@
       csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
       detail = 'the same Lagrange multiplier when the kernels and scalar kernels of the weak form are listed explicitly,'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       recover = false
       prereq = 'solve/lagrange_multiplier_dirichlet'
     []
@@ -42,7 +42,7 @@
       csvdiff = 'lagrange_multiplier_subdomain_out.csv'
       detail = 'a Lagrange multiplier prescribing the mean of a solution over a subdomain,'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       recover = false
     []
     [lagrange_multiplier_nonlinear]
@@ -51,7 +51,7 @@
       csvdiff = 'lagrange_multiplier_nonlinear_out.csv'
       detail = 'a Lagrange multiplier constraining the solution of a nonlinear problem solved with Newton''s method, and'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       recover = false
     []
     [transient_circuit]
@@ -60,7 +60,7 @@
       csvdiff = 'transient_circuit_out.csv'
       detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling.'
       capabilities = 'mfem'
-      compute_devices = 'cpu'
+      compute_devices = 'cpu cuda'
       restep = false
     []
   []

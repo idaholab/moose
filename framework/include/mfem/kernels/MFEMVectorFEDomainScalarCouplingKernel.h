@@ -15,7 +15,7 @@
 
 /**
  * \f[
- * t\,(\vec f, \vec v) \quad \text{or} \quad (\vec f, \vec u)
+ * s\,(\vec f, \vec v) \quad \text{or} \quad (\vec f, \vec u)
  * \f]
  * coupling an H(curl) or H(div) conforming field variable and a scalar variable.
  */

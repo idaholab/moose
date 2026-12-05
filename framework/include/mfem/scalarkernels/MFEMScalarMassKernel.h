@@ -15,9 +15,9 @@
 
 /**
  * \f[
- * k t
+ * k s
  * \f]
- * in the equation of a scalar variable, where \f$t\f$ is a (possibly different) scalar variable.
+ * in the equation of a scalar variable, where \f$s\f$ is a (possibly different) scalar variable.
  */
 class MFEMScalarMassKernel : public MFEMScalarKernel
 {

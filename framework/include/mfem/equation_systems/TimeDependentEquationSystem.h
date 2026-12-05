@@ -56,7 +56,7 @@ protected:
       Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>>
       _td_scalar_coupling_kernels_map;
   /// Linear forms of couplings with time derivatives of scalar variables in the equations of
-  /// field variables, (F dt/dt, v), named according to test and trial variables
+  /// field variables, (F ds/dt, v), named according to test and trial variables
   Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<mfem::ParLinearForm>>
       _td_scalar_coupling_lfs;
 
