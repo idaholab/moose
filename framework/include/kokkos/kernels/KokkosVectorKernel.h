@@ -10,17 +10,34 @@
 #pragma once
 
 #include "KokkosKernelBase.h"
+#include "KokkosPrecomputeHooks.h"
 
 namespace Moose::Kokkos
 {
 
 /**
  * The base class for a user to derive their own Kokkos vector kernels on vector variables.
+ *
+ * A Kokkos vector kernel computes its residual contribution as a sum of terms, each the product of
+ * a coefficient computed once per quadrature point and one test function quantity:
+ *
+ *   R_i = sum_qp JxW (f_value . psi_i + f_grad : grad psi_i + f_curl . curl psi_i)
+ *
+ * The coefficient hooks are precomputeQpResidual{Value,Grad,Curl}(qp, datum), returning Real3,
+ * Real33, and Real3, respectively, of which at least one must be defined, and the optional
+ * Jacobian hooks precomputeQpJacobian{Value,Grad,Curl}(j, qp, datum) and
+ * precomputeQpOffDiagJacobian{Value,Grad,Curl}(j, jvar, qp, datum). Only the terms whose hooks
+ * are defined are assembled. KokkosPrecomputeHookTraits.h documents the hook families.
  */
 class VectorKernel : public KernelBase
 {
 public:
   static InputParameters validParams();
+
+  /// Vector kernels assemble the products of precompute hooks with the test functions
+  static constexpr bool uses_precompute_hooks = true;
+  /// Vector objects assemble vector test functions
+  static constexpr bool uses_vector_test_functions = true;
 
   /**
    * Constructor
@@ -37,114 +54,21 @@ public:
   virtual void computeJacobian() override;
 
   /**
-   * Default methods to prevent compile errors even when these methods were not defined in the
-   * derived class
+   * The team operations called by Kokkos for each team of elements
    */
   ///@{
+  template <typename Derived, typename Loop, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<Loop, displaced>,
+                                  const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                                  const Derived & kernel) const;
   /**
-   * Compute diagonal Jacobian contribution on a quadrature point
-   * @tparam Derived The object type
-   * @param i The test function DOF index
-   * @param j The trial function DOF index
-   * @param qp The local quadrature point index
-   * @param datum The AssemblyDatum object of the current thread
-   * @returns The diagonal Jacobian contribution
+   * The team operation called by Kokkos for each team of elements, assembling the Jacobian with
+   * respect to the displacement components of an object posed on the current configuration
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int /* i */,
-                                         const unsigned int /* j */,
-                                         const unsigned int /* qp */,
-                                         AssemblyDatum & /* datum */) const
-  {
-    ::Kokkos::abort("Default computeQpJacobian() should never be called. Make sure you properly "
-                    "redefined this method in your class without typos.");
-
-    return 0;
-  }
-  /**
-   * Compute off-diagonal Jacobian contribution on a quadrature point
-   * @tparam Derived The object type
-   * @param i The test function DOF index
-   * @param j The trial function DOF index
-   * @param jvar The variable number for column
-   * @param qp The local quadrature point index
-   * @param datum The AssemblyDatum object of the current thread
-   * @returns The off-diagonal Jacobian contribution
-   */
-  template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpOffDiagJacobian(const unsigned int /* i */,
-                                                const unsigned int /* j */,
-                                                const unsigned int /* jvar */,
-                                                const unsigned int /* qp */,
-                                                AssemblyDatum & /* datum */) const
-  {
-    ::Kokkos::abort(
-        "Default computeQpOffDiagJacobian() should never be called. Make sure you properly "
-        "redefined this method in your class without typos.");
-
-    return 0;
-  }
-  ///@}
-
-  /**
-   * Functions used to check if users have overriden the hook methods, whose calculations can be
-   * skipped when not overriden
-   * @returns The function pointer of the default hook method
-   */
-  ///@{
-  template <typename Derived>
-  static auto defaultJacobian()
-  {
-    return &VectorKernel::computeQpJacobian<Derived>;
-  }
-  template <typename Derived>
-  static auto defaultOffDiagJacobian()
-  {
-    return &VectorKernel::computeQpOffDiagJacobian<Derived>;
-  }
-  ///@}
-
-  /**
-   * The parallel computation entry functions called by Kokkos
-   */
-  ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & kernel) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(JacobianLoop, const ThreadID tid, const Derived & kernel) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & kernel) const;
-  ///@}
-
-  /**
-   * The parallel computation bodies that can be customized in the derived class by defining
-   * them in the derived class with the same signature.
-   * Make sure to define them as inlined public methods if to be defined in the derived class.
-   */
-  ///@{
-  /**
-   * Compute residual
-   * @param kernel The kernel object of the final derived type
-   * @param datum The AssemblyDatum object of the current thread
-   */
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeResidualInternal(const Derived & kernel, AssemblyDatum & datum) const;
-  /**
-   * Compute diagonal Jacobian
-   * @param kernel The kernel object of the final derived type
-   * @param datum The AssemblyDatum object of the current thread
-   */
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeJacobianInternal(const Derived & kernel, AssemblyDatum & datum) const;
-  /**
-   * Compute off-diagonal Jacobian
-   * @param kernel The kernel object of the final derived type
-   * @param datum The AssemblyDatum object of the current thread
-   */
-  template <typename Derived>
-  KOKKOS_FUNCTION void computeOffDiagJacobianInternal(const Derived & kernel,
-                                                      AssemblyDatum & datum) const;
+  template <typename Derived, unsigned int tile>
+  KOKKOS_FUNCTION void operator()(DisplacementJacobianLoop<tile>,
+                                  const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                                  const Derived & kernel) const;
   ///@}
 
 protected:
@@ -172,105 +96,80 @@ protected:
    * Gradient of the current vector solution at quadrature points
    */
   const VectorVariableGradient _grad_u;
+  /**
+   * Curl of the current vector test function
+   */
+  const VectorVariableTestCurl _curl_test;
+  /**
+   * Curl of the current vector shape function
+   */
+  const VectorVariablePhiCurl _curl_phi;
+  /**
+   * Curl of the current vector solution at quadrature points
+   */
+  const VectorVariableCurl _curl_u;
 };
 
-template <typename Derived>
+template <typename Derived, typename Loop, bool displaced>
 KOKKOS_FUNCTION void
-VectorKernel::operator()(ResidualLoop, const ThreadID tid, const Derived & kernel) const
+VectorKernel::operator()(DeformationLoop<Loop, displaced>,
+                         const TeamMember<DeformationLoop<Loop, displaced>> & team,
+                         const Derived & kernel) const
 {
-  auto elem = kokkosBlockElementID(_thread(tid, 1));
-
-  AssemblyDatum datum(elem,
-                      libMesh::invalid_uint,
-                      kokkosAssembly(),
-                      kokkosSystems(),
-                      _kokkos_var,
-                      _kokkos_var.var());
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  kernel.computeResidualInternal(kernel, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorKernel::operator()(JacobianLoop, const ThreadID tid, const Derived & kernel) const
-{
-  auto elem = kokkosBlockElementID(_thread(tid, 1));
-
-  AssemblyDatum datum(elem,
-                      libMesh::invalid_uint,
-                      kokkosAssembly(),
-                      kokkosSystems(),
-                      _kokkos_var,
-                      _kokkos_var.var());
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  kernel.computeJacobianInternal(kernel, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorKernel::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & kernel) const
-{
-  auto elem = kokkosBlockElementID(_thread(tid, 2));
-
-  auto & sys = kokkosSystem(_kokkos_var.sys());
-  auto jvar = sys.getFieldCoupling(_kokkos_var.var())[_thread(tid, 1)];
-
-  if (!sys.isVariableActive(jvar, kokkosMesh().getElementInfo(elem).subdomain))
-    return;
-
-  AssemblyDatum datum(
-      elem, libMesh::invalid_uint, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar);
-
-  datum.set_local_parallel(_thread(tid, 0), _thread.size(0));
-
-  kernel.computeOffDiagJacobianInternal(kernel, datum);
-}
-
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorKernel::computeResidualInternal(const Derived & kernel, AssemblyDatum & datum) const
-{
-  ResidualObject::computeResidualInternal(
-      datum,
-      [&](Real * local_re, const unsigned int ib, const unsigned int ie)
+  precomputeTeamLoop<Loop, displaced>(
+      kernel,
+      team,
+      numKokkosBlockElements(),
+      [&](const ThreadID e)
       {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_re[i] += datum.JxW(qp) * kernel.template computeQpResidual<Derived>(i, qp, datum);
+        // A reference to libMesh::invalid_uint is not valid in device code
+        const unsigned int side = libMesh::invalid_uint;
+        return ::Kokkos::pair<ContiguousElementID, unsigned int>(kokkosBlockElementID(e), side);
       });
 }
 
-template <typename Derived>
+template <typename Derived, unsigned int tile>
 KOKKOS_FUNCTION void
-VectorKernel::computeJacobianInternal(const Derived & kernel, AssemblyDatum & datum) const
+VectorKernel::operator()(DisplacementJacobianLoop<tile>,
+                         const TeamMember<DisplacementJacobianLoop<tile>> & team,
+                         const Derived & kernel) const
 {
-  ResidualObject::computeJacobianInternal(
-      datum,
-      [&](Real * local_ke, const unsigned int ib, const unsigned int ie, const unsigned int j)
-      {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_ke[i] +=
-                datum.JxW(qp) * kernel.template computeQpJacobian<Derived>(i, j, qp, datum);
-      });
-}
+  // The league holds one block of teams per component of the residual variable
+  const auto & layout = _displacement_layout;
+  const ElemThreads elem_threads(
+      team, layout.elem_threads, numKokkosBlockElements(), team.league_rank() % layout.block_teams);
+  const unsigned int comp = team.league_rank() / layout.block_teams;
+  const auto elem = kokkosBlockElementID(elem_threads.item());
+  // A reference to libMesh::invalid_uint is not valid in device code
+  const unsigned int side = libMesh::invalid_uint;
 
-template <typename Derived>
-KOKKOS_FUNCTION void
-VectorKernel::computeOffDiagJacobianInternal(const Derived & kernel, AssemblyDatum & datum) const
-{
-  ResidualObject::computeJacobianInternal(
+  // The components of the dispatch share their finite element type, so the datum takes the first
+  // as its column variable
+  const auto jvar = _deformation.displacements().var(layout.component[0]);
+
+  AssemblyDatum datum(elem,
+                      side,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::true_type{},
+                      comp);
+
+  const auto scaling_factor = kokkosSystem(datum.sys()).getVariableScalingFactor(datum.ivar());
+
+  assembleDisplacementJacobian<true, tile>(
+      kernel,
+      team,
+      elem_threads,
+      layout,
+      elem_threads.active(),
       datum,
-      [&](Real * local_ke, const unsigned int ib, const unsigned int ie, const unsigned int j)
+      [&](const Real local_ke, const unsigned int i, const unsigned int j, const unsigned int var)
       {
-        for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
-          for (unsigned int i = ib; i < ie; ++i)
-            local_ke[i] += datum.JxW(qp) * kernel.template computeQpOffDiagJacobian<Derived>(
-                                               i, j, datum.jvar(), qp, datum);
+        accumulateTaggedElementalMatrix(
+            local_ke * scaling_factor, datum.elem().id, i, j, var, datum.comp());
       });
 }
 

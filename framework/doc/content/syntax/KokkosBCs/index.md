@@ -60,11 +60,24 @@ DirichletBCBase::computeQpResidual(const unsigned int qp, AssemblyDatum & datum)
 {
   auto bc = static_cast<const Derived *>(this);
 
-  return _u(datum, qp) - bc->computeValue(qp, datum);
+  return _u(datum, qp) - bc->template computeValue<Derived>(qp, datum);
 }
 ```
 
 Also note here the static implementation of `computeValue` which is originally a virtual function.
+In AD Dirichlet boundary conditions, `computeValue()` returns a dual number, so a boundary value that depends on other variables contributes the derivatives of that dependence to the Jacobian.
+AD nodal boundary conditions derive from `Moose::Kokkos::ADNodalBC` and read nodal values through the accessors created by `adNodalValue()` and `adCoupledNodalValue()`, with one derivative direction per coupled nodal value.
+An AD nodal boundary condition declares the number of directions it reads as `max_ad_slots` and defines one hook, which returns a dual number:
+
+```cpp
+static constexpr unsigned int max_ad_slots = ...;
+
+template <typename Derived, typename ADDatum>
+KOKKOS_FUNCTION Moose::Kokkos::DenseADReal<ADDatum::slots>
+computeQpResidual(const unsigned int qp, ADDatum & datum) const;
+```
+
+The Jacobian row is assembled from the derivatives of the residual, so no Jacobian hooks are defined.
 
 See the following source codes of `KokkosMatchedValueBC` for another example of a nodal boundary condition:
 

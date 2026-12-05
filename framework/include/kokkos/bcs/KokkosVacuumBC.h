@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "KokkosIntegratedBCValue.h"
+#include "KokkosIntegratedBC.h"
 
 /**
  * Implements a simple Vacuum BC for neutron diffusion on the boundary.
@@ -17,7 +17,7 @@
  * Hence, \f$ D\frac{du}{dn}=-\frac{u}{2} \f$ and \f$ -\frac{u}{2} \f$ is substituted into
  * the Neumann BC term produced from integrating the diffusion operator by parts.
  */
-class KokkosVacuumBC : public Moose::Kokkos::IntegratedBCValue
+class KokkosVacuumBC : public Moose::Kokkos::IntegratedBC
 {
 public:
   static InputParameters validParams();
@@ -25,11 +25,12 @@ public:
   KokkosVacuumBC(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real precomputeQpResidualValue(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpJacobian(const unsigned int j,
-                                            const unsigned int qp,
-                                            AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real precomputeQpJacobianValue(const unsigned int j,
+                                                 const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
 
 private:
   /// Ratio of u to du/dn
@@ -38,16 +39,16 @@ private:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosVacuumBC::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosVacuumBC::precomputeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const
 {
   return _alpha * _u(datum, qp) / 2.;
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosVacuumBC::precomputeQpJacobian(const unsigned int j,
-                                     const unsigned int qp,
-                                     AssemblyDatum & datum) const
+KokkosVacuumBC::precomputeQpJacobianValue(const unsigned int j,
+                                          const unsigned int qp,
+                                          AssemblyDatum & datum) const
 {
   return _alpha * _phi(datum, j, qp) / 2.;
 }

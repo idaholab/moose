@@ -84,4 +84,65 @@
       compute_devices = 'cpu cuda'
     []
   []
+  [convective_jacobian]
+    design = 'KokkosConvectiveHeatFluxBC.md KokkosCoupledConvectiveHeatFluxBC.md'
+    issues = '#34086'
+    requirement = 'The system shall compute, using Kokkos, the correct Jacobian of a convective heat flux boundary condition where far-field temperature and convective heat transfer coefficient are given as'
+    [material]
+      type = 'PetscJacobianTester'
+      input = 'kokkos_convective_heat_flux.i'
+      cli_args = 'BCs/right/T_infinity=Tinf BCs/right/heat_transfer_coefficient=htc'
+      detail = 'material properties,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [coupled]
+      type = 'PetscJacobianTester'
+      input = 'kokkos_coupled_convective_heat_flux.i'
+      # An initial condition near the far-field temperature keeps the residual small at the test
+      # state. Otherwise the forcing term dominates the finite-difference roundoff.
+      cli_args = 'Variables/u/initial_condition=500'
+      detail = 'spatially varying variables.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+  []
+
+  [current_configuration]
+    design = 'KokkosHeatConduction.md KokkosBodyForce.md'
+    issues = '#34613'
+    requirement = 'The Kokkos system shall compute conduction, a volumetric source, and a boundary flux posed on the current configuration given by the mesh displacements'
+    [solution]
+      type = CSVDiff
+      input = 'kokkos_current_configuration.i'
+      csvdiff = 'kokkos_current_configuration_out.csv'
+      detail = 'with a solution matching the one computed on the displaced mesh in Cartesian coordinates,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [solution_rz]
+      type = CSVDiff
+      input = 'kokkos_current_configuration.i'
+      cli_args = 'Mesh/coord_type=RZ Outputs/file_base=kokkos_current_configuration_rz_out'
+      csvdiff = 'kokkos_current_configuration_rz_out.csv'
+      detail = 'with a solution matching the one computed on the displaced mesh in axisymmetric coordinates,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'kokkos_current_configuration_jacobian.i'
+      detail = 'with an exact Jacobian, including the derivatives of the volume and side integrals and of a conductivity evaluated on the current configuration with respect to the displacements, in Cartesian coordinates, and'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [jacobian_rz]
+      type = PetscJacobianTester
+      input = 'kokkos_current_configuration_jacobian.i'
+      cli_args = 'Mesh/coord_type=RZ'
+      detail = 'with an exact Jacobian, including the derivatives with respect to the displacements, in axisymmetric coordinates.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+  []
 []

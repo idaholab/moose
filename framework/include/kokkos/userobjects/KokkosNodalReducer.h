@@ -37,9 +37,11 @@ public:
   /**
    * The parallel computation entry function called by Kokkos
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(ReducerLoop, const ThreadID tid, const Derived & reducer, Real * result) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ReducerLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & reducer,
+                                  Real * result) const;
 
 protected:
   /**
@@ -52,16 +54,17 @@ protected:
   const bool _unique_node_execute;
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-NodalReducer::operator()(ReducerLoop,
+NodalReducer::operator()(DeformationLoop<ReducerLoop, displaced>,
                          const ThreadID tid,
                          const Derived & reducer,
                          Real * result) const
 {
   auto node = _bnd ? kokkosBoundaryNodeID(tid) : kokkosBlockNodeID(tid);
 
-  Datum datum(node, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      node, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   reducer.template reduce<Derived>(datum, result);
 }

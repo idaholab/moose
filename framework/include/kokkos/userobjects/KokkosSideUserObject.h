@@ -44,22 +44,28 @@ public:
   /**
    * The parallel computation entry function called by Kokkos
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(DefaultLoop, const ThreadID tid, const Derived & object) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<DefaultLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & object) const;
 
   using SideReducer::operator();
 
 protected:
   virtual ThreadID numUserObjectThreads() const override { return numKokkosBoundarySides(); }
+  virtual bool onCurrentConfiguration() const override { return _deformation.displaced(); }
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-SideUserObject::operator()(DefaultLoop, const ThreadID tid, const Derived & object) const
+SideUserObject::operator()(DeformationLoop<DefaultLoop, displaced>,
+                           const ThreadID tid,
+                           const Derived & object) const
 {
   auto [elem, side] = kokkosBoundaryElementSideID(tid);
 
-  Datum datum(elem, side, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   object.template execute<Derived>(datum);
 }

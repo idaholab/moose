@@ -34,75 +34,14 @@ Kernel::Kernel(const InputParameters & parameters)
 void
 Kernel::computeResidual()
 {
-  _thread.resize(_num_local_residual_threads, _vars.size(), numKokkosBlockElements());
-
-  Policy policy(0, _thread.size());
-
-  if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
-
-  _residual_dispatcher->parallelFor(policy);
+  computePrecomputedResidual(numKokkosBlockElements(), kokkosAssembly().getMaxQpsPerElem());
 }
 
 void
 Kernel::computeJacobian()
 {
-  if (DispatcherRegistry::hasUserMethod<JacobianLoop>(type()))
-  {
-    _thread.resize(_num_local_jacobian_threads, _vars.size(), numKokkosBlockElements());
-
-    Policy policy(0, _thread.size());
-
-    if (!_jacobian_dispatcher)
-      _jacobian_dispatcher = DispatcherRegistry::build<JacobianLoop>(this, type());
-
-    _jacobian_dispatcher->parallelFor(policy);
-  }
-
-  if (DispatcherRegistry::hasUserMethod<OffDiagJacobianLoop>(type()))
-  {
-    auto & sys = kokkosSystem(_kokkos_var.sys());
-
-    for (unsigned int i = 1; i < _vars.size(); ++i)
-      if (sys.getFieldCoupling(_kokkos_var.var(0)).size() !=
-          sys.getFieldCoupling(_kokkos_var.var(i)).size())
-        mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
-                   "off-diagonal coupling variables.");
-
-    _thread.resize(_num_local_jacobian_threads,
-                   _vars.size(),
-                   sys.getFieldCoupling(_kokkos_var.var()).size(),
-                   numKokkosBlockElements());
-
-    Policy policy(0, _thread.size());
-
-    if (!_offdiag_jacobian_dispatcher)
-      _offdiag_jacobian_dispatcher = DispatcherRegistry::build<OffDiagJacobianLoop>(this, type());
-
-    _offdiag_jacobian_dispatcher->parallelFor(policy);
-  }
-
-  if (DispatcherRegistry::hasUserMethod<OffDiagJacobianScalarLoop>(type()))
-  {
-    auto & sys = kokkosSystem(_kokkos_var.sys());
-
-    for (unsigned int i = 1; i < _vars.size(); ++i)
-      if (sys.getScalarCoupling(_kokkos_var.var(0)).size() !=
-          sys.getScalarCoupling(_kokkos_var.var(i)).size())
-        mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
-                   "off-diagonal scalar coupling variables.");
-
-    _thread.resize(
-        _vars.size(), sys.getScalarCoupling(_kokkos_var.var()).size(), numKokkosBlockElements());
-
-    Policy policy(0, _thread.size());
-
-    if (!_offdiag_jacobian_scalar_dispatcher)
-      _offdiag_jacobian_scalar_dispatcher =
-          DispatcherRegistry::build<OffDiagJacobianScalarLoop>(this, type());
-
-    _offdiag_jacobian_scalar_dispatcher->parallelFor(policy);
-  }
+  computePrecomputedJacobian(
+      numKokkosBlockElements(), kokkosAssembly().getMaxQpsPerElem(), supports_scalar_jacobian);
 }
 
 } // namespace Moose::Kokkos

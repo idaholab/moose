@@ -1,0 +1,33 @@
+[Tests]
+  design = 'syntax/Kokkos/index.md'
+  issues = '#34575'
+
+  [elem_threads_cost]
+    requirement = 'The system shall rank the element thread counts of a Kokkos team launch by'
+    [stage_warp_rounds]
+      type = GoogleTest
+      unit_test = KokkosElemThreadsCostTest.StageWarpRounds
+      detail = 'the warp rounds of a stage loop of the element threads of a team,'
+    []
+    [hex27_jacobian]
+      type = GoogleTest
+      unit_test = KokkosElemThreadsCostTest.HEX27Jacobian
+      detail = 'the rounds and busy threads of a HEX27 Jacobian, keeping launches of equal cost,'
+    []
+    [hex27_residual]
+      type = GoogleTest
+      unit_test = KokkosElemThreadsCostTest.HEX27Residual
+      detail = 'the busy threads of a HEX27 residual, which exclude idle element threads,'
+    []
+    [hex8_jacobian]
+      type = GoogleTest
+      unit_test = KokkosElemThreadsCostTest.HEX8Jacobian
+      detail = 'the rounds and busy threads of a HEX8 Jacobian, and'
+    []
+    [quad4_jacobian]
+      type = GoogleTest
+      unit_test = KokkosElemThreadsCostTest.QUAD4Jacobian
+      detail = 'the rounds and busy threads of a QUAD4 Jacobian.'
+    []
+  []
+[]

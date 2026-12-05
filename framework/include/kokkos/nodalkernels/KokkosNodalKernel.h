@@ -116,13 +116,18 @@ public:
    * The parallel computation entry functions called by Kokkos
    */
   ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ResidualLoop, const ThreadID tid, const Derived & kernel) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(JacobianLoop, const ThreadID tid, const Derived & kernel) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & kernel) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ResidualLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & kernel) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<JacobianLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & kernel) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<OffDiagJacobianLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & kernel) const;
   ///@}
 
 protected:
@@ -138,9 +143,11 @@ private:
   const bool _boundary_restricted;
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-NodalKernel::operator()(ResidualLoop, const ThreadID tid, const Derived & kernel) const
+NodalKernel::operator()(DeformationLoop<ResidualLoop, displaced>,
+                        const ThreadID tid,
+                        const Derived & kernel) const
 {
   auto comp = _thread(tid, 0);
   auto node = _boundary_restricted ? kokkosBoundaryNodeID(_thread(tid, 1))
@@ -150,8 +157,14 @@ NodalKernel::operator()(ResidualLoop, const ThreadID tid, const Derived & kernel
   if (!sys.isNodalDefined(node, _kokkos_var.var(comp)))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      _kokkos_var.var(comp),
+                      _deformation,
+                      std::bool_constant<displaced>{},
+                      comp);
 
   Real local_re = kernel.template computeQpResidual<Derived>(0, datum);
 
@@ -159,9 +172,11 @@ NodalKernel::operator()(ResidualLoop, const ThreadID tid, const Derived & kernel
       true, local_re * sys.getVariableScalingFactor(_kokkos_var.var(comp)), node, comp);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-NodalKernel::operator()(JacobianLoop, const ThreadID tid, const Derived & kernel) const
+NodalKernel::operator()(DeformationLoop<JacobianLoop, displaced>,
+                        const ThreadID tid,
+                        const Derived & kernel) const
 {
   auto comp = _thread(tid, 0);
   auto node = _boundary_restricted ? kokkosBoundaryNodeID(_thread(tid, 1))
@@ -171,8 +186,14 @@ NodalKernel::operator()(JacobianLoop, const ThreadID tid, const Derived & kernel
   if (!sys.isNodalDefined(node, _kokkos_var.var(comp)))
     return;
 
-  AssemblyDatum datum(
-      node, kokkosAssembly(), kokkosSystems(), _kokkos_var, _kokkos_var.var(comp), comp);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      _kokkos_var.var(comp),
+                      _deformation,
+                      std::bool_constant<displaced>{},
+                      comp);
 
   Real local_ke = kernel.template computeQpJacobian<Derived>(0, datum);
 
@@ -183,9 +204,11 @@ NodalKernel::operator()(JacobianLoop, const ThreadID tid, const Derived & kernel
                               comp);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-NodalKernel::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived & kernel) const
+NodalKernel::operator()(DeformationLoop<OffDiagJacobianLoop, displaced>,
+                        const ThreadID tid,
+                        const Derived & kernel) const
 {
   auto comp = _thread(tid, 0);
   auto node = _boundary_restricted ? kokkosBoundaryNodeID(_thread(tid, 2))
@@ -196,7 +219,14 @@ NodalKernel::operator()(OffDiagJacobianLoop, const ThreadID tid, const Derived &
   if (!sys.isNodalDefined(node, _kokkos_var.var(comp)))
     return;
 
-  AssemblyDatum datum(node, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, comp);
+  AssemblyDatum datum(node,
+                      kokkosAssembly(),
+                      kokkosSystems(),
+                      _kokkos_var,
+                      jvar,
+                      _deformation,
+                      std::bool_constant<displaced>{},
+                      comp);
 
   Real local_ke = kernel.template computeQpOffDiagJacobian<Derived>(jvar, 0, datum);
 

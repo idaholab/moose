@@ -11,4 +11,15 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []
+
+  [material_coupled_force_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_material_coupled_force.i'
+    cli_args = 'Preconditioning/smp/type=SMP Preconditioning/smp/full=true'
+    requirement = 'The Kokkos system shall compute the correct Jacobian of a reaction kernel and of a kernel coupling products of material properties and variables.'
+    design = 'KokkosMatCoupledForce.md KokkosReaction.md'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []
