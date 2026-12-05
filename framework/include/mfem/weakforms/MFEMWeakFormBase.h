@@ -50,6 +50,7 @@ protected:
 
   std::vector<MFEMBoundaryConditionName> _bc_names;
   std::vector<MFEMKernelName> _kernel_names;
+  std::vector<std::string> _scalar_kernel_names;
   std::vector<MFEMConstraintName> _constraint_names;
 
   /// Stores the constructed EquationSystem. Kept non-public so that it is reached only through

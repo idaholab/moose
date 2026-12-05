@@ -46,6 +46,10 @@ public:
   virtual bool isDGKernel() const { return false; }
 
 protected:
+  /// Construct a kernel whose subdomain restriction refers to the mesh of @p mesh_var_name,
+  /// for kernels whose test variable is not defined on a mesh.
+  MFEMKernel(const InputParameters & parameters, const VariableName & mesh_var_name);
+
   /// Name of (the test variable associated with) the weak form that the kernel is applied to.
   const VariableName & _test_var_name;
 };

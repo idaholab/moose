@@ -20,6 +20,8 @@
 #include "MFEMContainers.h"
 #include "MFEMKernel.h"
 #include "MFEMMixedBilinearFormKernel.h"
+#include "MFEMScalarKernel.h"
+#include "MFEMScalarCouplingKernel.h"
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
 
@@ -56,6 +58,18 @@ public:
   virtual void AddEssentialBC(std::shared_ptr<MFEMEssentialBC> bc);
   /// Add constraint associated with essentially constrained DoFs on domains.
   virtual void AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> constraint);
+  /// Add kernel acting only on scalar variables.
+  virtual void AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel);
+  /// Add kernel coupling a field variable and a scalar variable.
+  virtual void AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel);
+
+  /// Set the replicated values of the problem's scalar variables, and the communicator over which
+  /// they are replicated, for use by scalar kernels.
+  void SetScalarVariables(ScalarVariables & scalar_variables, MPI_Comm comm)
+  {
+    _scalar_variables = &scalar_variables;
+    _comm = comm;
+  }
 
   /// Initialise
   virtual void Init(GridFunctions & gridfunctions,
@@ -99,6 +113,9 @@ public:
   // whereas trial variables are associated with gridfunctions.
   const std::vector<std::string> & GetTrialVarNames() const { return _trial_var_names; }
   const std::vector<std::string> & GetTestVarNames() const { return _test_var_names; }
+  /// Scalar variables solved for, each acting as both a test and a trial variable. Their blocks
+  /// follow those of the field variables.
+  const std::vector<std::string> & GetScalarVarNames() const { return _scalar_var_names; }
 
   /// Getter for block true offsets associated with the EquationSystem operator
   const mfem::Array<int> & GetBlockOffsets() const { return _block_true_offsets; }
@@ -161,8 +178,9 @@ public:
   virtual bool IsEigen() const { return false; }
   /// @returns Whether this EquationSystem has time-dependent components
   virtual bool IsTimeDependent() const { return false; }
-  /// @returns Whether this is a multivariate (maybe mixed) equation system
-  bool IsMultivariate() const { return _test_var_names.size() > 1; }
+  /// @returns Whether this is a multivariate (maybe mixed) equation system, counting both field
+  /// and scalar variables
+  bool IsMultivariate() const { return _test_var_names.size() + _scalar_var_names.size() > 1; }
   /// @returns Whether nonlinear integrators are present in the equation system
   bool IsNonlinear() const { return _non_linear; }
 
@@ -219,6 +237,58 @@ protected:
   virtual void BuildBilinearForms();
   /// Build mixed bilinear forms (off-diagonal Jacobian contributions)
   virtual void BuildMixedBilinearForms();
+  /// Build the coupling linear forms, scalar-scalar coefficients and scalar right hand sides
+  /// arising from scalar and scalar coupling kernels
+  virtual void BuildScalarForms();
+
+  /// Record the variables a scalar kernel acts on, given its trial variable after mapping time
+  /// derivatives to the variables they are derivatives of
+  void RegisterScalarKernelVariables(const MFEMScalarKernel & kernel,
+                                     const std::string & trial_var_name);
+  /// Record the variables a scalar coupling kernel acts on, given its trial variable after mapping
+  /// time derivatives to the variables they are derivatives of
+  void RegisterScalarCouplingKernelVariables(const MFEMScalarCouplingKernel & kernel,
+                                             const std::string & trial_var_name);
+  /// Append @p name to @p names unless already present
+  static void AddNameIfMissing(std::vector<std::string> & names, const std::string & name);
+  /// Error unless every scalar variable both has an equation and is acted on in this system, and
+  /// every field variable coupled to a scalar variable is a trial variable
+  void CheckScalarCouplings() const;
+
+  /// Register an object in a map keyed by test, then trial variable name
+  template <typename T>
+  static void AddToNestedMap(NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & map,
+                             const std::string & test_var_name,
+                             const std::string & trial_var_name,
+                             std::shared_ptr<T> object);
+
+  /// Assemble the linear form on @p fespace built from the integrators of coupling @p kernels
+  std::shared_ptr<mfem::ParLinearForm> BuildScalarCouplingForm(
+      mfem::ParFiniteElementSpace & fespace,
+      const std::vector<std::shared_ptr<MFEMScalarCouplingKernel>> & kernels) const;
+
+  /// Add the coefficients and right hand sides of the scalar @p kernels with test variable
+  /// @p test_var_name and trial variable @p trial_var_name to the scalar system, scaled by
+  /// @p scale_factor
+  /// @returns The sum of the scaled coefficients added
+  mfem::real_t
+  AddScalarKernelContributions(const std::string & test_var_name,
+                               const std::string & trial_var_name,
+                               const std::vector<std::shared_ptr<MFEMScalarKernel>> & kernels,
+                               mfem::real_t scale_factor);
+
+  /// @returns Position of scalar variable @p var_name among the scalar variables solved for
+  std::size_t ScalarVarIndex(const std::string & var_name) const;
+
+  /// Whether @p var_name names a scalar variable rather than a field variable
+  bool IsScalarVariable(const std::string & var_name) const
+  {
+    return _scalar_variables->Has(var_name);
+  }
+
+  /// Form the blocks of the system matrix, and the parts of the solution and right hand side
+  /// vectors, involving scalar variables
+  void FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS);
 
   /// Form linear components of system based on on- and off-diagonal bilinear form
   /// contributions, populate solution and RHS vectors of true DoFs, and apply constraints.
@@ -347,6 +417,34 @@ protected:
   /// Named according to trial variable.
   NamedFieldsMap<std::vector<std::shared_ptr<MFEMEssentialConstraint>>> _essential_constraint_map;
 
+  /// Names of the scalar variables solved for, in the order of their blocks after those of the
+  /// field variables. Each has an equation (is a test variable) and is a trial variable.
+  std::vector<std::string> _scalar_var_names;
+  /// Names of the scalar variables that kernels add left hand side terms for, after mapping time
+  /// derivatives to the variables they are derivatives of.
+  std::vector<std::string> _scalar_coupled_var_names;
+  /// Names of the field variables that coupling kernels couple to scalar variables, as test or
+  /// trial variables, after mapping time derivatives to the variables they are derivatives of.
+  std::vector<std::string> _scalar_coupled_field_var_names;
+  /// Replicated values of the problem's scalar variables
+  ScalarVariables * _scalar_variables = nullptr;
+  /// Communicator over which scalar variable values are replicated
+  MPI_Comm _comm = MPI_COMM_NULL;
+  /// Kernels acting only on scalar variables, named according to test and trial variables.
+  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>>
+      _scalar_kernels_map;
+  /// Kernels coupling field and scalar variables, named according to test and trial variables.
+  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>>
+      _scalar_coupling_kernels_map;
+  /// Linear forms of field/scalar couplings, named according to test and trial variables. Each is
+  /// on the space of whichever of the two is the field variable.
+  NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> _scalar_coupling_lfs;
+  /// Coefficients of scalar trial variables in the equations of scalar test variables, named
+  /// according to test and trial variables.
+  std::map<std::string, std::map<std::string, mfem::real_t>> _scalar_bilinear_values;
+  /// Right hand sides of the equations of the scalar variables, ordered as _scalar_var_names
+  mfem::Vector _scalar_rhs;
+
   // Operator handle for the jacobian
   mutable mfem::OperatorHandle _jacobian;
   // Operator handle for the linear components of the system operator
@@ -387,6 +485,23 @@ EquationSystem::CheckConstrainedVariablesAreTrialVariables(
                  "Add a kernel acting on '",
                  var_name,
                  "', or remove it.");
+}
+
+template <typename T>
+void
+EquationSystem::AddToNestedMap(
+    NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & map,
+    const std::string & test_var_name,
+    const std::string & trial_var_name,
+    std::shared_ptr<T> object)
+{
+  if (!map.Has(test_var_name))
+    map.Register(test_var_name,
+                 std::make_shared<NamedFieldsMap<std::vector<std::shared_ptr<T>>>>());
+  auto & test_map = map.GetRef(test_var_name);
+  if (!test_map.Has(trial_var_name))
+    test_map.Register(trial_var_name, std::make_shared<std::vector<std::shared_ptr<T>>>());
+  test_map.GetRef(trial_var_name).push_back(std::move(object));
 }
 
 template <class FormType>

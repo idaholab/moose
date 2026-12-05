@@ -546,6 +546,7 @@ addActionTypes(Syntax & syntax)
   addTaskDependency("add_mfem_weak_forms", "add_aux_variable");
   addTaskDependency("add_mfem_weak_forms", "add_elemental_field_variable");
   addTaskDependency("add_mfem_weak_forms", "add_kernel");
+  addTaskDependency("add_mfem_weak_forms", "add_scalar_kernel");
   addTaskDependency("add_mfem_weak_forms", "add_bc");
   addTaskDependency("add_mfem_weak_forms", "add_constraint");
   addTaskDependency("add_mfem_weak_forms", "add_mfem_complex_kernel_components");
