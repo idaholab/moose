@@ -25,6 +25,8 @@
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
 
+#include <set>
+
 namespace Moose::MFEM
 {
 class CoefficientManager;
@@ -266,15 +268,13 @@ protected:
       mfem::ParFiniteElementSpace & fespace,
       const std::vector<std::shared_ptr<MFEMScalarCouplingKernel>> & kernels) const;
 
-  /// Add the coefficients and right hand sides of the scalar @p kernels with test variable
-  /// @p test_var_name and trial variable @p trial_var_name to the scalar system, scaled by
-  /// @p scale_factor
-  /// @returns The sum of the scaled coefficients added
-  mfem::real_t
-  AddScalarKernelContributions(const std::string & test_var_name,
-                               const std::string & trial_var_name,
-                               const std::vector<std::shared_ptr<MFEMScalarKernel>> & kernels,
-                               mfem::real_t scale_factor);
+  /// Add the coefficients and right hand sides of the scalar kernels in @p kernels_map to
+  /// @p matrix and @p rhs, whose rows and columns are ordered as _scalar_var_names
+  void AddScalarKernelContributions(
+      const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>> &
+          kernels_map,
+      mfem::DenseMatrix & matrix,
+      mfem::Vector & rhs) const;
 
   /// @returns Position of scalar variable @p var_name among the scalar variables solved for
   std::size_t ScalarVarIndex(const std::string & var_name) const;
@@ -422,6 +422,10 @@ protected:
   /// Names of the field variables that coupling kernels couple to scalar variables, as test or
   /// trial variables, after mapping time derivatives to the variables they are derivatives of.
   std::vector<std::string> _scalar_coupled_field_var_names;
+  /// Pairs of test and trial scalar variables coupled by bilinear scalar kernels, after mapping
+  /// time derivatives to the variables they are derivatives of. These determine which off-diagonal
+  /// scalar-scalar blocks of the system matrix are present.
+  std::set<std::pair<std::string, std::string>> _scalar_bilinear_couplings;
   /// Replicated values of the problem's scalar variables
   ScalarVariables * _scalar_variables = nullptr;
   /// Communicator over which scalar variable values are replicated
@@ -435,9 +439,9 @@ protected:
   /// Linear forms of field/scalar couplings, named according to test and trial variables. Each is
   /// on the space of whichever of the two is the field variable.
   NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> _scalar_coupling_lfs;
-  /// Coefficients of scalar trial variables in the equations of scalar test variables, named
-  /// according to test and trial variables.
-  std::map<std::string, std::map<std::string, mfem::real_t>> _scalar_bilinear_values;
+  /// Coefficients of scalar trial variables (columns) in the equations of scalar test variables
+  /// (rows), both ordered as _scalar_var_names
+  mfem::DenseMatrix _scalar_matrix;
   /// Right hand sides of the equations of the scalar variables, ordered as _scalar_var_names
   mfem::Vector _scalar_rhs;
 

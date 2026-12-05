@@ -212,7 +212,10 @@ EquationSystem::RegisterScalarKernelVariables(const MFEMScalarKernel & kernel,
 {
   AddNameIfMissing(_scalar_var_names, kernel.getTestVariableName());
   if (kernel.isBilinear())
+  {
     AddNameIfMissing(_scalar_coupled_var_names, trial_var_name);
+    _scalar_bilinear_couplings.emplace(kernel.getTestVariableName(), trial_var_name);
+  }
 }
 
 void
@@ -513,94 +516,34 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
   op.Reset(mfem::HypreParMatrixFromBlocks(_h_blocks));
 }
 
-namespace
-{
-/// Partitioning, in the format hypre is configured to use, of a single row or column of a
-/// HypreParMatrix owned by rank 0
-std::vector<HYPRE_BigInt>
-ScalarPartitioning(MPI_Comm comm)
-{
-  int rank, num_procs;
-  MPI_Comm_rank(comm, &rank);
-  MPI_Comm_size(comm, &num_procs);
-  if (HYPRE_AssumedPartitionCheck())
-    return {rank == 0 ? 0 : 1, 1};
-  std::vector<HYPRE_BigInt> partitioning(num_procs + 1, 1);
-  partitioning[0] = 0;
-  return partitioning;
-}
-
-/// Build the HypreParMatrix with a single column whose entries are the true-DoF vector @p column
-/// on @p fespace
-mfem::HypreParMatrix *
-ScalarColumnMatrix(mfem::ParFiniteElementSpace & fespace, const mfem::Vector & column)
-{
-  const auto * const column_data = column.HostRead();
-  std::vector<int> I(column.Size() + 1, 0);
-  std::vector<HYPRE_BigInt> J;
-  std::vector<mfem::real_t> data;
-  for (const auto i : make_range(column.Size()))
-  {
-    if (column_data[i] != 0.0)
-    {
-      J.push_back(0);
-      data.push_back(column_data[i]);
-    }
-    I[i + 1] = J.size();
-  }
-  const auto scalar_partitioning = ScalarPartitioning(fespace.GetComm());
-  return new mfem::HypreParMatrix(fespace.GetComm(),
-                                  column.Size(),
-                                  fespace.GlobalTrueVSize(),
-                                  1,
-                                  I.data(),
-                                  J.data(),
-                                  data.data(),
-                                  fespace.GetTrueDofOffsets(),
-                                  scalar_partitioning.data());
-}
-
-/// Build the 1x1 HypreParMatrix with entry @p value, owned by rank 0
-mfem::HypreParMatrix *
-ScalarScalarMatrix(MPI_Comm comm, mfem::real_t value)
-{
-  const auto num_rows = Moose::MFEM::scalarTrueVSize(comm);
-  const int I[2] = {0, num_rows};
-  const HYPRE_BigInt J[1] = {0};
-  const auto scalar_partitioning = ScalarPartitioning(comm);
-  return new mfem::HypreParMatrix(
-      comm, num_rows, 1, 1, I, J, &value, scalar_partitioning.data(), scalar_partitioning.data());
-}
-}
-
 void
 EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS)
 {
   const auto num_fields = _trial_var_names.size();
-  mfem::Vector scalar_rhs(_scalar_rhs);
 
   for (const auto i : index_range(_scalar_var_names))
   {
     const auto & scalar_var_name = _scalar_var_names[i];
+    auto & scalar_rhs = trueRHS.GetBlock(num_fields + i);
+    if (scalarTrueVSize(_comm))
+      scalar_rhs.HostWrite()[0] = _scalar_rhs(i);
+    scalarValueToTrueVector(
+        _scalar_variables->GetRef(scalar_var_name), trueX.GetBlock(num_fields + i), _comm);
 
-    // Blocks coupling scalar variables. The diagonal block is always present, if only as an
-    // explicit zero, so that the sizes of the block row and column are defined.
-    const auto & bilinear_values = _scalar_bilinear_values[scalar_var_name];
+    // Blocks coupling scalar variables, present where kernels couple them. Presence depends only
+    // on the kernels, never on coefficient values, as building a block is collective. The
+    // diagonal block is always present, if only as an explicit zero, so that the sizes of the
+    // block row and column are defined.
     for (const auto j : index_range(_scalar_var_names))
-    {
-      const auto it = bilinear_values.find(_scalar_var_names[j]);
-      if (i == j || it != bilinear_values.end())
+      if (i == j || _scalar_bilinear_couplings.count({scalar_var_name, _scalar_var_names[j]}))
         _h_blocks(num_fields + i, num_fields + j) =
-            ScalarScalarMatrix(_comm, it != bilinear_values.end() ? it->second : 0.0);
-    }
+            scalarScalarMatrix(_comm, _scalar_matrix(i, j)).release();
 
     // Blocks coupling the scalar variable and field variables
     for (const auto j : index_range(_trial_var_names))
     {
       const auto & field_var_name = _trial_var_names[j];
       auto & fespace = *_test_pfespaces[j];
-      const auto * const ess_tdofs = _ess_tdof_lists[j].HostRead();
-      const auto num_ess_tdofs = _ess_tdof_lists[j].Size();
 
       // Row: l(u) in the equation of the scalar variable. Its entries at essentially constrained
       // true DoFs of the field are eliminated, moving their contributions to the right hand side.
@@ -609,20 +552,12 @@ EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & 
       {
         mfem::Vector row(fespace.GetTrueVSize());
         _scalar_coupling_lfs.GetRef(scalar_var_name).GetRef(field_var_name).ParallelAssemble(row);
-        auto * const row_data = row.HostReadWrite();
-        const auto * const x_data = trueX.GetBlock(j).HostRead();
-        mfem::real_t eliminated = 0.0;
-        for (const auto k : make_range(num_ess_tdofs))
-        {
-          eliminated += row_data[ess_tdofs[k]] * x_data[ess_tdofs[k]];
-          row_data[ess_tdofs[k]] = 0.0;
-        }
-        MPI_Allreduce(
-            MPI_IN_PLACE, &eliminated, 1, mfem::MPITypeMap<mfem::real_t>::mpi_type, MPI_SUM, _comm);
-        scalar_rhs(i) -= eliminated;
-
-        std::unique_ptr<mfem::HypreParMatrix> column(ScalarColumnMatrix(fespace, row));
-        _h_blocks(num_fields + i, j) = column->Transpose();
+        std::unique_ptr<mfem::HypreParMatrix> row_block(
+            scalarColumnMatrix(fespace, row)->Transpose());
+        const std::unique_ptr<mfem::HypreParMatrix> eliminated(
+            row_block->EliminateCols(_ess_tdof_lists[j]));
+        eliminated->Mult(-1.0, trueX.GetBlock(j), 1.0, scalar_rhs);
+        _h_blocks(num_fields + i, j) = row_block.release();
       }
 
       // Column: s l(v) in the equation of the field variable. Its entries at essentially
@@ -634,17 +569,11 @@ EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & 
         _scalar_coupling_lfs.GetRef(field_var_name)
             .GetRef(scalar_var_name)
             .ParallelAssemble(column);
-        auto * const column_data = column.HostReadWrite();
-        for (const auto k : make_range(num_ess_tdofs))
-          column_data[ess_tdofs[k]] = 0.0;
-        _h_blocks(j, num_fields + i) = ScalarColumnMatrix(fespace, column);
+        auto column_block = scalarColumnMatrix(fespace, column);
+        column_block->EliminateRows(_ess_tdof_lists[j]);
+        _h_blocks(j, num_fields + i) = column_block.release();
       }
     }
-
-    if (scalarTrueVSize(_comm))
-      trueRHS.GetBlock(num_fields + i).HostWrite()[0] = scalar_rhs(i);
-    scalarValueToTrueVector(
-        _scalar_variables->GetRef(scalar_var_name), trueX.GetBlock(num_fields + i), _comm);
   }
 }
 
@@ -886,12 +815,11 @@ EquationSystem::BuildScalarForms()
     _scalar_coupling_lfs.Register(test_var_name, std::move(test_lfs));
   }
 
-  _scalar_bilinear_values.clear();
+  _scalar_matrix.SetSize(_scalar_var_names.size());
+  _scalar_matrix = 0.0;
   _scalar_rhs.SetSize(_scalar_var_names.size());
   _scalar_rhs = 0.0;
-  for (const auto & [test_var_name, trial_kernels_map] : _scalar_kernels_map)
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
-      AddScalarKernelContributions(test_var_name, trial_var_name, *kernels, 1.0);
+  AddScalarKernelContributions(_scalar_kernels_map, _scalar_matrix, _scalar_rhs);
 }
 
 std::shared_ptr<mfem::ParLinearForm>
@@ -909,22 +837,24 @@ EquationSystem::BuildScalarCouplingForm(
   return lf;
 }
 
-mfem::real_t
+void
 EquationSystem::AddScalarKernelContributions(
-    const std::string & test_var_name,
-    const std::string & trial_var_name,
-    const std::vector<std::shared_ptr<MFEMScalarKernel>> & kernels,
-    mfem::real_t scale_factor)
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>> &
+        kernels_map,
+    mfem::DenseMatrix & matrix,
+    mfem::Vector & rhs) const
 {
-  const auto i = ScalarVarIndex(test_var_name);
-  mfem::real_t added_value = 0.0;
-  for (const auto & kernel : kernels)
+  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
   {
-    added_value += scale_factor * kernel->computeBilinearValue();
-    _scalar_rhs(i) += scale_factor * kernel->computeLinearValue();
+    const auto i = ScalarVarIndex(test_var_name);
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+      for (const auto & kernel : *kernels)
+      {
+        if (kernel->isBilinear())
+          matrix(i, ScalarVarIndex(trial_var_name)) += kernel->computeBilinearValue();
+        rhs(i) += kernel->computeLinearValue();
+      }
   }
-  _scalar_bilinear_values[test_var_name][trial_var_name] += added_value;
-  return added_value;
 }
 
 std::size_t
