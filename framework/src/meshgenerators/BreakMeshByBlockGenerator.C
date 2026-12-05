@@ -150,6 +150,16 @@ BreakMeshByBlockGenerator::generate()
   // Handle block restrictions
   if (_block_pairs_restricted)
   {
+    // Gather the mesh's subdomain IDs once: hasSubdomainName() visits every element (and
+    // communicates), which is far too slow to call for each of thousands of block pairs
+    std::set<subdomain_id_type> mesh_subdomain_ids;
+    mesh->subdomain_ids(mesh_subdomain_ids);
+    const auto has_subdomain_name = [&](const SubdomainName & name)
+    {
+      const auto id = MooseMeshUtils::getSubdomainID(name, *mesh);
+      return id != Moose::INVALID_BLOCK_ID && mesh_subdomain_ids.count(id);
+    };
+
     for (const auto & block_name_pair :
          getParam<std::vector<std::vector<SubdomainName>>>("block_pairs"))
     {
@@ -159,7 +169,7 @@ BreakMeshByBlockGenerator::generate()
 
       // check that the blocks exist in the mesh
       for (const auto & name : block_name_pair)
-        if (!MooseMeshUtils::hasSubdomainName(*mesh, name))
+        if (!has_subdomain_name(name))
           paramError("block_pairs", "The block '", name, "' was not found in the mesh");
 
       const auto block_pair = MooseMeshUtils::getSubdomainIDs(*mesh, block_name_pair);
@@ -528,11 +538,10 @@ BreakMeshByBlockGenerator::blockRestrictedElementSubdomainID(const Elem * elem)
 bool
 BreakMeshByBlockGenerator::findBlockPairs(subdomain_id_type block_one, subdomain_id_type block_two)
 {
-  for (auto block_pair : _block_pairs)
-    if ((block_pair.first == block_one && block_pair.second == block_two) ||
-        (block_pair.first == block_two && block_pair.second == block_one))
-      return true;
-  return false;
+  // _block_pairs holds each pair as (min, max)
+  const std::pair<SubdomainID, SubdomainID> pair(std::min(block_one, block_two),
+                                                  std::max(block_one, block_two));
+  return _block_pairs.count(pair);
 }
 
 std::unordered_map<dof_id_type, std::set<subdomain_id_type>>
