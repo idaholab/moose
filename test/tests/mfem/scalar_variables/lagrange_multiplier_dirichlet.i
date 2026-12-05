@@ -115,5 +115,7 @@
 []
 
 [Outputs]
+  # The solution is exact, so this shares its output file and gold with the other exact cases
+  file_base = lagrange_multiplier_exact_out
   csv = true
 []
