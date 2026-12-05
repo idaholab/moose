@@ -14,7 +14,7 @@ registerKokkosResidualObject("MooseApp", KokkosDirectionalNeumannBC);
 InputParameters
 KokkosDirectionalNeumannBC::validParams()
 {
-  InputParameters params = IntegratedBCValue::validParams();
+  InputParameters params = Moose::Kokkos::IntegratedBC::validParams();
   params.addParam<RealVectorValue>(
       "vector_value", RealVectorValue(), "vector this BC should act in");
   params.addClassDescription("Imposes the integrated boundary condition "
@@ -24,6 +24,6 @@ KokkosDirectionalNeumannBC::validParams()
 }
 
 KokkosDirectionalNeumannBC::KokkosDirectionalNeumannBC(const InputParameters & parameters)
-  : IntegratedBCValue(parameters), _value(getParam<RealVectorValue>("vector_value"))
+  : Moose::Kokkos::IntegratedBC(parameters), _value(getParam<RealVectorValue>("vector_value"))
 {
 }

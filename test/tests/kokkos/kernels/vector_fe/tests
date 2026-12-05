@@ -89,4 +89,26 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []
+  [penalty_bc_jacobian]
+    type = PetscJacobianTester
+    input = 'kokkos_coupled_scalar_vector.i'
+    cli_args = 'Mesh/nx=3 Mesh/ny=3 BCs/bnd/penalty=10'
+    requirement = "The Kokkos system shall compute the correct Jacobian of a penalty boundary condition "
+                  "on the tangential component of a vector variable."
+    design = 'syntax/KokkosBCs/index.md'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+  [coupled_vector_gradient_jacobian]
+    type = PetscJacobianTester
+    input = 'kokkos_coupled_vector_gradient.i'
+    cli_args = 'Mesh/nx=3 Mesh/ny=3 Executioner/num_steps=1'
+    requirement = "The Kokkos system shall compute the correct off-diagonal Jacobian of a vector kernel "
+                  "coupled to the gradient of another vector variable."
+    design = 'syntax/KokkosKernels/index.md'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []
