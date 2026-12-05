@@ -16,6 +16,7 @@
 #include "Conversion.h"
 #include "DataIO.h"
 
+#include <algorithm>
 #include <iterator>
 
 #define usingKokkosArrayBaseMembers(T, dimension, index_type)                                      \
@@ -1895,6 +1896,17 @@ public:
     copyUnorderedSet<true, true>(set);
 
     return *this;
+  }
+  /**
+   * Copy a standard set variable unless the host data holds its entries already
+   * This allocates and copies to both host and device data when the entries differ
+   * @param set The standard set variable to copy
+   */
+  void assignIfChanged(const std::set<T> & set)
+  {
+    if (!this->isHostAlloc() || this->size() != set.size() ||
+        !std::equal(set.begin(), set.end(), this->hostData()))
+      copySet<true, true>(set);
   }
   /**
    * Get an array entry

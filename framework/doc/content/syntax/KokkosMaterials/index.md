@@ -8,9 +8,6 @@ Before reading this documentation, consider reading the following materials firs
 - [Getting Started with Kokkos-MOOSE](syntax/Kokkos/index.md) to understand the programming practices for Kokkos-MOOSE,
 - [Kokkos Kernels System](syntax/KokkosKernels/index.md) to understand the common design pattern of objects in Kokkos-MOOSE.
 
-!alert note
-Kokkos-MOOSE materials do not support automatic differentiation yet.
-
 A Kokkos-MOOSE material can be created by subclassing `Moose::Kokkos::Material`.
 Note that it should now be registered with `registerKokkosMaterial()` instead of `registerMooseObject()`.
 The hook method for material property computation, which used to be:
@@ -94,6 +91,29 @@ See the following source codes of `KokkosGenericConstantMaterial` for an example
 
 !listing framework/src/kokkos/materials/KokkosGenericConstantMaterial.K id=kokkos-constant-mat-source language=cpp
          caption=The `KokkosGenericConstantMaterial` source file.
+
+## Automatic Differentiation id=kokkos_ad_material
+
+Kokkos-MOOSE materials can compute their properties with pointwise [automatic differentiation (AD)](automatic_differentiation/index.md), like the [AD kernels](syntax/KokkosKernels/index.md#kokkos_ad_kernel).
+An AD material derives from `Moose::Kokkos::ADMaterial`, is registered with `registerKokkosADMaterial()`, and declares the number of directions it reads as `max_ad_slots`.
+It creates its accessors with `adCoupledValue()` and `adCoupledGradient()`, and its hook takes the AD datum type:
+
+```cpp
+template <typename Derived, typename ADDatum>
+KOKKOS_FUNCTION void computeQpProperties(const unsigned int qp, ADDatum & datum) const;
+```
+
+`declareKokkosADProperty<T>(name, inputs)` declares a property that stores its value and its derivatives.
+The optional list `inputs` names the accessors and the AD properties that the property depends on, and sizes the stored derivatives.
+Without the list, the property stores the derivatives with respect to every slot of the material.
+Debug builds abort when a derivative with respect to a quantity outside the list is nonzero.
+Kernels, boundary conditions, and other AD materials read the property with `getKokkosADMaterialProperty<T>(name)`.
+The stored derivatives then compose into the Jacobian of the reader, through any number of materials.
+The slots of the AD materials are resolved in an order in which every material comes after the declarers of the AD properties it reads, and a cycle is an error.
+See `KokkosADQuadraticMaterial` for an example:
+
+!listing test/include/kokkos/materials/KokkosADQuadraticMaterial.h id=kokkos-ad-quadratic-mat-header
+         caption=The `KokkosADQuadraticMaterial` header file.
 
 ## Stateful Material Properties
 
