@@ -24,7 +24,7 @@ MFEMWeakFormBase::validParams()
       "bcs", {}, "List of boundary conditions to add to the weak form");
   params.addParam<std::vector<MFEMKernelName>>(
       "kernels", {}, "List of kernels to add to the weak form");
-  params.addParam<std::vector<std::string>>(
+  params.addParam<std::vector<MFEMScalarKernelName>>(
       "scalar_kernels",
       {},
       "List of scalar kernels to add to the weak form. Defaults to all scalar kernels if "
@@ -39,7 +39,7 @@ MFEMWeakFormBase::MFEMWeakFormBase(const InputParameters & parameters)
   : MFEMObject(parameters),
     _bc_names(getParam<std::vector<MFEMBoundaryConditionName>>("bcs")),
     _kernel_names(getParam<std::vector<MFEMKernelName>>("kernels")),
-    _scalar_kernel_names(getParam<std::vector<std::string>>("scalar_kernels")),
+    _scalar_kernel_names(getParam<std::vector<MFEMScalarKernelName>>("scalar_kernels")),
     _constraint_names(getParam<std::vector<MFEMConstraintName>>("constraints"))
 {
 }
