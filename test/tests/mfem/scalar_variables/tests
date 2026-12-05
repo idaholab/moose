@@ -17,7 +17,7 @@
     [lagrange_multiplier_dirichlet]
       type = CSVDiff
       input = lagrange_multiplier_dirichlet.i
-      csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
       detail = 'a Lagrange multiplier prescribing the mean of a solution with nonzero essential boundary conditions,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
@@ -29,7 +29,7 @@
       cli_args = 'WeakForms/form/type=MFEMWeakForm '
                  'WeakForms/form/kernels="diffusion source multiplier constraint" '
                  'WeakForms/form/scalar_kernels=prescribed_mean'
-      csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
       detail = 'the same Lagrange multiplier when the kernels and scalar kernels of the weak form are listed explicitly,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
@@ -39,20 +39,22 @@
     [lagrange_multiplier_subdomain]
       type = CSVDiff
       input = lagrange_multiplier_subdomain.i
-      csvdiff = 'lagrange_multiplier_subdomain_out.csv'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
       detail = 'a Lagrange multiplier prescribing the mean of a solution over a subdomain,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
+      prereq = 'solve/lagrange_multiplier_listed_kernels'
     []
     [lagrange_multiplier_nonlinear]
       type = CSVDiff
       input = lagrange_multiplier_nonlinear.i
-      csvdiff = 'lagrange_multiplier_nonlinear_out.csv'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
       detail = 'a Lagrange multiplier constraining the solution of a nonlinear problem solved with Newton''s method, and'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
+      prereq = 'solve/lagrange_multiplier_subdomain'
     []
     [transient_circuit]
       type = CSVDiff
