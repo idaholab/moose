@@ -45,7 +45,9 @@ Assembly::init()
 
   _coord_type.copyToDevice();
 
-  if (_mesh.usingGeneralAxisymmetricCoordAxes())
+  _rz_general_axes = _mesh.usingGeneralAxisymmetricCoordAxes();
+
+  if (_rz_general_axes)
   {
     _rz_axis.create(num_subdomains);
 
@@ -56,7 +58,7 @@ Assembly::init()
     _rz_axis.copyToDevice();
   }
   else
-    _rz_radial_coord = _mesh.getAxisymmetricRadialCoord();
+    _rz_radial_direction(_mesh.getAxisymmetricRadialCoord()) = 1;
 
   // Initialize quadrature and shape data
 
@@ -95,6 +97,7 @@ Assembly::initQuadrature()
   // Cache quadrature data
 
   _max_qps_per_elem = 0;
+  _max_qps_per_side = 0;
 
   for (auto subdomain : _mesh.meshSubdomains())
   {
@@ -139,6 +142,8 @@ Assembly::initQuadrature()
           _q_points_face(sid, elem_type_id)[side][qp] = qrule_face->qp(qp);
           _weights_face(sid, elem_type_id)[side][qp] = qrule_face->w(qp);
         }
+
+        _max_qps_per_side = std::max(_max_qps_per_side, qrule_face->n_points());
       }
 
       _max_qps_per_elem = std::max(_max_qps_per_elem, qrule->n_points());
@@ -573,7 +578,7 @@ Assembly::cachePhysicalMap()
   const auto num_subdomains = kokkosMesh().getNumSubdomains();
   const auto num_elems = kokkosMesh().getNumLocalElements();
 
-  _jacobian.create(num_subdomains);
+  _dxi_dx.create(num_subdomains);
   _jxw.create(num_subdomains);
   _xyz.create(num_subdomains);
 
@@ -581,12 +586,12 @@ Assembly::cachePhysicalMap()
   {
     auto sid = kokkosMesh().getContiguousSubdomainID(subdomain);
 
-    _jacobian[sid].createDevice(_n_subdomain_qps[sid]);
+    _dxi_dx[sid].createDevice(_n_subdomain_qps[sid]);
     _jxw[sid].createDevice(_n_subdomain_qps[sid]);
     _xyz[sid].createDevice(_n_subdomain_qps[sid]);
   }
 
-  _jacobian.copyToDeviceNested();
+  _dxi_dx.copyToDeviceNested();
   _jxw.copyToDeviceNested();
   _xyz.copyToDeviceNested();
 
@@ -601,12 +606,12 @@ Assembly::operator()(const ThreadID tid) const
   auto info = kokkosMesh().getElementInfo(tid);
   auto offset = getQpOffset(info);
 
-  auto jacobian = &_jacobian[info.subdomain][offset];
+  auto dxi_dx = &_dxi_dx[info.subdomain][offset];
   auto jxw = &_jxw[info.subdomain][offset];
   auto xyz = &_xyz[info.subdomain][offset];
 
   for (unsigned int qp = 0; qp < getNumQps(info); ++qp)
-    computePhysicalMap(info, qp, &jacobian[qp], &jxw[qp], &xyz[qp]);
+    computePhysicalMap(info, qp, &dxi_dx[qp], &jxw[qp], &xyz[qp]);
 }
 
 } // namespace Moose::Kokkos

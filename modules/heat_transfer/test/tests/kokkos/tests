@@ -84,4 +84,27 @@
       compute_devices = 'cpu cuda'
     []
   []
+  [convective_jacobian]
+    design = 'KokkosConvectiveHeatFluxBC.md KokkosCoupledConvectiveHeatFluxBC.md'
+    issues = '#34086'
+    requirement = 'The system shall compute, using Kokkos, the correct Jacobian of a convective heat flux boundary condition where far-field temperature and convective heat transfer coefficient are given as'
+    [material]
+      type = 'PetscJacobianTester'
+      input = 'kokkos_convective_heat_flux.i'
+      cli_args = 'BCs/right/T_infinity=Tinf BCs/right/heat_transfer_coefficient=htc'
+      detail = 'material properties,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+    [coupled]
+      type = 'PetscJacobianTester'
+      input = 'kokkos_coupled_convective_heat_flux.i'
+      # An initial condition near the far-field temperature keeps the residual small at the test
+      # state. Otherwise the forcing term dominates the finite-difference roundoff.
+      cli_args = 'Variables/u/initial_condition=500'
+      detail = 'spatially varying variables.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda'
+    []
+  []
 []
