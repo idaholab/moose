@@ -19,6 +19,9 @@
 #include "libmesh/compare_types.h"
 #include "libmesh/point.h"
 
+#include <limits>
+#include <type_traits>
+
 namespace MathUtils
 {
 
@@ -452,6 +455,74 @@ mooseSetToZero(std::vector<Real> & vec)
 {
   for (auto & v : vec)
     v = 0.;
+}
+
+namespace internal
+{
+/// Whether \p T can be multiplied in place by a Real
+template <typename T, typename = void>
+struct HasScalarMultiplyAssign : std::false_type
+{
+};
+template <typename T>
+struct HasScalarMultiplyAssign<T,
+                               decltype(void(std::declval<T &>() *= std::declval<const Real &>()))>
+  : std::true_type
+{
+};
+
+/// Whether \p T can be iterated over with a range-based for loop
+template <typename T, typename = void>
+struct IsIterable : std::false_type
+{
+};
+template <typename T>
+struct IsIterable<T,
+                  decltype(void(std::begin(std::declval<T &>()) != std::end(std::declval<T &>())))>
+  : std::true_type
+{
+};
+}
+
+/**
+ * Set every component of \p v to a value that marks it as not yet computed, recursing into
+ * containers: NaN for the types that have one, and false for bool, which does not.
+ *
+ * Components of any other type without a NaN, for instance the characters of a std::string or the
+ * entries of a std::vector<unsigned int>, are left untouched.
+ */
+template <typename T>
+void
+setToUncomputed(T & v)
+{
+  // bool has no NaN, so false stands in as its not-yet-computed value. This is weaker than a NaN:
+  // it does not poison what it flows into, and false may well be a legitimate value, so it only
+  // catches a consumer that checks for it.
+  if constexpr (std::is_same_v<T, bool>)
+    v = false;
+  // The remaining integral types are left untouched. They compile against the multiplication
+  // below, but converting a NaN to an integer is undefined behavior, so they must not reach it
+  else if constexpr (std::is_integral_v<T>)
+    return;
+  else if constexpr (internal::HasScalarMultiplyAssign<T>::value)
+    // Multiplying by NaN yields NaN for any prior value, finite or not, so this single expression
+    // covers Real, the AD types, and every vector/tensor type that defines a scalar operator*=,
+    // without needing to know how to index into each of them
+    v *= std::numeric_limits<Real>::quiet_NaN();
+  else if constexpr (internal::IsIterable<T>::value)
+    for (auto && entry : v)
+      setToUncomputed(entry);
+}
+
+/**
+ * std::vector<bool> packs its entries into bits, so iterating it yields proxy references rather
+ * than bool lvalues and the generic implementation cannot bind them.
+ */
+template <>
+inline void
+setToUncomputed(std::vector<bool> & v)
+{
+  v.assign(v.size(), false);
 }
 
 /**

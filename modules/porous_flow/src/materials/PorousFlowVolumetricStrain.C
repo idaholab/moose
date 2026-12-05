@@ -80,8 +80,12 @@ PorousFlowVolumetricStrainTempl<is_ad>::computeQpProperties()
   {
     // The AD path carries the derivatives with respect to the displacement variables inside the
     // AD strain, so only the non-AD path needs to fill in these derivative material properties.
-    (*_dvol_strain_rate_qp_dvar)[_qp].resize(_num_var, RealGradient());
-    (*_dvol_total_strain_qp_dvar)[_qp].resize(_num_var, RealGradient());
+    // Only the displacements that are PorousFlow variables are written below, so the remaining
+    // entries must be zeroed. assign() rather than resize() because the vectors are reused across
+    // elements and resize() would only initialize entries it grows into, leaving the rest holding
+    // the previous element's values.
+    (*_dvol_strain_rate_qp_dvar)[_qp].assign(_num_var, RealGradient());
+    (*_dvol_total_strain_qp_dvar)[_qp].assign(_num_var, RealGradient());
     for (unsigned i = 0; i < _ndisp; ++i)
       if (_dictator.isPorousFlowVariable(_disp_var_num[i]))
       {
