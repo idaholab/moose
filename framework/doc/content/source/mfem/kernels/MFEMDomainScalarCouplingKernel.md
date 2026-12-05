@@ -8,10 +8,10 @@ Couples a scalar-valued finite element variable and an [MFEMScalarVariable.md]. 
 [!param](/Kernels/MFEMDomainScalarCouplingKernel/variable), the test variable, and
 [!param](/Kernels/MFEMDomainScalarCouplingKernel/trial_variable) must be a scalar variable.
 
-When the trial variable is the scalar variable $t$, the kernel adds
+When the trial variable is the scalar variable $s$, the kernel adds
 
 !equation
-t \, (f, v)_\Omega \,\,\, \forall v \in V
+s \, (f, v)_\Omega \,\,\, \forall v \in V
 
 to the left hand side of the equation of the finite element variable. When the test variable is
 the scalar variable, the kernel adds

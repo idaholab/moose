@@ -18,11 +18,11 @@ InputParameters
 MFEMScalarMassKernel::validParams()
 {
   InputParameters params = MFEMScalarKernel::validParams();
-  params.addClassDescription("Adds the term $k t$ to the equation of an MFEM scalar variable, "
-                             "where $t$ is a scalar variable.");
+  params.addClassDescription("Adds the term $k s$ to the equation of an MFEM scalar variable, "
+                             "where $s$ is a scalar variable.");
   params.addParam<VariableName>(
       "trial_variable",
-      "Scalar variable $t$ multiplied by the coefficient. Defaults to 'variable'.");
+      "Scalar variable $s$ multiplied by the coefficient. Defaults to 'variable'.");
   params.addParam<mfem::real_t>("coefficient", 1.0, "Coefficient $k$.");
   return params;
 }

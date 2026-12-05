@@ -606,7 +606,7 @@ EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & 
         _h_blocks(num_fields + i, j) = column->Transpose();
       }
 
-      // Column: t l(v) in the equation of the field variable. Its entries at essentially
+      // Column: s l(v) in the equation of the field variable. Its entries at essentially
       // constrained true DoFs of the field are zeroed, as those rows are identities.
       if (_scalar_coupling_lfs.Has(field_var_name) &&
           _scalar_coupling_lfs.GetRef(field_var_name).Has(scalar_var_name))

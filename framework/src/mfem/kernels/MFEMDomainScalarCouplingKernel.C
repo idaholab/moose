@@ -20,7 +20,7 @@ MFEMDomainScalarCouplingKernel::validParams()
   InputParameters params = MFEMScalarCouplingKernel::validParams();
   params.addClassDescription(
       "Couples a scalar-valued MFEM field variable and an MFEM scalar variable, adding "
-      "$t\\,(f, v)_\\Omega$ to the equation of the field variable when the scalar variable $t$ is "
+      "$s\\,(f, v)_\\Omega$ to the equation of the field variable when the scalar variable $s$ is "
       "the trial variable, or $(f, u)_\\Omega$ to the equation of the scalar variable when the "
       "field variable $u$ is the trial variable.");
   params.addParam<MFEMScalarCoefficientName>(

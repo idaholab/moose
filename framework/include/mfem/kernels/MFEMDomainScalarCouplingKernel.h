@@ -15,7 +15,7 @@
 
 /**
  * \f[
- * t\,(f, v) \quad \text{or} \quad (f, u)
+ * s\,(f, v) \quad \text{or} \quad (f, u)
  * \f]
  * coupling a scalar-valued field variable and a scalar variable.
  */
