@@ -10,6 +10,26 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMScalarVariableUtils.h"
+#include "libmesh/int_range.h"
+using libMesh::make_range;
+
+namespace
+{
+/// Partitioning, in the format hypre is configured to use, of a single row or column of a
+/// HypreParMatrix owned by rank 0
+std::vector<HYPRE_BigInt>
+scalarPartitioning(MPI_Comm comm)
+{
+  int rank, num_procs;
+  MPI_Comm_rank(comm, &rank);
+  MPI_Comm_size(comm, &num_procs);
+  if (HYPRE_AssumedPartitionCheck())
+    return {rank == 0 ? 0 : 1, 1};
+  std::vector<HYPRE_BigInt> partitioning(num_procs + 1, 1);
+  partitioning[0] = 0;
+  return partitioning;
+}
+}
 
 namespace Moose::MFEM
 {
@@ -38,6 +58,44 @@ scalarValueFromTrueVector(const mfem::Vector & true_block, mfem::Vector & value,
   MPI_Bcast(value_data, 1, mfem::MPITypeMap<mfem::real_t>::mpi_type, 0, comm);
 }
 
+std::unique_ptr<mfem::HypreParMatrix>
+scalarColumnMatrix(const mfem::ParFiniteElementSpace & fespace, const mfem::Vector & column)
+{
+  const auto * const column_data = column.HostRead();
+  std::vector<int> I(column.Size() + 1, 0);
+  std::vector<HYPRE_BigInt> J;
+  std::vector<mfem::real_t> data;
+  for (const auto i : make_range(column.Size()))
+  {
+    if (column_data[i] != 0.0)
+    {
+      J.push_back(0);
+      data.push_back(column_data[i]);
+    }
+    I[i + 1] = J.size();
+  }
+  const auto partitioning = scalarPartitioning(fespace.GetComm());
+  return std::make_unique<mfem::HypreParMatrix>(fespace.GetComm(),
+                                                column.Size(),
+                                                fespace.GlobalTrueVSize(),
+                                                1,
+                                                I.data(),
+                                                J.data(),
+                                                data.data(),
+                                                fespace.GetTrueDofOffsets(),
+                                                partitioning.data());
+}
+
+std::unique_ptr<mfem::HypreParMatrix>
+scalarScalarMatrix(MPI_Comm comm, mfem::real_t value)
+{
+  const auto num_rows = scalarTrueVSize(comm);
+  const int I[2] = {0, num_rows};
+  const HYPRE_BigInt J[1] = {0};
+  const auto partitioning = scalarPartitioning(comm);
+  return std::make_unique<mfem::HypreParMatrix>(
+      comm, num_rows, 1, 1, I, J, &value, partitioning.data(), partitioning.data());
+}
 }
 
 #endif

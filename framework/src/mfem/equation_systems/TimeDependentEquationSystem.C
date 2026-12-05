@@ -91,9 +91,7 @@ TimeDependentEquationSystem::BuildScalarForms()
   for (const auto & [_, test_lfs] : _scalar_coupling_lfs)
     for (const auto & trial_lf : *test_lfs)
       *trial_lf.second *= _dt;
-  for (auto & [_, values] : _scalar_bilinear_values)
-    for (auto & trial_value : values)
-      trial_value.second *= _dt;
+  _scalar_matrix *= _dt;
   _scalar_rhs *= _dt;
 
   // Add couplings to time derivatives to the left hand side, and their values at the previous
@@ -127,13 +125,15 @@ TimeDependentEquationSystem::BuildScalarForms()
     _td_scalar_coupling_lfs.Register(test_var_name, std::move(td_test_lfs));
   }
 
-  for (const auto & [test_var_name, trial_kernels_map] : _td_scalar_kernels_map)
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
-    {
-      const auto value = AddScalarKernelContributions(test_var_name, trial_var_name, *kernels, 1.0);
-      _scalar_rhs(ScalarVarIndex(test_var_name)) +=
-          value * _scalar_variables->GetRef(trial_var_name)(0);
-    }
+  // Likewise, add the coefficients K of time derivatives of scalar variables to the left hand
+  // side, and K s at the previous timestep to the right hand side
+  mfem::DenseMatrix td_matrix(_scalar_var_names.size());
+  AddScalarKernelContributions(_td_scalar_kernels_map, td_matrix, _scalar_rhs);
+  _scalar_matrix += td_matrix;
+  mfem::Vector old_values(_scalar_var_names.size());
+  for (const auto j : index_range(_scalar_var_names))
+    old_values(j) = _scalar_variables->GetRef(_scalar_var_names[j])(0);
+  td_matrix.AddMult(old_values, _scalar_rhs);
 }
 
 void
