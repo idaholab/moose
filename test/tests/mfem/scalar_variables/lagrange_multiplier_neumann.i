@@ -1,7 +1,7 @@
 # Poisson problem with natural boundary conditions on the unit square, made well posed by a
-# Lagrange multiplier lambda enforcing zero mean:
-#   (grad u, grad v) + lambda (1, v) = (f, v),  (u, 1) = 0.
-# With f = 2 pi^2 cos(pi x) cos(pi y) + c, testing with v = 1 gives lambda = c, and
+# Lagrange multiplier lambda enforcing zero mean, with coupling coefficient 2:
+#   (grad u, grad v) + lambda (2, v) = (f, v),  (2, u) = 0.
+# With f = 2 pi^2 cos(pi x) cos(pi y) + c and c = 3, testing with v = 1 gives lambda = c / 2, and
 # u = cos(pi x) cos(pi y).
 
 [Mesh]
@@ -61,11 +61,13 @@
     type = MFEMDomainScalarCouplingKernel
     variable = u
     trial_variable = lambda
+    coefficient = 2
   []
   [constraint]
     type = MFEMDomainScalarCouplingKernel
     variable = lambda
     trial_variable = u
+    coefficient = 2
   []
 []
 

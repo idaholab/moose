@@ -86,7 +86,7 @@ MFEMWeakFormBase::initEquationSystem()
     for (const auto & [_, kernel] : problem_data.scalar_kernels)
       _equation_system->AddScalarKernel(kernel);
   else if (!isParamSetByUser("scalar_kernels") && problem_data.scalar_kernels.size() &&
-           !_equation_system->GetScalarVarNames().empty())
+           _equation_system->HasScalarVariables())
     paramError("scalar_kernels",
                "The scalar kernels of a weak form that involves scalar variables must be listed "
                "when its kernels are.");

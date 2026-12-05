@@ -65,11 +65,7 @@ public:
 
   /// Set the replicated values of the problem's scalar variables, and the communicator over which
   /// they are replicated, for use by scalar kernels.
-  void SetScalarVariables(ScalarVariables & scalar_variables, MPI_Comm comm)
-  {
-    _scalar_variables = &scalar_variables;
-    _comm = comm;
-  }
+  void SetScalarVariables(ScalarVariables & scalar_variables, MPI_Comm comm);
 
   /// Initialise
   virtual void Init(GridFunctions & gridfunctions,
@@ -116,6 +112,9 @@ public:
   /// Scalar variables solved for, each acting as both a test and a trial variable. Their blocks
   /// follow those of the field variables.
   const std::vector<std::string> & GetScalarVarNames() const { return _scalar_var_names; }
+  /// @returns Whether kernels added to this EquationSystem involve scalar variables, as test or
+  /// trial variables
+  bool HasScalarVariables() const;
 
   /// Getter for block true offsets associated with the EquationSystem operator
   const mfem::Array<int> & GetBlockOffsets() const { return _block_true_offsets; }
@@ -281,10 +280,7 @@ protected:
   std::size_t ScalarVarIndex(const std::string & var_name) const;
 
   /// Whether @p var_name names a scalar variable rather than a field variable
-  bool IsScalarVariable(const std::string & var_name) const
-  {
-    return _scalar_variables->Has(var_name);
-  }
+  bool IsScalarVariable(const std::string & var_name) const;
 
   /// Form the blocks of the system matrix, and the parts of the solution and right hand side
   /// vectors, involving scalar variables

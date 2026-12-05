@@ -103,6 +103,7 @@
   [newton]
     type = MFEMNewtonNonlinearSolver
     max_its = 20
+    # Tight tolerances, as the discrete solution is exact up to the nonlinear solve
     abs_tol = 1e-12
     rel_tol = 1e-12
     print_level = 1

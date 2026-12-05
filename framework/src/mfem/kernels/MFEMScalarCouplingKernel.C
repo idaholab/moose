@@ -30,6 +30,12 @@ MFEMScalarCouplingKernel::MFEMScalarCouplingKernel(const InputParameters & param
     _trial_var_name(getParam<VariableName>("trial_variable")),
     _scalar_test(getMFEMProblem().getProblemData().scalar_variables.Has(_test_var_name))
 {
+  if (_scalar_test &&
+      getMFEMProblem().getProblemData().time_derivative_map.isTimeDerivative(_test_var_name))
+    paramError("variable",
+               "'",
+               _test_var_name,
+               "' is the time derivative of a scalar variable, so has no equation of its own.");
 }
 
 const VariableName &
