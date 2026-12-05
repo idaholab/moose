@@ -4,7 +4,7 @@
            'MFEMVectorFEDomainScalarCouplingKernel.md MFEMScalarVariableValue.md'
   issues = '#00000'
   [solve]
-    requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, together with finite element fields, including'
+    requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, alone or together with finite element fields, including'
     [lagrange_multiplier_neumann]
       type = CSVDiff
       input = lagrange_multiplier_neumann.i
@@ -50,7 +50,7 @@
       type = CSVDiff
       input = lagrange_multiplier_nonlinear.i
       csvdiff = 'lagrange_multiplier_exact_out.csv'
-      detail = 'a Lagrange multiplier constraining the solution of a nonlinear problem solved with Newton''s method, and'
+      detail = 'a Lagrange multiplier constraining the solution of a nonlinear problem solved with Newton''s method,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
@@ -60,7 +60,16 @@
       type = CSVDiff
       input = transient_circuit.i
       csvdiff = 'transient_circuit_out.csv'
-      detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling.'
+      detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling, and'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+    []
+    [mutual_inductance]
+      type = CSVDiff
+      input = mutual_inductance.i
+      csvdiff = 'mutual_inductance_out.csv'
+      detail = 'circuit variables alone, coupled to each other through their time derivatives by a mutual inductance, and driven by a source given as a number in place of a function name.'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
