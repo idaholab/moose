@@ -11,6 +11,8 @@
 
 #include "MFEMProblem.h"
 #include "MFEMVariable.h"
+#include "MFEMScalarVariable.h"
+#include "MFEMScalarKernel.h"
 #include "MFEMIndicator.h"
 #include "MFEMSubMesh.h"
 #include "MFEMFunctorMaterial.h"
@@ -315,18 +317,56 @@ MFEMProblem::addVariable(const std::string & var_type,
                          InputParameters & parameters)
 {
   validateVariableNumericType(var_type, var_name);
-  addGridFunction(var_type, var_name, parameters);
+  const bool is_scalar = isScalarVariableType(var_type);
+  if (is_scalar)
+    addScalarVariable(var_type, var_name, parameters);
+  else
+    addGridFunction(var_type, var_name, parameters);
   // MOOSE variables store DoFs for the trial variable and its time derivatives up to second order;
-  // MFEM GridFunctions store data for only one set of DoFs each, so we must add additional
-  // GridFunctions for time derivatives.
+  // MFEM GridFunctions and scalar variables store data for only one set of DoFs each, so we must
+  // add additional ones for time derivatives.
   if (isTransient())
   {
     const auto time_derivative_var_name =
-        getMFEMObject<MFEMVariable>("MooseVariableBase", var_name).getTimeDerivativeName();
+        getMFEMObject<MFEMVariableBase>("MooseVariableBase", var_name).getTimeDerivativeName();
     getProblemData().time_derivative_map.addTimeDerivativeAssociation(var_name,
                                                                       time_derivative_var_name);
-    addGridFunction(var_type, time_derivative_var_name, parameters);
+    if (is_scalar)
+      addScalarVariable(var_type, time_derivative_var_name, parameters);
+    else
+      addGridFunction(var_type, time_derivative_var_name, parameters);
   }
+}
+
+bool
+MFEMProblem::isScalarVariableType(const std::string & var_type)
+{
+  return var_type == "MFEMScalarVariable" || var_type == "MooseVariableScalar";
+}
+
+mfem::Vector &
+MFEMProblem::getScalarVariableValue(const std::string & name)
+{
+  return _problem_data.scalar_variables.GetRef(name);
+}
+
+void
+MFEMProblem::addScalarVariable(const std::string & var_type,
+                               const std::string & var_name,
+                               InputParameters & parameters)
+{
+  if (var_type == "MFEMScalarVariable")
+    addObject<MFEMScalarVariable>(var_type, var_name, parameters);
+  else
+  {
+    // Add the MFEM scalar variable indirectly from a MOOSE SCALAR variable
+    InputParameters scalar_variable_params = _factory.getValidParams("MFEMScalarVariable");
+    scalar_variable_params.set<MooseEnum>("order") = parameters.get<MooseEnum>("order");
+    addObject<MFEMScalarVariable>("MFEMScalarVariable", var_name, scalar_variable_params);
+  }
+
+  getProblemData().scalar_variables.Register(
+      var_name, getMFEMObject<MFEMScalarVariable>("MooseVariableBase", var_name).getValue());
 }
 
 void
@@ -403,6 +443,15 @@ MFEMProblem::addKernel(const std::string & kernel_name,
 {
   auto kernel = addObject<MFEMKernel>(kernel_name, name, parameters).front();
   _problem_data.kernels.Register(name, kernel);
+}
+
+void
+MFEMProblem::addScalarKernel(const std::string & kernel_name,
+                             const std::string & name,
+                             InputParameters & parameters)
+{
+  auto kernel = addObject<MFEMScalarKernel>(kernel_name, name, parameters).front();
+  _problem_data.scalar_kernels.Register(name, kernel);
 }
 
 void
@@ -634,17 +683,20 @@ MFEMProblem::addFunction(const std::string & type,
                          InputParameters & parameters)
 {
   // Add function to the warehouse, while avoiding the threading logic in FEProblemBase::addFunction
+  std::shared_ptr<Function> function;
   {
     parallel_object_only();
 
     parameters.set<SubProblem *>("_subproblem") = this;
 
-    std::shared_ptr<Function> func = _factory.create<Function>(type, name, parameters);
+    function = _factory.create<Function>(type, name, parameters);
     logAdd("Function", name, type, parameters);
-    _functions.addObject(func);
+    _functions.addObject(function);
   }
 
-  auto & func = getFunction(name);
+  // Use the function directly rather than through getFunction(), which calls this method while
+  // holding a non-recursive lock to build functions given as numbers or parsed expressions
+  auto & func = *function;
   // FIXME: Do we want to have optimised versions for when functions
   // are only of space or only of time.
   if (std::find(SCALAR_FUNCS.begin(), SCALAR_FUNCS.end(), type) != SCALAR_FUNCS.end())
@@ -863,6 +915,24 @@ MFEMProblem::addInitialCondition(const std::string & ic_name,
                                  const std::string & name,
                                  InputParameters & parameters)
 {
+  // Constant initial conditions of scalar variables, such as those created from their
+  // 'initial_condition' parameter, set the replicated value directly
+  if (parameters.have_parameter<VariableName>("variable") &&
+      _problem_data.scalar_variables.Has(parameters.get<VariableName>("variable")))
+  {
+    const auto & var_name = parameters.get<VariableName>("variable");
+    if (ic_name != "ScalarConstantIC" && ic_name != "ConstantIC")
+      parameters.paramError(
+          "variable",
+          "Initial conditions of type '",
+          ic_name,
+          "' cannot be applied to MFEM scalar variable '",
+          var_name,
+          "'. Use its 'initial_condition' parameter, or a ConstantIC or ScalarConstantIC, "
+          "instead.");
+    getScalarVariableValue(var_name) = parameters.get<Real>("value");
+    return;
+  }
   addObject<MFEMExecutedObject>(ic_name, name, parameters);
 }
 

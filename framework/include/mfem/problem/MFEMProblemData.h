@@ -40,7 +40,9 @@ public:
   Moose::MFEM::GridFunctions gridfunctions;
   Moose::MFEM::TimeDerivativeMap time_derivative_map;
   Moose::MFEM::ComplexGridFunctions cmplx_gridfunctions;
+  Moose::MFEM::ScalarVariables scalar_variables;
   Moose::MFEM::Kernels kernels;
+  Moose::MFEM::ScalarKernels scalar_kernels;
   Moose::MFEM::BoundaryConditions bcs;
   Moose::MFEM::Constraints constraints;
   Moose::MFEM::EquationSystems eqn_systems;

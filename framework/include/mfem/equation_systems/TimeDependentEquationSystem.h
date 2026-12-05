@@ -25,6 +25,9 @@ public:
 
   virtual void SetTimeStep(mfem::real_t & dt) { _dt = dt; };
   virtual void AddKernel(std::shared_ptr<MFEMKernel> kernel) override;
+  virtual void AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel) override;
+  virtual void AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel) override;
+  virtual void AddScalarCouplingBC(std::shared_ptr<MFEMScalarCouplingBC> bc) override;
 
   virtual bool IsTimeDependent() const override { return true; }
 
@@ -32,6 +35,7 @@ protected:
   virtual void BuildBilinearForms() override;
   virtual void BuildMixedBilinearForms() override;
   virtual void BuildNonlinearForms() override;
+  virtual void BuildScalarForms() override;
   virtual void EliminateCoupledVariables() override;
 
   /// Timestep size
@@ -44,12 +48,56 @@ protected:
   Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<mfem::ParMixedBilinearForm>>
       _td_mblfs; // named according to trial variable
 
+  /// Scalar kernels acting on time derivatives, named according to test variable and the time
+  /// integral of the trial variable
+  Moose::MFEM::NamedFieldsMap<
+      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>>
+      _td_scalar_kernels_map;
+  /// Scalar coupling kernels acting on time derivatives, named according to test variable and the
+  /// time integral of the trial variable
+  Moose::MFEM::NamedFieldsMap<
+      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>>
+      _td_scalar_coupling_kernels_map;
+  /// Scalar coupling boundary conditions acting on time derivatives, named according to test
+  /// variable and the time integral of the trial variable
+  Moose::MFEM::NamedFieldsMap<
+      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingBC>>>>
+      _td_scalar_coupling_bcs_map;
+
   /// Map between variable names and their time derivatives
   const Moose::MFEM::TimeDerivativeMap & _time_derivative_map;
 
 private:
+  /// Add a scalar kernel, or a kernel or boundary condition coupling field and scalar variables, to
+  /// @p td_objects_map if its trial variable is a time derivative, and to @p objects_map otherwise
+  template <typename T>
+  void AddToScalarMaps(
+      std::shared_ptr<T> object,
+      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+          objects_map,
+      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+          td_objects_map);
+
   friend class TimeDependentEquationSystemProblemOperator;
 };
+
+template <typename T>
+void
+TimeDependentEquationSystem::AddToScalarMaps(
+    std::shared_ptr<T> object,
+    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+        objects_map,
+    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
+        td_objects_map)
+{
+  const auto & trial_var_name = object->getTrialVariableName();
+  if (_time_derivative_map.isTimeDerivative(trial_var_name))
+    AddToScalarMap(td_objects_map,
+                   _time_derivative_map.getTimeIntegralName(trial_var_name),
+                   std::move(object));
+  else
+    AddToScalarMap(objects_map, trial_var_name, std::move(object));
+}
 
 } // namespace Moose::MFEM
 

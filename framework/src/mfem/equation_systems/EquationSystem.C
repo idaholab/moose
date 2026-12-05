@@ -12,6 +12,7 @@
 #include "EquationSystem.h"
 #include "MFEMLinearSolverBase.h"
 #include "CoefficientManager.h"
+#include "MFEMScalarVariableUtils.h"
 #include "libmesh/int_range.h"
 
 namespace Moose::MFEM
@@ -169,6 +170,125 @@ EquationSystem::AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> 
 }
 
 void
+EquationSystem::SetScalarVariables(ScalarVariables & scalar_variables, MPI_Comm comm)
+{
+  _scalar_variables = &scalar_variables;
+  _comm = comm;
+}
+
+bool
+EquationSystem::HasScalarVariables() const
+{
+  return !_scalar_var_names.empty() || !_scalar_coupled_var_names.empty();
+}
+
+bool
+EquationSystem::IsScalarVariable(const std::string & var_name) const
+{
+  return _scalar_variables->Has(var_name);
+}
+
+void
+EquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
+{
+  const auto & trial_var_name = kernel->getTrialVariableName();
+  AddToScalarMap(_scalar_kernels_map, trial_var_name, std::move(kernel));
+}
+
+void
+EquationSystem::AddScalarCouplingKernel(std::shared_ptr<MFEMScalarCouplingKernel> kernel)
+{
+  const auto & trial_var_name = kernel->getTrialVariableName();
+  AddToScalarMap(_scalar_coupling_kernels_map, trial_var_name, std::move(kernel));
+}
+
+void
+EquationSystem::AddScalarCouplingBC(std::shared_ptr<MFEMScalarCouplingBC> bc)
+{
+  const auto & trial_var_name = bc->getTrialVariableName();
+  AddToScalarMap(_scalar_coupling_bcs_map, trial_var_name, std::move(bc));
+}
+
+void
+EquationSystem::RegisterScalarVariables(const MFEMScalarKernel & kernel,
+                                        const std::string & trial_var_name)
+{
+  AddNameIfMissing(_scalar_var_names, kernel.getTestVariableName());
+  if (kernel.isBilinear())
+  {
+    AddNameIfMissing(_scalar_coupled_var_names, trial_var_name);
+    _scalar_bilinear_couplings.emplace(kernel.getTestVariableName(), trial_var_name);
+  }
+}
+
+void
+EquationSystem::RegisterScalarVariables(const MFEMScalarCouplingKernel & kernel,
+                                        const std::string & trial_var_name)
+{
+  RegisterScalarCouplingVariables(
+      kernel.isScalarTest(), kernel.getTestVariableName(), trial_var_name);
+}
+
+void
+EquationSystem::RegisterScalarVariables(const MFEMScalarCouplingBC & bc,
+                                        const std::string & trial_var_name)
+{
+  RegisterScalarCouplingVariables(bc.isScalarTest(), bc.getTestVariableName(), trial_var_name);
+}
+
+void
+EquationSystem::RegisterScalarCouplingVariables(bool scalar_test,
+                                                const std::string & test_var_name,
+                                                const std::string & trial_var_name)
+{
+  if (scalar_test)
+  {
+    AddNameIfMissing(_scalar_var_names, test_var_name);
+    AddNameIfMissing(_scalar_coupled_field_var_names, trial_var_name);
+  }
+  else
+  {
+    AddNameIfMissing(_scalar_coupled_field_var_names, test_var_name);
+    AddNameIfMissing(_scalar_coupled_var_names, trial_var_name);
+  }
+}
+
+void
+EquationSystem::AddNameIfMissing(std::vector<std::string> & names, const std::string & name)
+{
+  if (!VectorContainsName(names, name))
+    names.push_back(name);
+}
+
+void
+EquationSystem::CheckScalarCouplings() const
+{
+  for (const auto & var_name : _scalar_coupled_var_names)
+    if (!VectorContainsName(_scalar_var_names, var_name))
+      mooseError("Kernels act on MFEM scalar variable '",
+                 var_name,
+                 "', but it has no equation in the equation system. Add a kernel with '",
+                 var_name,
+                 "' as its test variable.");
+  for (const auto & var_name : _scalar_var_names)
+    if (!VectorContainsName(_scalar_coupled_var_names, var_name))
+      mooseError("MFEM scalar variable '",
+                 var_name,
+                 "' has an equation, but no kernel acts on it, so the system would be singular. "
+                 "Add a kernel with '",
+                 var_name,
+                 "' (or its time derivative) as its trial variable.");
+  for (const auto & var_name : _scalar_coupled_field_var_names)
+    if (!VectorContainsName(_trial_var_names, var_name))
+      mooseError("Kernels couple MFEM variable '",
+                 var_name,
+                 "' to a scalar variable, but it is not a trial variable of the equation system. "
+                 "Add a kernel acting on '",
+                 var_name,
+                 "'.");
+}
+
+void
 EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
                      Moose::MFEM::ComplexGridFunctions & /*cmplx_gridfunctions*/,
                      mfem::AssemblyLevel assembly_level)
@@ -179,6 +299,9 @@ EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
   SetTrialVariableNames();
   CheckConstrainedVariablesAreTrialVariables(_essential_bc_map);
   CheckConstrainedVariablesAreTrialVariables(_essential_constraint_map);
+  CheckScalarCouplings();
+  if (HasScalarVariables() && _assembly_level != mfem::AssemblyLevel::LEGACY)
+    mooseError("MFEM scalar variables are only supported with legacy assembly.");
 
   for (auto & test_var_name : _test_var_names)
   {
@@ -350,9 +473,10 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
                                  mfem::BlockVector & trueX,
                                  mfem::BlockVector & trueRHS)
 {
-  // Allocate block operator
+  // Allocate block operator, with the blocks of scalar variables following those of fields
   DeleteHBlocks();
-  _h_blocks.SetSize(_test_var_names.size(), _trial_var_names.size());
+  _h_blocks.SetSize(_test_var_names.size() + _scalar_var_names.size(),
+                    _trial_var_names.size() + _scalar_var_names.size());
   _h_blocks = nullptr;
   // Zero out RHS and sync memory
   trueRHS = 0.0;
@@ -401,12 +525,73 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
       _h_blocks(i, j) = aux_a;
     }
   }
+  FormScalarBlocks(trueX, trueRHS);
   // Sync memory
   trueX.SyncFromBlocks();
   trueRHS.SyncFromBlocks();
 
   // Create monolithic matrix
   op.Reset(mfem::HypreParMatrixFromBlocks(_h_blocks));
+}
+
+void
+EquationSystem::FormScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS)
+{
+  const auto num_fields = _trial_var_names.size();
+  scalarValuesToTrueVector(*_scalar_variables, _scalar_var_names, trueX, num_fields, _comm);
+
+  for (const auto i : index_range(_scalar_var_names))
+  {
+    const auto & scalar_var_name = _scalar_var_names[i];
+    auto & scalar_rhs = trueRHS.GetBlock(num_fields + i);
+    if (scalarTrueVSize(_comm))
+      scalar_rhs.HostWrite()[0] = _scalar_rhs(i);
+
+    // Blocks coupling scalar variables, present where kernels couple them. Presence depends only
+    // on the kernels, never on coefficient values, as building a block is collective. The
+    // diagonal block is always present, if only as an explicit zero, so that the sizes of the
+    // block row and column are defined.
+    for (const auto j : index_range(_scalar_var_names))
+      if (i == j || _scalar_bilinear_couplings.count({scalar_var_name, _scalar_var_names[j]}))
+        _h_blocks(num_fields + i, num_fields + j) =
+            scalarScalarMatrix(_comm, _scalar_matrix(i, j)).release();
+
+    // Blocks coupling the scalar variable and field variables
+    for (const auto j : index_range(_trial_var_names))
+    {
+      const auto & field_var_name = _trial_var_names[j];
+      auto & fespace = *_test_pfespaces[j];
+
+      // Row: l(u) in the equation of the scalar variable. Its entries at essentially constrained
+      // true DoFs of the field are eliminated, moving their contributions to the right hand side.
+      if (_scalar_coupling_lfs.Has(scalar_var_name) &&
+          _scalar_coupling_lfs.GetRef(scalar_var_name).Has(field_var_name))
+      {
+        mfem::Vector row(fespace.GetTrueVSize());
+        _scalar_coupling_lfs.GetRef(scalar_var_name).GetRef(field_var_name).ParallelAssemble(row);
+        std::unique_ptr<mfem::HypreParMatrix> row_block(
+            scalarColumnMatrix(fespace, row)->Transpose());
+        const std::unique_ptr<mfem::HypreParMatrix> eliminated(
+            row_block->EliminateCols(_ess_tdof_lists[j]));
+        eliminated->Mult(-1.0, trueX.GetBlock(j), 1.0, scalar_rhs);
+        _h_blocks(num_fields + i, j) = row_block.release();
+      }
+
+      // Column: s l(v) in the equation of the field variable. Its entries at essentially
+      // constrained true DoFs of the field are zeroed, as those rows are identities.
+      if (_scalar_coupling_lfs.Has(field_var_name) &&
+          _scalar_coupling_lfs.GetRef(field_var_name).Has(scalar_var_name))
+      {
+        mfem::Vector column(fespace.GetTrueVSize());
+        _scalar_coupling_lfs.GetRef(field_var_name)
+            .GetRef(scalar_var_name)
+            .ParallelAssemble(column);
+        auto column_block = scalarColumnMatrix(fespace, column);
+        column_block->EliminateRows(_ess_tdof_lists[j]);
+        _h_blocks(j, num_fields + i) = column_block.release();
+      }
+    }
+  }
 }
 
 void
@@ -418,7 +603,7 @@ EquationSystem::FormSystem(mfem::BlockVector & trueX, mfem::BlockVector & trueRH
   // Store block offsets
   _block_true_offsets.SetSize(trueX.NumBlocks() + 1);
   _block_true_offsets[0] = 0;
-  for (unsigned i = 0; i < _trial_var_names.size(); i++)
+  for (const auto i : make_range(trueX.NumBlocks()))
     _block_true_offsets[i + 1] = trueX.BlockSize(i);
   _block_true_offsets.PartialSum();
   FormLinearSystem(_linear_operator, trueX, trueRHS);
@@ -455,7 +640,7 @@ void
 EquationSystem::FormJacobianMatrix(const mfem::Vector & u)
 {
   DeleteJacobianBlocks();
-  _jacobian_blocks.SetSize(_test_var_names.size(), _trial_var_names.size());
+  _jacobian_blocks.SetSize(_h_blocks.NumRows(), _h_blocks.NumCols());
   _jacobian_blocks = nullptr;
 
   const mfem::BlockVector update_vector(const_cast<mfem::Vector &>(u), _block_true_offsets);
@@ -474,10 +659,14 @@ EquationSystem::FormJacobianMatrix(const mfem::Vector & u)
     }
     else
       _jacobian_blocks(i, i) = _h_blocks(i, i);
-    for (const auto j : index_range(_trial_var_names))
+    for (const auto j : make_range(std::size_t(_h_blocks.NumCols())))
       if (i != j) // nlf->GetGradient only contributes to on-diagonal blocks
         _jacobian_blocks(i, j) = _h_blocks(i, j);
   }
+  // Scalar equations have no nonlinear contributions
+  for (const auto i : make_range(_test_var_names.size(), std::size_t(_h_blocks.NumRows())))
+    for (const auto j : make_range(std::size_t(_h_blocks.NumCols())))
+      _jacobian_blocks(i, j) = _h_blocks(i, j);
   // Create monolithic matrix
   _jacobian.Reset(mfem::HypreParMatrixFromBlocks(_jacobian_blocks));
 }
@@ -509,6 +698,8 @@ EquationSystem::SetTrialVariablesFromTrueVectors(const mfem::BlockVector & trueX
     trueX.GetBlock(i).SyncMemory(trueX);
     _gfuncs->Get(trial_var_name)->Distribute(&(trueX.GetBlock(i)));
   }
+  scalarValuesFromTrueVector(
+      trueX, _trial_var_names.size(), _scalar_var_names, *_scalar_variables, _comm);
   // Solution variables changed: stored projections of solution-dependent coefficients are stale.
   if (_coefficient_manager)
     _coefficient_manager->markSolutionChanged();
@@ -620,11 +811,108 @@ EquationSystem::BuildMixedBilinearForms()
 }
 
 void
+EquationSystem::BuildScalarForms()
+{
+  _scalar_coupling_lfs = NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>>();
+  BuildScalarCouplingForms(
+      _scalar_coupling_lfs, _scalar_coupling_kernels_map, _scalar_coupling_bcs_map);
+
+  _scalar_matrix.SetSize(_scalar_var_names.size());
+  _scalar_matrix = 0.0;
+  _scalar_rhs.SetSize(_scalar_var_names.size());
+  _scalar_rhs = 0.0;
+  AddScalarKernelContributions(_scalar_kernels_map, _scalar_matrix, _scalar_rhs);
+}
+
+void
+EquationSystem::BuildScalarCouplingForms(
+    NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingKernel>>>> &
+        kernels_map,
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarCouplingBC>>>> &
+        bcs_map) const
+{
+  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+    {
+      auto & lf = GetScalarCouplingForm(lfs, test_var_name, trial_var_name);
+      for (const auto & kernel : *kernels)
+        if (auto * integ = kernel->createCouplingLFIntegrator())
+          kernel->isSubdomainRestricted()
+              ? lf.AddDomainIntegrator(integ, kernel->getSubdomainMarkers())
+              : lf.AddDomainIntegrator(integ);
+    }
+
+  for (const auto & [test_var_name, trial_bcs_map] : bcs_map)
+    for (const auto & [trial_var_name, bcs] : *trial_bcs_map)
+    {
+      auto & lf = GetScalarCouplingForm(lfs, test_var_name, trial_var_name);
+      for (const auto & bc : *bcs)
+        if (auto * integ = bc->createCouplingLFIntegrator())
+          bc->isBoundaryRestricted() ? lf.AddBoundaryIntegrator(integ, bc->getBoundaryMarkers())
+                                     : lf.AddBoundaryIntegrator(integ);
+    }
+
+  for (const auto & test_lfs : lfs)
+    for (const auto & trial_lf : *test_lfs.second)
+      trial_lf.second->Assemble();
+}
+
+mfem::ParLinearForm &
+EquationSystem::GetScalarCouplingForm(NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
+                                      const std::string & test_var_name,
+                                      const std::string & trial_var_name) const
+{
+  if (!lfs.Has(test_var_name))
+    lfs.Register(test_var_name, std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>());
+  auto & test_lfs = lfs.GetRef(test_var_name);
+  if (!test_lfs.Has(trial_var_name))
+  {
+    const auto & field_var_name = IsScalarVariable(test_var_name) ? trial_var_name : test_var_name;
+    test_lfs.Register(
+        trial_var_name,
+        std::make_shared<mfem::ParLinearForm>(_gfuncs->Get(field_var_name)->ParFESpace()));
+    test_lfs.GetRef(trial_var_name) = 0.0;
+  }
+  return test_lfs.GetRef(trial_var_name);
+}
+
+void
+EquationSystem::AddScalarKernelContributions(
+    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMScalarKernel>>>> &
+        kernels_map,
+    mfem::DenseMatrix & matrix,
+    mfem::Vector & rhs) const
+{
+  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
+  {
+    const auto i = ScalarVarIndex(test_var_name);
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+      for (const auto & kernel : *kernels)
+      {
+        if (kernel->isBilinear())
+          matrix(i, ScalarVarIndex(trial_var_name)) += kernel->computeBilinearValue();
+        rhs(i) += kernel->computeLinearValue();
+      }
+  }
+}
+
+std::size_t
+EquationSystem::ScalarVarIndex(const std::string & var_name) const
+{
+  const auto it = std::find(_scalar_var_names.begin(), _scalar_var_names.end(), var_name);
+  mooseAssert(it != _scalar_var_names.end(),
+              "'" + var_name + "' is not a scalar variable solved for by this system");
+  return std::distance(_scalar_var_names.begin(), it);
+}
+
+void
 EquationSystem::BuildEquationSystem()
 {
   BuildBilinearForms();
   BuildMixedBilinearForms();
   BuildLinearForms();
+  BuildScalarForms();
   BuildNonlinearForms();
 }
 

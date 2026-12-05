@@ -18,8 +18,8 @@ void
 ProblemOperator::SetGridFunctions()
 {
   ProblemOperatorBase::SetGridFunctions();
-  width = _block_true_offsets_trial[_trial_variables.size()];
-  height = _block_true_offsets_test[_test_variables.size()];
+  width = _block_true_offsets_trial.Last();
+  height = _block_true_offsets_test.Last();
 }
 
 } // namespace Moose::MFEM

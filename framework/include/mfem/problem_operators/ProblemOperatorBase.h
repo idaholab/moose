@@ -98,6 +98,9 @@ protected:
   /// vector during solve.
   std::vector<std::string> _trial_var_names;
   std::vector<std::string> _test_var_names;
+  /// Names of the scalar variables solved for, whose blocks follow those of the gridfunctions in
+  /// both the trial and test block vectors.
+  std::vector<std::string> _scalar_var_names;
   std::vector<mfem::ParGridFunction *> _trial_variables;
   std::vector<mfem::ParGridFunction *> _test_variables;
   mfem::Vector * _trial_true_vector = nullptr;

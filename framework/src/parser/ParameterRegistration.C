@@ -113,6 +113,7 @@ registerParameter(MFEMMatrixCoefficientName);
 registerParameter(MFEMFESpaceName);
 registerParameter(MFEMSolverName);
 registerParameter(MFEMKernelName);
+registerParameter(MFEMScalarKernelName);
 registerParameter(MFEMBoundaryConditionName);
 registerParameter(MFEMConstraintName);
 registerParameter(MFEMWeakFormName);

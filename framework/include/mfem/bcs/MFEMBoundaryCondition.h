@@ -28,6 +28,10 @@ public:
   const VariableName & getTestVariableName() const { return _test_var_name; }
 
 protected:
+  /// Construct a boundary condition whose boundary restriction refers to the mesh of
+  /// @p mesh_var_name, for boundary conditions whose test variable may not be defined on a mesh.
+  MFEMBoundaryCondition(const InputParameters & parameters, const VariableName & mesh_var_name);
+
   /// Name of (the test variable associated with) the weak form that the bc is applied to.
   const VariableName & _test_var_name;
 };
