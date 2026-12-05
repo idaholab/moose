@@ -683,17 +683,20 @@ MFEMProblem::addFunction(const std::string & type,
                          InputParameters & parameters)
 {
   // Add function to the warehouse, while avoiding the threading logic in FEProblemBase::addFunction
+  std::shared_ptr<Function> function;
   {
     parallel_object_only();
 
     parameters.set<SubProblem *>("_subproblem") = this;
 
-    std::shared_ptr<Function> func = _factory.create<Function>(type, name, parameters);
+    function = _factory.create<Function>(type, name, parameters);
     logAdd("Function", name, type, parameters);
-    _functions.addObject(func);
+    _functions.addObject(function);
   }
 
-  auto & func = getFunction(name);
+  // Use the function directly rather than through getFunction(), which calls this method while
+  // holding a non-recursive lock to build functions given as numbers or parsed expressions
+  auto & func = *function;
   // FIXME: Do we want to have optimised versions for when functions
   // are only of space or only of time.
   if (std::find(SCALAR_FUNCS.begin(), SCALAR_FUNCS.end(), type) != SCALAR_FUNCS.end())
