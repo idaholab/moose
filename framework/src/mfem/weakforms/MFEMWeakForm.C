@@ -13,6 +13,7 @@
 #include "MFEMIntegratedBC.h"
 #include "MFEMEssentialBC.h"
 #include "MFEMEssentialConstraint.h"
+#include "MFEMScalarCouplingKernel.h"
 
 registerMooseObject("MooseApp", MFEMWeakForm);
 
@@ -42,7 +43,10 @@ MFEMWeakForm::addBoundaryCondition(const std::string & name,
 void
 MFEMWeakForm::addKernel(const std::string & /*name*/, std::shared_ptr<MFEMKernel> kernel)
 {
-  _equation_system->AddKernel(std::move(kernel));
+  if (auto coupling_kernel = std::dynamic_pointer_cast<MFEMScalarCouplingKernel>(kernel))
+    _equation_system->AddScalarCouplingKernel(std::move(coupling_kernel));
+  else
+    _equation_system->AddKernel(std::move(kernel));
 }
 
 void

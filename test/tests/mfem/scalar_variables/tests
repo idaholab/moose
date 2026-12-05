@@ -1,0 +1,207 @@
+[Tests]
+  design = 'MFEMScalarVariable.md MFEMScalarMassKernel.md MFEMScalarTimeDerivativeMassKernel.md '
+           'MFEMScalarSourceKernel.md MFEMDomainScalarCouplingKernel.md '
+           'MFEMVectorFEDomainScalarCouplingKernel.md MFEMScalarVariableValue.md'
+  issues = '#00000'
+  [solve]
+    requirement = 'The system shall solve MFEM problems for scalar variables, single global unknowns, together with finite element fields, including'
+    [lagrange_multiplier_neumann]
+      type = CSVDiff
+      input = lagrange_multiplier_neumann.i
+      csvdiff = 'lagrange_multiplier_neumann_out.csv'
+      detail = 'a Lagrange multiplier declared as a variable of the SCALAR family that enforces a zero mean on the solution of a problem with natural boundary conditions,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [lagrange_multiplier_dirichlet]
+      type = CSVDiff
+      input = lagrange_multiplier_dirichlet.i
+      csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
+      detail = 'a Lagrange multiplier prescribing the mean of a solution with nonzero essential boundary conditions,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [lagrange_multiplier_listed_kernels]
+      type = CSVDiff
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'WeakForms/form/type=MFEMWeakForm '
+                 'WeakForms/form/kernels="diffusion source multiplier constraint" '
+                 'WeakForms/form/scalar_kernels=prescribed_mean'
+      csvdiff = 'lagrange_multiplier_dirichlet_out.csv'
+      detail = 'the same Lagrange multiplier when the kernels and scalar kernels of the weak form are listed explicitly,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+      prereq = 'solve/lagrange_multiplier_dirichlet'
+    []
+    [lagrange_multiplier_subdomain]
+      type = CSVDiff
+      input = lagrange_multiplier_subdomain.i
+      csvdiff = 'lagrange_multiplier_subdomain_out.csv'
+      detail = 'a Lagrange multiplier prescribing the mean of a solution over a subdomain,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [lagrange_multiplier_nonlinear]
+      type = CSVDiff
+      input = lagrange_multiplier_nonlinear.i
+      csvdiff = 'lagrange_multiplier_nonlinear_out.csv'
+      detail = 'a Lagrange multiplier constraining the solution of a nonlinear problem solved with Newton''s method, and'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [transient_circuit]
+      type = CSVDiff
+      input = transient_circuit.i
+      csvdiff = 'transient_circuit_out.csv'
+      detail = 'transient circuit variables with initial conditions, coupled to each other and to a field, with time derivatives in both directions of the field coupling.'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      restep = false
+    []
+  []
+  [errors]
+    requirement = 'The system shall report an error if'
+    [partial_assembly]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Executioner/assembly_level=partial'
+      expect_err = 'MFEM scalar variables are only supported with legacy assembly.'
+      detail = 'MFEM scalar variables are used without legacy assembly,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [single_variable_solver]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Solvers/direct/type=MFEMHypreBoomerAMG Solvers/direct/low_order_refined=true'
+      expect_err = 'LOR solve is only supported for single-variable systems'
+      detail = 'a solver requiring a single variable is used for a system with a field and a scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [eigenproblem]
+      type = RunException
+      input = ../kernels/diffusion_eigenproblem.i
+      cli_args = 'Variables/s/type=MFEMScalarVariable'
+      expect_err = 'MFEM scalar variable \'s\' cannot be used in an MFEM eigenproblem.'
+      detail = 'an MFEM scalar variable is used in an eigenproblem,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [multiple_components]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Variables/lambda/order=SECOND'
+      expect_err = 'MFEM scalar variables have a single component, so must be FIRST order.'
+      detail = 'an MFEM scalar variable is requested with more than one component,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [unsupported_initial_condition]
+      type = RunException
+      input = transient_circuit.i
+      cli_args = 'ICs/current/type=MFEMScalarIC ICs/current/variable=I ICs/current/coefficient=1'
+      expect_err = 'Initial conditions of type \'MFEMScalarIC\' cannot be applied to MFEM scalar variable \'I\'.'
+      detail = 'an initial condition other than a constant is applied to an MFEM scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [coupling_without_scalar]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Kernels/multiplier/trial_variable=u'
+      expect_err = 'Exactly one of \'variable\' and \'trial_variable\' must be an MFEM scalar variable.'
+      detail = 'a kernel coupling field and scalar variables does not act on exactly one scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [scalar_kernel_on_field]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'ScalarKernels/prescribed_mean/variable=u'
+      expect_err = '\'u\' is not an MFEM scalar variable.'
+      detail = 'a scalar kernel acts on a variable that is not an MFEM scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [scalar_kernel_trial_on_field]
+      type = RunException
+      input = transient_circuit.i
+      cli_args = 'ScalarKernels/capacitor_voltage/trial_variable=A'
+      expect_err = '\'A\' is not an MFEM scalar variable.'
+      detail = 'a scalar kernel has a trial variable that is not an MFEM scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [value_of_field]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'Postprocessors/lambda/variable=u'
+      expect_err = '\'u\' is not an MFEM scalar variable.'
+      detail = 'the value of a variable that is not an MFEM scalar variable is requested as that of one,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [scalar_without_equation]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Kernels/inactive=constraint'
+      expect_err = 'Kernels act on MFEM scalar variable \'lambda\', but it has no equation in the equation system.'
+      detail = 'kernels act on a scalar variable that has no equation in the equation system,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [scalar_not_acted_on]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'Kernels/inactive=multiplier'
+      expect_err = 'MFEM scalar variable \'lambda\' has an equation, but no kernel acts on it'
+      detail = 'a scalar variable has an equation in the equation system but no kernel acts on it,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [field_trial_not_solved]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'AuxVariables/v/type=MFEMVariable AuxVariables/v/fespace=H1FESpace '
+                 'Kernels/constraint/trial_variable=v'
+      expect_err = 'Kernels couple MFEM variable \'v\' to a scalar variable, but it is not a trial variable of the equation system.'
+      detail = 'the equation of a scalar variable involves a field variable that is not solved for,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [field_test_not_solved]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'Kernels/inactive="diffusion source"'
+      expect_err = 'Kernels couple MFEM variable \'u\' to a scalar variable, but it is not a trial variable of the equation system.'
+      detail = 'a scalar variable is coupled to the equation of a field variable that is not solved for,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [unlisted_scalar_kernels]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'WeakForms/form/type=MFEMWeakForm '
+                 'WeakForms/form/kernels="diffusion source multiplier constraint"'
+      expect_err = 'The scalar kernels of a weak form that involves scalar variables must be listed when its kernels are.'
+      detail = 'a weak form involving scalar variables lists its kernels but not its scalar kernels, or'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [missing_scalar_kernel]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'WeakForms/form/type=MFEMWeakForm WeakForms/form/scalar_kernels=missing'
+      expect_err = 'No scalar kernel named \'missing\' has been added to the problem.'
+      detail = 'a weak form names a scalar kernel that has not been added to the problem.'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+  []
+[]

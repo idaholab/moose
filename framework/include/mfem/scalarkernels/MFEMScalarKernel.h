@@ -1,0 +1,49 @@
+//* This file is part of the MOOSE framework
+//* https://mooseframework.inl.gov
+//*
+//* All rights reserved, see COPYRIGHT for full restrictions
+//* https://github.com/idaholab/moose/blob/master/COPYRIGHT
+//*
+//* Licensed under LGPL 2.1, please see LICENSE for details
+//* https://www.gnu.org/licenses/lgpl-2.1.html
+
+#ifdef MOOSE_MFEM_ENABLED
+
+#pragma once
+
+#include "MFEMObject.h"
+
+/**
+ * Base class for contributions to the equation of an MFEM scalar variable that involve only
+ * scalar variables. A kernel adds computeBilinearValue() times its trial variable to the left
+ * hand side of the equation of its test variable, and computeLinearValue() to the right hand side.
+ */
+class MFEMScalarKernel : public MFEMObject
+{
+public:
+  static InputParameters validParams();
+
+  MFEMScalarKernel(const InputParameters & parameters);
+
+  /// Get name of the scalar variable labelling the equation this kernel contributes to.
+  const VariableName & getTestVariableName() const { return _test_var_name; }
+
+  /// Get name of the scalar variable that multiplies computeBilinearValue().
+  /// Defaults to the name of the test variable.
+  virtual const VariableName & getTrialVariableName() const { return _test_var_name; }
+
+  /// Whether the kernel adds a term proportional to its trial variable to the left hand side.
+  virtual bool isBilinear() const { return false; }
+
+  /// Coefficient of the trial variable on the left hand side of the equation.
+  virtual mfem::real_t computeBilinearValue() { return 0.0; }
+
+  /// Contribution to the right hand side of the equation.
+  virtual mfem::real_t computeLinearValue() { return 0.0; }
+
+protected:
+  /// Name of the scalar variable labelling the equation this kernel contributes to.
+  const VariableName & _test_var_name;
+};
+
+#endif

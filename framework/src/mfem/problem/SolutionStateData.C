@@ -66,6 +66,17 @@ dataStore(std::ostream & stream, Moose::MFEM::SolutionState & /*state*/, void * 
     storeGridFunction(stream, gridfunction->real(), context);
     storeGridFunction(stream, gridfunction->imag(), context);
   }
+
+  // Each rank stores its own copy of the replicated scalar variable values
+  auto num_scalar_variables = data->scalar_variables.size();
+  dataStore(stream, num_scalar_variables, context);
+  for (const auto & [name, value] : data->scalar_variables)
+  {
+    auto stored_name = name;
+    dataStore(stream, stored_name, context);
+    auto stored_value = value->HostRead()[0];
+    dataStore(stream, stored_value, context);
+  }
 }
 
 template <>
@@ -93,6 +104,15 @@ dataLoad(std::istream & stream, Moose::MFEM::SolutionState & /*state*/, void * c
     auto & gf = data->cmplx_gridfunctions.GetRef(name);
     loadGridFunction(stream, gf.real(), context);
     loadGridFunction(stream, gf.imag(), context);
+  }
+
+  int num_scalar_variables = 0;
+  dataLoad(stream, num_scalar_variables, context);
+  for ([[maybe_unused]] const auto i : make_range(num_scalar_variables))
+  {
+    std::string name;
+    dataLoad(stream, name, context);
+    dataLoad(stream, data->scalar_variables.GetRef(name).HostWrite()[0], context);
   }
 }
 

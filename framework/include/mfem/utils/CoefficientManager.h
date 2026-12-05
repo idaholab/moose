@@ -171,6 +171,8 @@ public:
   bool vectorPropertyIsDefined(const std::string & name, const std::string & block) const;
   bool matrixPropertyIsDefined(const std::string & name, const std::string & block) const;
   void setTime(const mfem::real_t time);
+  /// Return the time at which the coefficients are currently evaluated.
+  mfem::real_t getTime() const { return _time; }
 
   /// Notify quadrature function coefficients that solution variables have changed, marking the
   /// stored values of those with a NONLINEAR update policy as stale so their source coefficients
@@ -181,6 +183,8 @@ private:
   ScalarMap _scalar_coeffs;
   VectorMap _vector_coeffs;
   MatrixMap _matrix_coeffs;
+  /// Time at which the coefficients are currently evaluated; MFEM coefficients default to 0.
+  mfem::real_t _time = 0.0;
 
   mfem::Coefficient & declareScalar(const std::string & name,
                                     std::shared_ptr<mfem::Coefficient> coef);

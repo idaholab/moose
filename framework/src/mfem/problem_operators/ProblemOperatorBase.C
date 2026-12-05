@@ -11,6 +11,7 @@
 
 #include "ProblemOperatorBase.h"
 #include "MFEMProblem.h"
+#include "MFEMScalarVariableUtils.h"
 
 namespace Moose::MFEM
 {
@@ -28,18 +29,24 @@ ProblemOperatorBase::SetGridFunctions()
   _trial_variables = _problem_data.gridfunctions.Get(_trial_var_names);
   _test_variables = _problem_data.gridfunctions.Get(_test_var_names);
 
+  const auto scalar_true_vsize = scalarTrueVSize(_problem_data.comm);
+
   // Set operator size and block structure for trial spaces
-  _block_true_offsets_trial.SetSize(_trial_variables.size() + 1);
+  _block_true_offsets_trial.SetSize(_trial_variables.size() + _scalar_var_names.size() + 1);
   _block_true_offsets_trial[0] = 0;
   for (const auto ind : index_range(_trial_variables))
     _block_true_offsets_trial[ind + 1] = _trial_variables.at(ind)->ParFESpace()->TrueVSize();
+  for (const auto ind : index_range(_scalar_var_names))
+    _block_true_offsets_trial[_trial_variables.size() + ind + 1] = scalar_true_vsize;
   _block_true_offsets_trial.PartialSum();
 
   // Set operator size and block structure for test spaces
-  _block_true_offsets_test.SetSize(_test_variables.size() + 1);
+  _block_true_offsets_test.SetSize(_test_variables.size() + _scalar_var_names.size() + 1);
   _block_true_offsets_test[0] = 0;
   for (const auto ind : index_range(_test_variables))
     _block_true_offsets_test[ind + 1] = _test_variables.at(ind)->ParFESpace()->TrueVSize();
+  for (const auto ind : index_range(_scalar_var_names))
+    _block_true_offsets_test[_test_variables.size() + ind + 1] = scalar_true_vsize;
   _block_true_offsets_test.PartialSum();
 
   _true_x.Update(_block_true_offsets_trial);
@@ -53,6 +60,10 @@ ProblemOperatorBase::Init()
   _true_solution.Update(_block_true_offsets_trial);
   for (const auto i : index_range(_trial_variables))
     _true_solution.GetBlock(i) = _trial_variables[i]->GetTrueVector();
+  for (const auto i : index_range(_scalar_var_names))
+    scalarValueToTrueVector(_problem_data.scalar_variables.GetRef(_scalar_var_names[i]),
+                            _true_solution.GetBlock(_trial_variables.size() + i),
+                            _problem_data.comm);
   // Sync the flags from the global vector with the sub-vectors (copies to global vector location)
   _true_solution.SyncFromBlocks();
 
@@ -73,6 +84,18 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
     // Sync the memory flags from the global true vector to the gridfunction aliases
     trial_var->GetTrueVector().SyncMemory(*_trial_true_vector);
     trial_var->SetFromTrueVector();
+  }
+  for (const auto i : index_range(_scalar_var_names))
+  {
+    const auto block = _trial_variables.size() + i;
+    mfem::Vector true_block(*_trial_true_vector,
+                            _block_true_offsets_trial[block],
+                            _block_true_offsets_trial[block + 1] -
+                                _block_true_offsets_trial[block]);
+    true_block.SyncMemory(*_trial_true_vector);
+    scalarValueFromTrueVector(true_block,
+                              _problem_data.scalar_variables.GetRef(_scalar_var_names[i]),
+                              _problem_data.comm);
   }
 }
 

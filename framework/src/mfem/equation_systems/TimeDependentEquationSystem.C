@@ -50,6 +50,93 @@ TimeDependentEquationSystem::AddKernel(std::shared_ptr<MFEMKernel> kernel)
 }
 
 void
+TimeDependentEquationSystem::AddScalarKernel(std::shared_ptr<MFEMScalarKernel> kernel)
+{
+  if (!_time_derivative_map.isTimeDerivative(kernel->getTrialVariableName()))
+  {
+    EquationSystem::AddScalarKernel(kernel);
+    return;
+  }
+
+  const auto & trial_var_name =
+      _time_derivative_map.getTimeIntegralName(kernel->getTrialVariableName());
+  const auto & test_var_name = kernel->getTestVariableName();
+  RegisterScalarKernelVariables(*kernel, trial_var_name);
+  AddToNestedMap(_td_scalar_kernels_map, test_var_name, trial_var_name, std::move(kernel));
+}
+
+void
+TimeDependentEquationSystem::AddScalarCouplingKernel(
+    std::shared_ptr<MFEMScalarCouplingKernel> kernel)
+{
+  if (!_time_derivative_map.isTimeDerivative(kernel->getTrialVariableName()))
+  {
+    EquationSystem::AddScalarCouplingKernel(kernel);
+    return;
+  }
+
+  const auto & trial_var_name =
+      _time_derivative_map.getTimeIntegralName(kernel->getTrialVariableName());
+  const auto & test_var_name = kernel->getTestVariableName();
+  RegisterScalarCouplingKernelVariables(*kernel, trial_var_name);
+  AddToNestedMap(_td_scalar_coupling_kernels_map, test_var_name, trial_var_name, std::move(kernel));
+}
+
+void
+TimeDependentEquationSystem::BuildScalarForms()
+{
+  EquationSystem::BuildScalarForms();
+
+  // Scale contributions not involving time derivatives by the timestep, as for field variables
+  for (const auto & [_, test_lfs] : _scalar_coupling_lfs)
+    for (const auto & trial_lf : *test_lfs)
+      *trial_lf.second *= _dt;
+  for (auto & [_, values] : _scalar_bilinear_values)
+    for (auto & trial_value : values)
+      trial_value.second *= _dt;
+  _scalar_rhs *= _dt;
+
+  // Add couplings to time derivatives to the left hand side, and their values at the previous
+  // timestep to the right hand side, as the trial variables have not yet been updated
+  _td_scalar_coupling_lfs = NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>>();
+  for (const auto & [test_var_name, trial_kernels_map] : _td_scalar_coupling_kernels_map)
+  {
+    const bool scalar_test = IsScalarVariable(test_var_name);
+    if (!_scalar_coupling_lfs.Has(test_var_name))
+      _scalar_coupling_lfs.Register(test_var_name,
+                                    std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>());
+    auto & test_lfs = _scalar_coupling_lfs.GetRef(test_var_name);
+    auto td_test_lfs = std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>();
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+    {
+      auto & fespace = *_gfuncs->Get(scalar_test ? trial_var_name : test_var_name)->ParFESpace();
+      auto td_lf = BuildScalarCouplingForm(fespace, *kernels);
+
+      if (!test_lfs.Has(trial_var_name))
+      {
+        test_lfs.Register(trial_var_name, std::make_shared<mfem::ParLinearForm>(&fespace));
+        test_lfs.GetRef(trial_var_name) = 0.0;
+      }
+      test_lfs.GetRef(trial_var_name) += *td_lf;
+
+      if (scalar_test)
+        _scalar_rhs(ScalarVarIndex(test_var_name)) += (*td_lf)(_gfuncs->GetRef(trial_var_name));
+      else
+        td_test_lfs->Register(trial_var_name, std::move(td_lf));
+    }
+    _td_scalar_coupling_lfs.Register(test_var_name, std::move(td_test_lfs));
+  }
+
+  for (const auto & [test_var_name, trial_kernels_map] : _td_scalar_kernels_map)
+    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
+    {
+      const auto value = AddScalarKernelContributions(test_var_name, trial_var_name, *kernels, 1.0);
+      _scalar_rhs(ScalarVarIndex(test_var_name)) +=
+          value * _scalar_variables->GetRef(trial_var_name)(0);
+    }
+}
+
+void
 TimeDependentEquationSystem::BuildBilinearForms()
 {
   // Register bilinear forms
@@ -205,6 +292,11 @@ TimeDependentEquationSystem::EliminateCoupledVariables()
         auto & td_mblf = *_td_mblfs.Get(test_var_name)->Get(eliminated_var_name);
         td_mblf.AddMult(*_eliminated_variables.Get(eliminated_var_name), lf);
       }
+
+    // Add the previous timestep values of couplings to time derivatives of scalar variables
+    if (_td_scalar_coupling_lfs.Has(test_var_name))
+      for (const auto & [trial_var_name, td_lf] : _td_scalar_coupling_lfs.GetRef(test_var_name))
+        lf.Add(_scalar_variables->GetRef(trial_var_name)(0), *td_lf);
   }
   // Eliminate contributions from other coupled variables.
   EquationSystem::EliminateCoupledVariables();

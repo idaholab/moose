@@ -1,0 +1,124 @@
+# Poisson problem on the unit square with u = 1 on the boundary and a Lagrange multiplier lambda
+# prescribing the mean of u over the subdomain R = {x > 1/2}, block 2:
+#   (grad u, grad v) + lambda (1, v)_R = (f, v),  (u, 1)_R = 1 / 2 + 1 / 72.
+# With f = 2 [x (1 - x) + y (1 - y)] + 5 on R and 2 [x (1 - x) + y (1 - y)] elsewhere, the solution
+# is u = 1 + x (1 - x) y (1 - y) and lambda = 5. This u lies in the finite element space and the
+# subdomain is resolved by the mesh, so the discrete solution is exact.
+
+[Mesh]
+  type = MFEMFileMesh
+  file = two_block_square.mesh
+  uniform_refine = 2
+[]
+
+[Problem]
+  type = MFEMProblem
+[]
+
+[FESpaces]
+  [H1FESpace]
+    type = MFEMScalarFESpace
+    fec_type = H1
+    fec_order = SECOND
+  []
+[]
+
+[Variables]
+  [u]
+    type = MFEMVariable
+    fespace = H1FESpace
+  []
+  [lambda]
+    type = MFEMScalarVariable
+  []
+[]
+
+[Functions]
+  [exact]
+    type = ParsedFunction
+    expression = '1 + x * (1 - x) * y * (1 - y)'
+  []
+  [forcing]
+    type = ParsedFunction
+    expression = '2 * (x * (1 - x) + y * (1 - y))'
+  []
+  [subdomain_mean]
+    type = ParsedFunction
+    expression = '1 / 2 + 1 / 72'
+  []
+[]
+
+[BCs]
+  [boundary]
+    type = MFEMScalarDirichletBC
+    variable = u
+    boundary = '1 2 3 4'
+    coefficient = 1
+  []
+[]
+
+[Kernels]
+  [diffusion]
+    type = MFEMDiffusionKernel
+    variable = u
+  []
+  [source]
+    type = MFEMDomainLFKernel
+    variable = u
+    coefficient = forcing
+  []
+  [subdomain_source]
+    type = MFEMDomainLFKernel
+    variable = u
+    coefficient = 5
+    block = 2
+  []
+  [multiplier]
+    type = MFEMDomainScalarCouplingKernel
+    variable = u
+    trial_variable = lambda
+    block = 2
+  []
+  [constraint]
+    type = MFEMDomainScalarCouplingKernel
+    variable = lambda
+    trial_variable = u
+    block = 2
+  []
+[]
+
+[ScalarKernels]
+  [prescribed_mean]
+    type = MFEMScalarSourceKernel
+    variable = lambda
+    function = subdomain_mean
+  []
+[]
+
+[Solvers]
+  [direct]
+    type = MFEMMUMPS
+    print_level = 0
+  []
+[]
+
+[Executioner]
+  type = MFEMSteady
+  device = cpu
+[]
+
+[Postprocessors]
+  [u_error]
+    type = MFEML2Error
+    variable = u
+    function = exact
+  []
+  [lambda]
+    type = MFEMScalarVariableValue
+    variable = lambda
+  []
+[]
+
+[Outputs]
+  csv = true
+[]
