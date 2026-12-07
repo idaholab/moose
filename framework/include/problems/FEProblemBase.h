@@ -101,6 +101,7 @@ class FVAdvectedInterpolationMethod;
 class AutomaticMortarGeneration;
 class VectorPostprocessor;
 class Convergence;
+class NullSpace;
 class MooseAppCoordTransform;
 class MortarUserObject;
 class SolutionInvalidity;
@@ -1986,6 +1987,8 @@ public:
    * near nullspace of the Jacobian of one nonlinear system
    */
   void addNullSpace(const std::string & type, const std::string & name, InputParameters & params);
+  /// The NullSpace objects of the nonlinear system \p nl
+  std::vector<NullSpace *> getNullSpaces(const NonlinearSystemBase & nl) const;
   /**
    * Append the modes of the NullSpace objects of \p nl that belong to \p space to \p sp
    * @param nl The nonlinear system

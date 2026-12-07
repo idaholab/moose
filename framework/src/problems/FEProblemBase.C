@@ -8817,10 +8817,8 @@ FEProblemBase::addNullSpace(const std::string & type,
   addObject<NullSpace>(type, name, parameters, /*threaded=*/false, "variables");
 }
 
-void
-FEProblemBase::appendNullSpaceModes(const NonlinearSystemBase & nl,
-                                    const std::string & space,
-                                    std::vector<NumericVector<Number> *> & sp)
+std::vector<NullSpace *>
+FEProblemBase::getNullSpaces(const NonlinearSystemBase & nl) const
 {
   std::vector<NullSpace *> null_spaces;
   theWarehouse()
@@ -8828,7 +8826,15 @@ FEProblemBase::appendNullSpaceModes(const NonlinearSystemBase & nl,
       .condition<AttribSystem>("NullSpace")
       .condition<AttribSysNum>(nl.number())
       .queryInto(null_spaces);
-  for (auto * const null_space : null_spaces)
+  return null_spaces;
+}
+
+void
+FEProblemBase::appendNullSpaceModes(const NonlinearSystemBase & nl,
+                                    const std::string & space,
+                                    std::vector<NumericVector<Number> *> & sp)
+{
+  for (auto * const null_space : getNullSpaces(nl))
     if (null_space->hasSpace(space))
     {
       const auto & modes = null_space->modes();
