@@ -11,7 +11,8 @@
   []
   [MatrixCoefficientFunctionWrongProblem]
     type = RunException
-    input = matrix_coefficient_function_wrong_problem.i
+    input = matrix_coefficient_function.i
+    cli_args = 'Problem/type=FEProblem'
     expect_err = 'MFEMMatrixCoefficientFunction requires an MFEMProblem'
     capabilities = 'mfem'
     design = 'MFEMMatrixCoefficientFunction.md'
