@@ -156,19 +156,40 @@ perimeter = '${fparse 2 * 3.14159 * R}'
     variable = mH
     coupled_variables = 'm1 m2 m3 m4'
   []
-  # No energy transfer at the junctions: the split is at the temperature of the heated path,
-  # and the merge is the flow-weighted mean of the four branch temperatures
+  # No energy transfer at the junctions: each junction takes the mean temperature of the adjacent
+  # segments that flow into it, weighted by their mass flow rates, in either flow direction.
+  # The inflow of a branch with mass flow rate m is (s * m + m^2 / sqrt(m^2 + 1e-8)) / 2, where
+  # s = +1 if the branch ends at the junction and -1 if it starts there. The smoothing of the
+  # sign matches that of ADIncompressibleEnergySPScalarKernel.
   [split]
     type = ParsedODEKernel
-    expression = 'Tsplit - T11'
+    expression = 'Tsplit - ((mH + mH^2 / sqrt(mH^2 + 1e-8)) * T11 +
+                            (-m1 + m1^2 / sqrt(m1^2 + 1e-8)) * T21 +
+                            (-m2 + m2^2 / sqrt(m2^2 + 1e-8)) * T31 +
+                            (-m3 + m3^2 / sqrt(m3^2 + 1e-8)) * T41 +
+                            (-m4 + m4^2 / sqrt(m4^2 + 1e-8)) * T51) /
+                           ((mH + mH^2 / sqrt(mH^2 + 1e-8)) +
+                            (-m1 + m1^2 / sqrt(m1^2 + 1e-8)) +
+                            (-m2 + m2^2 / sqrt(m2^2 + 1e-8)) +
+                            (-m3 + m3^2 / sqrt(m3^2 + 1e-8)) +
+                            (-m4 + m4^2 / sqrt(m4^2 + 1e-8)))'
     variable = Tsplit
-    coupled_variables = 'T11'
+    coupled_variables = 'mH m1 m2 m3 m4 T11 T21 T31 T41 T51'
   []
   [mix]
     type = ParsedODEKernel
-    expression = 'Tmerge - (m1 * T21 + m2 * T31 + m3 * T41 + m4 * T51) / (m1 + m2 + m3 + m4)'
+    expression = 'Tmerge - ((-mH + mH^2 / sqrt(mH^2 + 1e-8)) * T11 +
+                            (m1 + m1^2 / sqrt(m1^2 + 1e-8)) * T21 +
+                            (m2 + m2^2 / sqrt(m2^2 + 1e-8)) * T31 +
+                            (m3 + m3^2 / sqrt(m3^2 + 1e-8)) * T41 +
+                            (m4 + m4^2 / sqrt(m4^2 + 1e-8)) * T51) /
+                           ((-mH + mH^2 / sqrt(mH^2 + 1e-8)) +
+                            (m1 + m1^2 / sqrt(m1^2 + 1e-8)) +
+                            (m2 + m2^2 / sqrt(m2^2 + 1e-8)) +
+                            (m3 + m3^2 / sqrt(m3^2 + 1e-8)) +
+                            (m4 + m4^2 / sqrt(m4^2 + 1e-8)))'
     variable = Tmerge
-    coupled_variables = 'm1 m2 m3 m4 T21 T31 T41 T51'
+    coupled_variables = 'mH m1 m2 m3 m4 T11 T21 T31 T41 T51'
   []
 []
 
