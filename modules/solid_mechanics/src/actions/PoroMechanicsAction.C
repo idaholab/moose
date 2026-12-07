@@ -20,6 +20,8 @@ registerMooseAction("SolidMechanicsApp", PoroMechanicsAction, "validate_coordina
 
 registerMooseAction("SolidMechanicsApp", PoroMechanicsAction, "add_kernel");
 
+registerMooseAction("SolidMechanicsApp", PoroMechanicsAction, "add_null_space");
+
 InputParameters
 PoroMechanicsAction::validParams()
 {

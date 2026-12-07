@@ -1,14 +1,16 @@
 [Tests]
-  design = 'FieldSplitPreconditioner.md'
+  design = 'RigidBodyNullSpace.md'
   issues = '#34529'
   [rigid_body_modes]
+    design = 'RigidBodyNullSpace.md syntax/Physics/SolidMechanics/QuasiStatic/index.md '
+             'FieldSplitPreconditioner.md'
     requirement = 'The system shall pass the rigid body modes of the displacements to the linear '
                   'solver as the near nullspace'
     [monolithic]
       type = 'RunApp'
       input = 'monolithic.i'
       expect_out = 'rows=\d+, cols=\d+, bs=2\n([^\n]*\n){0,3}\s*has attached near null space'
-      detail = 'of the whole Jacobian, and'
+      detail = 'of the whole Jacobian,'
     []
     [field_split]
       type = 'RunApp'
@@ -16,12 +18,22 @@
       expect_out = 'Mat Object: \(fieldsplit_disp_\)[^\n]*\n\s*type: \w+\n\s*rows=\d+, cols=\d+, '
                    'bs=3\n([^\n]*\n){0,3}\s*has attached near null space'
       detail = 'of the field split block of exactly the displacements, together with the block size '
-               'of the displacements of one node.'
+               'of the displacements of one node, and'
+    []
+    [poro_action]
+      type = 'RunApp'
+      input = '../poro/vol_expansion_action.i'
+      cli_args = "Kernels/PoroMechanics/rigid_body_near_null_space=true Executioner/end_time=0.1 "
+                 "Outputs/exodus=false Executioner/petsc_options=-ksp_view "
+                 "Executioner/petsc_options_iname=-pc_type Executioner/petsc_options_value=gamg"
+      expect_out = 'has attached near null space'
+      detail = 'when the poromechanics action requests them.'
     []
   []
   [unordered_dofs]
     type = 'RunException'
     input = 'field_split.i'
+    design = 'RigidBodyNullSpace.md FieldSplitPreconditioner.md'
     cli_args = 'Mesh/elem_type=HEX27 Variables/disp_y/order=SECOND'
     expect_err = "The degrees of freedom of split 'disp' are not ordered node by node"
     requirement = 'The system shall warn if the rigid body near nullspace is passed to a field split '
@@ -63,7 +75,7 @@
       input = 'field_split.i'
       cli_args = "NullSpaces/rigid_body/displacements='disp_x disp_y'"
       expect_err = 'The number of displacement variables must equal the mesh dimension, 3.'
-      detail = 'a number of displacements that differs from the mesh dimension, or'
+      detail = 'a number of displacements that differs from the mesh dimension,'
     []
     [spherical]
       type = 'RunException'
@@ -71,7 +83,23 @@
       cli_args = "Mesh/dim=1 Mesh/coord_type=RSPHERICAL GlobalParams/displacements=disp_x BCs/active='' "
                  "NullSpaces/rigid_body/displacements=disp_x"
       expect_err = 'Spherical coordinates have no rigid body modes'
-      detail = 'spherical coordinates, which have no rigid body modes.'
+      detail = 'spherical coordinates, which have no rigid body modes,'
+    []
+    [rz_no_axial]
+      type = 'RunException'
+      input = 'pure_traction.i'
+      cli_args = "Mesh/dim=1 Mesh/coord_type=RZ GlobalParams/displacements=disp_x BCs/active='' "
+                 "NullSpaces/rigid_body/displacements=disp_x"
+      expect_err = 'Axisymmetric coordinates need a displacement along the axis.'
+      detail = 'axisymmetric coordinates without a displacement along the axis, or'
+    []
+    [general_axisymmetric]
+      type = 'RunException'
+      input = 'pure_traction.i'
+      cli_args = "Mesh/coord_type=RZ Mesh/rz_coord_blocks=0 Mesh/rz_coord_origins='0 0 0' "
+                 "Mesh/rz_coord_directions='0 1 0'"
+      expect_err = 'General axisymmetric coordinate axes are not supported.'
+      detail = 'general axisymmetric coordinate axes.'
     []
   []
 []

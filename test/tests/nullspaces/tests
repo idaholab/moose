@@ -1,5 +1,5 @@
 [Tests]
-  design = 'FieldSplitPreconditioner.md'
+  design = 'syntax/NullSpaces/index.md FieldSplitPreconditioner.md'
   issues = '#34529'
   [field_split]
     requirement = 'The system shall give the modes of nullspace objects to the blocks of a field '

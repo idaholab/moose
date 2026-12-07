@@ -78,6 +78,16 @@ Impose out-of-plane conditions for two-dimensional models.
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/scalar_out_of_plane_strain)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/out_of_plane_pressure)
 
+## Solver id=solver
+
+Set [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/rigid_body_near_null_space)
+to give the rigid body modes of the displacements to the linear solver as the near nullspace of the
+Jacobian. Algebraic multigrid preconditioners, such as PETSc GAMG, build much better coarse spaces
+for elasticity with these modes. The action adds a [RigidBodyNullSpace](RigidBodyNullSpace.md) object.
+Sub-blocks that share the displacements add the modes once.
+
+- [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/rigid_body_near_null_space)
+
 ## Advanced id=advanced
 
 Subdomain restriction, automatic differentiation, and residual/Jacobian output.

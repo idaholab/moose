@@ -17,6 +17,8 @@ registerMooseAction("SolidMechanicsApp",
 
 registerMooseAction("SolidMechanicsApp", LegacyTensorMechanicsAction, "add_kernel");
 
+registerMooseAction("SolidMechanicsApp", LegacyTensorMechanicsAction, "add_null_space");
+
 InputParameters
 LegacyTensorMechanicsAction::validParams()
 {
@@ -34,6 +36,7 @@ LegacyTensorMechanicsAction::LegacyTensorMechanicsAction(const InputParameters &
 void
 LegacyTensorMechanicsAction::act()
 {
-  if (_current_task == "add_kernel" || _current_task == "validate_coordinate_systems")
+  if (_current_task == "add_kernel" || _current_task == "validate_coordinate_systems" ||
+      _current_task == "add_null_space")
     QuasiStaticSolidMechanicsPhysics::act();
 }
