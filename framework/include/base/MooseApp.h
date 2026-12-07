@@ -521,7 +521,11 @@ public:
   void setRestartRecoverFileBase(const std::string & file_base)
   {
     if (file_base.empty())
+    {
       _restart_recover_base = MooseUtils::getLatestCheckpointFilePrefix(getCheckpointFiles());
+      if (_restart_recover_base.empty())
+        mooseError("No checkpoint file found!");
+    }
     else
       _restart_recover_base = file_base;
   }

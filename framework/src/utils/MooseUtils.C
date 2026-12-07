@@ -230,16 +230,21 @@ convertLatestCheckpoint(std::string orig, const std::string & context)
 
   if (converted.empty())
   {
-    const auto files_in_dir = MooseUtils::listDir(path, true);
+    // List directories too: checkpoints are '*.rd' directories, and an incomplete one is what
+    // distinguishes "no checkpoint written" from "checkpoint missing its header or data"
     std::string existing_files;
-    for (const auto & existing_file : files_in_dir)
-      existing_files += (existing_files.empty() ? "" : ", ") + existing_file;
+    for (const auto & existing_file : MooseUtils::listDir(path))
+    {
+      const auto name = existing_file.substr(existing_file.find_last_of("/") + 1);
+      if (name != "." && name != "..")
+        existing_files += (existing_files.empty() ? "" : ", ") + existing_file;
+    }
     if (existing_files.empty())
       existing_files = "(no files found)";
 
     mooseError("Unable to find a suitable ",
                context,
-               " file: no '*.rd' checkpoint file exists in directory '",
+               " file: no complete checkpoint ('*.rd' with header and data) exists in directory '",
                path,
                "' (searched because of the 'LATEST' setting in '",
                orig,
@@ -957,10 +962,7 @@ getLatestCheckpointFilePrefix(const std::list<std::string> & checkpoint_files)
     }
   }
 
-  // Error if nothing was located
-  if (max_file_num == -1)
-    mooseError("No checkpoint file found!");
-
+  // Empty if nothing was located; callers report the error with their own context
   return max_prefix;
 }
 
