@@ -127,4 +127,18 @@
     executable_pattern = 'external_petsc_solver*'
     requirement = "The system shall be able to run the PETSc external solver as parent with a smaller dt in moose subapp."
   []
+
+  [petsc_as_parent_executioner_options]
+    type = RunApp
+    input = 'petsc_transient_as_parent.i'
+    cli_args = "MultiApps/active='' Transfers/active='' Outputs/active='' "
+               "Executioner/num_steps=1 Executioner/petsc_options_iname=-ksp_type "
+               "Executioner/petsc_options_value=bcgs -ksp_view"
+    expect_out = 'KSP Object: 1 MPI process\s+type: bcgs'
+    capabilities = 'petsc>=3.8.0'
+    max_parallel = 1
+    issues = '#34619'
+    executable_pattern = 'external_petsc_solver*'
+    requirement = "The system shall pass the PETSc options of the executioner to the solver of an external problem."
+  []
 []

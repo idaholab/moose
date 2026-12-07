@@ -67,6 +67,16 @@ ExternalProblem::solve(const unsigned int)
 
   syncSolutions(Direction::TO_EXTERNAL_APP);
   if (shouldSolve())
+  {
+    // The PETSc options of the [Executioner] block reach the external solver only through the
+    // options database, so they are inserted here, as FEProblemBase::solve does for its own solve
+    Moose::PetscSupport::PetscOptionsScope petsc_options_scope(*this);
+    if (!_is_petsc_options_inserted)
+    {
+      Moose::PetscSupport::petscSetUserOptions(_petsc_options, *this);
+      _is_petsc_options_inserted = true;
+    }
     externalSolve();
+  }
   syncSolutions(Direction::FROM_EXTERNAL_APP);
 }
