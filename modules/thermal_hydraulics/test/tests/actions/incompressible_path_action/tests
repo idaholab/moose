@@ -1,6 +1,6 @@
 [Tests]
   design = 'IncompressiblePathAction.md'
-  issues = '#33691 #33953'
+  issues = '#33955'
   [heat_threeseg]
     type = CSVDiff
     input = heat_threeseg.i
