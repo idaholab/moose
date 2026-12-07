@@ -34,6 +34,14 @@ associateSyntax(Syntax & syntax)
       "CoupledHeatTransferAction", "CoupledHeatTransfers/*", "add_user_object");
   syntax.registerActionSyntax(
       "CoupledHeatTransferAction", "CoupledHeatTransfers/*", "add_transfer");
+  syntax.registerActionSyntax(
+      "IncompressiblePathAction", "PathIntegratedIncompressible/*", "add_variable");
+  syntax.registerActionSyntax(
+      "IncompressiblePathAction", "PathIntegratedIncompressible/*", "add_ic");
+  syntax.registerActionSyntax(
+      "IncompressiblePathAction", "PathIntegratedIncompressible/*", "add_scalar_kernel");
+  syntax.registerActionSyntax(
+      "IncompressiblePathAction", "PathIntegratedIncompressible/*", "add_functor_material");
 }
 
 void
