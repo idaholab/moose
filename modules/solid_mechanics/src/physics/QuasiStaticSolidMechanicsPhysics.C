@@ -40,6 +40,8 @@ registerMooseAction("SolidMechanicsApp", QuasiStaticSolidMechanicsPhysics, "add_
 
 registerMooseAction("SolidMechanicsApp", QuasiStaticSolidMechanicsPhysics, "add_aux_kernel");
 
+registerMooseAction("SolidMechanicsApp", QuasiStaticSolidMechanicsPhysics, "add_null_space");
+
 registerMooseAction("SolidMechanicsApp", QuasiStaticSolidMechanicsPhysics, "add_material");
 
 registerMooseAction("SolidMechanicsApp",
@@ -494,6 +496,24 @@ QuasiStaticSolidMechanicsPhysics::act()
       auto var_type = AddVariableAction::variableType(fe_type);
       _problem->addVariable(var_type, _hname, params);
     }
+  }
+  else if (_current_task == "add_null_space" && getParam<bool>("rigid_body_near_null_space"))
+  {
+    // Block restricted actions share the displacements. The first action that requests the modes
+    // adds them, because a repeated mode makes the near nullspace rank deficient.
+    for (const auto * const action : _awh.getActions<QuasiStaticSolidMechanicsPhysics>())
+      if (action->getParam<bool>("rigid_body_near_null_space") &&
+          action->_displacements == _displacements)
+      {
+        if (action == this)
+        {
+          auto params = _factory.getValidParams("RigidBodyNullSpace");
+          params.set<std::vector<VariableName>>("displacements") = _displacements;
+          params.set<MultiMooseEnum>("spaces") = "near_nullspace";
+          _problem->addNullSpace("RigidBodyNullSpace", name() + "_rigid_body_modes", params);
+        }
+        break;
+      }
   }
   // Add Materials
   else if (_current_task == "add_master_action_material")

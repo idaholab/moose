@@ -57,6 +57,10 @@ public:
   virtual void meshChanged() override { _modes_current = false; }
 
 protected:
+  /// Prepares the data that value() needs on the current mesh. modes() calls it on every process
+  /// before each projection.
+  virtual void setupModes() {}
+
   /// The variables that the modes are defined on
   const std::vector<VariableName> & _variables;
 

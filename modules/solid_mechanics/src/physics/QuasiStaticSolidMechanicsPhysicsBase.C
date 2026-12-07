@@ -154,6 +154,12 @@ QuasiStaticSolidMechanicsPhysicsBase::validParams()
   params.addParam<bool>(
       "use_finite_deform_jacobian", false, "Jacobian for corrotational finite strain");
   params.addParam<bool>("add_variables", false, "Add the displacement variables");
+  params.addParam<bool>(
+      "rigid_body_near_null_space",
+      false,
+      "Give the rigid body modes of the displacements to the linear solver as the near nullspace "
+      "of the Jacobian. Algebraic multigrid preconditioners such as GAMG build their coarse "
+      "spaces from it.");
   params.addParam<std::vector<MaterialPropertyName>>(
       "eigenstrain_names", {}, "List of eigenstrains to be applied in this strain calculation");
   params.addParam<bool>("use_automatic_differentiation",
@@ -275,6 +281,7 @@ QuasiStaticSolidMechanicsPhysicsBase::validParams()
       "strain calculator: the total (default) or incremental deformation gradient.");
 
   params.addParamNamesToGroup("add_variables displacements temperature", "Variables");
+  params.addParamNamesToGroup("rigid_body_near_null_space", "Solver");
   params.addParamNamesToGroup("strain incremental use_finite_deform_jacobian eigenstrain_names "
                               "volumetric_locking_correction kinematic_approximation "
                               "generalized_midpoint_alpha volumetric_locking_correction_mode",

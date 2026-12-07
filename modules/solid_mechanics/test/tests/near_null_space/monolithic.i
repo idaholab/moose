@@ -14,13 +14,10 @@
   xmax = 2
 []
 
-[Problem]
-  rigid_body_near_null_space_displacements = 'disp_x disp_y'
-[]
-
 [Physics/SolidMechanics/QuasiStatic/all]
   strain = SMALL
   add_variables = true
+  rigid_body_near_null_space = true
 []
 
 [BCs]

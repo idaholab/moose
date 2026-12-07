@@ -15,8 +15,12 @@
   nz = 3
 []
 
-[Problem]
-  rigid_body_near_null_space_displacements = 'disp_x disp_y disp_z'
+[NullSpaces]
+  [rigid_body]
+    type = RigidBodyNullSpace
+    displacements = 'disp_x disp_y disp_z'
+    spaces = near_nullspace
+  []
 []
 
 # Declaring the displacements consecutively with the same type puts them in one libMesh variable

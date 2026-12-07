@@ -145,6 +145,8 @@ NullSpace::modes()
     component_to_index[sys.variable_scalar_number(var_nums.back(), 0)] = i;
   }
 
+  setupModes();
+
   _mode_vectors.resize(numModes());
   _modes.clear();
   for (const auto mode : make_range(numModes()))
