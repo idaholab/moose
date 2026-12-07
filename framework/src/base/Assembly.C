@@ -2714,27 +2714,23 @@ Assembly::setMortarSegmentGeometryDerivatives(const Elem & secondary_face,
 
   // The mortar segment JxW and coordinate transformation follow its nodes. Their values are set to
   // the Real values from reinitMortarElem() so that residuals do not depend on this method.
-  const FEType msm_type(_msm_elem->default_order(), FEMap::map_fe_type(*_msm_elem));
-  const auto msm_dim = _msm_elem->dim();
+  resizeADMappingObjects(n_qp, _msm_elem->dim(), true, _ad_msm_map);
+  for (const auto qp : make_range(n_qp))
+    computeSinglePointMapAD(*_msm_elem,
+                            msm_nodes,
+                            _fe_msm->get_fe_map(),
+                            _qrule_msm->get_weights(),
+                            qp,
+                            true,
+                            _ad_msm_map);
   _ad_JxW_msm.resize(n_qp);
   _ad_coord_msm.resize(n_qp);
   for (const auto qp : make_range(n_qp))
   {
-    const auto & ref_point = _qrule_msm->qp(qp);
-    ADPoint physical_point;
-    std::array<ADRealVectorValue, 2> tangents;
-    for (const auto a : index_range(msm_nodes))
-    {
-      physical_point.add_scaled(msm_nodes[a],
-                                FEInterface::shape(msm_type, 0, _msm_elem, a, ref_point));
-      for (const auto j : make_range(msm_dim))
-        tangents[j].add_scaled(msm_nodes[a],
-                               FEInterface::shape_deriv(msm_type, 0, _msm_elem, a, j, ref_point));
-    }
-    _ad_JxW_msm[qp] = (msm_dim == 1 ? tangents[0].norm() : tangents[0].cross(tangents[1]).norm()) *
-                      _qrule_msm->w(qp);
+    _ad_JxW_msm[qp] = _ad_msm_map.JxW[qp];
     _ad_JxW_msm[qp].value() = (*_JxW_msm)[qp];
-    coordTransformFactor(_subproblem, _msm_elem->subdomain_id(), physical_point, _ad_coord_msm[qp]);
+    coordTransformFactor(
+        _subproblem, _msm_elem->subdomain_id(), _ad_msm_map.q_points[qp], _ad_coord_msm[qp]);
     _ad_coord_msm[qp].value() = _coord_msm[qp];
   }
 }

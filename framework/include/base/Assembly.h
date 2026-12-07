@@ -3085,6 +3085,8 @@ protected:
   /// AD quadrature points of the current mortar segment on the secondary and primary faces
   MooseArray<ADPoint> _ad_q_points_mortar_secondary;
   MooseArray<ADPoint> _ad_q_points_mortar_primary;
+  /// The AD map of the current mortar segment
+  ADElemMap _ad_msm_map;
   /// AD JxW and coordinate transformation of the current mortar segment
   MooseArray<ADReal> _ad_JxW_msm;
   MooseArray<ADReal> _ad_coord_msm;
