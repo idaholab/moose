@@ -1,0 +1,68 @@
+[Tests]
+  design = 'FieldSplitPreconditioner.md'
+  issues = '#34529'
+  [field_split]
+    requirement = 'The system shall give the modes of nullspace objects to the blocks of a field '
+                  'split preconditioner'
+    [nullspace]
+      type = 'CSVDiff'
+      input = 'field_split.i'
+      csvdiff = 'field_split_out.csv'
+      abs_zero = 1e-8
+      expect_out = 'Mat Object: \(fieldsplit_u_\)[^\n]*\n(\s+[^\n]*\n){0,4}\s+has attached null '
+                   'space'
+      detail = 'as the nullspace of a block that holds every nonzero entry of the modes,'
+    []
+    [near_nullspace]
+      type = 'RunApp'
+      input = 'field_split.i'
+      cli_args = 'Outputs/csv=false'
+      expect_out = 'Mat Object: \(fieldsplit_vw_\)[^\n]*\n\s+type: \w+\n\s+rows=\d+, cols=\d+, '
+                   'bs=2\n(\s+[^\n]*\n){0,2}\s+has attached near null space'
+      detail = 'as the near nullspace of a block that holds the variables of the modes, together '
+               'with the number of variables of the block as its block size,'
+    []
+    [nested]
+      type = 'RunApp'
+      input = 'field_split.i'
+      cli_args = "Outputs/csv=false Preconditioning/FSP/all/splitting='uv w'"
+      expect_out = 'Mat Object: \(fieldsplit_uv_fieldsplit_u_\)[^\n]*\n(\s+[^\n]*\n){0,4}\s+has '
+                   'attached null space.*'
+                   'Mat Object: \(fieldsplit_uv_\)[^\n]*\n\s+type: \w+\n\s+rows=\d+, cols=\d+, '
+                   'bs=2\n(\s+[^\n]*\n){0,2}\s+has attached null space\n\s+has attached near null '
+                   'space'
+      detail = 'in nested splits,'
+    []
+    [region]
+      type = 'RunApp'
+      input = 'field_split.i'
+      cli_args = "Outputs/csv=false Preconditioning/FSP/u/splitting='u_interior u_boundary' "
+                 "Preconditioning/FSP/u/petsc_options_value=fieldsplit"
+      expect_out = 'Mat Object: \(fieldsplit_u_fieldsplit_u_interior_\).*'
+                   'Mat Object: \(fieldsplit_u_\)[^\n]*\n(\s+[^\n]*\n){0,4}\s+has attached null '
+                   'space'
+      absent_out = 'Mat Object: \(fieldsplit_u_fieldsplit_u_\w+\)[^\n]*\n(\s+[^\n]*\n){0,4}\s+has '
+                   'attached null space'
+      detail = 'but not as the nullspace of a block that misses nonzero entries of the modes, and'
+    []
+    [other_variables]
+      type = 'RunApp'
+      input = 'field_split.i'
+      cli_args = "Outputs/csv=false NullSpaces/constant_uv/type=FunctionNullSpace "
+                 "NullSpaces/constant_uv/variables='u v' NullSpaces/constant_uv/functions='1 1' "
+                 "NullSpaces/constant_uv/spaces=near_nullspace"
+      absent_out = 'Mat Object: \(fieldsplit_u_\)[^\n]*\n(\s+[^\n]*\n){0,5}\s+has attached near '
+                   'null space'
+      detail = 'but not as the near nullspace of a block that misses variables of the modes.'
+    []
+  []
+  [unordered_dofs]
+    type = 'RunException'
+    input = 'field_split.i'
+    cli_args = 'Outputs/csv=false Mesh/elem_type=QUAD9 Variables/w/order=SECOND'
+    expect_err = "The degrees of freedom of split 'vw' are not ordered node by node"
+    requirement = 'The system shall warn if a field split block with more than one variable gets a '
+                  'near nullspace but its degrees of freedom are not numbered node by node, so the '
+                  'block gets no block size.'
+  []
+[]

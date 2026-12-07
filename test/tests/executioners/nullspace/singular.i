@@ -6,8 +6,13 @@
  nx = 8
 []
 
-[Problem]
-  null_space_dimension = 1
+[NullSpaces]
+  [eigen_mode]
+    type = FunctionNullSpace
+    variables = u
+    functions = eigen_mode
+    spaces = 'nullspace'
+  []
 []
 
 [Variables]
@@ -102,7 +107,7 @@
 []
 
 [Executioner]
-  type = SteadyWithNull
+  type = Steady
   petsc_options_iname = '-pc_type -pc_hypre_type -ksp_pc_side -snes_type -ksp_norm_type'
   petsc_options_value = 'hypre boomeramg  left ksponly preconditioned'
   nl_rel_tol = 1.0e-14

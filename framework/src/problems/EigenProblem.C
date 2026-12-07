@@ -95,8 +95,6 @@ EigenProblem::EigenProblem(const InputParameters & parameters)
 
   newAssemblyArray(_solver_systems);
 
-  FEProblemBase::initNullSpaceVectors(parameters, _nl);
-
   es().parameters.set<EigenProblem *>("_eigen_problem") = this;
 #else
   mooseError("Need to install SLEPc to solve eigenvalue problems, please reconfigure libMesh\n");

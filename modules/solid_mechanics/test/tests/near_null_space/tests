@@ -1,0 +1,77 @@
+[Tests]
+  design = 'FieldSplitPreconditioner.md'
+  issues = '#34529'
+  [rigid_body_modes]
+    requirement = 'The system shall pass the rigid body modes of the displacements to the linear '
+                  'solver as the near nullspace'
+    [monolithic]
+      type = 'RunApp'
+      input = 'monolithic.i'
+      expect_out = 'rows=\d+, cols=\d+, bs=2\n([^\n]*\n){0,3}\s*has attached near null space'
+      detail = 'of the whole Jacobian, and'
+    []
+    [field_split]
+      type = 'RunApp'
+      input = 'field_split.i'
+      expect_out = 'Mat Object: \(fieldsplit_disp_\)[^\n]*\n\s*type: \w+\n\s*rows=\d+, cols=\d+, '
+                   'bs=3\n([^\n]*\n){0,3}\s*has attached near null space'
+      detail = 'of the field split block of exactly the displacements, together with the block size '
+               'of the displacements of one node.'
+    []
+  []
+  [unordered_dofs]
+    type = 'RunException'
+    input = 'field_split.i'
+    cli_args = 'Mesh/elem_type=HEX27 Variables/disp_y/order=SECOND'
+    expect_err = "The degrees of freedom of split 'disp' are not ordered node by node"
+    requirement = 'The system shall warn if the rigid body near nullspace is passed to a field split '
+                  'whose displacement degrees of freedom are not numbered node by node, so the '
+                  'split gets no block size.'
+  []
+  [pure_traction]
+    requirement = 'The system shall give the rigid body modes of the displacements as the nullspace '
+                  'of the stiffness matrix of an unconstrained body, which the matrix maps to zero, '
+    [cartesian_2d]
+      type = 'RunApp'
+      input = 'pure_traction.i'
+      expect_out = '(Null vector \d is likely null vector.*){3}'
+      absent_out = 'unlikely null vector'
+      detail = 'in two dimensions, with two translations and one rotation,'
+    []
+    [cartesian_3d]
+      type = 'RunApp'
+      input = 'pure_traction.i'
+      cli_args = "Mesh/dim=3 Mesh/nz=2 GlobalParams/displacements='disp_x disp_y disp_z' "
+                 "NullSpaces/rigid_body/displacements='disp_x disp_y disp_z'"
+      expect_out = '(Null vector \d is likely null vector.*){6}'
+      absent_out = 'unlikely null vector'
+      detail = 'in three dimensions, with three translations and three rotations, and'
+    []
+    [rz]
+      type = 'RunApp'
+      input = 'pure_traction.i'
+      cli_args = 'Mesh/coord_type=RZ'
+      expect_out = 'Null vector 0 is likely null vector'
+      absent_out = 'Null vector 1|unlikely null vector'
+      detail = 'in axisymmetric coordinates, with the translation along the axis.'
+    []
+  []
+  [errors]
+    requirement = 'The system shall report an error if the rigid body modes are requested for'
+    [count]
+      type = 'RunException'
+      input = 'field_split.i'
+      cli_args = "NullSpaces/rigid_body/displacements='disp_x disp_y'"
+      expect_err = 'The number of displacement variables must equal the mesh dimension, 3.'
+      detail = 'a number of displacements that differs from the mesh dimension, or'
+    []
+    [spherical]
+      type = 'RunException'
+      input = 'pure_traction.i'
+      cli_args = "Mesh/dim=1 Mesh/coord_type=RSPHERICAL GlobalParams/displacements=disp_x BCs/active='' "
+                 "NullSpaces/rigid_body/displacements=disp_x"
+      expect_err = 'Spherical coordinates have no rigid body modes'
+      detail = 'spherical coordinates, which have no rigid body modes.'
+    []
+  []
+[]

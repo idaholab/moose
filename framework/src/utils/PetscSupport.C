@@ -1351,6 +1351,46 @@ dontAddCommonSNESOptions(FEProblemBase & fe_problem, const std::string & prefix)
     dontAddPetscFlag("-" + prefix + key.substr(1), petsc_options);
 }
 
+PetscErrorCode
+createNullSpace(const MPI_Comm comm, std::vector<Vec> & vecs, MatNullSpace * const null_space)
+{
+  PetscFunctionBegin;
+  std::vector<Vec> basis;
+  std::vector<PetscScalar> dots(vecs.size());
+  for (auto & vec : vecs)
+  {
+    PetscReal norm_before, norm_after;
+    LibmeshPetscCallQ(VecNorm(vec, NORM_2, &norm_before));
+    if (!basis.empty())
+      for (unsigned int pass = 0; pass < 2; ++pass)
+      {
+        LibmeshPetscCallQ(VecMDot(vec, basis.size(), basis.data(), dots.data()));
+        for (const auto j : index_range(basis))
+          dots[j] *= -1;
+        LibmeshPetscCallQ(VecMAXPY(vec, basis.size(), dots.data(), basis.data()));
+      }
+    LibmeshPetscCallQ(VecNormalize(vec, &norm_after));
+    // Two passes leave the remainder orthogonal to the basis up to rounding error relative to
+    // norm_before. Relative to its own norm the error is eps * norm_before / norm_after. Keeping
+    // only remainders above sqrt(eps) * norm_before bounds that error by sqrt(eps), the
+    // tolerance of the orthonormality check in MatNullSpaceCreate. Smaller remainders are the
+    // rounding error of a dependent vector.
+    if (norm_after > PETSC_SQRT_MACHINE_EPSILON * norm_before)
+      basis.push_back(vec);
+    else
+      LibmeshPetscCallQ(VecDestroy(&vec));
+  }
+  vecs.clear();
+
+  *null_space = nullptr;
+  if (!basis.empty())
+    LibmeshPetscCallQ(
+        MatNullSpaceCreate(comm, PETSC_FALSE, basis.size(), basis.data(), null_space));
+  for (auto & vec : basis)
+    LibmeshPetscCallQ(VecDestroy(&vec));
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
 std::unique_ptr<PetscMatrix<Number>>
 createMatrixFromFile(const libMesh::Parallel::Communicator & comm,
                      Mat & mat,

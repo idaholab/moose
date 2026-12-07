@@ -12,9 +12,13 @@
   bias_x = 1.3
 []
 
-[Problem]
-  constant_null_space_variables = 'u'
-  constant_transpose_null_space_variables = 'u'
+[NullSpaces]
+  [constant_u]
+    type = FunctionNullSpace
+    variables = u
+    functions = 1
+    spaces = 'nullspace transpose_nullspace'
+  []
 []
 
 [Variables]

@@ -28,6 +28,8 @@ registerMooseAction("SolidMechanicsApp", DynamicSolidMechanicsPhysics, "add_kern
 
 registerMooseAction("SolidMechanicsApp", DynamicSolidMechanicsPhysics, "add_aux_kernel");
 
+registerMooseAction("SolidMechanicsApp", DynamicSolidMechanicsPhysics, "add_null_space");
+
 registerMooseAction("SolidMechanicsApp", DynamicSolidMechanicsPhysics, "add_material");
 
 registerMooseAction("SolidMechanicsApp",

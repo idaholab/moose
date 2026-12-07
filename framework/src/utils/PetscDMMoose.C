@@ -22,6 +22,8 @@
 #include "NearestNodeLocator.h"
 #include "GeometricSearchData.h"
 #include "MooseVariableScalar.h"
+#include "NullSpace.h"
+#include "PetscSupport.h"
 
 #include "libmesh/nonlinear_implicit_system.h"
 #include "libmesh/nonlinear_solver.h"
@@ -31,6 +33,8 @@
 #include "libmesh/dof_map.h"
 #include "libmesh/preconditioner.h"
 #include "libmesh/elem_side_builder.h"
+
+#include <unordered_set>
 
 template <typename I1, typename I2>
 void
@@ -843,6 +847,160 @@ DMMooseGetEmbedding_Private(DM dm, IS * embedding)
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 
+/**
+ * Whether the degrees of freedom of the split \p dm are ordered node by node: each local run of k
+ * indices of \p embedding holds the dofs of the k split variables at one DofObject, in variable
+ * order. libMesh numbers the variables of one VariableGroup so.
+ */
+static bool
+DMMooseIsBlocked_Private(DM dm, IS embedding)
+{
+  DM_Moose * dmm = (DM_Moose *)dm->data;
+  const auto sys_num = dmm->_system->number();
+  const auto k = dmm->_var_names->size();
+
+  // The first dof of each local DofObject whose split variable dofs are consecutive
+  std::unordered_set<dof_id_type> block_starts;
+  auto add_block_start = [&](const DofObject & obj)
+  {
+    const auto first_var = dmm->_var_names->begin()->first;
+    if (obj.n_comp(sys_num, first_var) != 1)
+      return;
+    const auto first_dof = obj.dof_number(sys_num, first_var, 0);
+    unsigned int d = 0;
+    for (const auto & [var, _] : *dmm->_var_names)
+      if (obj.n_comp(sys_num, var) != 1 || obj.dof_number(sys_num, var, 0) != first_dof + d++)
+        return;
+    block_starts.insert(first_dof);
+  };
+  const auto & mesh = dmm->_system->get_mesh();
+  for (const auto * const node : mesh.local_node_ptr_range())
+    add_block_start(*node);
+  for (const auto * const elem : mesh.active_local_element_ptr_range())
+    add_block_start(*elem);
+
+  const PetscInt * indices;
+  PetscInt n;
+  LibmeshPetscCallA(((PetscObject)dm)->comm, ISGetLocalSize(embedding, &n));
+  LibmeshPetscCallA(((PetscObject)dm)->comm, ISGetIndices(embedding, &indices));
+  bool blocked = n % k == 0;
+  for (PetscInt i = 0; blocked && i < n; i += k)
+  {
+    blocked = block_starts.count(indices[i]);
+    for (const auto d : make_range(PetscInt(1), PetscInt(k)))
+      blocked = blocked && indices[i + d] == indices[i] + d;
+  }
+  LibmeshPetscCallA(((PetscObject)dm)->comm, ISRestoreIndices(embedding, &indices));
+  dmm->_nl->comm().min(blocked);
+  return blocked;
+}
+
+/**
+ * Compose the modes of the NullSpace objects on the index set \p rembedding of the split \p dm.
+ * PCFIELDSPLIT attaches them to the matrix of the split. Also set the block size of \p rembedding,
+ * which PCFIELDSPLIT passes on to the matrix of the split, if the dofs are ordered node by node.
+ *
+ * A mode of the nullspace attaches only if it is zero on every dof outside the split. Then the
+ * mode restricted to the split is a null vector of the matrix of the split. The near nullspace
+ * attaches restricted to the split if the variables of its object are variables of the split.
+ * PETSc has no index set key for the transpose nullspace. The split needs none: a transpose mode
+ * that is zero outside the split is orthogonal to each split right hand side that PCFIELDSPLIT
+ * forms from a consistent outer right hand side.
+ */
+static PetscErrorCode
+DMMooseSetNullSpaces_Private(DM dm, IS rembedding)
+{
+  DM_Moose * dmm = (DM_Moose *)dm->data;
+  const auto comm = ((PetscObject)dm)->comm;
+
+  PetscFunctionBegin;
+  // A static condensation DM numbers a reduced system, which the modes are not defined on
+  if (dmm->_system != &dmm->_nl->system())
+    PetscFunctionReturn(PETSC_SUCCESS);
+
+  // The split's index set in the numbering of the whole system
+  IS embedding;
+  LibmeshPetscCallQ(DMMooseGetEmbedding_Private(dm, &embedding));
+
+  std::vector<Vec> null_vecs, near_null_vecs;
+  for (auto * const null_space : dmm->_nl->feProblem().getNullSpaces(*dmm->_nl))
+  {
+    const auto & vars = null_space->variables();
+    const bool vars_in_split = std::all_of(
+        vars.begin(), vars.end(), [dmm](const auto & var) { return dmm->_var_ids->count(var); });
+    const bool near = vars_in_split && null_space->hasSpace("near_nullspace");
+    if (!near && !null_space->hasSpace("nullspace"))
+      continue;
+
+    for (auto * const mode : null_space->modes())
+    {
+      Vec vec = cast_ptr<PetscVector<Number> *>(mode)->vec();
+
+      bool null = false;
+      if (null_space->hasSpace("nullspace"))
+      {
+        Vec outside;
+        PetscReal outside_norm;
+        LibmeshPetscCallQ(VecDuplicate(vec, &outside));
+        LibmeshPetscCallQ(VecCopy(vec, outside));
+        LibmeshPetscCallQ(VecISSet(outside, embedding, 0));
+        LibmeshPetscCallQ(VecNorm(outside, NORM_INFINITY, &outside_norm));
+        LibmeshPetscCallQ(VecDestroy(&outside));
+        null = outside_norm == 0;
+      }
+      if (!null && !near)
+        continue;
+
+      Vec restricted, split_vec;
+      LibmeshPetscCallQ(VecGetSubVector(vec, embedding, &restricted));
+      LibmeshPetscCallQ(VecDuplicate(restricted, &split_vec));
+      LibmeshPetscCallQ(VecCopy(restricted, split_vec));
+      LibmeshPetscCallQ(VecRestoreSubVector(vec, embedding, &restricted));
+      if (near)
+      {
+        Vec near_vec;
+        LibmeshPetscCallQ(VecDuplicate(split_vec, &near_vec));
+        LibmeshPetscCallQ(VecCopy(split_vec, near_vec));
+        near_null_vecs.push_back(near_vec);
+      }
+      if (null)
+        null_vecs.push_back(split_vec);
+      else
+        LibmeshPetscCallQ(VecDestroy(&split_vec));
+    }
+  }
+
+  // Restriction changes the inner products of the modes, so orthonormalize them again
+  MatNullSpace null_space, near_null_space;
+  LibmeshPetscCallQ(Moose::PetscSupport::createNullSpace(comm, null_vecs, &null_space));
+  LibmeshPetscCallQ(Moose::PetscSupport::createNullSpace(comm, near_null_vecs, &near_null_space));
+  if (null_space)
+    LibmeshPetscCallQ(
+        PetscObjectCompose((PetscObject)rembedding, "nullspace", (PetscObject)null_space));
+  if (near_null_space)
+    LibmeshPetscCallQ(
+        PetscObjectCompose((PetscObject)rembedding, "nearnullspace", (PetscObject)near_null_space));
+  const bool has_near_null_space = near_null_space;
+  LibmeshPetscCallQ(MatNullSpaceDestroy(&null_space));
+  LibmeshPetscCallQ(MatNullSpaceDestroy(&near_null_space));
+
+  // Algebraic multigrid needs the block size to coarsen the variables of a node together
+  if (dmm->_var_names->size() > 1)
+  {
+    if (DMMooseIsBlocked_Private(dm, embedding))
+      LibmeshPetscCallQ(ISSetBlockSize(rembedding, dmm->_var_names->size()));
+    else if (has_near_null_space)
+      mooseWarning("The degrees of freedom of split '",
+                   *dmm->_name,
+                   "' are not ordered node by node, so the split gets a near nullspace but no "
+                   "block size. Declare the split variables consecutively and with the same finite "
+                   "element type and block restriction to number them node by node.");
+  }
+  LibmeshPetscCallQ(ISDestroy(&embedding));
+
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
 static PetscErrorCode
 DMCreateFieldDecomposition_Moose(
     DM dm, PetscInt * len, char *** namelist, IS ** islist, DM ** dmlist)
@@ -930,6 +1088,7 @@ DMCreateFieldDecomposition_Moose(
         {
           dinfo._rembedding = dembedding;
         }
+        LibmeshPetscCallQ(DMMooseSetNullSpaces_Private(dinfo._dm, dinfo._rembedding));
       }
       LibmeshPetscCallQ(PetscObjectReference((PetscObject)(dinfo._rembedding)));
       (*islist)[d] = dinfo._rembedding;

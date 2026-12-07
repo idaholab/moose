@@ -40,6 +40,7 @@
 #include "ElementH1Error.h"
 #include "Function.h"
 #include "Convergence.h"
+#include "NullSpace.h"
 #include "NonlinearSystem.h"
 #include "LinearSystem.h"
 #include "SolverSystem.h"
@@ -219,25 +220,6 @@ InputParameters
 FEProblemBase::validParams()
 {
   InputParameters params = SubProblem::validParams();
-  params.addParam<unsigned int>("null_space_dimension", 0, "The dimension of the nullspace");
-  params.addParam<unsigned int>(
-      "transpose_null_space_dimension", 0, "The dimension of the transpose nullspace");
-  params.addParam<unsigned int>(
-      "near_null_space_dimension", 0, "The dimension of the near nullspace");
-  params.addParam<std::vector<VariableName>>(
-      "constant_null_space_variables",
-      {},
-      "Variables whose constant fields span the nullspace of the Jacobian. Each variable adds one "
-      "mode that is one on the variable's degrees of freedom and zero elsewhere.");
-  params.addParam<std::vector<VariableName>>(
-      "constant_transpose_null_space_variables",
-      {},
-      "Variables whose equation residual entries have a sum that is independent of the solution. "
-      "For each variable, the residual-space vector that is one on the variable's equations' "
-      "vector entries and zero elsewhere then spans part of the transpose nullspace of the "
-      "Jacobian. The linear solver removes the component of the residual along this vector. A "
-      "sum that is nonzero beyond round-off means that the nonlinear system has no solution "
-      "without projection.");
   params.addParam<bool>("solve",
                         true,
                         "Whether or not to actually solve the Nonlinear system.  "
@@ -482,10 +464,6 @@ FEProblemBase::validParams()
   params.addParamNamesToGroup(
       "verbose_setup verbose_multiapps verbose_restore parallel_barrier_messaging", "Verbosity");
   params.addParamNamesToGroup(
-      "null_space_dimension transpose_null_space_dimension near_null_space_dimension "
-      "constant_null_space_variables constant_transpose_null_space_variables",
-      "Null space removal");
-  params.addParamNamesToGroup(
       "extra_tag_vectors extra_tag_matrices extra_tag_solutions not_zeroed_tag_vectors",
       "Contribution to tagged field data");
   params.addParamNamesToGroup(
@@ -636,9 +614,6 @@ FEProblemBase::FEProblemBase(const InputParameters & parameters)
     _line_search(nullptr),
     _using_ad_mat_props(false),
     _current_ic_state(0),
-    _constant_null_space_vars(getParam<std::vector<VariableName>>("constant_null_space_variables")),
-    _constant_transpose_null_space_vars(
-        getParam<std::vector<VariableName>>("constant_transpose_null_space_variables")),
     _use_hash_table_matrix_assembly(getParam<bool>("use_hash_table_matrix_assembly")),
     _error_on_jacobian_nonzero_reallocation(
         isParamValid("error_on_jacobian_nonzero_reallocation")
@@ -911,48 +886,6 @@ FEProblemBase::newAssemblyArray(std::vector<std::shared_ptr<SolverSystem>> & sol
     for (const auto j : index_range(solver_systems))
       _assembly[i][j] = std::make_unique<Assembly>(*solver_systems[j], i);
   }
-}
-
-void
-FEProblemBase::initNullSpaceVectors(const InputParameters & parameters,
-                                    std::vector<std::shared_ptr<NonlinearSystemBase>> & nls)
-{
-  TIME_SECTION("initNullSpaceVectors", 5, "Initializing Null Space Vectors");
-
-  unsigned int dimNullSpace = parameters.get<unsigned int>("null_space_dimension");
-  unsigned int dimTransposeNullSpace =
-      parameters.get<unsigned int>("transpose_null_space_dimension");
-  unsigned int dimNearNullSpace = parameters.get<unsigned int>("near_null_space_dimension");
-  for (unsigned int i = 0; i < dimNullSpace; ++i)
-  {
-    std::ostringstream oss;
-    oss << "_" << i;
-    // do not project, since this will be recomputed, but make it ghosted, since the near nullspace
-    // builder might march over all nodes
-    for (auto & nl : nls)
-      nl->addVector("NullSpace" + oss.str(), false, libMesh::GHOSTED);
-  }
-  _subspace_dim["NullSpace"] = dimNullSpace;
-  for (unsigned int i = 0; i < dimTransposeNullSpace; ++i)
-  {
-    std::ostringstream oss;
-    oss << "_" << i;
-    // do not project, since this will be recomputed, but make it ghosted, since the near nullspace
-    // builder might march over all nodes
-    for (auto & nl : nls)
-      nl->addVector("TransposeNullSpace" + oss.str(), false, libMesh::GHOSTED);
-  }
-  _subspace_dim["TransposeNullSpace"] = dimTransposeNullSpace;
-  for (unsigned int i = 0; i < dimNearNullSpace; ++i)
-  {
-    std::ostringstream oss;
-    oss << "_" << i;
-    // do not project, since this will be recomputed, but make it ghosted, since the near-nullspace
-    // builder might march over all semilocal nodes
-    for (auto & nl : nls)
-      nl->addVector("NearNullSpace" + oss.str(), false, libMesh::GHOSTED);
-  }
-  _subspace_dim["NearNullSpace"] = dimNearNullSpace;
 }
 
 FEProblemBase::~FEProblemBase()
@@ -7419,15 +7352,6 @@ FEProblemBase::init()
       mooseError("No variables specified in nonlinear system '", nl->name(), "'.");
   }
 
-  for (const auto param :
-       {"constant_null_space_variables", "constant_transpose_null_space_variables"})
-    for (const auto & var : getParam<std::vector<VariableName>>(param))
-      if (std::none_of(_nl.begin(),
-                       _nl.end(),
-                       [&var](const auto & nl)
-                       { return nl->hasVariable(var) || nl->hasScalarVariable(var); }))
-        paramError(param, "Variable '", var, "' is not in any nonlinear system.");
-
   ghostGhostedBoundaries(); // We do this again right here in case new boundaries have been added
 
   // We may have added element/nodes to the mesh in ghostGhostedBoundaries so we need to update
@@ -8886,20 +8810,46 @@ FEProblemBase::computeLinearSystemTags(const NumericVector<Number> & soln,
 }
 
 void
+FEProblemBase::addNullSpace(const std::string & type,
+                            const std::string & name,
+                            InputParameters & parameters)
+{
+  addObject<NullSpace>(type, name, parameters, /*threaded=*/false, "variables");
+}
+
+std::vector<NullSpace *>
+FEProblemBase::getNullSpaces(const NonlinearSystemBase & nl) const
+{
+  std::vector<NullSpace *> null_spaces;
+  theWarehouse()
+      .query()
+      .condition<AttribSystem>("NullSpace")
+      .condition<AttribSysNum>(nl.number())
+      .queryInto(null_spaces);
+  return null_spaces;
+}
+
+void
+FEProblemBase::appendNullSpaceModes(const NonlinearSystemBase & nl,
+                                    const std::string & space,
+                                    std::vector<NumericVector<Number> *> & sp)
+{
+  for (auto * const null_space : getNullSpaces(nl))
+    if (null_space->hasSpace(space))
+    {
+      const auto & modes = null_space->modes();
+      sp.insert(sp.end(), modes.begin(), modes.end());
+    }
+}
+
+void
 FEProblemBase::computeNearNullSpace(NonlinearImplicitSystem & libmesh_dbg_var(sys),
                                     std::vector<NumericVector<Number> *> & sp)
 {
   mooseAssert(_current_nl_sys && (sys.number() == _current_nl_sys->number()),
               "I expect these system numbers to be the same");
-
   sp.clear();
-  for (unsigned int i = 0; i < subspaceDim("NearNullSpace"); ++i)
-  {
-    std::stringstream postfix;
-    postfix << "_" << i;
-    std::string modename = "NearNullSpace" + postfix.str();
-    sp.push_back(&_current_nl_sys->getVector(modename));
-  }
+  appendNullSpaceModes(*_current_nl_sys, "near_nullspace", sp);
 }
 
 void
@@ -8909,13 +8859,7 @@ FEProblemBase::computeNullSpace(NonlinearImplicitSystem & libmesh_dbg_var(sys),
   mooseAssert(_current_nl_sys && (sys.number() == _current_nl_sys->number()),
               "I expect these system numbers to be the same");
   sp.clear();
-  for (unsigned int i = 0; i < subspaceDim("NullSpace"); ++i)
-  {
-    std::stringstream postfix;
-    postfix << "_" << i;
-    sp.push_back(&_current_nl_sys->getVector("NullSpace" + postfix.str()));
-  }
-  appendConstantModes(_constant_null_space_vars, "ConstantNullSpace_", sp);
+  appendNullSpaceModes(*_current_nl_sys, "nullspace", sp);
 }
 
 void
@@ -8925,38 +8869,7 @@ FEProblemBase::computeTransposeNullSpace(NonlinearImplicitSystem & libmesh_dbg_v
   mooseAssert(_current_nl_sys && (sys.number() == _current_nl_sys->number()),
               "I expect these system numbers to be the same");
   sp.clear();
-  for (unsigned int i = 0; i < subspaceDim("TransposeNullSpace"); ++i)
-  {
-    std::stringstream postfix;
-    postfix << "_" << i;
-    sp.push_back(&_current_nl_sys->getVector("TransposeNullSpace" + postfix.str()));
-  }
-  appendConstantModes(_constant_transpose_null_space_vars, "ConstantTransposeNullSpace_", sp);
-}
-
-void
-FEProblemBase::appendConstantModes(const std::vector<VariableName> & vars,
-                                   const std::string & prefix,
-                                   std::vector<NumericVector<Number> *> & sp)
-{
-  auto & sys = _current_nl_sys->system();
-  std::vector<dof_id_type> dofs;
-  for (const auto & var : vars)
-  {
-    // Each variable lives in exactly one nonlinear system
-    if (!sys.has_variable(var))
-      continue;
-
-    // The mode is rebuilt on every request so that it stays valid after the dof
-    // distribution changes, e.g. after mesh adaptivity
-    auto & mode = _current_nl_sys->addVector(prefix + var, false, libMesh::PARALLEL);
-    mode.zero();
-    sys.get_dof_map().local_variable_indices(dofs, sys.variable_number(var));
-    for (const auto dof : dofs)
-      mode.set(dof, 1);
-    mode.close();
-    sp.push_back(&mode);
-  }
+  appendNullSpaceModes(*_current_nl_sys, "transpose_nullspace", sp);
 }
 
 void
