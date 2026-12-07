@@ -35,6 +35,18 @@
       detail = 'the variable associated with the nullspaces in one of multiple nonlinear systems.'
     []
   []
+  [repeated_mode]
+    type = 'CSVDiff'
+    input = 'constant_null_space.i'
+    csvdiff = 'constant_null_space_out.csv'
+    cli_args = "NullSpaces/constant_u_scaled/type=FunctionNullSpace "
+               "NullSpaces/constant_u_scaled/variables=u NullSpaces/constant_u_scaled/functions=2 "
+               "NullSpaces/constant_u_scaled/spaces='nullspace transpose_nullspace'"
+    prereq = 'constant_null_space/multiple_systems'
+    issues = '#34529'
+    requirement = "The system shall drop a nullspace mode that depends on the modes of other "
+                  "nullspace objects."
+  []
   [mesh_change]
     type = 'RunApp'
     input = 'constant_null_space.i'

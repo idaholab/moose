@@ -350,17 +350,6 @@ void dontAddCommonSNESOptions(FEProblemBase & fe_problem);
 void dontAddCommonSNESOptions(FEProblemBase & fe_problem, const std::string & prefix);
 
 /**
- * Create the MatNullSpace that \p vecs span. This orthonormalizes the vectors with two passes of
- * classical Gram-Schmidt. One pass loses orthogonality when the vectors are nearly dependent, for
- * example rigid body modes far from the coordinate origin. The second pass restores it to rounding
- * error. Numerically dependent vectors are dropped.
- * @param comm The communicator of the vectors
- * @param vecs The vectors. This function destroys them and empties \p vecs.
- * @param null_space The null space, or nullptr if no vector is independent
- */
-PetscErrorCode createNullSpace(MPI_Comm comm, std::vector<Vec> & vecs, MatNullSpace * null_space);
-
-/**
  * Create a matrix from a binary file. Note that the returned libMesh matrix wrapper will not
  * destroy the created matrix on destruction. \p petsc_mat must be destroyed manually via \p
  * MatDestroy

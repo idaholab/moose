@@ -23,13 +23,13 @@
 #include "GeometricSearchData.h"
 #include "MooseVariableScalar.h"
 #include "NullSpace.h"
-#include "PetscSupport.h"
 
 #include "libmesh/nonlinear_implicit_system.h"
 #include "libmesh/nonlinear_solver.h"
 #include "libmesh/petsc_macro.h"
 #include "libmesh/petsc_vector.h"
 #include "libmesh/petsc_matrix.h"
+#include "libmesh/petsc_null_space.h"
 #include "libmesh/dof_map.h"
 #include "libmesh/preconditioner.h"
 #include "libmesh/elem_side_builder.h"
@@ -972,8 +972,8 @@ DMMooseSetNullSpaces_Private(DM dm, IS rembedding)
 
   // Restriction changes the inner products of the modes, so orthonormalize them again
   MatNullSpace null_space, near_null_space;
-  LibmeshPetscCallQ(Moose::PetscSupport::createNullSpace(comm, null_vecs, &null_space));
-  LibmeshPetscCallQ(Moose::PetscSupport::createNullSpace(comm, near_null_vecs, &near_null_space));
+  LibmeshPetscCallQ(libMesh::create_petsc_null_space(comm, null_vecs, &null_space));
+  LibmeshPetscCallQ(libMesh::create_petsc_null_space(comm, near_null_vecs, &near_null_space));
   if (null_space)
     LibmeshPetscCallQ(
         PetscObjectCompose((PetscObject)rembedding, "nullspace", (PetscObject)null_space));
