@@ -1,5 +1,5 @@
 [Tests]
-  issues = '#30655'
+  issues = '#30655 #34633'
   design = 'KokkosNeumannBC.md'
 
   [test]
@@ -24,11 +24,10 @@
     [kokkos]
       type = 'CSVDiff'
       input = 'kokkos_1d_neumann_control.i'
+      # The gold is a symlink to host_control_out.csv.
       csvdiff = 'kokkos_1d_neumann_control_out.csv'
-      # The gold is a symlink to host_control_out.csv
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda xpu'
-      prereq = 'controlled/host'
       detail = 'matching it with the Kokkos one.'
     []
   []
