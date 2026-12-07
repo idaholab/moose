@@ -87,6 +87,70 @@ The energy kernels and the wall kernels use the segment-averaged bulk temperatur
 ([!param](/ScalarKernels/ADIncompressibleEnergySPScalarKernel/use_fluid_node_temp) is `false`).
 The parameter [!param](/PathIntegratedIncompressible/IncompressiblePathAction/is_implicit) is passed to every kernel.
 
+### End-node closures
+
+Each end node used by a block needs exactly one equation, which the user provides, because the
+action creates none. A variable without a kernel fails the kernel coverage check, and a variable with
+two equations converges to a wrong answer. The end node of a segment enters its energy kernel
+through an upwind weight that follows the sign of the mass flow rate. With positive flow only the
+upstream end node affects the solution, and the downstream end node needs an equation only so that it
+is determined. With reversed flow the two roles swap, so every closure below that assumes a flow
+direction applies to forward flow only.
+
+#### Pinned values
+
+An inlet temperature, the reference pressure drop, or a prescribed wall temperature is held with a
+[ParsedODEKernel](ParsedODEKernel.md) of the form `T0 - <value>`, as in the first example below. The outlet of a path
+with nothing downstream is closed with a copy of the last segment, `T<o + n + 1> - T<o + n>`. This
+closure does not enter the solution in forward flow.
+
+#### Junctions
+
+A junction temperature is a user-created scalar variable, named in
+[!param](/PathIntegratedIncompressible/IncompressiblePathAction/downstream_temperature) of the blocks
+that flow into it and in
+[!param](/PathIntegratedIncompressible/IncompressiblePathAction/upstream_temperature) of the blocks
+that flow out of it, with one `ParsedODEKernel` that sets its value. Whether a junction splits or merges, it takes
+the flow-weighted mean of the segments that flow into the junction,
+\begin{equation}
+T_J = \frac{\sum_k a_k T_k}{\sum_k a_k}, \quad a_k = \sigma_k \dot{m}_k + \frac{\dot{m}_k^2}{\sqrt{\dot{m}_k^2 + \epsilon}},
+\end{equation}
+where $T_k$ is the temperature of the segment of branch $k$ that is adjacent to the junction (the last
+segment of a block that names the junction as its downstream end node, and the first segment of a block
+that names it as its upstream end node). The sign $\sigma_k$ is $+1$ for the former and $-1$ for the
+latter. The second term smooths $|\dot{m}_k|$ with $\epsilon = 10^{-8}$ kg$^2$/s$^2$, the value of
+[ADIncompressibleEnergySPScalarKernel](ADIncompressibleEnergySPScalarKernel.md), so $a_k$ is twice the
+mass flow rate into the junction and is near zero for a branch that flows out of it. This form holds in both flow directions, and a split, where one branch supplies all of the inflow,
+is the case that reduces to the temperature of that branch. For example, for a junction `Tsplit` that
+the heated block `mH` flows into and the cooled blocks `m1` and `m2` flow out of,
+the expression of the `ParsedODEKernel` is
+
+```
+Tsplit - ((mH + mH^2 / sqrt(mH^2 + 1e-8)) * T11 + (-m1 + m1^2 / sqrt(m1^2 + 1e-8)) * T21 +
+          (-m2 + m2^2 / sqrt(m2^2 + 1e-8)) * T31) /
+         ((mH + mH^2 / sqrt(mH^2 + 1e-8)) + (-m1 + m1^2 / sqrt(m1^2 + 1e-8)) +
+          (-m2 + m2^2 / sqrt(m2^2 + 1e-8)))
+```
+
+The expression is smooth through zero flow, but it is ill-conditioned if no branch flows into the
+junction. Mass conservation is a separate equation on one of the mass flow rate
+variables, such as `mH - m1 - m2 - m3 - m4`, and not one equation per junction. The example at the end
+of this page uses this form for both of its junctions.
+
+#### Loops
+
+A loop is closed by naming the same junction variable as the downstream end node of the last block and
+the upstream end node of the first block, so that the outlet of the path becomes its inlet. The user
+sets that variable as for a junction. The reference
+pressure drop must be held by one equation: either pinned, or the unknown that the loop momentum
+balance determines when a block has
+[!param](/PathIntegratedIncompressible/IncompressiblePathAction/operate_on_mass) `false`, as in the
+example at the end of this page. Blocks in series use the same naming, with
+[!param](/PathIntegratedIncompressible/IncompressiblePathAction/create_mass_flow_rate) and
+[!param](/PathIntegratedIncompressible/IncompressiblePathAction/create_pressure_drop) `false` on
+every block after the first, and with the junction between two blocks named by both, as in the
+test `series_blocks.i`.
+
 ### Pipe wall
 
 If [!param](/PathIntegratedIncompressible/IncompressiblePathAction/pipe_wall_CHT) is `false`, the wall
@@ -194,8 +258,8 @@ first of them is shown here, and the other three differ only in their names and 
          block=PathIntegratedIncompressible/cooled1
 
 The junction variables and the heated path's mass flow rate are determined by the user. The mass flow rate
-of the heated path is the sum of those of the cooled paths, the split is at the temperature of the heated
-path, and the merge is the flow-weighted mean of the temperatures of the cooled paths.
+of the heated path is the sum of those of the cooled paths, and each junction temperature is the
+flow-weighted mean of the temperatures of the adjacent segments that flow into it.
 
 !listing thermal_hydraulics/test/tests/actions/incompressible_path_action/split_loop.i
          block=ScalarKernels
