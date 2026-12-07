@@ -1068,6 +1068,6 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
     // Use system to solve for and populate enthalpy
     LibmeshPetscCall(this->solveAndPopulateEnthalpy(
-        _hc_sys_h_mat, _hc_sys_h_rhs, first_node, last_node, "h_sys_"));
+        _hc_sys_h_mat, _hc_sys_h_rhs, first_node, last_node, "scm_enthalpy_"));
   }
 }

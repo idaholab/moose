@@ -45,6 +45,9 @@ public:
   virtual void syncSolutions(Direction direction) override;
   virtual bool solverSystemConverged(const unsigned int) override;
   virtual void initialSetup() override;
+  /// Also discards the kept factorizations of the lu monolithic preconditioner so that a rejected
+  /// time step is not re-solved with a factorization of the rejected solution
+  virtual void restoreSolutions() override;
 
   const SCMHTCClosureBase * getDuctHTCClosure() const { return _duct_HTC_closure; }
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
@@ -242,7 +245,7 @@ protected:
    * @param rhs          PETSc vector (right-hand side)
    * @param first_node   inclusive start axial node index
    * @param last_node    inclusive end axial node index
-   * @param ksp_prefix   options prefix for KSP (e.g. "h_sys_"), may be nullptr
+   * @param ksp_prefix   options prefix for KSP (e.g. "scm_enthalpy_"), may be nullptr
    */
   PetscErrorCode solveAndPopulateEnthalpy(
       Mat A, Vec rhs, unsigned int first_node, unsigned int last_node, const char * ksp_prefix);
@@ -339,6 +342,15 @@ protected:
   const bool _crossflow_pseudo_time_damping;
   /// Preconditioner of the monolithic flow system
   const MooseEnum _monolithic_preconditioner;
+  /// FGMRES iteration count of a monolithic solve above which the next solve of the block
+  /// refactors the lu preconditioner
+  const PetscInt _lu_refactor_iterations;
+  /// Number of monolithic solves of a block within an SCM solve after which the lu preconditioner
+  /// is refactored; 0 refactors only on the other criteria
+  const unsigned int _lu_refactor_solves;
+  /// Number of time steps after which the lu preconditioner is refactored at the first monolithic
+  /// solve of the block; 0 refactors only on the other criteria
+  const unsigned int _lu_refactor_time_steps;
   /// The interpolation method used in constructing the systems
   const MooseEnum _interpolation_scheme;
   /// The direction of gravity
@@ -514,6 +526,15 @@ protected:
   /// Per-block factor, raised after monolithic linear-solve failures, that divides the crossflow
   /// pseudo-time step and so delays its growth
   std::vector<Real> _crossflow_pseudo_time_step_reduction;
+  /// Per-block monolithic solver of the lu preconditioner, kept with its factorization across
+  /// monolithic solves and time steps; NULL until the first solve of the block
+  std::vector<KSP> _lu_ksp;
+  /// Per-block FGMRES iteration count of the last monolithic solve with the lu preconditioner
+  std::vector<PetscInt> _lu_last_iterations;
+  /// Per-block number of monolithic solves in this SCM solve since the lu factorization
+  std::vector<unsigned int> _lu_solves_since_factorization;
+  /// Per-block time step of the lu factorization
+  std::vector<int> _lu_factorization_time_step;
   /// Number of monolithic linear-solve retries, each halving the crossflow pseudo-time step
   static constexpr unsigned int _max_crossflow_retries = 8;
   /// Cap on the pseudo-time step reduction: the reduction one fully retried monolithic solve provides
