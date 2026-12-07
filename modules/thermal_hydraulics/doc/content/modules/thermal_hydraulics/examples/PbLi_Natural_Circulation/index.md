@@ -22,7 +22,7 @@ The ORNL TCL is a rectangular loop fabricated entirely from APMT (Fe-21Cr-5Al-3M
 
 [!cite](meehan2022relap53d) built a RELAP5-3D model of this same ORNL loop as part of a broader validation effort for transient thermal-hydraulic analysis of DCLL fusion blankets. [tab:loop_params] lists the loop geometry, PbLi thermal properties, and derived boundary conditions reported by [!cite](meehan2022relap53d) that are used directly in the MOOSE model below.
 
-!table id=tab:loop_params caption=PbLi loop nodalization parameters, adapted from Table 1 of [!cite](meehan2022relap53d). The heater powers, forms loss coefficient, and effective ambient heat transfer coefficient are adjusted from the reported values and match the input files.
+!table id=tab:loop_params caption=PbLi loop nodalization parameters, adapted from Table 1 of [!cite](meehan2022relap53d). The heater powers, forms loss coefficient, and effective ambient heat transfer coefficient are not reported by the experiment; they are tuned so that the steady-state `T20`, `T40`, and flow velocity match the ORNL measurements, with the heater power split between horizontal and vertical legs held at the ratio of the RELAP5-3D values.
 | Parameter | Value | Units |
 | :-- | :-- | :-- |
 | Horizontal leg spacing, $L_x$ | 0.495 | m |
@@ -31,10 +31,10 @@ The ORNL TCL is a rectangular loop fabricated entirely from APMT (Fe-21Cr-5Al-3M
 | Pipe inner diameter | 0.0267 | m |
 | Pipe wall thickness | 0.0031 | m |
 | Loop average temperature | 745 | K |
-| Horizontal leg heater power, $Q_{horiz}$ | 148.3 | W |
-| Vertical leg heater power, $Q_{vert}$ | 638.7 | W |
-| Forms loss coefficient, $K$ | 62.5 | n/a |
-| Effective ambient heat transfer coefficient, $h_\infty$ | 13.5 | W/(m$^2$ K) |
+| Horizontal leg heater power, $Q_{horiz}$ | 148.41 | W |
+| Vertical leg heater power, $Q_{vert}$ | 638.55 | W |
+| Forms loss coefficient, $K$ | 62.76 | n/a |
+| Effective ambient heat transfer coefficient, $h_\infty$ | 13.43 | W/(m$^2$ K) |
 
 ## Nomenclature
 
@@ -113,7 +113,7 @@ Each physical quantity ([!param](/ScalarKernels/ADIncompressibleMomentumSPScalar
 ## Results
 
 !style halign=left id=results
-[fig:loop_schematic] shows the predicted fluid temperature at the top and bottom of the hot and cold legs over the course of the transient simulation, as it rises from the uniform 745 K initial condition toward the loop's steady-state temperature distribution. By the end of either simulation, the top of the hot leg (`T40`) reaches about 805 K and the bottom of the cold leg (`T20`) settles near 702 K, giving a hot-to-cold temperature difference consistent with the roughly 100 K gradient reported for the experiment.
+[fig:loop_schematic] shows the predicted fluid temperature at the top and bottom of the hot and cold legs over the course of the transient simulation, as it rises from the uniform 745 K initial condition toward the loop's steady-state temperature distribution. By the end of either simulation, the top of the hot leg (`T40`) reaches about 823 K and the bottom of the cold leg (`T20`) settles near 708 K, giving a hot-to-cold temperature difference of about 116 K, which matches the experimental difference.
 
 The input files include a set of [Postprocessors](syntax/Postprocessors/index.md) that evaluate the MOOSE prediction directly against both the RELAP5-3D model and the ORNL experimental measurements reported in Table 2 of [!cite](meehan2022relap53d):
 
@@ -121,14 +121,14 @@ The input files include a set of [Postprocessors](syntax/Postprocessors/index.md
 
 !listing thermal_hydraulics/test/tests/problems/PbLi_Natural_Circulation/PbLi_Loop_steady.i block=Postprocessors/experiment_comp_Tlow link=false
 
-[tab:results] summarizes the steady-state comparison. MOOSE shows good agreement with both the ORNL experimental data and the independent RELAP5-3D model, which were themselves within a few percent of each other, confirming that the Path-Integrated Incompressible Flow Model correctly captures the buoyancy-driven circulation and temperature distribution of this numerically challenging, conceptually simple natural circulation loop.
+[tab:results] summarizes the steady-state comparison. The heater powers, forms loss coefficient, and ambient heat transfer coefficient are tuned to the ORNL data, so the agreement with the experiment is a result of the tuning and does not validate the model. The comparison with the independent RELAP5-3D model, which was not used in the tuning, is a code-to-code check: MOOSE and RELAP5-3D agree on `T20` and `T40` within 0.6%. The MOOSE flow velocity is 3% above the RELAP5-3D value.
 
 !table id=tab:results caption=Comparison of steady-state MOOSE predictions against the RELAP5-3D model and ORNL experimental measurements reported by [!cite](meehan2022relap53d).
 | Quantity | MOOSE | RELAP5-3D | Experiment |
 | :-- | :-- | :-- | :-- |
-| Bottom of cold leg temperature, `T20` (K) | 702.6 | 708.1 | 707.5 |
-| Top of hot leg temperature, `T40` (K) | 805.6 | 827.7 | 823.2 |
-| Flow velocity (m/s) | 0.0065 | 0.0065 | 0.0067 |
+| Bottom of cold leg temperature, `T20` (K) | 707.6 | 708.1 | 707.5 |
+| Top of hot leg temperature, `T40` (K) | 823.3 | 827.7 | 823.2 |
+| Flow velocity (m/s) | 0.0067 | 0.0065 | 0.0067 |
 
 ## Input Files
 

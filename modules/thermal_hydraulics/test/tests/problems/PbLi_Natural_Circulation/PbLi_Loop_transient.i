@@ -26,9 +26,10 @@ inner_wall_area = '${fparse pi / 4 * midthickness_diameter^2 - pi / 4 * inner_di
 outer_wall_area = '${fparse pi / 4 * outer_diameter^2 - pi / 4 * midthickness_diameter^2}'
 midthickness_perimeter = '${fparse pi * midthickness_diameter}'
 outer_perimeter = '${fparse pi * outer_diameter}'
-Q_horiz = 148.3
-Q_vert = 638.7
-chains_loss = 62.5
+Q_horiz = 148.41
+Q_vert = 638.55
+chains_loss = 62.76
+h_ambient = 13.43
 
 [Functions]
     [kw]
@@ -589,13 +590,10 @@ chains_loss = 62.5
                ${fparse sqrt(Lx^2+(m_horiz*Lx)^2)/10} ${fparse sqrt(Lx^2+(m_horiz*Lx)^2)/10}
                ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}
                ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}'
-    alphas = '${fparse -atan(m_horiz)} ${fparse -atan(m_horiz)}
-              ${fparse -atan(m_horiz)} ${fparse -atan(m_horiz)}
-              ${fparse -atan(m_horiz)} ${fparse -atan(m_horiz)}
-              ${fparse -atan(m_horiz)} ${fparse -atan(m_horiz)}
-              ${fparse -atan(m_horiz)} ${fparse -atan(m_horiz)}
-              ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2}
-              ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2} ${fparse -pi/2}'
+    height_changes = '${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10}
+                      ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10} ${fparse -m_horiz*Lx/10}
+                      ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10}
+                      ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10} ${fparse -Ly/10}'
     forms_losses = '0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
                     ${chains_loss} ${chains_loss}
                     ${chains_loss} ${chains_loss}
@@ -634,13 +632,10 @@ chains_loss = 62.5
                ${fparse sqrt(Lx^2+(m_horiz*Lx)^2)/10} ${fparse sqrt(Lx^2+(m_horiz*Lx)^2)/10}
                ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}
                ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}'
-    alphas = '${fparse atan(m_horiz)} ${fparse atan(m_horiz)}
-              ${fparse atan(m_horiz)} ${fparse atan(m_horiz)}
-              ${fparse atan(m_horiz)} ${fparse atan(m_horiz)}
-              ${fparse atan(m_horiz)} ${fparse atan(m_horiz)}
-              ${fparse atan(m_horiz)} ${fparse atan(m_horiz)}
-              ${fparse pi/2} ${fparse pi/2} ${fparse pi/2} ${fparse pi/2} ${fparse pi/2}
-              ${fparse pi/2} ${fparse pi/2} ${fparse pi/2} ${fparse pi/2} ${fparse pi/2}'
+    height_changes = '${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10}
+                      ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10} ${fparse m_horiz*Lx/10}
+                      ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}
+                      ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10} ${fparse Ly/10}'
     forms_losses = '0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
                     ${chains_loss} ${chains_loss}
                     ${chains_loss} ${chains_loss}
@@ -669,6 +664,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T01
+    heat_transfer_coefficient = h1
   []
   [temp1_DT]
     type = ADScalarTimeDerivative
@@ -686,6 +682,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T02
+    heat_transfer_coefficient = h2
   []
   [temp2_DT]
     type = ADScalarTimeDerivative
@@ -703,6 +700,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T03
+    heat_transfer_coefficient = h3
   []
   [temp3_DT]
     type = ADScalarTimeDerivative
@@ -720,6 +718,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T04
+    heat_transfer_coefficient = h4
   []
   [temp4_DT]
     type = ADScalarTimeDerivative
@@ -737,6 +736,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T05
+    heat_transfer_coefficient = h5
   []
   [temp5_DT]
     type = ADScalarTimeDerivative
@@ -754,6 +754,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T06
+    heat_transfer_coefficient = h6
   []
   [temp6_DT]
     type = ADScalarTimeDerivative
@@ -771,6 +772,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T07
+    heat_transfer_coefficient = h7
   []
   [temp7_DT]
     type = ADScalarTimeDerivative
@@ -788,6 +790,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T08
+    heat_transfer_coefficient = h8
   []
   [temp8_DT]
     type = ADScalarTimeDerivative
@@ -805,6 +808,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T09
+    heat_transfer_coefficient = h9
   []
   [temp9_DT]
     type = ADScalarTimeDerivative
@@ -822,6 +826,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T10
+    heat_transfer_coefficient = h10
   []
   [temp10_DT]
     type = ADScalarTimeDerivative
@@ -839,6 +844,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T11
+    heat_transfer_coefficient = h11
   []
   [temp11_DT]
     type = ADScalarTimeDerivative
@@ -856,6 +862,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T12
+    heat_transfer_coefficient = h12
   []
   [temp12_DT]
     type = ADScalarTimeDerivative
@@ -873,6 +880,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T13
+    heat_transfer_coefficient = h13
   []
   [temp13_DT]
     type = ADScalarTimeDerivative
@@ -890,6 +898,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T14
+    heat_transfer_coefficient = h14
   []
   [temp14_DT]
     type = ADScalarTimeDerivative
@@ -907,6 +916,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T15
+    heat_transfer_coefficient = h15
   []
   [temp15_DT]
     type = ADScalarTimeDerivative
@@ -924,6 +934,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T16
+    heat_transfer_coefficient = h16
   []
   [temp16_DT]
     type = ADScalarTimeDerivative
@@ -941,6 +952,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T17
+    heat_transfer_coefficient = h17
   []
   [temp17_DT]
     type = ADScalarTimeDerivative
@@ -958,6 +970,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T18
+    heat_transfer_coefficient = h18
   []
   [temp18_DT]
     type = ADScalarTimeDerivative
@@ -975,6 +988,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T19
+    heat_transfer_coefficient = h19
   []
   [temp19_DT]
     type = ADScalarTimeDerivative
@@ -992,6 +1006,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T20
+    heat_transfer_coefficient = h20
   []
   [temp20_DT]
     type = ADScalarTimeDerivative
@@ -1009,6 +1024,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T21
+    heat_transfer_coefficient = h21
   []
   [temp21_DT]
     type = ADScalarTimeDerivative
@@ -1026,6 +1042,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T22
+    heat_transfer_coefficient = h22
   []
   [temp22_DT]
     type = ADScalarTimeDerivative
@@ -1043,6 +1060,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T23
+    heat_transfer_coefficient = h23
   []
   [temp23_DT]
     type = ADScalarTimeDerivative
@@ -1060,6 +1078,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T24
+    heat_transfer_coefficient = h24
   []
   [temp24_DT]
     type = ADScalarTimeDerivative
@@ -1077,6 +1096,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T25
+    heat_transfer_coefficient = h25
   []
   [temp25_DT]
     type = ADScalarTimeDerivative
@@ -1094,6 +1114,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T26
+    heat_transfer_coefficient = h26
   []
   [temp26_DT]
     type = ADScalarTimeDerivative
@@ -1111,6 +1132,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T27
+    heat_transfer_coefficient = h27
   []
   [temp27_DT]
     type = ADScalarTimeDerivative
@@ -1128,6 +1150,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T28
+    heat_transfer_coefficient = h28
   []
   [temp28_DT]
     type = ADScalarTimeDerivative
@@ -1145,6 +1168,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T29
+    heat_transfer_coefficient = h29
   []
   [temp29_DT]
     type = ADScalarTimeDerivative
@@ -1162,6 +1186,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T30
+    heat_transfer_coefficient = h30
   []
   [temp30_DT]
     type = ADScalarTimeDerivative
@@ -1179,6 +1204,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T31
+    heat_transfer_coefficient = h31
   []
   [temp31_DT]
     type = ADScalarTimeDerivative
@@ -1196,6 +1222,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T32
+    heat_transfer_coefficient = h32
   []
   [temp32_DT]
     type = ADScalarTimeDerivative
@@ -1213,6 +1240,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T33
+    heat_transfer_coefficient = h33
   []
   [temp33_DT]
     type = ADScalarTimeDerivative
@@ -1230,6 +1258,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T34
+    heat_transfer_coefficient = h34
   []
   [temp34_DT]
     type = ADScalarTimeDerivative
@@ -1247,6 +1276,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T35
+    heat_transfer_coefficient = h35
   []
   [temp35_DT]
     type = ADScalarTimeDerivative
@@ -1264,6 +1294,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T36
+    heat_transfer_coefficient = h36
   []
   [temp36_DT]
     type = ADScalarTimeDerivative
@@ -1281,6 +1312,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T37
+    heat_transfer_coefficient = h37
   []
   [temp37_DT]
     type = ADScalarTimeDerivative
@@ -1298,6 +1330,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T38
+    heat_transfer_coefficient = h38
   []
   [temp38_DT]
     type = ADScalarTimeDerivative
@@ -1315,6 +1348,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T39
+    heat_transfer_coefficient = h39
   []
   [temp39_DT]
     type = ADScalarTimeDerivative
@@ -1332,6 +1366,7 @@ chains_loss = 62.5
     perimeter = '${wetted_perimeter}'
     reference_pressure = ${reference_pressure}
     variable = T40
+    heat_transfer_coefficient = h40
   []
   [temp40_DT]
     type = ADScalarTimeDerivative
@@ -2385,7 +2420,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two02
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2408,7 +2443,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two03
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2431,7 +2466,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two04
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2454,7 +2489,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two05
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2477,7 +2512,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two06
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2500,7 +2535,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two07
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2523,7 +2558,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two08
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2546,7 +2581,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two09
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2569,7 +2604,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two10
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2592,7 +2627,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two11
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2615,7 +2650,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two12
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2638,7 +2673,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two13
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2661,7 +2696,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two14
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2684,7 +2719,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two15
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2707,7 +2742,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two16
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2730,7 +2765,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two17
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2753,7 +2788,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two18
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2776,7 +2811,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two19
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2799,7 +2834,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two20
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
@@ -2822,7 +2857,7 @@ chains_loss = 62.5
     downstream_wall_temperature = Two21
     solid_properties = APMT
     T_ambient = 293.15
-    htc_ambient = 13.5
+    htc_ambient = ${h_ambient}
     ambient_perimeter = ${outer_perimeter}
     area = ${outer_wall_area}
     interface_perimeter = ${midthickness_perimeter}
