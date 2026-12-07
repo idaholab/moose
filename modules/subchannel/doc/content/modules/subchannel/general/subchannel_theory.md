@@ -676,7 +676,9 @@ FGMRES and the preconditioner set by
 [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner):
 
 - `fieldsplit_ilu`, the default, and `fieldsplit_lu` use a multiplicative field split with one
-  split per field, each factored with ILU(0) or exactly;
+  split per field, whose diagonal block is factored with ILU(0) or exactly. The split omits the
+  blocks above the diagonal, so it is a block Gauss-Seidel preconditioner rather than an exact
+  inverse;
 - `lu` factors the monolithic matrix exactly with MUMPS, so each monolithic solve converges in one FGMRES
   iteration.
 

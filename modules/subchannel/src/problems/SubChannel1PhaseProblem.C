@@ -161,8 +161,8 @@ SubChannel1PhaseProblem::validParams()
       monolithic_preconditioners,
       "Preconditioner of the monolithic flow system: 'lu' factors the monolithic matrix "
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
-      "with one split per field, factored exactly or with ILU(0). 'fieldsplit_ilu' is the "
-      "cheapest per iteration and scales best to large assemblies.");
+      "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
+      "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -2562,7 +2562,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   LibmeshPetscCall(KSPSetFromOptions(ksp));
   if (_monolithic_preconditioner == "fieldsplit_lu")
   {
-    // Each split is factored exactly; the default of each split is ILU(0)
+    // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
+    // The multiplicative split omits the blocks above the diagonal, so it is a block
+    // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
     LibmeshPetscCall(KSPSetUp(ksp));
     PetscInt n_splits;
     KSP * sub_ksp;
@@ -2573,7 +2575,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
       LibmeshPetscCall(PCSetType(sub_pc, PCLU));
       // The split solvers exist only after the setup above, so their options, under the
-      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the exact factorization
+      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
       LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
     }
     LibmeshPetscCall(PetscFree(sub_ksp));

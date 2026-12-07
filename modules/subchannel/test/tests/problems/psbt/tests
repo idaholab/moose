@@ -106,6 +106,6 @@
     recover = false
     max_threads = 1
     issues = '#34513'
-    requirement = 'The system shall allow PETSc options to override the exact factorization of a field split of the monolithic solve.'
+    requirement = 'The system shall allow PETSc options to override the factorization of the diagonal block of a field split of the monolithic solve.'
   []
 []
