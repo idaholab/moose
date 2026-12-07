@@ -413,6 +413,19 @@ petscSetOptions(const PetscOptions & po,
   petscSetOptionsHelper(po, problem);
 }
 
+void
+petscSetUserOptions(const PetscOptions & po, FEProblemBase & problem)
+{
+  PetscCallAbort(PETSC_COMM_WORLD, PetscOptionsClear(LIBMESH_PETSC_NULLPTR));
+  for (const auto & flag : po.flags)
+    if (po.user_set_options.contains(flag.name()))
+      setSinglePetscOption(flag.rawName());
+  for (const auto & [name, value] : po.pairs)
+    if (po.user_set_options.contains(name))
+      setSinglePetscOption(name, value, &problem);
+  addPetscOptionsFromCommandline(&problem);
+}
+
 PetscErrorCode
 petscSetupOutput(CommandLine * cmd_line)
 {
