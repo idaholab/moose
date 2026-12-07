@@ -9,16 +9,18 @@
 
 """Plot the PbLi natural circulation loop temperatures computed by MOOSE."""
 
-import os
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scipy.constants as scc
 
-# Changes working directory to script directory (for consistent MooseDocs usage)
-script_folder = os.path.dirname(__file__)
-os.chdir(script_folder)
+# The figure is written next to this script. The gold data sits in the test folder
+script_folder = Path(__file__).resolve().parent
+gold_folder = (
+    script_folder.parents[5] / "test/tests/problems/PbLi_Natural_Circulation/gold"
+)
 
 
 # ================================= Functions ================================ #
@@ -26,12 +28,7 @@ os.chdir(script_folder)
 
 def read_csv_from_MOOSE(file_name, parameter_names, delimiter=","):
     """Read the requested columns of a MOOSE csv output file into a numpy array."""
-    # Read simulation data
-    if "/tmap8/doc/" in script_folder.lower():  # if in documentation folder
-        csv_folder = f"../../../../test/tests/PbLi_Natural_Circulation/{file_name}"
-    else:  # if in test folder
-        csv_folder = f"./{file_name}"
-    simulation_data = pd.read_csv(csv_folder, delimiter=delimiter)
+    simulation_data = pd.read_csv(gold_folder / file_name, delimiter=delimiter)
     simulation_results = []
     for i in range(len(parameter_names)):
         simulation_results.append(simulation_data[parameter_names[i]])
@@ -70,4 +67,4 @@ ax.set_xlabel("Time (Minutes)")
 # ax.plot(dfnew[0], dfnew[1], alpha=0.5)
 ax.legend()
 ax.set_ylabel("Temperature [K]")
-fig.savefig("PbLi_Loop.png", dpi=300)
+fig.savefig(script_folder / "PbLi_Loop.png", dpi=300)
