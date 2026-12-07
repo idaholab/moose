@@ -174,7 +174,7 @@
       input = execution-restrictions.i
       cli_args = 'Materials/active=test_mat Materials/test_mat/error_on_neighbor=true '
                  'UserObjects/domain_uo/boundaries= UserObjects/domain_uo/mat_prop=test_prop'
-      expect_err = 'The neighbor copy of test_mat should not have been computed'
+      expect_err = 'The neighbor copy of test_mat_neighbor should not have been computed'
       detail = 'while still evaluating neighbor materials by default,'
     []
     [opted_out_skips_reinit]
