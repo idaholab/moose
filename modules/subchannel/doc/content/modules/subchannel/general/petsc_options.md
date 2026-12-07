@@ -27,7 +27,7 @@ corresponding default.
 
 ## Solvers of each algorithm
 
-[scm-petsc-algorithm-prefixes] lists the prefixes each algorithm uses, set by
+[scm-petsc-algorithm-prefixes] lists the prefixes each solver algorithm uses. As a reminder, the solver algorithm is set by specifying
 [!param](/Problem/TriSubChannel1PhaseProblem/implicit) and
 [!param](/Problem/TriSubChannel1PhaseProblem/segregated).
 
@@ -56,13 +56,17 @@ PETSc solver for them.
 
 ### Segregated algorithms
 
-The crossflow is the only nonlinear PETSc solve. The SNES applies Newton's method with a
-backtracking line search to the crossflow residual. Its Jacobian is never formed: each linear
-Newton step is solved with GMRES and no preconditioner, and the action of the Jacobian is
-approximated by finite differences of the residual (Jacobian-free Newton-Krylov, JFNK). In the
-implicit-segregated algorithm, each residual evaluation solves the mass flow and pressure linear
-systems with the `scm_mdot_` and `scm_pressure_` solvers, so these are solved many times per
-crossflow solve.
+In both segregated algorithms, the crossflow is the only nonlinear PETSc solve. The SNES applies
+Newton's method with a backtracking line search to the crossflow residual. Its Jacobian is never
+formed: each linear Newton step is solved with GMRES and no preconditioner, and the action of the
+Jacobian is approximated by finite differences of the residual (Jacobian-free Newton-Krylov,
+JFNK). In the axial-sweep algorithm, the residual evaluation marches mass flow and pressure cell
+by cell, so the `scm_crossflow_` solver is the only PETSc solver of the flow.
+
+In the implicit-segregated algorithm, the mass flow and pressure solves are nested inside the
+crossflow solve: each evaluation of the crossflow residual solves the mass flow linear system
+with the `scm_mdot_` solver and then the pressure linear system with the `scm_pressure_` solver.
+These two solvers therefore run many times per crossflow solve.
 
 ### Monolithic algorithm
 
@@ -72,9 +76,11 @@ resolved by the outer temperature and pressure iterations, each monolithic solve
 step on lagged coefficients.
 
 With the `fieldsplit_ilu` and `fieldsplit_lu` preconditioners, PETSc gives each split a prefix of
-its own, listed in [scm-petsc-fieldsplit-prefixes]. With `fieldsplit_lu`, SCM sets each split to an
+its own, listed in [scm-petsc-fieldsplit-prefixes]. With `fieldsplit_lu`, SCM sets the diagonal block of each split to an
 exact factorization before reading its options, so for example
-`-scm_monolithic_fieldsplit_0_pc_type ilu` replaces the factorization of the mass flow split.
+`-scm_monolithic_fieldsplit_0_pc_type ilu` replaces the factorization of the mass flow block. The
+multiplicative field split omits the blocks above the diagonal, so even with exact factorizations
+of the diagonal blocks it is not an exact inverse of the monolithic matrix.
 
 !table id=scm-petsc-fieldsplit-prefixes caption=Options prefixes of the field splits of the monolithic solver.
 | Prefix | Field |
