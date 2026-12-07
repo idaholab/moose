@@ -1,0 +1,94 @@
+[Tests]
+  design = 'IncompressiblePathAction.md'
+  issues = '#33691 #33953'
+  [heat_threeseg]
+    type = CSVDiff
+    input = heat_threeseg.i
+    csvdiff = 'heat_threeseg_out.csv'
+    requirement = 'The system shall set up a path-integrated incompressible flow loop of three segments with prescribed wall temperatures from a single action block, and reproduce the result of the equivalent input written with individual momentum and energy kernels and heat transfer coefficient functor materials.'
+  []
+  [cht_ambient]
+    type = CSVDiff
+    input = cht_ambient.i
+    csvdiff = 'cht_ambient_out.csv'
+    requirement = 'The system shall set up inner and outer pipe wall conjugate heat transfer with an ambient boundary for each segment of a path-integrated incompressible flow loop from a single action block.'
+  []
+  [split_loop]
+    type = CSVDiff
+    input = split_loop.i
+    csvdiff = 'split_loop_out.csv'
+    requirement = 'The system shall set up a closed loop in which a heated flow path operating on a reference pressure drop splits into four cooled flow paths that share the pressure drop and rejoin at the inlet of the heated path, from chained action blocks with shared end node temperatures, with the mass flow rate of the heated path equal to the sum of those of the cooled paths and the heat added equal to the heat removed.'
+  []
+  [cht_heat_flux]
+    type = CSVDiff
+    input = cht_heat_flux.i
+    csvdiff = 'cht_heat_flux_out.csv'
+    requirement = 'The system shall set up pipe wall conjugate heat transfer with a prescribed heat flux on the outer wall for each segment of a path-integrated incompressible flow path from a single action block, with the heat conducted through the wall equal to the applied heat flux.'
+  []
+  [cht_ambient_radiation]
+    type = CSVDiff
+    input = cht_ambient_radiation.i
+    csvdiff = 'cht_ambient_radiation_out.csv'
+    requirement = 'The system shall add radiation to the ambient to the outer wall of the pipe wall conjugate heat transfer of a path-integrated incompressible flow path if an emissivity is provided, with the heat entering the outer wall node equal to the heat lost by convection and radiation.'
+  []
+  [cht_secondary]
+    type = CSVDiff
+    input = cht_secondary.i
+    csvdiff = 'cht_secondary_out.csv'
+    requirement = 'The system shall couple the outer wall of the pipe wall conjugate heat transfer of a path-integrated incompressible flow path to a secondary fluid path set up by another action block, with the heat lost by the primary fluid equal to the heat gained by the secondary fluid.'
+  []
+  [series_single_block]
+    type = CSVDiff
+    input = series_single_block.i
+    csvdiff = 'series_single_block_out.csv'
+    requirement = 'The system shall set up a flow path of four segments with a pump, form losses, and height changes from a single action block.'
+  []
+  [series_blocks]
+    type = CSVDiff
+    input = series_blocks.i
+    csvdiff = 'series_blocks_out.csv'
+    requirement = 'The system shall set up the same flow path from two action blocks in series, the second with a segment offset and the junction end nodes named, and reproduce the flow rate and segment temperatures of the single block of four segments.'
+  []
+  [error_segment_size]
+    type = RunException
+    input = error_segment_size.i
+    expect_err = "Must have one entry per segment \(3\)"
+    requirement = 'The system shall report an error if a per-segment parameter of the path-integrated incompressible flow action does not have one entry per segment.'
+  []
+  [error_no_wall_temperatures]
+    type = RunException
+    input = error_no_wall_temperatures.i
+    expect_err = "wall_temperatures: Required if 'pipe_wall_CHT' is false"
+    requirement = 'The system shall report an error if the wall temperatures are not provided for a path-integrated incompressible flow path without wall conjugate heat transfer.'
+  []
+  [error_no_solid_properties]
+    type = RunException
+    input = error_no_solid_properties.i
+    expect_err = "solid_properties: Required if 'pipe_wall_CHT' is true"
+    requirement = 'The system shall report an error if the solid properties are not provided for a path-integrated incompressible flow path with wall conjugate heat transfer.'
+  []
+  [error_no_T_ambient]
+    type = RunException
+    input = error_no_T_ambient.i
+    expect_err = "T_ambient: Required if 'outer_wall_type' is ambient"
+    requirement = 'The system shall report an error if the ambient temperature is not provided for an ambient outer wall boundary of a path-integrated incompressible flow path.'
+  []
+  [error_initial_temperatures_size]
+    type = RunException
+    input = error_initial_temperatures_size.i
+    expect_err = "initial_temperatures: Must have 5 entries"
+    requirement = 'The system shall report an error if the number of initial temperatures of a path-integrated incompressible flow path does not match its segments and the end nodes it creates.'
+  []
+  [error_wall_vector_size]
+    type = RunException
+    input = error_wall_vector_size.i
+    expect_err = "wall_thicknesses: Must have one entry per segment \(2\)"
+    requirement = 'The system shall report an error if a wall conjugate heat transfer parameter of a path-integrated incompressible flow path does not have one entry per segment.'
+  []
+  [error_secondary_temperatures_size]
+    type = RunException
+    input = error_secondary_temperatures_size.i
+    expect_err = "secondary_temperatures: Must have segment_count \+ 2 entries"
+    requirement = 'The system shall report an error if the number of secondary fluid temperatures of a path-integrated incompressible flow path with a coupled secondary side is not two more than its segments.'
+  []
+[]
