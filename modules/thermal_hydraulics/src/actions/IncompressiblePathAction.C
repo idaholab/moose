@@ -8,7 +8,6 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "IncompressiblePathAction.h"
-#include "FEProblem.h"
 #include "PhysicalConstants.h"
 
 registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_variable");
@@ -22,10 +21,7 @@ IncompressiblePathAction::validParams()
   InputParameters params = Action::validParams();
   params.addClassDescription(
       "Adds the scalar variables, momentum and energy kernels, time derivatives and heat transfer "
-      "coefficient functor materials of a path-integrated incompressible flow loop. The boundary "
-      "closures must be provided by the user. Fluid temperature variables are named T<i>, with "
-      "the first segment on T<segment_offset + 1>, so that T<segment_offset> and "
-      "T<segment_offset + segment_count + 1> are the upstream and downstream end nodes.");
+      "coefficient functor materials of a path-integrated incompressible flow loop.");
 
   params.addParam<bool>("operate_on_mass",
                         true,
@@ -55,20 +51,13 @@ IncompressiblePathAction::validParams()
       "downstream_temperature",
       "Variable of the downstream end node, instead of T<segment_offset + segment_count + 1>. It "
       "is not created by this action, so that it can be shared with other blocks at a junction.");
-  params.addParam<bool>("create_mass_flow_rate",
-                        true,
-                        "Whether to create the mass flow rate variable. Set to false if another "
-                        "block or the user creates it.");
-  params.addParam<bool>("create_pressure_drop",
-                        true,
-                        "Whether to create the reference pressure drop variable. Set to false if "
-                        "another block or the user creates it, such as for blocks that share it.");
+  params.addParam<bool>(
+      "create_mass_flow_rate", true, "Whether to create the mass flow rate variable.");
+  params.addParam<bool>(
+      "create_pressure_drop", true, "Whether to create the reference pressure drop variable.");
   params.addParam<std::vector<Real>>(
       "initial_temperatures",
-      "Initial fluid temperatures [K] of the segment nodes, in flow order. The upstream and "
-      "downstream end nodes, T<segment_offset> and T<segment_offset + segment_count + 1>, are "
-      "created and included, as the first and last entry, unless 'upstream_temperature' and "
-      "'downstream_temperature' name them, respectively");
+      "Initial fluid temperatures [K] of the segment nodes, in flow order.");
   params.addParam<Real>("initial_mass_flow_rate",
                         "Initial mass flow rate [kg/s], required if 'create_mass_flow_rate'");
   params.addParam<Real>("initial_pressure_drop",
@@ -127,9 +116,7 @@ IncompressiblePathAction::validParams()
       "secondary_mass_flow_rate",
       "Mass flow rate variable of the secondary fluid (coupled_convective)");
   params.addParam<std::vector<NonlinearVariableName>>(
-      "secondary_temperatures",
-      "Secondary fluid temperature variables, one per node from T<segment_offset> to "
-      "T<segment_offset + segment_count + 1>, so segment_count + 2 entries (coupled_convective)");
+      "secondary_temperatures", "Secondary fluid temperature variables (coupled_convective)");
   params.addParam<std::vector<MooseFunctorName>>(
       "secondary_wetted_perimeters",
       {},
