@@ -38,13 +38,6 @@ QuadSubChannelMesh::QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh)
     _n_gaps(other_mesh._n_gaps),
     _n_pins(other_mesh._n_pins),
     _side_gap(other_mesh._side_gap),
-    _gap_to_chan_map(other_mesh._gap_to_chan_map),
-    _gap_to_pin_map(other_mesh._gap_to_pin_map),
-    _chan_to_gap_map(other_mesh._chan_to_gap_map),
-    _chan_to_pin_map(other_mesh._chan_to_pin_map),
-    _pin_to_chan_map(other_mesh._pin_to_chan_map),
-    _sign_id_crossflow_map(other_mesh._sign_id_crossflow_map),
-    _gij_map(other_mesh._gij_map),
     _subch_type(other_mesh._subch_type)
 {
   if (_nx < 2 && _ny < 2)
