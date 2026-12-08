@@ -28,6 +28,20 @@ struct QuadAssemblyData
   std::vector<std::vector<Node *>> pin_nodes;
   /// vector of gap (interface between pairs of neighboring subchannels) nodes
   std::vector<std::vector<Node *>> gapnodes;
+  /// map relating gap index to subchannel index
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_chan_map;
+  /// map relating gap index to fuel pin index
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_pin_map;
+  /// map relating subchannel index to gap index
+  std::vector<std::vector<unsigned int>> chan_to_gap_map;
+  /// map relating subchannel index to fuel pin index
+  std::vector<std::vector<unsigned int>> chan_to_pin_map;
+  /// map relating fuel pin index to subchannel index
+  std::vector<std::vector<unsigned int>> pin_to_chan_map;
+  /// Matrix used to give local sign to crossflow quantities
+  std::vector<std::vector<double>> sign_id_crossflow_map;
+  /// Vector to store gap size
+  std::vector<std::vector<Real>> gij_map;
 };
 
 /**
@@ -61,28 +75,28 @@ public:
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
   {
-    return _gap_to_chan_map[i_gap];
+    return _assemblies[0].gap_to_chan_map[i_gap];
   }
   const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap) const override
   {
-    return _gap_to_pin_map[i_gap];
+    return _assemblies[0].gap_to_pin_map[i_gap];
   }
   const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan) const override
   {
-    return _chan_to_gap_map[i_chan];
+    return _assemblies[0].chan_to_gap_map[i_chan];
   }
   const std::vector<unsigned int> & getPinChannels(unsigned int i_pin) const override
   {
-    return _pin_to_chan_map[i_pin];
+    return _assemblies[0].pin_to_chan_map[i_pin];
   }
   const std::vector<unsigned int> & getChannelPins(unsigned int i_chan) const override
   {
-    return _chan_to_pin_map[i_chan];
+    return _assemblies[0].chan_to_pin_map[i_chan];
   }
   const Real & getPitch() const override { return _pitch; }
   const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const override
   {
-    return _sign_id_crossflow_map[i_chan][i_local];
+    return _assemblies[0].sign_id_crossflow_map[i_chan][i_local];
   }
 
   /// Number of subchannels in the -x direction
@@ -106,7 +120,7 @@ public:
 
   Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
   {
-    return _gij_map[axial_index][gap_index];
+    return _assemblies[0].gij_map[axial_index][gap_index];
   }
 
   /**
@@ -114,7 +128,7 @@ public:
    */
   void setGapWidth(unsigned int axial_index, unsigned int gap_index, Real gap_width)
   {
-    _gij_map[axial_index][gap_index] = gap_width;
+    _assemblies[0].gij_map[axial_index][gap_index] = gap_width;
   }
 
 protected:
@@ -139,21 +153,6 @@ protected:
    */
   Real _side_gap;
 
-  /// map relating gap index to subchannel index
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_chan_map;
-  /// map relating gap index to fuel pin index
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_pin_map;
-  /// map relating subchannel index to gap index
-  std::vector<std::vector<unsigned int>> _chan_to_gap_map;
-  /// map relating subchannel index to fuel pin index
-  std::vector<std::vector<unsigned int>> _chan_to_pin_map;
-  /// map relating fuel pin index to subchannel index
-  std::vector<std::vector<unsigned int>> _pin_to_chan_map;
-
-  /// Matrix used to give local sign to crossflow quantities
-  std::vector<std::vector<double>> _sign_id_crossflow_map;
-  /// Vector to store gap size
-  std::vector<std::vector<Real>> _gij_map;
   /// Subchannel type
   std::vector<EChannelType> _subch_type;
 
