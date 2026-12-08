@@ -52,6 +52,22 @@ QuadSubChannelMesh::QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh)
                "Smallest assembly allowed is either 2X1 or 1X2. ");
 }
 
+Node *
+QuadSubChannelMesh::getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const
+{
+  mooseAssert(assembly == 0, "Only assembly 0 is stored in a QuadSubChannelMesh");
+  libmesh_ignore(assembly);
+  return _nodes[i_chan][iz];
+}
+
+Node *
+QuadSubChannelMesh::getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const
+{
+  mooseAssert(assembly == 0, "Only assembly 0 is stored in a QuadSubChannelMesh");
+  libmesh_ignore(assembly);
+  return _pin_nodes[i_pin][iz];
+}
+
 std::unique_ptr<MooseMesh>
 QuadSubChannelMesh::safeClone() const
 {
