@@ -115,9 +115,11 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     pp_names = 'Tw_out1'
     execute_on = 'TIMESTEP_END'
   []
-  [balance_residual1]
+  # Flag that is 1 if the relative imbalance between the heat entering the outer node and the heat
+  # lost is below 1e-8
+  [balance_within_tolerance1]
     type = ParsedPostprocessor
-    expression = '(wall_conduction1 - convective_loss1 - radiative_loss1) / wall_conduction1'
+    expression = 'if(abs((wall_conduction1 - convective_loss1 - radiative_loss1) / wall_conduction1) < 1e-8, 1, 0)'
     pp_names = 'wall_conduction1 convective_loss1 radiative_loss1'
     execute_on = 'TIMESTEP_END'
   []
