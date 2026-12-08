@@ -219,6 +219,7 @@
     requirement = 'The system shall be able to perform adaptive time-stepping on a node-by-node basis for spatially-dependent systems'
     issues = '#15693'
     design = 'GeochemistrySpatialReactor.md'
+    min_slots = 2 # 421 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [spatial_8]
     type = CSVDiff

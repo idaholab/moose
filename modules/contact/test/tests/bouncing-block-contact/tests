@@ -255,6 +255,7 @@
                   'multipliers when the secondary surface normal is close to the negative x '
                   'direction.'
     issues = '#34145'
+    min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [split_secondary]
     type = 'Exodiff'
@@ -282,6 +283,7 @@
     issues = '#33797'
     recover = false
     restep = false
+    min_slots = 2 # 414 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [split_secondary_action]
     type = 'Exodiff'
@@ -312,6 +314,7 @@
     exodiff = 'automated-pairing_out.e'
     requirement = 'The system shall be able to automatically pair boundaries and build associated mortar data structures via a contact action syntax.'
     custom_cmp = automated-pairing.cmp
+    min_slots = 2 # 423 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [automated_pairing_duplicate_boundary]
     type = RunException
@@ -348,6 +351,7 @@
                    "'PenaltyFrictionUserObject' or derived object\."
       detail = 'report an error when the tangential multiplier increment is requested from a '
                'Lagrange multiplier friction user object.'
+      min_slots = 2 # 393 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
 []

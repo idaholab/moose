@@ -241,6 +241,7 @@
                   "structure."
     issues = "#12200"
     design = "GrainTracker.md"
+    min_slots = 2 # 418 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [ebsd]
@@ -286,6 +287,7 @@
                   "while supporting initial condition refinement."
     issues = '#5067 #9060'
     design = "PolycrystalICs.md"
+    min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [split_grain]
@@ -375,6 +377,7 @@
                   "the number of order parameters when using mode Nodal."
     issues = '#5453'
     design = 'GrainTracker.md'
+    min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [test_faux_element]

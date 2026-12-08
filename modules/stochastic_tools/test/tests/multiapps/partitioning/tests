@@ -70,6 +70,7 @@
       max_parallel = 5
       prereq = full_solve/reset_min_procs
       detail = 'with less processors than rows in batch-restore mode;'
+      min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [restore_more_procs]
       type = CSVDiff
@@ -114,6 +115,7 @@
       csvdiff = 'main_transient_out_vpp_0001.csv main_transient_out_vpp_0002.csv main_transient_out_vpp_0003.csv'
       max_parallel = 5
       detail = 'with less processors than rows in normal mode;'
+      min_slots = 2 # 382 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [normal_more_procs]
       type = CSVDiff

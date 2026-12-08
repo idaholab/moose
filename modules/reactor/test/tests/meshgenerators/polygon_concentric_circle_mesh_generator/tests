@@ -494,6 +494,7 @@
                   --mesh-only "poly_2d_err.e"'
       expect_err = 'This parameter must be even.'
       detail = "num_sectors_per_side elements are not all even."
+      min_slots = 2 # 384 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [err_ring_radii_length_1]
       type = 'RunException'
@@ -752,6 +753,7 @@
                   --mesh-only "poly_2d_err.e"'
       expect_err = 'cannot exceeds the duct layer width.'
       detail = "duct's boundary layers are thicker than the ring itself."
+      min_slots = 2 # 308 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [err_center_quad_factor_for_tri_elems]
       type = 'RunException'

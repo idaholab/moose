@@ -8,6 +8,7 @@
     requirement = 'The system shall support ensure that symmetry boundary conditions provide exactly the same answer as unfolding the problem about its axis of symmetry.'
     #see 21185
     allow_warnings = true
+    min_slots = 2 # 1572 MB per slot observed during https://civet.inl.gov/job/4424958/ during step Valgrind heat transfer found in recipe file recipes/moosebuild/moose/branch_devel/Valgrind_heat_conduction.cfg. Usage is over or within 100 MB of the total memory limit based on a 1600 MB per slot limit.
   []
 
   [cavity_with_pillars_symmetry_bc]
