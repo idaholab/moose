@@ -38,6 +38,7 @@
     input = multiapp_print_coefficients.i
     group = functional_expansion
     requirement = "The functional_expansion_tools module shall be capable of printing coefficients when an extraneous field is provided, as long as the 'physical_bounds' and 'orders' fields are of the correct length."
+    min_slots = 2 # 389 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
 

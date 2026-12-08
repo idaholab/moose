@@ -448,6 +448,7 @@
     requirement = 'The system shall be able to compute capillary pressure according to the third-order wetting curve in hysteretic problems, using quadratic low extension and no high extension'
     design = 'PorousFlowHystereticInfo.md'
     issues = '#16129'
+    min_slots = 2 # 302 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [hys_pc_3_quadratic_power]
     type = CSVDiff
@@ -628,6 +629,7 @@
     requirement = 'The system shall be able to compute liquid saturation according to the third-order wetting curve in hysteretic problems, using quadratic low extension and no high extension'
     design = 'PorousFlowHystereticInfo.md'
     issues = '#16129'
+    min_slots = 2 # 408 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [hys_sat_3_quadratic_power]
     type = CSVDiff
@@ -685,6 +687,7 @@
     requirement = 'The system shall be able to compute the derivative of capillary pressure with respect to liquid saturation along to the primary drying curve in hysteretic problems, using exponential low extension'
     design = 'PorousFlowHystereticInfo.md'
     issues = '#16129'
+    min_slots = 2 # 311 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [hys_dpc_1_none_none]
     type = CSVDiff
@@ -1152,6 +1155,7 @@
     requirement = 'The system shall be able to compute capillary pressure as a function of saturation in hysteretic time-dependent problems, along the primary drying curve and then the primary wetting curve'
     design = 'PorousFlowHystereticInfo.md'
     issues = '#16129'
+    min_slots = 2 # 391 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [vary_sat_1c]
     type = CSVDiff
@@ -1161,6 +1165,7 @@
     requirement = 'The system shall be able to compute capillary pressure as a function of saturation in hysteretic time-dependent problems, along the primary drying curve and then the first-order wetting'
     design = 'PorousFlowHystereticInfo.md'
     issues = '#16129'
+    min_slots = 2 # 312 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [vary_sat_1d]
     type = CSVDiff
@@ -1280,6 +1285,7 @@
     requirement = 'The system shall be able to compute hysteretic liquid and gas relative permeabilities in 2-phase systems as the system evolves in time along the primary drying curve and then along first-order wetting curves'
     design = 'PorousFlowHystereticRelativePermeabilityLiquid.md PorousFlowHystereticRelativePermeabilityGas.md'
     issues = '#16324'
+    min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [2phasePS_relperm_2_linear_like]
     type = CSVDiff
@@ -1316,6 +1322,7 @@
     requirement = 'The system shall be able to compute the full Jacobian entries when using hysteretic relative permeabilities, as the system evolves along a zeroth order curve'
     design = 'PorousFlowHystereticRelativePermeabilityLiquid.md PorousFlowHystereticRelativePermeabilityGas.md'
     issues = '#16324'
+    min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [relperm_jac_1]
     type = PetscJacobianTester

@@ -76,6 +76,7 @@
     requirement = 'The system shall be able to model natural convection using a weakly compressible implementation.'
     capabilities = 'method!=dbg'
     valgrind = 'none'
+    min_slots = 2 # 350 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [transient_wcnsfv]
     type = Exodiff
