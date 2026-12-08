@@ -42,6 +42,19 @@ struct QuadAssemblyData
   std::vector<std::vector<double>> sign_id_crossflow_map;
   /// Vector to store gap size
   std::vector<std::vector<Real>> gij_map;
+  /// number of subchannels in the x direction
+  unsigned int nx;
+  /// number of subchannels in the y direction
+  unsigned int ny;
+  /// number of subchannels in total
+  unsigned int n_channels;
+  /// Number of gaps per layer
+  unsigned int n_gaps;
+  /// Number of pins
+  unsigned int n_pins;
+  Real side_gap;
+  /// Subchannel type
+  std::vector<EChannelType> subch_type;
 };
 
 /**
@@ -69,9 +82,18 @@ public:
 
   Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const override;
 
-  unsigned int getNumOfChannels() const override { return processor_id() == 0 ? _n_channels : 0; }
-  unsigned int getNumOfGapsPerLayer() const override { return processor_id() == 0 ? _n_gaps : 0; }
-  unsigned int getNumOfPins() const override { return processor_id() == 0 ? _n_pins : 0; }
+  unsigned int getNumOfChannels() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].n_channels : 0;
+  }
+  unsigned int getNumOfGapsPerLayer() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].n_gaps : 0;
+  }
+  unsigned int getNumOfPins() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].n_pins : 0;
+  }
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
   {
@@ -100,15 +122,15 @@ public:
   }
 
   /// Number of subchannels in the -x direction
-  const unsigned int & getNx() const { return _nx; }
+  const unsigned int & getNx() const { return _assemblies[0].nx; }
   /// Number of subchannels in the -y direction
-  const unsigned int & getNy() const { return _ny; }
+  const unsigned int & getNy() const { return _assemblies[0].ny; }
 
   /**
    * Returns the side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct. Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  const Real & getSideGap() const { return _side_gap; }
+  const Real & getSideGap() const { return _assemblies[0].side_gap; }
 
   unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
   unsigned int channelIndex(const Point & point) const override;
@@ -116,7 +138,10 @@ public:
   unsigned int getPinIndexFromPoint(const Point & p) const override;
   unsigned int pinIndex(const Point & p) const override;
 
-  EChannelType getSubchannelType(unsigned int index) const override { return _subch_type[index]; }
+  EChannelType getSubchannelType(unsigned int index) const override
+  {
+    return _assemblies[0].subch_type[index];
+  }
 
   Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
   {
@@ -135,26 +160,11 @@ protected:
   /// Connectivity of each assembly, indexed by assembly
   std::vector<QuadAssemblyData> _assemblies;
 
-  /// number of subchannels in the x direction
-  unsigned int _nx;
-  /// number of subchannels in the y direction
-  unsigned int _ny;
-  /// number of subchannels in total
-  unsigned int _n_channels;
-  /// Number of gaps per layer
-  unsigned int _n_gaps;
-  /// Number of pins
-  unsigned int _n_pins;
-
   /**
    * The side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct or else the distance between the subchannel centroid to the duct wall.
    * Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  Real _side_gap;
-
-  /// Subchannel type
-  std::vector<EChannelType> _subch_type;
 
 public:
   static InputParameters validParams();

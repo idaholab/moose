@@ -537,12 +537,12 @@ SCMQuadAssemblyMeshGenerator::transferMetadata(QuadSubChannelMesh & sch_mesh)
   sch_mesh._pin_diameter = _pin_diameter;
   sch_mesh._n_cells = _n_cells;
 
-  sch_mesh._nx = _nx;
-  sch_mesh._ny = _ny;
-  sch_mesh._n_channels = _n_channels;
-  sch_mesh._n_gaps = _n_gaps;
-  sch_mesh._n_pins = _n_pins;
-  sch_mesh._side_gap = _side_gap;
+  sch_mesh._assemblies[0].nx = _nx;
+  sch_mesh._assemblies[0].ny = _ny;
+  sch_mesh._assemblies[0].n_channels = _n_channels;
+  sch_mesh._assemblies[0].n_gaps = _n_gaps;
+  sch_mesh._assemblies[0].n_pins = _n_pins;
+  sch_mesh._assemblies[0].side_gap = _side_gap;
 
   sch_mesh._assemblies[0].nodes = _nodes;
   sch_mesh._assemblies[0].pin_nodes = _pin_nodes;
@@ -555,7 +555,7 @@ SCMQuadAssemblyMeshGenerator::transferMetadata(QuadSubChannelMesh & sch_mesh)
   sch_mesh._assemblies[0].sign_id_crossflow_map = _sign_id_crossflow_map;
   sch_mesh._assemblies[0].gij_map = _gij_map;
   sch_mesh._subchannel_position = _subchannel_position;
-  sch_mesh._subch_type = _subch_type;
+  sch_mesh._assemblies[0].subch_type = _subch_type;
 
   sch_mesh._duct_mesh_exist = false;
   sch_mesh._pin_mesh_exist = (_n_pins > 0);
