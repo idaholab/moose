@@ -25,6 +25,27 @@ struct TriAssemblyData
   std::vector<std::vector<Node *>> nodes;
   /// pin nodes, indexed by pin and then by axial level
   std::vector<std::vector<Node *>> pin_nodes;
+  /// stores the channel pairs for each gap
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_chan_map;
+  /// stores the fuel pins belonging to each gap
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_pin_map;
+  /// stores the gaps that forms each subchannel
+  std::vector<std::vector<unsigned int>> chan_to_gap_map;
+  /// Defines the global cross-flow direction -1 or 1 for each subchannel and
+  /// for all gaps that are belonging to the corresponding subchannel.
+  /// Given a subchannel and a gap, if the neighbor subchannel index belonging to the same gap is
+  /// lower, set it to -1, otherwise set it to 1.
+  std::vector<std::vector<Real>> sign_id_crossflow_map;
+  /// gap size
+  std::vector<std::vector<Real>> gij_map;
+  /// stores the fuel pins belonging to each subchannel
+  std::vector<std::vector<unsigned int>> chan_to_pin_map;
+  /// sweeping flow model gap pairs per channel to specify directional edge flow
+  std::vector<std::pair<unsigned int, unsigned int>> gap_pairs_sf;
+  /// sweeping flow model channel pairs to specify directional edge flow
+  std::vector<std::pair<unsigned int, unsigned int>> chan_pairs_sf;
+  /// channel indices corresponding to a given pin index
+  std::vector<std::vector<unsigned int>> pin_to_chan_map;
 };
 
 /**
@@ -66,7 +87,7 @@ public:
    */
   const unsigned int & getPinIndex(const unsigned int channel_idx, const unsigned int neighbor_idx)
   {
-    return _chan_to_pin_map[channel_idx][neighbor_idx];
+    return _assemblies[0].chan_to_pin_map[channel_idx][neighbor_idx];
   }
 
   /**
@@ -93,22 +114,22 @@ public:
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
   {
-    return _gap_to_chan_map[i_gap];
+    return _assemblies[0].gap_to_chan_map[i_gap];
   }
 
   const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap) const override
   {
-    return _gap_to_pin_map[i_gap];
+    return _assemblies[0].gap_to_pin_map[i_gap];
   }
 
   const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan) const override
   {
-    return _chan_to_gap_map[i_chan];
+    return _assemblies[0].chan_to_gap_map[i_chan];
   }
 
   const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const override
   {
-    return _sign_id_crossflow_map[i_chan][i_local];
+    return _assemblies[0].sign_id_crossflow_map[i_chan][i_local];
   }
 
   unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
@@ -118,7 +139,7 @@ public:
 
   Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
   {
-    return _gij_map[axial_index][gap_index];
+    return _assemblies[0].gij_map[axial_index][gap_index];
   }
 
   /**
@@ -126,27 +147,27 @@ public:
    */
   void setGapWidth(unsigned int axial_index, unsigned int gap_index, Real gap_width)
   {
-    _gij_map[axial_index][gap_index] = gap_width;
+    _assemblies[0].gij_map[axial_index][gap_index] = gap_width;
   }
 
   const std::pair<unsigned int, unsigned int> & getSweepFlowGaps(unsigned int i_chan) const
   {
-    return _gap_pairs_sf[i_chan];
+    return _assemblies[0].gap_pairs_sf[i_chan];
   }
 
   const std::pair<unsigned int, unsigned int> & getSweepFlowChans(unsigned int i_chan) const
   {
-    return _chan_pairs_sf[i_chan];
+    return _assemblies[0].chan_pairs_sf[i_chan];
   }
 
   const std::vector<unsigned int> & getPinChannels(unsigned int i_pin) const override
   {
-    return _pin_to_chan_map[i_pin];
+    return _assemblies[0].pin_to_chan_map[i_pin];
   }
 
   const std::vector<unsigned int> & getChannelPins(unsigned int i_chan) const override
   {
-    return _chan_to_pin_map[i_chan];
+    return _assemblies[0].chan_to_pin_map[i_chan];
   }
 
   unsigned int getPinIndexFromPoint(const Point & p) const override;
@@ -169,30 +190,11 @@ protected:
   /// Connectivity of each assembly, indexed by assembly
   std::vector<TriAssemblyData> _assemblies;
 
-  /// stores the channel pairs for each gap
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_chan_map;
-  /// stores the fuel pins belonging to each gap
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_pin_map;
-  /// stores the gaps that forms each subchannel
-  std::vector<std::vector<unsigned int>> _chan_to_gap_map;
-
-  /// Defines the global cross-flow direction -1 or 1 for each subchannel and
-  /// for all gaps that are belonging to the corresponding subchannel.
-  /// Given a subchannel and a gap, if the neighbor subchannel index belonging to the same gap is
-  /// lower, set it to -1, otherwise set it to 1.
-  std::vector<std::vector<Real>> _sign_id_crossflow_map;
-
-  /// gap size
-  std::vector<std::vector<Real>> _gij_map;
-
   /// x,y coordinates of the fuel pins
   std::vector<Point> _pin_position;
 
   /// fuel pins that are belonging to each ring
   std::vector<std::vector<Real>> _pins_in_rings;
-
-  /// stores the fuel pins belonging to each subchannel
-  std::vector<std::vector<unsigned int>> _chan_to_pin_map;
 
   /// number of fuel pins
   unsigned int _npins;
@@ -203,14 +205,6 @@ protected:
   std::vector<EChannelType> _subch_type;
   /// gap type
   std::vector<EChannelType> _gap_type;
-
-  /// sweeping flow model gap pairs per channel to specify directional edge flow
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_pairs_sf;
-  /// sweeping flow model channel pairs to specify directional edge flow
-  std::vector<std::pair<unsigned int, unsigned int>> _chan_pairs_sf;
-
-  /// channel indices corresponding to a given pin index
-  std::vector<std::vector<unsigned int>> _pin_to_chan_map;
 
 public:
   static InputParameters validParams();
