@@ -36,21 +36,12 @@ TriSubChannelMesh::TriSubChannelMesh(const TriSubChannelMesh & other_mesh)
     _hwire(other_mesh._hwire),
     _duct_to_pin_gap(other_mesh._duct_to_pin_gap),
     _assemblies(other_mesh._assemblies),
-    _gap_to_chan_map(other_mesh._gap_to_chan_map),
-    _gap_to_pin_map(other_mesh._gap_to_pin_map),
-    _chan_to_gap_map(other_mesh._chan_to_gap_map),
-    _sign_id_crossflow_map(other_mesh._sign_id_crossflow_map),
-    _gij_map(other_mesh._gij_map),
     _pin_position(other_mesh._pin_position),
     _pins_in_rings(other_mesh._pins_in_rings),
-    _chan_to_pin_map(other_mesh._chan_to_pin_map),
     _npins(other_mesh._npins),
     _n_gaps(other_mesh._n_gaps),
     _subch_type(other_mesh._subch_type),
-    _gap_type(other_mesh._gap_type),
-    _gap_pairs_sf(other_mesh._gap_pairs_sf),
-    _chan_pairs_sf(other_mesh._chan_pairs_sf),
-    _pin_to_chan_map(other_mesh._pin_to_chan_map)
+    _gap_type(other_mesh._gap_type)
 {
 }
 
