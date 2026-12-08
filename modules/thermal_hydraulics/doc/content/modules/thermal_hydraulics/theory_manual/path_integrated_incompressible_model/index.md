@@ -225,7 +225,7 @@ where
 - $\sigma_f$ is the fluid electrical conductivity, and
 - $B$ is the magnetic field strength.
 
-The implementation fixes $f_{config} = 1$ and $\delta = 0$, which assumes a circular duct and a uniform magnetic field perpendicular to the flow. These two terms are not user-adjustable.
+The implementation fixes $f_\text{config} = 1$ and $\delta = 0$, which assumes a circular duct and a uniform magnetic field perpendicular to the flow. These two terms are not user-adjustable.
 
 The nondimensional parameter $M$ is the Hartmann number, defined as:
 
