@@ -22,7 +22,10 @@ TriSubChannelMesh::validParams()
   return params;
 }
 
-TriSubChannelMesh::TriSubChannelMesh(const InputParameters & params) : SubChannelMesh(params) {}
+TriSubChannelMesh::TriSubChannelMesh(const InputParameters & params)
+  : SubChannelMesh(params), _assemblies(1)
+{
+}
 
 TriSubChannelMesh::TriSubChannelMesh(const TriSubChannelMesh & other_mesh)
   : SubChannelMesh(other_mesh),
@@ -32,8 +35,7 @@ TriSubChannelMesh::TriSubChannelMesh(const TriSubChannelMesh & other_mesh)
     _dwire(other_mesh._dwire),
     _hwire(other_mesh._hwire),
     _duct_to_pin_gap(other_mesh._duct_to_pin_gap),
-    _nodes(other_mesh._nodes),
-    _pin_nodes(other_mesh._pin_nodes),
+    _assemblies(other_mesh._assemblies),
     _gap_to_chan_map(other_mesh._gap_to_chan_map),
     _gap_to_pin_map(other_mesh._gap_to_pin_map),
     _chan_to_gap_map(other_mesh._chan_to_gap_map),
@@ -55,17 +57,13 @@ TriSubChannelMesh::TriSubChannelMesh(const TriSubChannelMesh & other_mesh)
 Node *
 TriSubChannelMesh::getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const
 {
-  mooseAssert(assembly == 0, "Only assembly 0 is stored in a TriSubChannelMesh");
-  libmesh_ignore(assembly);
-  return _nodes[i_chan][iz];
+  return _assemblies[assembly].nodes[i_chan][iz];
 }
 
 Node *
 TriSubChannelMesh::getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const
 {
-  mooseAssert(assembly == 0, "Only assembly 0 is stored in a TriSubChannelMesh");
-  libmesh_ignore(assembly);
-  return _pin_nodes[i_pin][iz];
+  return _assemblies[assembly].pin_nodes[i_pin][iz];
 }
 
 std::unique_ptr<MooseMesh>
