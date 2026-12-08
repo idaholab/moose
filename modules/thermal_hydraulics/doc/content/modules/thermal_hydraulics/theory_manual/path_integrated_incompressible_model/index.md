@@ -215,7 +215,7 @@ An optional standalone term for radiative heat transfer [ADPipeOuterWallRadiatio
 A [functor material](/FunctorMaterials/index.md) is provided to compute additional momentum losses occurring from magnetohydrodynamic (MHD) effects, [ADMHDFormLossFunctorMaterial.md]. The formulation is based on the ATHENA/RELAP MHD loss model [!citep](tolli1993) as implemented by McCarthy [!citep](mccarthy1991):
 
 !equation id=mhd_loss
-K_{MHD} = \frac{2 L f_{config} \sigma_f B^2}{G} \left( \frac{1}{M-1} + \frac{\phi}{1 + \phi + \delta} \right)
+K_{MHD} = \frac{2 L f_\text{config} \sigma_f B^2}{G} \left( \frac{1}{M-1} + \frac{\phi}{1 + \phi + \delta} \right)
 
 where
 
