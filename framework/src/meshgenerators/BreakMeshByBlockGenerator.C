@@ -150,6 +150,10 @@ BreakMeshByBlockGenerator::generate()
   // Handle block restrictions
   if (_block_pairs_restricted)
   {
+    // Collect the global subdomain IDs once for block pair validation
+    std::set<SubdomainID> mesh_subdomain_ids;
+    mesh->subdomain_ids(mesh_subdomain_ids, /*global*/ true);
+
     for (const auto & block_name_pair :
          getParam<std::vector<std::vector<SubdomainName>>>("block_pairs"))
     {
@@ -157,14 +161,15 @@ BreakMeshByBlockGenerator::generate()
         paramError("block_pairs",
                    "Each row of 'block_pairs' must have a size of two (block names).");
 
-      // check that the blocks exist in the mesh
-      for (const auto & name : block_name_pair)
-        if (!MooseMeshUtils::hasSubdomainName(*mesh, name))
-          paramError("block_pairs", "The block '", name, "' was not found in the mesh");
-
       const auto block_pair = MooseMeshUtils::getSubdomainIDs(*mesh, block_name_pair);
-      std::pair<SubdomainID, SubdomainID> pair = std::make_pair(
-          std::min(block_pair[0], block_pair[1]), std::max(block_pair[0], block_pair[1]));
+
+      // Check that both blocks exist in the mesh
+      for (const auto i : index_range(block_pair))
+        if (block_pair[i] == Moose::INVALID_BLOCK_ID || !mesh_subdomain_ids.count(block_pair[i]))
+          paramError(
+              "block_pairs", "The block '", block_name_pair[i], "' was not found in the mesh");
+
+      const auto pair = std::minmax(block_pair[0], block_pair[1]);
 
       _block_pairs.insert(pair);
       // Insert all SubdomainIDs from block_pair into _block_set (duplicates automatically
@@ -528,11 +533,8 @@ BreakMeshByBlockGenerator::blockRestrictedElementSubdomainID(const Elem * elem)
 bool
 BreakMeshByBlockGenerator::findBlockPairs(subdomain_id_type block_one, subdomain_id_type block_two)
 {
-  for (auto block_pair : _block_pairs)
-    if ((block_pair.first == block_one && block_pair.second == block_two) ||
-        (block_pair.first == block_two && block_pair.second == block_one))
-      return true;
-  return false;
+  // _block_pairs holds each pair as (min, max)
+  return _block_pairs.count(std::minmax(block_one, block_two));
 }
 
 std::unordered_map<dof_id_type, std::set<subdomain_id_type>>
