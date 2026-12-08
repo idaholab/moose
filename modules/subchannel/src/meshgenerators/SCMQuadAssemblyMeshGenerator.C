@@ -547,13 +547,13 @@ SCMQuadAssemblyMeshGenerator::transferMetadata(QuadSubChannelMesh & sch_mesh)
   sch_mesh._assemblies[0].nodes = _nodes;
   sch_mesh._assemblies[0].pin_nodes = _pin_nodes;
   sch_mesh._assemblies[0].gapnodes = _gapnodes;
-  sch_mesh._gap_to_chan_map = _gap_to_chan_map;
-  sch_mesh._gap_to_pin_map = _gap_to_pin_map;
-  sch_mesh._chan_to_gap_map = _chan_to_gap_map;
-  sch_mesh._chan_to_pin_map = _chan_to_pin_map;
-  sch_mesh._pin_to_chan_map = _pin_to_chan_map;
-  sch_mesh._sign_id_crossflow_map = _sign_id_crossflow_map;
-  sch_mesh._gij_map = _gij_map;
+  sch_mesh._assemblies[0].gap_to_chan_map = _gap_to_chan_map;
+  sch_mesh._assemblies[0].gap_to_pin_map = _gap_to_pin_map;
+  sch_mesh._assemblies[0].chan_to_gap_map = _chan_to_gap_map;
+  sch_mesh._assemblies[0].chan_to_pin_map = _chan_to_pin_map;
+  sch_mesh._assemblies[0].pin_to_chan_map = _pin_to_chan_map;
+  sch_mesh._assemblies[0].sign_id_crossflow_map = _sign_id_crossflow_map;
+  sch_mesh._assemblies[0].gij_map = _gij_map;
   sch_mesh._subchannel_position = _subchannel_position;
   sch_mesh._subch_type = _subch_type;
 
