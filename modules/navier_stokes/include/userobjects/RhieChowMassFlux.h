@@ -263,6 +263,14 @@ protected:
    */
   FaceCenteredMapFunctor<Real, std::unordered_map<dof_id_type, Real>> & _face_mass_flux;
 
+  /**
+   * Face mass flux at the start of the current time step, i.e. the flux of the last accepted step.
+   * A rejected time step restores the solution vectors but not this user object's state, so a
+   * repeated attempt of the same step restarts from this copy instead of the rejected flux. It is
+   * not restartable: the first step attempt after a restart or recover copies the restored flux.
+   */
+  std::unordered_map<dof_id_type, Real> _accepted_face_mass_flux;
+
   /// Coupling pressure gradient captured before the current momentum predictor is assembled.
   std::vector<std::unique_ptr<NumericVector<Number>>> _grad_p_current;
 

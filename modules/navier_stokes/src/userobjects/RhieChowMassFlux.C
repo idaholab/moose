@@ -15,6 +15,7 @@
 #include "VectorCompositeFunctor.h"
 #include "PIMPLE.h"
 #include "SIMPLE.h"
+#include "TimeStepper.h"
 #include "MathFVUtils.h"
 #include "FVUtils.h"
 #include "PetscVectorReader.h"
@@ -376,6 +377,7 @@ RhieChowMassFlux::meshChanged()
   _HbyA_flux.clear();
   _Ainv.clear();
   _face_mass_flux.clear();
+  _accepted_face_mass_flux.clear();
   _grad_p_current.clear();
   setupMeshInformation();
 }
@@ -387,6 +389,19 @@ RhieChowMassFlux::timestepSetup()
   // by the restart-freeze pattern).
   if (!_pressure_gradient_field)
     return;
+
+  // A rejected time step restores the solution vectors but not the face mass flux, so a repeated
+  // attempt restarts from the flux saved at the start of the step. Otherwise the current flux
+  // belongs to the last accepted step (or to the previous fixed-point iteration of a steady solve).
+  const auto * const transient = dynamic_cast<const TransientBase *>(_app.getExecutioner());
+  if (transient && transient->getTimeStepper()->justFailedTimeStep())
+    for (const auto & [face_id, flux] : _accepted_face_mass_flux)
+      _face_mass_flux[face_id] = flux;
+  else
+  {
+    _accepted_face_mass_flux.clear();
+    _accepted_face_mass_flux.insert(_face_mass_flux.begin(), _face_mass_flux.end());
+  }
 
   _grad_p_current.clear();
 
