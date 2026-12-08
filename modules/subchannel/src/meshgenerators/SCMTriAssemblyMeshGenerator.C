@@ -924,7 +924,7 @@ SCMTriAssemblyMeshGenerator::generate()
   sch_mesh._dwire = _dwire;
   sch_mesh._hwire = _hwire;
   sch_mesh._duct_to_pin_gap = _duct_to_pin_gap;
-  sch_mesh._nodes = _nodes;
+  sch_mesh._assemblies[0].nodes = _nodes;
   sch_mesh._gap_to_chan_map = _gap_to_chan_map;
   sch_mesh._gap_to_pin_map = _gap_to_pin_map;
   sch_mesh._chan_to_gap_map = _chan_to_gap_map;
@@ -941,7 +941,7 @@ SCMTriAssemblyMeshGenerator::generate()
   sch_mesh._gap_pairs_sf = _gap_pairs_sf;
   sch_mesh._chan_pairs_sf = _chan_pairs_sf;
   sch_mesh._pin_to_chan_map = _pin_to_chan_map;
-  sch_mesh._pin_nodes = _pin_nodes;
+  sch_mesh._assemblies[0].pin_nodes = _pin_nodes;
   sch_mesh._pin_mesh_exist = (_npins > 0);
   sch_mesh.computeGapCenterDistances();
   sch_mesh.computeAssemblyHydraulicParameters();

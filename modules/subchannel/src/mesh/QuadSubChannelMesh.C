@@ -53,7 +53,9 @@ QuadSubChannelMesh::QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh)
 }
 
 Node *
-QuadSubChannelMesh::getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const
+QuadSubChannelMesh::getChannelNode(unsigned int i_chan,
+                                   unsigned int iz,
+                                   unsigned int assembly) const
 {
   mooseAssert(assembly == 0, "Only assembly 0 is stored in a QuadSubChannelMesh");
   libmesh_ignore(assembly);
