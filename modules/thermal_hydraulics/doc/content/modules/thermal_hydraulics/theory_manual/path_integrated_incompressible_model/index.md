@@ -219,7 +219,7 @@ K_{MHD} = \frac{2 L f_\text{config} \sigma_f B^2}{G} \left( \frac{1}{M-1} + \fra
 
 where
 
-- $f_{config}$ is a multiplicative factor on the loss, and $\delta$ is an additive term in the denominator of the wall contribution,
+- $f_\text{config}$ is a multiplicative factor on the loss, and $\delta$ is an additive term in the denominator of the wall contribution,
 - $L$ is the segment length,
 - $G = (|\dot{m}| / A)(\rho / \rho_{\text{ref}})$ is the mass flux magnitude, where $\dot{m}$ is the segment mass flow rate, $A$ is the flow area, $\rho$ is the fluid density, and $\rho_{\text{ref}}$ is the density of the reference liquid ($\rho_{\text{ref}} = \rho$ if none is given). It is bounded below by $10^{-3}$ kg/(m$^2$ s) to remain finite at zero flow,
 - $\sigma_f$ is the fluid electrical conductivity, and
