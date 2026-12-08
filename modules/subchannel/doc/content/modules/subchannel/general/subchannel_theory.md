@@ -245,6 +245,10 @@ limit $0.5 + Pe/12$ is used. The cell Peclet number depends on the equation:
 - axial heat conduction, for $k/c_p$ and the flow area of each face: $Pe = 0$, so $\alpha = 0.5$ for `exponential`.
 
 The quantities used to evaluate these Peclet numbers are themselves interpolated with $Pe = 0.5$.
+The enthalpy Peclet number is evaluated for each subchannel cell, so the two subchannels of a gap
+generally have different weights. Diversion crossflow, turbulent mixing, and sweep flow interpolate
+the enthalpy of each subchannel with that subchannel's own weight, so the enthalpy leaving one
+subchannel through a gap is the enthalpy its neighbor receives.
 The interpolation scheme does not change the axial mass and enthalpy fluxes. Radial heat conduction
 is evaluated with the enthalpies of the top face, which keeps it implicit in the axial direction.
 

@@ -585,15 +585,14 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       const Real edge_flux_ave = mdot_sum / si_sum;
 
+      // Interpolation weight of each channel's cell. A term coupling two channels weights each
+      // channel's enthalpy with that channel's own weight, so the enthalpy leaving one channel
+      // through a gap equals the enthalpy the neighbor receives.
+      std::vector<PetscScalar> alpha(_n_channels);
       for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto S_in = (*_S_flow_soln)(node_in);
-        auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
-        auto volume = dz * S_interp;
-
         PetscScalar Pe = 0.5;
         if (_interpolation_scheme == 3)
         {
@@ -609,11 +608,23 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           auto cp = this->computeInterpolatedValue(cp_out, cp_in, 0.5);
           auto mdot_loc =
               this->computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
+          auto S_interp =
+              computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in), 0.5);
           // hydraulic diameter in the i direction
           auto Dh_i = 4.0 * S_interp / w_perim_interp;
           Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
         }
-        auto alpha = computeInterpolationCoefficients(Pe);
+        alpha[i_ch] = computeInterpolationCoefficients(Pe);
+      }
+
+      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      {
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto S_in = (*_S_flow_soln)(node_in);
+        auto S_out = (*_S_flow_soln)(node_out);
+        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
+        auto volume = dz * S_interp;
 
         // Keep temporal storage independent of the spatial interpolation scheme. Applying the
         // upwind coefficient to this term puts the storage on the upstream node and makes the
@@ -789,7 +800,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha *
+              PetscScalar value_vec_ct = -1.0 * alpha[ii_ch] *
                                          _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                          _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
@@ -798,14 +809,15 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+              PetscScalar value_ct = alpha[ii_ch] *
+                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                      _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
-            PetscScalar value_ct = (1.0 - alpha) *
+            PetscScalar value_ct = (1.0 - alpha[ii_ch]) *
                                    _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
@@ -818,7 +830,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha *
+              PetscScalar value_vec_ct = -1.0 * alpha[jj_ch] *
                                          _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                          _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
@@ -827,14 +839,15 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+              PetscScalar value_ct = alpha[jj_ch] *
+                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                      _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
-            PetscScalar value_ct = (1.0 - alpha) *
+            PetscScalar value_ct = (1.0 - alpha[jj_ch]) *
                                    _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
@@ -847,46 +860,46 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           if (iz == first_node)
           {
             PetscScalar value_vec_ct =
-                -2.0 * alpha * (*_h_soln)(node_in)*_WijPrime(i_gap, cross_index);
-            value_vec_ct += alpha * (*_h_soln)(node_in_j)*_WijPrime(i_gap, cross_index);
-            value_vec_ct += alpha * (*_h_soln)(node_in_i)*_WijPrime(i_gap, cross_index);
+                -2.0 * alpha[i_ch] * (*_h_soln)(node_in)*_WijPrime(i_gap, cross_index);
+            value_vec_ct += alpha[jj_ch] * (*_h_soln)(node_in_j)*_WijPrime(i_gap, cross_index);
+            value_vec_ct += alpha[ii_ch] * (*_h_soln)(node_in_i)*_WijPrime(i_gap, cross_index);
             PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
             LibmeshPetscCall(
                 VecSetValues(_hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
           }
           else
           {
-            PetscScalar value_center_ct = 2.0 * alpha * _WijPrime(i_gap, cross_index);
+            PetscScalar value_center_ct = 2.0 * alpha[i_ch] * _WijPrime(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
             PetscInt col_ct = i_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_center_ct, ADD_VALUES));
 
-            PetscScalar value_left_ct = -1.0 * alpha * _WijPrime(i_gap, cross_index);
+            PetscScalar value_left_ct = -1.0 * alpha[jj_ch] * _WijPrime(i_gap, cross_index);
             row_ct = i_ch + _n_channels * iz_ind;
             col_ct = jj_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_left_ct, ADD_VALUES));
 
-            PetscScalar value_right_ct = -1.0 * alpha * _WijPrime(i_gap, cross_index);
+            PetscScalar value_right_ct = -1.0 * alpha[ii_ch] * _WijPrime(i_gap, cross_index);
             row_ct = i_ch + _n_channels * iz_ind;
             col_ct = ii_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_right_ct, ADD_VALUES));
           }
-          PetscScalar value_center_ct = 2.0 * (1.0 - alpha) * _WijPrime(i_gap, cross_index);
+          PetscScalar value_center_ct = 2.0 * (1.0 - alpha[i_ch]) * _WijPrime(i_gap, cross_index);
           PetscInt row_ct = i_ch + _n_channels * iz_ind;
           PetscInt col_ct = i_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_center_ct, ADD_VALUES));
 
-          PetscScalar value_left_ct = -1.0 * (1.0 - alpha) * _WijPrime(i_gap, cross_index);
+          PetscScalar value_left_ct = -1.0 * (1.0 - alpha[jj_ch]) * _WijPrime(i_gap, cross_index);
           row_ct = i_ch + _n_channels * iz_ind;
           col_ct = jj_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_left_ct, ADD_VALUES));
 
-          PetscScalar value_right_ct = -1.0 * (1.0 - alpha) * _WijPrime(i_gap, cross_index);
+          PetscScalar value_right_ct = -1.0 * (1.0 - alpha[ii_ch]) * _WijPrime(i_gap, cross_index);
           row_ct = i_ch + _n_channels * iz_ind;
           col_ct = ii_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
@@ -986,33 +999,34 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           auto wsweep_out = edge_flux_ave * beta_out * Sij;
           auto sweep_hin = (*_h_soln)(node_sweep_donor);
           auto sweep_hout = (*_h_soln)(node_in);
-          sweep_enthalpy = (wsweep_in * sweep_hin - wsweep_out * sweep_hout);
+          sweep_enthalpy =
+              (alpha[sweep_donor] * wsweep_in * sweep_hin - alpha[i_ch] * wsweep_out * sweep_hout);
 
           // Sweep flow acts over the cell, so the enthalpies are interpolated to the cell center
           PetscInt row_sh = i_ch + _n_channels * iz_ind;
           if (iz == first_node)
           {
-            PetscScalar value_hs = alpha * sweep_enthalpy;
+            PetscScalar value_hs = sweep_enthalpy;
             LibmeshPetscCall(
                 VecSetValues(_hc_sweep_enthalpy_rhs, 1, &row_sh, &value_hs, ADD_VALUES));
           }
           else
           {
             PetscInt col_sh = i_ch + _n_channels * (iz_ind - 1);
-            PetscScalar value_sh = alpha * wsweep_out;
+            PetscScalar value_sh = alpha[i_ch] * wsweep_out;
             LibmeshPetscCall(MatSetValues(
                 _hc_sweep_enthalpy_mat, 1, &row_sh, 1, &col_sh, &value_sh, ADD_VALUES));
             col_sh = sweep_donor + _n_channels * (iz_ind - 1);
-            value_sh = -alpha * wsweep_in;
+            value_sh = -alpha[sweep_donor] * wsweep_in;
             LibmeshPetscCall(MatSetValues(
                 _hc_sweep_enthalpy_mat, 1, &row_sh, 1, &col_sh, &value_sh, ADD_VALUES));
           }
           PetscInt col_sh = i_ch + _n_channels * iz_ind;
-          PetscScalar value_sh = (1.0 - alpha) * wsweep_out;
+          PetscScalar value_sh = (1.0 - alpha[i_ch]) * wsweep_out;
           LibmeshPetscCall(
               MatSetValues(_hc_sweep_enthalpy_mat, 1, &row_sh, 1, &col_sh, &value_sh, ADD_VALUES));
           col_sh = sweep_donor + _n_channels * iz_ind;
-          value_sh = -(1.0 - alpha) * wsweep_in;
+          value_sh = -(1.0 - alpha[sweep_donor]) * wsweep_in;
           LibmeshPetscCall(
               MatSetValues(_hc_sweep_enthalpy_mat, 1, &row_sh, 1, &col_sh, &value_sh, ADD_VALUES));
         }
