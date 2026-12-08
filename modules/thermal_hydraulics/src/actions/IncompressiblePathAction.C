@@ -8,6 +8,8 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "IncompressiblePathAction.h"
+#include "Factory.h"
+#include "FEProblem.h"
 #include "PhysicalConstants.h"
 
 registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_variable");
