@@ -270,5 +270,12 @@ ElementDeletionGeneratorBase::generate()
   mesh->unset_has_boundary_id_sets();
   mesh->unset_has_reinit_ghosting_functors();
 
+#ifdef LIBMESH_ENABLE_PERIODIC
+  // The neighbors across disjoint neighbor boundary pairs are only linked when the neighbors are
+  // found, which is also where deleting the elements on only one side of a pair is diagnosed
+  if (mesh->get_disjoint_neighbor_boundary_pairs())
+    mesh->unset_has_neighbor_ptrs();
+#endif
+
   return dynamic_pointer_cast<MeshBase>(mesh);
 }
