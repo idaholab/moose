@@ -96,7 +96,7 @@ packages:
       - scripts/update_and_rebuild_wasp.sh
   # dependers: none
   pyhit:
-    version: 2026.12.01
+    version: 2026.12.08
     conda: conda/pyhit
     dependencies:
       - wasp
