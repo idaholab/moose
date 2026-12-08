@@ -24,19 +24,20 @@ QuadSubChannelMesh::validParams()
   return params;
 }
 
-QuadSubChannelMesh::QuadSubChannelMesh(const InputParameters & params) : SubChannelMesh(params) {}
+QuadSubChannelMesh::QuadSubChannelMesh(const InputParameters & params)
+  : SubChannelMesh(params), _assemblies(1)
+{
+}
 
 QuadSubChannelMesh::QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh)
   : SubChannelMesh(other_mesh),
+    _assemblies(other_mesh._assemblies),
     _nx(other_mesh._nx),
     _ny(other_mesh._ny),
     _n_channels(other_mesh._n_channels),
     _n_gaps(other_mesh._n_gaps),
     _n_pins(other_mesh._n_pins),
     _side_gap(other_mesh._side_gap),
-    _nodes(other_mesh._nodes),
-    _pin_nodes(other_mesh._pin_nodes),
-    _gapnodes(other_mesh._gapnodes),
     _gap_to_chan_map(other_mesh._gap_to_chan_map),
     _gap_to_pin_map(other_mesh._gap_to_pin_map),
     _chan_to_gap_map(other_mesh._chan_to_gap_map),
@@ -57,17 +58,13 @@ QuadSubChannelMesh::getChannelNode(unsigned int i_chan,
                                    unsigned int iz,
                                    unsigned int assembly) const
 {
-  mooseAssert(assembly == 0, "Only assembly 0 is stored in a QuadSubChannelMesh");
-  libmesh_ignore(assembly);
-  return _nodes[i_chan][iz];
+  return _assemblies[assembly].nodes[i_chan][iz];
 }
 
 Node *
 QuadSubChannelMesh::getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const
 {
-  mooseAssert(assembly == 0, "Only assembly 0 is stored in a QuadSubChannelMesh");
-  libmesh_ignore(assembly);
-  return _pin_nodes[i_pin][iz];
+  return _assemblies[assembly].pin_nodes[i_pin][iz];
 }
 
 std::unique_ptr<MooseMesh>
