@@ -1,9 +1,8 @@
-# Tolerances for comparing the restarted run with the uninterrupted run. Both use direct solves and
+# Tolerances for comparing a restarted run with the uninterrupted run. Both use direct solves and
 # agree to about 1e-15 relative in vel_x, pressure and T. The transverse velocity vel_y passes
 # through zero in parts of the channel, where its roundoff (about 1e-15 absolute) appears as 1e-9
 # relative, so it is compared absolutely. Reconstructing the face mass flux from cell velocities on
-# restart changes vel_x and pressure by about 1e-6 relative, T by about 1e-8 relative, and vel_y by
-# about 1e-7 absolute.
+# restart changes vel_x and pressure by at least 5e-8 relative and vel_y by at least 2e-9 absolute.
 
 TIME STEPS relative 1.e-12 floor 0.0
 

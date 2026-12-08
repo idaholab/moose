@@ -1,38 +1,79 @@
 [Tests]
-  design = 'PIMPLE.md RhieChowMassFlux.md'
+  design = 'SIMPLE.md PIMPLE.md RhieChowMassFlux.md'
   issues = '#33662'
-  [exact_restart]
+  [pimple]
     requirement = "The system shall reproduce an uninterrupted transient PIMPLE solution with the "
                   "linear finite volume system when restarting from a checkpoint by"
     [full]
       type = Exodiff
-      input = channel.i
-      exodiff = channel_out.e
+      input = 'common.i pimple.i'
+      cli_args = 'Outputs/file_base=pimple_out'
+      exodiff = pimple_out.e
       detail = "running the full transient without interruption,"
       max_threads = 1 # see libmesh issue #3808
       recover = false # we only output on FINAL
     []
     [first_half]
       type = RunApp
-      input = channel.i
-      prereq = exact_restart/full
-      cli_args = "Executioner/end_time=0.03 Outputs/file_base=first_half Outputs/checkpoint=true"
+      input = 'common.i pimple.i'
+      prereq = pimple/full
+      cli_args = 'Executioner/end_time=0.03 Outputs/file_base=pimple_first_half '
+                 'Outputs/checkpoint=true'
       detail = "running the first half of the transient and writing a checkpoint, and"
       max_threads = 1 # see libmesh issue #3808
       recover = false # creates the checkpoint for the restart below
     []
     [restart]
       type = Exodiff
-      input = channel.i
-      prereq = exact_restart/first_half
-      cli_args = "Problem/restart_file_base=first_half_cp/LATEST FVICs/active=''"
+      input = 'common.i pimple.i'
+      prereq = pimple/first_half
+      cli_args = "Problem/restart_file_base=pimple_first_half_cp/LATEST FVICs/active='' "
+                 "Outputs/file_base=pimple_out"
       # Compares against the same gold file as the uninterrupted run
-      exodiff = channel_out.e
+      exodiff = pimple_out.e
       custom_cmp = exact_restart.cmp
       detail = "restarting from the checkpoint and continuing the transient, including the face "
                "mass flux carried between time steps."
       max_threads = 1 # see libmesh issue #3808
       recover = false # restart is the behavior under test
+    []
+  []
+  [simple]
+    requirement = "The system shall reproduce an uninterrupted steady SIMPLE solution with the "
+                  "linear finite volume system when restarting from a checkpoint by"
+    [full]
+      type = Exodiff
+      input = 'common.i simple.i'
+      cli_args = 'Outputs/file_base=simple_out'
+      exodiff = simple_out.e
+      detail = "performing 100 SIMPLE iterations without interruption,"
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # we don't support recovery for SIMPLE
+    []
+    [first_half]
+      type = RunApp
+      input = 'common.i simple.i'
+      prereq = simple/full
+      cli_args = 'Executioner/num_iterations=50 Outputs/file_base=simple_first_half '
+                 'Outputs/checkpoint=true'
+      detail = "performing the first 50 SIMPLE iterations and writing a checkpoint, and"
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # we don't support recovery for SIMPLE
+    []
+    [restart]
+      type = Exodiff
+      input = 'common.i simple.i'
+      prereq = simple/first_half
+      cli_args = "Executioner/num_iterations=50 "
+                 "Problem/restart_file_base=simple_first_half_cp/LATEST FVICs/active='' "
+                 "Outputs/file_base=simple_out"
+      # Compares against the same gold file as the uninterrupted run
+      exodiff = simple_out.e
+      custom_cmp = exact_restart.cmp
+      detail = "restarting from the checkpoint and performing the remaining 50 SIMPLE iterations, "
+               "including the face mass flux carried between iterations."
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # we don't support recovery for SIMPLE
     []
   []
 []
