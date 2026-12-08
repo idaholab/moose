@@ -17,6 +17,17 @@
 #include <utility> // std::pair
 
 /**
+ * Connectivity of one assembly of a triangular-lattice subchannel mesh
+ */
+struct TriAssemblyData
+{
+  /// subchannel nodes, indexed by channel and then by axial level
+  std::vector<std::vector<Node *>> nodes;
+  /// pin nodes, indexed by pin and then by axial level
+  std::vector<std::vector<Node *>> pin_nodes;
+};
+
+/**
  * Mesh class for triangular, edge and corner subchannels for hexagonal lattice fuel assemblies
  */
 class TriSubChannelMesh : public SubChannelMesh
@@ -155,10 +166,8 @@ protected:
   /// the gap thickness between the duct and peripheral fuel pins
   Real _duct_to_pin_gap;
 
-  /// nodes
-  std::vector<std::vector<Node *>> _nodes;
-  /// pin nodes
-  std::vector<std::vector<Node *>> _pin_nodes;
+  /// Connectivity of each assembly, indexed by assembly
+  std::vector<TriAssemblyData> _assemblies;
 
   /// stores the channel pairs for each gap
   std::vector<std::pair<unsigned int, unsigned int>> _gap_to_chan_map;
