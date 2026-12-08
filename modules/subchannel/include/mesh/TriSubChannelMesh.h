@@ -46,6 +46,30 @@ struct TriAssemblyData
   std::vector<std::pair<unsigned int, unsigned int>> chan_pairs_sf;
   /// channel indices corresponding to a given pin index
   std::vector<std::vector<unsigned int>> pin_to_chan_map;
+  /// number of fuel-pin rings, counting the center pin as the first ring
+  unsigned int n_rings;
+  /// number of subchannels
+  unsigned int n_channels;
+  /// the distance between flat surfaces of the duct facing each other
+  Real flat_to_flat;
+  /// wire diameter
+  Real dwire;
+  /// wire lead length
+  Real hwire;
+  /// the gap thickness between the duct and peripheral fuel pins
+  Real duct_to_pin_gap;
+  /// x,y coordinates of the fuel pins
+  std::vector<Point> pin_position;
+  /// fuel pins that are belonging to each ring
+  std::vector<std::vector<Real>> pins_in_rings;
+  /// number of fuel pins
+  unsigned int npins;
+  /// number of gaps
+  unsigned int n_gaps;
+  /// subchannel type
+  std::vector<EChannelType> subch_type;
+  /// gap type
+  std::vector<EChannelType> gap_type;
 };
 
 /**
@@ -68,19 +92,22 @@ public:
   Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
   Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
 
-  unsigned int getNumOfPins() const override { return processor_id() == 0 ? _npins : 0; }
+  unsigned int getNumOfPins() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].npins : 0;
+  }
 
   Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const override;
 
   /**
    * Return the the gap thickness between the duct and peripheral fuel pins
    */
-  const Real & getDuctToPinGap() const { return _duct_to_pin_gap; }
+  const Real & getDuctToPinGap() const { return _assemblies[0].duct_to_pin_gap; }
 
   /**
    * Return the number of fuel-pin rings, counting the center pin as the first ring
    */
-  const unsigned int & getNumOfRings() const { return _n_rings; }
+  const unsigned int & getNumOfRings() const { return _assemblies[0].n_rings; }
 
   /**
    * Return Pin index given subchannel index and local neighbor index
@@ -93,24 +120,30 @@ public:
   /**
    * Return wire diameter
    */
-  const Real & getWireDiameter() const { return _dwire; }
+  const Real & getWireDiameter() const { return _assemblies[0].dwire; }
 
   /**
    * Return flat to flat [m]
    */
-  const Real & getFlatToFlat() const { return _flat_to_flat; }
+  const Real & getFlatToFlat() const { return _assemblies[0].flat_to_flat; }
 
   /**
    * Return the wire lead length
    */
-  const Real & getWireLeadLength() const { return _hwire; }
+  const Real & getWireLeadLength() const { return _assemblies[0].hwire; }
 
   Node *
   getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
 
-  unsigned int getNumOfChannels() const override { return processor_id() == 0 ? _n_channels : 0; }
+  unsigned int getNumOfChannels() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].n_channels : 0;
+  }
 
-  unsigned int getNumOfGapsPerLayer() const override { return processor_id() == 0 ? _n_gaps : 0; }
+  unsigned int getNumOfGapsPerLayer() const override
+  {
+    return processor_id() == 0 ? _assemblies[0].n_gaps : 0;
+  }
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
   {
@@ -135,7 +168,10 @@ public:
   unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
   unsigned int channelIndex(const Point & point) const override;
 
-  EChannelType getSubchannelType(unsigned int index) const override { return _subch_type[index]; }
+  EChannelType getSubchannelType(unsigned int index) const override
+  {
+    return _assemblies[0].subch_type[index];
+  }
 
   Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
   {
@@ -174,37 +210,8 @@ public:
   unsigned int pinIndex(const Point & p) const override;
 
 protected:
-  /// number of fuel-pin rings, counting the center pin as the first ring
-  unsigned int _n_rings;
-  /// number of subchannels
-  unsigned int _n_channels;
-  /// the distance between flat surfaces of the duct facing each other
-  Real _flat_to_flat;
-  /// wire diameter
-  Real _dwire;
-  /// wire lead length
-  Real _hwire;
-  /// the gap thickness between the duct and peripheral fuel pins
-  Real _duct_to_pin_gap;
-
   /// Connectivity of each assembly, indexed by assembly
   std::vector<TriAssemblyData> _assemblies;
-
-  /// x,y coordinates of the fuel pins
-  std::vector<Point> _pin_position;
-
-  /// fuel pins that are belonging to each ring
-  std::vector<std::vector<Real>> _pins_in_rings;
-
-  /// number of fuel pins
-  unsigned int _npins;
-  /// number of gaps
-  unsigned int _n_gaps;
-
-  /// subchannel type
-  std::vector<EChannelType> _subch_type;
-  /// gap type
-  std::vector<EChannelType> _gap_type;
 
 public:
   static InputParameters validParams();
