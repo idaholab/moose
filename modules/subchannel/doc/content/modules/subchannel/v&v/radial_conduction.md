@@ -40,6 +40,6 @@ The verification problem uses the following input file:
 
 !listing /verification/radial_conduction_verification/radial_conduction_7pin.i language=moose
 
-The test `test_radial_conduction.py` runs it, solves the conductance network, and checks that the outlet temperatures agree within $6 \times 10^{-3}$ K:
+The test `test_radial_conduction.py` runs it, solves the conductance network, and checks that the outlet temperatures agree within $5 \times 10^{-3}$ K:
 
 !listing /verification/radial_conduction_verification/test_radial_conduction.py language=python
