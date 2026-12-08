@@ -1384,6 +1384,12 @@ copyIntoMesh(MeshGenerator & mg,
       id_remapping[bid] = block_offset + bid;
   }
 
+  // A serial destination (every rank holds every element) that receives a distributed source is
+  // no longer serial. Otherwise a later repartitioning assumes all elements are available on all
+  // ranks and drops the ones that change owner.
+  if (destination.is_serial() && !source.is_serial())
+    destination.set_distributed();
+
   // Copy mesh data over from the other mesh
   destination.copy_nodes_and_elements(source,
                                       // Skipping this should cause the neighbors
