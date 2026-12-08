@@ -82,9 +82,12 @@ duct_inside = '${fparse duct_outside - 2 * duct_thickness}'
   # Tolerances
   # Tight enough that the outer iteration reaches the converged solution: tightening further to
   # 1e-8 and 1e-10 moves the sampled results by 6e-13, while the previous 1e-4 and 1e-6 stopped
-  # 2e-3 away from it, which made the test results platform dependent
+  # 2e-3 away from it, which made the test results platform dependent. The default T_maxit of 100
+  # stops the temperature iteration short of T_tol, so the time step fails and is cut; 1000 lets
+  # it reach T_tol
   P_tol = 1.0e-6
   T_tol = 1.0e-8
+  T_maxit = 1000
 
   # Heat Transfer Correlation
   pin_HTC_closure = 'gnielinski'
