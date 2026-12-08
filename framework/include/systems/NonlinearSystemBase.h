@@ -787,9 +787,10 @@ public:
 protected:
   /**
    * Rebuild the exact constraints when a constraint reports changed coefficients, or when a
-   * constraint was enabled or disabled, for example by a Control. Only NonlinearSystem::solve()
-   * and NonlinearEigenSystem::solve() call this, as their first step, so all residuals and
-   * Jacobians of a solve use the same constraints.
+   * constraint was enabled or disabled, for example by a Control. A rebuild also restores the
+   * matrices of the system to the sparsity pattern of the first build. Only
+   * NonlinearSystem::solve() and NonlinearEigenSystem::solve() call this, as their first step, so
+   * all residuals and Jacobians of a solve use the same constraints.
    */
   void updateExactConstraints();
 

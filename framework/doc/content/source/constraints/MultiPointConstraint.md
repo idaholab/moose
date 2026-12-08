@@ -99,9 +99,11 @@ rank finds a change, MOOSE rebuilds the exact constraints on all ranks. MOOSE do
 at the start of a solve, so all residuals and Jacobians of a solve use the same constraints. A
 change during a solve takes effect at the next solve.
 
-Rebuilding the exact constraints does not rebuild the sparsity pattern. A rebuild can remove an
-exact constraint, add it again, or change its coefficients. It cannot connect degrees of freedom
-that the first build did not connect, because that change needs a sparsity rebuild. For example, a
+Rebuilding the exact constraints does not rebuild the sparsity pattern. MOOSE restores each matrix
+of the system to the sparsity pattern of the first build, because a matrix that was assembled
+without an exact constraint has no entries for it. A rebuild can therefore remove an exact
+constraint, add it again, or change its coefficients. It cannot connect degrees of freedom that the
+first build did not connect, because that change needs a sparsity rebuild. For example, a
 constraint that is disabled in the input file cannot be enabled later.
 
 ## Behavior in an eigenvalue solve

@@ -1,9 +1,11 @@
 # Two unconnected halves of a unit square, with u = 0 on the left side and u = 1 on the right
 # side. The exact constraints tie each node of the right half on the interface to the coincident
 # node of the left half, so u is linear in x and continuous: both interface values are 0.375 and
-# tie_error is 0. The Control disables the constraint for the second time step. The halves then
+# tie_error is 0. The Control disables the constraint for the first time step. The halves then
 # solve separately, the left half gives u = 0 and the right half gives u = 1, so tie_error is 1.
-# The constraint is enabled again for the third time step, and tie_error returns to 0.
+# The constraint is enabled again from the second time step, and tie_error returns to 0. The first
+# Jacobian is assembled without the constraint, so the second time step also checks that the matrix
+# still has room for the entries of the constraint.
 
 [Mesh]
   [left_half]
@@ -85,8 +87,8 @@
   [release]
     type = TimePeriod
     disable_objects = 'Constraints::tie'
-    start_time = 1.5
-    end_time = 2.5
+    start_time = 0.5
+    end_time = 1.5
     execute_on = 'initial timestep_begin'
   []
 []
@@ -94,7 +96,7 @@
 [Executioner]
   type = Transient
   solve_type = NEWTON
-  num_steps = 3
+  num_steps = 2
   dt = 1
 []
 

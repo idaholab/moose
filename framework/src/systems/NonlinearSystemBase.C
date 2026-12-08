@@ -4335,7 +4335,15 @@ NonlinearSystemBase::updateExactConstraints()
   _communicator.max(changed);
 
   if (changed)
+  {
     reinitExactConstraints();
+
+    // PETSc drops each preallocated entry that an assembly does not set. A matrix that was last
+    // assembled without an exact constraint therefore has no room for the entries of that
+    // constraint. Restore the preallocation of the first build, which has them.
+    for (auto & [_, matrix] : as_range(system().matrices_begin(), system().matrices_end()))
+      matrix->restore_original_nonzero_pattern();
+  }
 }
 
 bool
