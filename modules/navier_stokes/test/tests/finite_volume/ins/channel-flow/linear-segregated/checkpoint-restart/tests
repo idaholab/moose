@@ -1,0 +1,38 @@
+[Tests]
+  design = 'PIMPLE.md RhieChowMassFlux.md'
+  issues = '#33662'
+  [exact_restart]
+    requirement = "The system shall reproduce an uninterrupted transient PIMPLE solution with the "
+                  "linear finite volume system when restarting from a checkpoint by"
+    [full]
+      type = Exodiff
+      input = channel.i
+      exodiff = channel_out.e
+      detail = "running the full transient without interruption,"
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # we only output on FINAL
+    []
+    [first_half]
+      type = RunApp
+      input = channel.i
+      prereq = exact_restart/full
+      cli_args = "Executioner/end_time=0.03 Outputs/file_base=first_half Outputs/checkpoint=true"
+      detail = "running the first half of the transient and writing a checkpoint, and"
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # creates the checkpoint for the restart below
+    []
+    [restart]
+      type = Exodiff
+      input = channel.i
+      prereq = exact_restart/first_half
+      cli_args = "Problem/restart_file_base=first_half_cp/LATEST FVICs/active=''"
+      # Compares against the same gold file as the uninterrupted run
+      exodiff = channel_out.e
+      custom_cmp = exact_restart.cmp
+      detail = "restarting from the checkpoint and continuing the transient, including the face "
+               "mass flux carried between time steps."
+      max_threads = 1 # see libmesh issue #3808
+      recover = false # restart is the behavior under test
+    []
+  []
+[]
