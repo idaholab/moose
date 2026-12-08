@@ -18,6 +18,19 @@
 #include <utility> // for std::pair
 
 /**
+ * Connectivity of one assembly of a square-lattice subchannel mesh
+ */
+struct QuadAssemblyData
+{
+  /// vector of subchannel nodes
+  std::vector<std::vector<Node *>> nodes;
+  /// vector of fuel pin nodes
+  std::vector<std::vector<Node *>> pin_nodes;
+  /// vector of gap (interface between pairs of neighboring subchannels) nodes
+  std::vector<std::vector<Node *>> gapnodes;
+};
+
+/**
  * Creates the mesh of subchannels in a quadrilateral lattice.
  */
 class QuadSubChannelMesh : public SubChannelMesh
@@ -105,6 +118,9 @@ public:
   }
 
 protected:
+  /// Connectivity of each assembly, indexed by assembly
+  std::vector<QuadAssemblyData> _assemblies;
+
   /// number of subchannels in the x direction
   unsigned int _nx;
   /// number of subchannels in the y direction
@@ -122,13 +138,6 @@ protected:
    * Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
   Real _side_gap;
-
-  /// vector of subchannel nodes
-  std::vector<std::vector<Node *>> _nodes;
-  /// vector of fuel pin nodes
-  std::vector<std::vector<Node *>> _pin_nodes;
-  /// vector of gap (interface between pairs of neighboring subchannels) nodes
-  std::vector<std::vector<Node *>> _gapnodes;
 
   /// map relating gap index to subchannel index
   std::vector<std::pair<unsigned int, unsigned int>> _gap_to_chan_map;
