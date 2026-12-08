@@ -14,7 +14,7 @@ The two files share an identical geometry, material model, and boundary conditio
 !style halign=left
 The ORNL TCL is a rectangular loop fabricated entirely from APMT (Fe-21Cr-5Al-3Mo), an iron-chromium-aluminum (FeCrAl) alloy, filled with eutectic Pb-17at.%Li [!citep](pawel2017fecral). As shown in [fig:loop_schematic], the loop forms a rectangle with two near-vertical "legs," each about 0.71 m tall, spaced about 0.495 m apart, connected by two near-horizontal legs, each about 0.495 m long, that are sloped at approximately a 1:4 ratio rather than running perfectly level [!citep](pawel2017fecral). Clamshell heaters heat the hot leg and part of the horizontal legs, while the remaining portions of the loop, including the entire cold leg, are unheated and only lightly insulated, losing heat passively to the ambient environment; the resulting temperature difference between the hot and cold legs creates a density gradient that drives natural circulation of the PbLi without any pump. The loop operated continuously for 1000 h at a measured peak (hot leg) temperature of about 550 $^\circ$C and a flow velocity, estimated from hot-spot transit-time tests, of approximately $-0.0067$ m/s [!citep](pawel2017fecral).
 
-!media plot_comparison.py
+!media plot_pbli_comparison.py
   image_name=PbLi_Loop.png
   id=fig:loop_schematic
   caption=MOOSE transient temperature predictions at the top and bottom of the hot and cold legs of the PbLi natural circulation loop as the system evolves from the uniform initial condition toward the steady state summarized in [#results].
