@@ -74,14 +74,19 @@ public:
   virtual unsigned int getNumOfAxialCells() const { return processor_id() == 0 ? _n_cells : 0; }
 
   /**
-   * Get the subchannel mesh node for a given channel index and elevation index
+   * Get the subchannel mesh node for a given channel index, elevation index, and assembly index.
+   * A single assembly is assembly 0. Overrides must keep the default of 0, since a default
+   * argument is taken from the static type of the caller.
    */
-  virtual Node * getChannelNode(unsigned int i_chan, unsigned int iz) const = 0;
+  virtual Node *
+  getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const = 0;
 
   /**
-   * Get the pin mesh node for a given pin index and elevation index
+   * Get the pin mesh node for a given pin index, elevation index, and assembly index. A single
+   * assembly is assembly 0. Overrides must keep the default of 0.
    */
-  virtual Node * getPinNode(unsigned int i_pin, unsigned int iz) const = 0;
+  virtual Node *
+  getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const = 0;
 
   /**
    * Function that gets the channel node from the duct node

@@ -37,15 +37,10 @@ public:
   Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
   Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
 
-  Node * getChannelNode(unsigned int i_chan, unsigned int iz) const override
-  {
-    return _nodes[i_chan][iz];
-  }
+  Node *
+  getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
 
-  Node * getPinNode(unsigned int i_pin, unsigned int iz) const override
-  {
-    return _pin_nodes[i_pin][iz];
-  }
+  Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const override;
 
   unsigned int getNumOfChannels() const override { return processor_id() == 0 ? _n_channels : 0; }
   unsigned int getNumOfGapsPerLayer() const override { return processor_id() == 0 ? _n_gaps : 0; }

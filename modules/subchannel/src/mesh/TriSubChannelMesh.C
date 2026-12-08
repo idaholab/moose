@@ -52,6 +52,22 @@ TriSubChannelMesh::TriSubChannelMesh(const TriSubChannelMesh & other_mesh)
 {
 }
 
+Node *
+TriSubChannelMesh::getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const
+{
+  mooseAssert(assembly == 0, "Only assembly 0 is stored in a TriSubChannelMesh");
+  libmesh_ignore(assembly);
+  return _nodes[i_chan][iz];
+}
+
+Node *
+TriSubChannelMesh::getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const
+{
+  mooseAssert(assembly == 0, "Only assembly 0 is stored in a TriSubChannelMesh");
+  libmesh_ignore(assembly);
+  return _pin_nodes[i_pin][iz];
+}
+
 std::unique_ptr<MooseMesh>
 TriSubChannelMesh::safeClone() const
 {
