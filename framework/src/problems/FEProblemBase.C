@@ -10147,14 +10147,27 @@ FEProblemBase::needInternalNeighborSideMaterial(SubdomainID subdomain_id, const 
     if (theWarehouse()
             .query()
             .condition<AttribThread>(tid)
-            .condition<AttribInterfaces>(Interfaces::InternalSideUserObject |
-                                         Interfaces::DomainUserObject)
+            .condition<AttribInterfaces>(Interfaces::InternalSideUserObject)
             .condition<AttribSubdomains>(subdomain_id)
             .count() > 0)
     {
       _block_mat_side_cache[tid][subdomain_id] = true;
       return true;
     }
+    // Domain user objects only need internal-side materials if they run on internal sides
+    std::vector<DomainUserObject *> domain_objs;
+    theWarehouse()
+        .query()
+        .condition<AttribThread>(tid)
+        .condition<AttribInterfaces>(Interfaces::DomainUserObject)
+        .condition<AttribSubdomains>(subdomain_id)
+        .queryInto(domain_objs);
+    for (const auto * const uo : domain_objs)
+      if (uo->executesOnInternalSides())
+      {
+        _block_mat_side_cache[tid][subdomain_id] = true;
+        return true;
+      }
   }
 
   return _block_mat_side_cache[tid][subdomain_id];
