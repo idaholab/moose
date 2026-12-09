@@ -28,22 +28,25 @@ public:
 
 protected:
   const QuadSubChannelMesh & _quadMesh;
-  /// The total power of the assembly
-  const PostprocessorValue & _power;
-  /// The number of lines associated with the radial power profile .txt file
-  unsigned int _numberoflines;
-  /// The name of the radial power profile file
-  std::string _filename;
-  /// Matrix that holds the relative pin power
-  Eigen::MatrixXd _power_dis;
+  /// The total power of each assembly
+  std::vector<const PostprocessorValue *> _power;
+  /// The names of the radial power profile files, one per assembly or one shared by all
+  const std::vector<std::string> & _filename;
+  /// The relative pin power of each assembly
+  std::vector<Eigen::MatrixXd> _power_dis;
   const Function & _axial_heat_rate;
   /// Whether to print the per-pin power correction every time it is computed
   const bool _verbose;
-  /// Trapezoidal integral of the axial power shape over each pin on the SCM axial grid [m]
-  Eigen::MatrixXd _shape_integral;
+  /// Trapezoidal integral of the axial power shape over each pin of each assembly on the SCM
+  /// axial grid [m]
+  std::vector<Eigen::MatrixXd> _shape_integral;
+  /// Index of the "assembly_id" extra element integer, if the mesh has one
+  const unsigned int _assembly_id_index;
 
-  /// Compute the trapezoidal integral of the axial power shape over each pin
-  void computeShapeIntegral();
+  /// Compute the trapezoidal integral of the axial power shape over each pin of assembly \p k
+  void computeShapeIntegral(unsigned int k);
+  /// The assembly of the current node: the "assembly_id" of its elements, or 0 without one
+  unsigned int nodeAssembly();
 
 public:
   static InputParameters validParams();
