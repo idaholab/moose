@@ -192,6 +192,8 @@ SCMCoreMeshGeneratorBase::generate()
       boundary_info.nodeset_name(libmesh_map_find(boundary_map, old_id)) = old_name + suffix;
 
     MeshTools::Modification::translate(*assembly, center(0), center(1), 0.0);
+    // copyIntoMesh shifts the node ids of the copy by the largest id already in the core
+    const auto node_offset = mesh->max_node_id();
     MooseMeshUtils::copyIntoMesh(*this,
                                  *mesh,
                                  *assembly,
@@ -199,7 +201,16 @@ SCMCoreMeshGeneratorBase::generate()
                                  /*avoid_merging_boundaries=*/false,
                                  _communicator,
                                  /*skip_preparation=*/true);
+    storeAssembly(k, input, center, *mesh, node_offset);
   }
+
+  // Each assembly's record must point at the nodes of its own copy: the inlet node of every
+  // channel must be found again at its own position by the point lookup of the same assembly.
+  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
+    for (const auto k : index_range(_assemblies))
+      for (const auto i_ch : make_range(sch_mesh->getNumOfChannels(k)))
+        if (sch_mesh->channelIndex(*sch_mesh->getChannelNode(i_ch, 0, k), k) != i_ch)
+          mooseError("The connectivity of assembly ", k, " does not match its nodes in the core.");
 
   mesh->unset_is_prepared();
   return dynamic_pointer_cast<MeshBase>(mesh);
