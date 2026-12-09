@@ -78,7 +78,7 @@ public:
   /**
    * Compute undeformed bundle-average inlet hydraulic quantities from generated mesh geometry
    */
-  void computeAssemblyHydraulicParameters();
+  void computeAssemblyHydraulicParameters(unsigned int assembly = 0);
 
   Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const override;
   Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly = 0) const override;
@@ -138,15 +138,18 @@ public:
   }
 
   /// Number of subchannels in the -x direction
-  const unsigned int & getNx() const { return _assemblies[0].nx; }
+  const unsigned int & getNx(unsigned int assembly = 0) const { return _assemblies[assembly].nx; }
   /// Number of subchannels in the -y direction
-  const unsigned int & getNy() const { return _assemblies[0].ny; }
+  const unsigned int & getNy(unsigned int assembly = 0) const { return _assemblies[assembly].ny; }
 
   /**
    * Returns the side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct. Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  const Real & getSideGap() const { return _assemblies[0].side_gap; }
+  const Real & getSideGap(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].side_gap;
+  }
 
   unsigned int getSubchannelIndexFromPoint(const Point & p,
                                            unsigned int assembly = 0) const override;
@@ -170,9 +173,12 @@ public:
   /**
    * Set the gap width for a given axial cell and gap index
    */
-  void setGapWidth(unsigned int axial_index, unsigned int gap_index, Real gap_width)
+  void setGapWidth(unsigned int axial_index,
+                   unsigned int gap_index,
+                   Real gap_width,
+                   unsigned int assembly = 0)
   {
-    _assemblies[0].gij_map[axial_index][gap_index] = gap_width;
+    _assemblies[assembly].gij_map[axial_index][gap_index] = gap_width;
   }
 
 protected:
