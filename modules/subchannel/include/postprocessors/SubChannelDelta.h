@@ -10,13 +10,14 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Calculates the overall change of a chosen variable
  * between the inlet and outlet of the subchannel assembly
  */
-class SubChannelDelta : public GeneralPostprocessor
+class SubChannelDelta : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
