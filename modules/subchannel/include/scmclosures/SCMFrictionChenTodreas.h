@@ -30,6 +30,8 @@ public:
 protected:
   Real computeTriLatticeFrictionFactor(const FrictionStruct & friction_info) const;
   Real computeQuadLatticeFrictionFactor(const FrictionStruct & friction_info) const;
+  /// Whether an assembly is a triangular assembly with wire-wrap geometry
+  bool hasWireWrap(unsigned int assembly) const;
 
   /// Keep track of the lattice type
   bool _is_tri_lattice;
@@ -37,8 +39,6 @@ protected:
   const TriSubChannelMesh * const _tri_sch_mesh;
   /// Pointer to the quad lattice mesh
   const QuadSubChannelMesh * const _quad_sch_mesh;
-  /// Whether the triangular assembly has wire-wrap geometry
-  const bool _has_wire_wrap;
   /// Chen-Todreas correlation version
   const MooseEnum & _friction_model;
 };

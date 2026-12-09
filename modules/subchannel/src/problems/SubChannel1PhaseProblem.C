@@ -253,7 +253,6 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _Wij_old_others(
         declareRestartableData<std::vector<libMesh::DenseMatrix<Real>>>("Wij_old_others")),
     _g_grav(9.81),
-    _kij(_subchannel_mesh.getKij(_scm_assembly)),
     _one(1.0),
     _compute_density(getParam<bool>("compute_density")),
     _compute_viscosity(getParam<bool>("compute_viscosity")),
@@ -439,6 +438,7 @@ SubChannel1PhaseProblem::readAssemblySizes()
   _n_channels = _subchannel_mesh.getNumOfChannels(_scm_assembly);
   // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid(_scm_assembly);
+  _kij = _subchannel_mesh.getKij(_scm_assembly);
   _block_size = _n_cells / _n_blocks;
 }
 

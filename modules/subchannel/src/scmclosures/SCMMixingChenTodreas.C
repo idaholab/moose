@@ -44,44 +44,48 @@ SCMMixingChenTodreas::SCMMixingChenTodreas(const InputParameters & parameters)
   if (!_is_tri_lattice)
     mooseError("This correlation applies only for triangular assemblies");
 
-  if (_tri_sch_mesh->getWireLeadLength(0) == 0 || _tri_sch_mesh->getWireDiameter(0) == 0)
-    mooseError("This correlation applies only for wire-wrapped assemblies");
-
-  const auto pitch = _subchannel_mesh.getPitch(assembly());
-  const auto pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
-  const auto p_over_d = pitch / pin_diameter;
-  const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(0) / pin_diameter;
-  const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
-  const unsigned int num_pins = 1 + 3 * Nr * (Nr - 1);
-
-  // Cheng and Todreas (1986), Table 3, reports the mixing parameter data range as
-  // 1.07 <= P/D <= 1.30, 4 <= H/D <= 52, and 400 <= Reb <= 1.0e6. Their Tables 1 and 2 list
-  // the mixing experiments, which span 7 <= Npin <= 217.
-  // Pacio et al. (2022), Table 1, reports the PCTD range of validity as
-  // 19 <= Npin <= 217, 1.02 <= P/D <= 1.42, 7.5 <= H/D <= 54, and 10 <= Reb <= 3.0e5.
-  if (_mixing_model == "1986")
+  // Every assembly of a core is solved with this closure, so each one is checked
+  for (const auto k : make_range(_subchannel_mesh.getNumAssemblies()))
   {
-    if (p_over_d < 1.07 || p_over_d > 1.30)
-      flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the 1986 "
-                          "Cheng-Todreas mixing correlation data range.");
-    if (wire_lead_to_diameter < 4.0 || wire_lead_to_diameter > 52.0)
-      flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the 1986 "
-                          "Cheng-Todreas mixing correlation data range.");
-    if (num_pins < 7 || num_pins > 217)
-      flagSolutionWarning("Number of pins outside the 1986 Cheng-Todreas mixing correlation "
-                          "data range.");
-  }
-  else
-  {
-    if (p_over_d < 1.02 || p_over_d > 1.42)
-      flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the "
-                          "Pacio-Chen-Todreas mixing correlation data range.");
-    if (wire_lead_to_diameter < 7.5 || wire_lead_to_diameter > 54.0)
-      flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the "
-                          "Pacio-Chen-Todreas mixing correlation data range.");
-    if (num_pins < 19 || num_pins > 217)
-      flagSolutionWarning("Number of pins outside the Pacio-Chen-Todreas mixing correlation "
-                          "data range.");
+    if (_tri_sch_mesh->getWireLeadLength(k) == 0 || _tri_sch_mesh->getWireDiameter(k) == 0)
+      mooseError("This correlation applies only for wire-wrapped assemblies");
+
+    const auto pitch = _subchannel_mesh.getPitch(k);
+    const auto pin_diameter = _subchannel_mesh.getPinDiameter(k);
+    const auto p_over_d = pitch / pin_diameter;
+    const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(k) / pin_diameter;
+    const unsigned int Nr = _tri_sch_mesh->getNumOfRings(k);
+    const unsigned int num_pins = 1 + 3 * Nr * (Nr - 1);
+
+    // Cheng and Todreas (1986), Table 3, reports the mixing parameter data range as
+    // 1.07 <= P/D <= 1.30, 4 <= H/D <= 52, and 400 <= Reb <= 1.0e6. Their Tables 1 and 2 list
+    // the mixing experiments, which span 7 <= Npin <= 217.
+    // Pacio et al. (2022), Table 1, reports the PCTD range of validity as
+    // 19 <= Npin <= 217, 1.02 <= P/D <= 1.42, 7.5 <= H/D <= 54, and 10 <= Reb <= 3.0e5.
+    if (_mixing_model == "1986")
+    {
+      if (p_over_d < 1.07 || p_over_d > 1.30)
+        flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the 1986 "
+                            "Cheng-Todreas mixing correlation data range.");
+      if (wire_lead_to_diameter < 4.0 || wire_lead_to_diameter > 52.0)
+        flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the 1986 "
+                            "Cheng-Todreas mixing correlation data range.");
+      if (num_pins < 7 || num_pins > 217)
+        flagSolutionWarning("Number of pins outside the 1986 Cheng-Todreas mixing correlation "
+                            "data range.");
+    }
+    else
+    {
+      if (p_over_d < 1.02 || p_over_d > 1.42)
+        flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the "
+                            "Pacio-Chen-Todreas mixing correlation data range.");
+      if (wire_lead_to_diameter < 7.5 || wire_lead_to_diameter > 54.0)
+        flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the "
+                            "Pacio-Chen-Todreas mixing correlation data range.");
+      if (num_pins < 19 || num_pins > 217)
+        flagSolutionWarning("Number of pins outside the Pacio-Chen-Todreas mixing correlation "
+                            "data range.");
+    }
   }
 }
 
@@ -92,9 +96,9 @@ SCMMixingChenTodreas::computeBulkMixingParameters() const
   const Real pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
   const Real p_over_d = pitch / pin_diameter;
 
-  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength(0);
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(0);
-  const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
+  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength(assembly());
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(assembly());
+  const unsigned int Nr = _tri_sch_mesh->getNumOfRings(assembly());
 
   const Real bulk_Re = _scm_problem.getBulkReynoldsNumber();
 
@@ -175,7 +179,7 @@ SCMMixingChenTodreas::computeBulkMixingParameters() const
   // Sweep flow always uses the original Cheng-Todreas (1986) correlation.
   {
     // distance from pin surface to duct
-    const Real dpgap = _tri_sch_mesh->getDuctToPinGap(0);
+    const Real dpgap = _tri_sch_mesh->getDuctToPinGap(assembly());
 
     // Edge pitch parameter defined as pin diameter plus distance to duct wall
     const Real w = pin_diameter + dpgap;
@@ -238,8 +242,8 @@ SCMMixingChenTodreas::computeBlockMixingParameters(const unsigned int first_node
 
   const Real pitch = _subchannel_mesh.getPitch(assembly());
   const Real pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter();
-  const Real dpgap = _tri_sch_mesh->getDuctToPinGap();
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(assembly());
+  const Real dpgap = _tri_sch_mesh->getDuctToPinGap(assembly());
   const Real bulk_V = _scm_problem.getBulkVelocity();
 
   // Pacio et al. (2022) Eq. (30) multiplies beta by the contact perimeter between all subchannels
@@ -305,8 +309,8 @@ SCMMixingChenTodreas::computePacioMixingParameter(const Real Xi,
 
   const Real pitch = _subchannel_mesh.getPitch(assembly());
   const Real pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
-  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength();
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter();
+  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength(assembly());
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(assembly());
   const Real bulk_Re = _scm_problem.getBulkReynoldsNumber();
 
   const Real theta = std::acos(
@@ -375,7 +379,7 @@ SCMMixingChenTodreas::computePacioMixingParameter(const Real Xi,
   }
 
   // Pacio uses the edge-subchannel projected wire area and bare flow area.
-  const Real dpgap = _tri_sch_mesh->getDuctToPinGap(0);
+  const Real dpgap = _tri_sch_mesh->getDuctToPinGap(assembly());
   const Real w = pin_diameter + dpgap;
 
   const Real Ar2 = libMesh::pi * (pin_diameter + wire_diameter) * wire_diameter / 4.0;

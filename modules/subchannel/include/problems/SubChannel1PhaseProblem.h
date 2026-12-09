@@ -299,7 +299,7 @@ protected:
   std::vector<libMesh::DenseMatrix<Real>> & _Wij_old_others;
   std::vector<libMesh::DenseMatrix<Real>> _WijPrime_others;
   const Real _g_grav;
-  const Real & _kij;
+  Real _kij;
   unsigned int _n_cells;
   unsigned int _n_gaps;
   unsigned int _n_pins;
