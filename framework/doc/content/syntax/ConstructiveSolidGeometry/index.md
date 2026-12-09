@@ -38,7 +38,8 @@ Without these parameters, a material given by ID is written with its ID only.
 The names are assigned to the [!ac](CSG) objects before engineering units are expanded, so they also apply to the materials of engineering units and to the cells created by expanding them.
 
 A warning lists any material IDs that have no entry in `material_ids`.
-Setting `verbose = true` also prints the name assigned to each material ID, marking the IDs that are unused in the geometry, and lists the material IDs that are used but have no assigned name.
+Setting `verbose = true` also prints the name assigned to each material ID, marking the IDs that are unused in the geometry, and notes any material name that is assigned to more than one material ID.
+Several material IDs may share a name, for example to fill regions with different IDs with the same material in the downstream code.
 
 ## Command Line Precedence
 

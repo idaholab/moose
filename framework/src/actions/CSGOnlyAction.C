@@ -80,16 +80,20 @@ CSGOnlyAction::act()
       if (csg_block->getParam<bool>("verbose"))
       {
         Moose::out << "CSG material names:\n";
+        std::map<std::string, std::vector<unsigned int>> ids_by_name;
         for (const auto & [id, name] : csg_block->getMaterialNames())
         {
           Moose::out << "  ID " << id << " -> " << name;
           if (unused_ids.count(id))
             Moose::out << " (unused in this geometry)";
           Moose::out << "\n";
+          ids_by_name[name].push_back(id);
         }
-        if (!unmapped_ids.empty())
-          Moose::out << "CSG material IDs that have no corresponding name: "
-                     << Moose::stringify(unmapped_ids) << "\n";
+        // Several IDs may intentionally share a material, so this is noted rather than warned about
+        for (const auto & [name, ids] : ids_by_name)
+          if (ids.size() > 1)
+            Moose::out << "Material name '" << name << "' is assigned to material IDs "
+                       << Moose::stringify(ids) << "\n";
       }
       if (!unmapped_ids.empty())
         csg_block->paramWarning("material_ids",
