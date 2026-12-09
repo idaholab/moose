@@ -16,11 +16,13 @@ InputParameters
 ADKernel::validParams()
 {
   InputParameters params = KernelBase::validParams();
+  params += LocalParallelInterface::validParams();
   return params;
 }
 
 ADKernel::ADKernel(const InputParameters & parameters)
   : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+    LocalParallelInterface(this),
     _test(),
     _grad_test(),
     _phi(),

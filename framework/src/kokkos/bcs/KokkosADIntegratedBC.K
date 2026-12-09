@@ -16,11 +16,13 @@ InputParameters
 ADIntegratedBC::validParams()
 {
   InputParameters params = IntegratedBCBase::validParams();
+  params += LocalParallelInterface::validParams();
   return params;
 }
 
 ADIntegratedBC::ADIntegratedBC(const InputParameters & parameters)
   : IntegratedBCBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+    LocalParallelInterface(this),
     _test(),
     _grad_test(),
     _phi(),

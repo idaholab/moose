@@ -13,6 +13,7 @@
 #include "KokkosFESystem.h"
 #include "KokkosVariableValue.h"
 #include "KokkosMaterialPropertyValue.h"
+#include "KokkosPrecomputeHooks.h"
 
 #include "MooseVariableBase.h"
 #include "ResidualObject.h"
@@ -31,11 +32,14 @@ class ResidualObject : public ::ResidualObject,
 public:
   static InputParameters validParams();
 
-  /// Whether this object's hooks factor out the test function
+  /// Whether this object assembles the products of precompute hooks with the test functions
   static constexpr bool uses_precompute_hooks = false;
 
-  /// Whether this object has computeQpOffDiagJacobianScalar() hook
+  /// Whether this object assembles off-diagonal Jacobian contributions of scalar variables
   static constexpr bool supports_scalar_jacobian = false;
+
+  /// Whether the precompute hooks of this object assemble vector test functions
+  static constexpr bool uses_vector_test_functions = false;
 
   /**
    * Constructor
@@ -248,19 +252,96 @@ protected:
                                                    const unsigned int comp) const;
 
   /**
-   * The common loop structure template for computing elemental residual
-   * @param datum The AssemblyDatum object of the current thread
-   * @param body The quadrature point loop body
+   * Assemble one hook family of a precompute object on one element or side of a team,
+   * and accumulate the entries into the tagged vectors or matrices
+   * @tparam family The hook family
+   * @tparam is_vector Whether the object assembles vector test functions
+   * @param object The residual object of the final derived type
+   * @param team The team handle
+   * @param elem_threads The element threads of the thread
+   * @param active Whether the element threads assemble their element or side
+   * @param datum The AssemblyDatum object of the thread
    */
-  template <typename function>
-  KOKKOS_FUNCTION void computeResidualInternal(AssemblyDatum & datum, function body) const;
+  template <PrecomputeFamily family, bool is_vector, typename Object, typename Team>
+  KOKKOS_FUNCTION void assemblePrecomputed(const Object & object,
+                                           const Team & team,
+                                           const ElemThreads & elem_threads,
+                                           bool active,
+                                           AssemblyDatum & datum) const;
   /**
-   * The common loop structure template for computing elemental Jacobian
-   * @param datum The AssemblyDatum object of the current thread
-   * @param body The quadrature point loop body
+   * The parallel computation bodies of a precompute object, which a derived class may hide by
+   * defining methods with the same signature as inlined public methods
+   * @param object The residual object of the final derived type
+   * @param team The team handle
+   * @param elem_threads The element threads of the thread
+   * @param active Whether the element threads assemble their element or side
+   * @param datum The AssemblyDatum object of the thread
    */
-  template <typename function>
-  KOKKOS_FUNCTION void computeJacobianInternal(AssemblyDatum & datum, function body) const;
+  ///@{
+  template <typename Derived, typename Team>
+  KOKKOS_FUNCTION void computeResidualInternal(const Derived & object,
+                                               const Team & team,
+                                               const ElemThreads & elem_threads,
+                                               bool active,
+                                               AssemblyDatum & datum) const;
+  template <typename Derived, typename Team>
+  KOKKOS_FUNCTION void computeJacobianInternal(const Derived & object,
+                                               const Team & team,
+                                               const ElemThreads & elem_threads,
+                                               bool active,
+                                               AssemblyDatum & datum) const;
+  template <typename Derived, typename Team>
+  KOKKOS_FUNCTION void computeOffDiagJacobianInternal(const Derived & object,
+                                                      const Team & team,
+                                                      const ElemThreads & elem_threads,
+                                                      bool active,
+                                                      AssemblyDatum & datum) const;
+  template <typename Derived, typename Team>
+  KOKKOS_FUNCTION void computeOffDiagJacobianScalarInternal(const Derived & object,
+                                                            const Team & team,
+                                                            const ElemThreads & elem_threads,
+                                                            bool active,
+                                                            AssemblyDatum & datum) const;
+  ///@}
+
+  /**
+   * The team operation of a loop of a precompute object. A team assembles several elements or
+   * sides, each with its element threads, of one block. A block is one variable component and one
+   * column variable: the component itself for the residual and the Jacobian, and each coupled field
+   * or scalar variable for the off-diagonal Jacobians. The component and the column variable are
+   * invariant over the elements or sides of a team, so the team gets them from its league rank.
+   * The blocks of one component are consecutive.
+   * @tparam Loop The function tag of the loop
+   * @param object The residual object of the final derived type
+   * @param team The team handle
+   * @param n_elems The number of elements or sides of the object
+   * @param elem_side The callable mapping an element or side index to its contiguous element ID and
+   * side index
+   */
+  template <typename Loop, typename Object, typename Team, typename ElemSide>
+  KOKKOS_FUNCTION void precomputeTeamLoop(const Object & object,
+                                          const Team & team,
+                                          ThreadID n_elems,
+                                          ElemSide elem_side) const;
+
+  /**
+   * Dispatch the residual of a precompute object
+   * @param n_elems The number of elements or sides
+   * @param max_qps The maximum number of quadrature points of an element or side
+   */
+  void computePrecomputedResidual(ThreadID n_elems, unsigned int max_qps);
+  /**
+   * Dispatch the Jacobian of a precompute object
+   * @param n_elems The number of elements or sides
+   * @param max_qps The maximum number of quadrature points of an element or side
+   * @param scalar_jacobian Whether the object supports the off-diagonal scalar Jacobian hooks
+   */
+  void computePrecomputedJacobian(ThreadID n_elems, unsigned int max_qps, bool scalar_jacobian);
+
+  /**
+   * Scratch layout of the current dispatch of a precompute loop
+   */
+  PrecomputeScratchLayout _precompute_layout;
 
 private:
   /**
@@ -271,11 +352,35 @@ private:
   std::vector<MooseVariableFieldBase *> getMooseVariables(Moose::VarFieldType field_type);
 
   /**
-   * Tags this object operates on
+   * Dispatch one hook family of a precompute object over its elements or sides, the variable
+   * components, and the column variables of the family
+   * @param dispatcher The team dispatcher of the loop
+   * @param family The hook family
+   * @param n_elems The number of elements or sides
+   * @param max_qps The maximum number of quadrature points of an element or side
+   * @param columns The column variables of each component. The residual and the Jacobian have the
+   * component alone.
+   */
+  void dispatchPrecomputed(DispatcherBase & dispatcher,
+                           PrecomputeFamily family,
+                           ThreadID n_elems,
+                           unsigned int max_qps,
+                           const std::vector<std::vector<unsigned int>> & columns);
+
+  /**
+   * Build the element-to-CSR maps of the Jacobian blocks of the variable components and their
+   * column variables
+   * @param columns The column variable numbers of each component
+   */
+  void requestElemCsrMaps(const std::vector<std::vector<unsigned int>> & columns);
+
+  /**
+   * Tags this object operates on. They are mutable because the copy constructor caches the tag
+   * sets of the copied object across copies.
    */
   ///@{
-  Array<TagID> _vector_tags;
-  Array<TagID> _matrix_tags;
+  mutable Array<TagID> _vector_tags;
+  mutable Array<TagID> _matrix_tags;
   ///@}
 };
 
@@ -382,6 +487,24 @@ ResidualObject::accumulateTaggedElementalMatrix(const Real local_ke,
   auto col_global = sys.localToGlobalDofIndex(col);
   auto row_constraints = sys.getLocalConstraints(row);
   auto col_constraints = sys.getLocalConstraints(col);
+
+  // Without constraints, the element-to-CSR map gives the entry position without a column search
+  if (!row_constraints.size() && !col_constraints.size())
+    if (const auto offset = sys.getElemCsrOffset(elem, i, j, ivar, jvar); offset != -1)
+    {
+      // The tag count is small and known only at run time. Unrolling copies the tag checks, the
+      // matrix load, and the atomic per unrolled iteration, which grows the code with no gain.
+#pragma unroll 1
+      for (unsigned int t = 0; t < _matrix_tags.size(); ++t)
+      {
+        auto tag = _matrix_tags[t];
+
+        if (sys.isMatrixTagActive(tag) && !sys.hasNodalBCMatrixTag(row, tag))
+          ::Kokkos::atomic_add(&sys.getMatrix(tag).rowEntry(row, offset), local_ke);
+      }
+
+      return;
+    }
 
   for (unsigned int t = 0; t < _matrix_tags.size(); ++t)
   {
@@ -556,77 +679,134 @@ ResidualObject::accumulateTaggedNodalMatrix(const bool add,
   }
 }
 
-template <typename function>
+template <PrecomputeFamily family, bool is_vector, typename Object, typename Team>
 KOKKOS_FUNCTION void
-ResidualObject::computeResidualInternal(AssemblyDatum & datum, function body) const
+ResidualObject::assemblePrecomputed(const Object & object,
+                                    const Team & team,
+                                    const ElemThreads & elem_threads,
+                                    const bool active,
+                                    AssemblyDatum & datum) const
 {
-  Real local_re[MAX_CACHED_DOF];
+  const auto scaling_factor = kokkosSystem(datum.sys()).getVariableScalingFactor(datum.ivar());
 
-  const auto scaling_factor =
-      kokkosSystem(_kokkos_var.sys()).getVariableScalingFactor(_kokkos_var.var());
-
-  unsigned int stride = MAX_CACHED_DOF * datum.num_local_threads();
-  unsigned int num_batches = datum.n_dofs() / stride;
-
-  if (datum.n_dofs() % stride)
-    ++num_batches;
-
-  for (unsigned int batch = 0; batch < num_batches; ++batch)
-  {
-    unsigned int ib = batch * stride;
-    unsigned int ie = ::Kokkos::min(ib + stride, datum.n_dofs());
-
-    const unsigned int n = ie - ib;
-    const unsigned int d = n / datum.num_local_threads();
-    const unsigned int m = n % datum.num_local_threads();
-    const unsigned int t = datum.local_thread_id();
-
-    ib += t * d + (t < m ? t : m);
-    ie = ib + d + (t < m ? 1 : 0);
-
-    for (unsigned int i = ib; i < ie; ++i)
-      local_re[i - ib] = 0;
-
-    body(local_re - ib, ib, ie);
-
-    for (unsigned int i = ib; i < ie; ++i)
-      accumulateTaggedElementalResidual(
-          local_re[i - ib] * scaling_factor, datum.elem().id, i, datum.comp());
-  }
+  assemblePrecomputedTerms<family, is_vector>(
+      object,
+      team,
+      elem_threads,
+      _precompute_layout,
+      active,
+      datum,
+      [&](const Real local, const unsigned int i, const unsigned int j)
+      {
+        if constexpr (family == PrecomputeFamily::Residual)
+          accumulateTaggedElementalResidual(
+              local * scaling_factor, datum.elem().id, i, datum.comp());
+        else
+          accumulateTaggedElementalMatrix(
+              local * scaling_factor, datum.elem().id, i, j, datum.jvar(), datum.comp());
+      });
 }
 
-template <typename function>
+template <typename Derived, typename Team>
 KOKKOS_FUNCTION void
-ResidualObject::computeJacobianInternal(AssemblyDatum & datum, function body) const
+ResidualObject::computeResidualInternal(const Derived & object,
+                                        const Team & team,
+                                        const ElemThreads & elem_threads,
+                                        const bool active,
+                                        AssemblyDatum & datum) const
 {
-  Real local_ke[MAX_CACHED_DOF];
+  assemblePrecomputed<PrecomputeFamily::Residual, Derived::uses_vector_test_functions>(
+      object, team, elem_threads, active, datum);
+}
 
-  const auto scaling_factor =
-      kokkosSystem(_kokkos_var.sys()).getVariableScalingFactor(_kokkos_var.var());
+template <typename Derived, typename Team>
+KOKKOS_FUNCTION void
+ResidualObject::computeJacobianInternal(const Derived & object,
+                                        const Team & team,
+                                        const ElemThreads & elem_threads,
+                                        const bool active,
+                                        AssemblyDatum & datum) const
+{
+  assemblePrecomputed<PrecomputeFamily::Jacobian, Derived::uses_vector_test_functions>(
+      object, team, elem_threads, active, datum);
+}
 
-  for (unsigned int j = datum.local_thread_id(); j < datum.n_jdofs();
-       j += datum.num_local_threads())
-  {
-    unsigned int num_batches = datum.n_idofs() / MAX_CACHED_DOF;
+template <typename Derived, typename Team>
+KOKKOS_FUNCTION void
+ResidualObject::computeOffDiagJacobianInternal(const Derived & object,
+                                               const Team & team,
+                                               const ElemThreads & elem_threads,
+                                               const bool active,
+                                               AssemblyDatum & datum) const
+{
+  assemblePrecomputed<PrecomputeFamily::OffDiagJacobian, Derived::uses_vector_test_functions>(
+      object, team, elem_threads, active, datum);
+}
 
-    if (datum.n_idofs() % MAX_CACHED_DOF)
-      ++num_batches;
+template <typename Derived, typename Team>
+KOKKOS_FUNCTION void
+ResidualObject::computeOffDiagJacobianScalarInternal(const Derived & object,
+                                                     const Team & team,
+                                                     const ElemThreads & elem_threads,
+                                                     const bool active,
+                                                     AssemblyDatum & datum) const
+{
+  assemblePrecomputed<PrecomputeFamily::OffDiagJacobianScalar,
+                      Derived::uses_vector_test_functions>(
+      object, team, elem_threads, active, datum);
+}
 
-    for (unsigned int batch = 0; batch < num_batches; ++batch)
-    {
-      unsigned int ib = batch * MAX_CACHED_DOF;
-      unsigned int ie = ::Kokkos::min(ib + MAX_CACHED_DOF, datum.n_idofs());
+template <typename Loop, typename Object, typename Team, typename ElemSide>
+KOKKOS_FUNCTION void
+ResidualObject::precomputeTeamLoop(const Object & object,
+                                   const Team & team,
+                                   const ThreadID n_elems,
+                                   ElemSide elem_side) const
+{
+  constexpr bool offdiag = std::is_same_v<Loop, OffDiagJacobianLoop>;
+  constexpr bool scalar = std::is_same_v<Loop, OffDiagJacobianScalarLoop>;
 
-      for (unsigned int i = ib; i < ie; ++i)
-        local_ke[i - ib] = 0;
+  // The components of a multi-variable object share their system and their coupling counts
+  const auto & sys = kokkosSystem(_kokkos_var.sys());
 
-      body(local_ke - ib, ib, ie, j);
+  ThreadID n_columns = 1;
+  if constexpr (offdiag)
+    n_columns = sys.getFieldCoupling(_kokkos_var.var()).size();
+  else if constexpr (scalar)
+    n_columns = sys.getScalarCoupling(_kokkos_var.var()).size();
 
-      for (unsigned int i = ib; i < ie; ++i)
-        accumulateTaggedElementalMatrix(
-            local_ke[i - ib] * scaling_factor, datum.elem().id, i, j, datum.jvar(), datum.comp());
-    }
-  }
+  const auto & layout = _precompute_layout;
+  const ThreadID block = team.league_rank() / layout.block_teams;
+  const ElemThreads elem_threads(
+      team, layout.elem_threads, n_elems, team.league_rank() % layout.block_teams);
+  const auto comp = block / n_columns;
+  [[maybe_unused]] const auto column = block % n_columns;
+  const auto elem_side_id = elem_side(elem_threads.item());
+  const auto elem = elem_side_id.first;
+  const auto side = elem_side_id.second;
+
+  const auto ivar = _kokkos_var.var(comp);
+  auto jvar = ivar;
+  if constexpr (offdiag)
+    jvar = sys.getFieldCoupling(ivar)[column];
+  else if constexpr (scalar)
+    jvar = sys.getScalarCoupling(ivar)[column];
+
+  // Element threads whose column variable is inactive on its subdomain still reach the barriers
+  bool active = elem_threads.active();
+  if constexpr (offdiag || scalar)
+    active = active && sys.isVariableActive(jvar, kokkosMesh().getElementInfo(elem).subdomain);
+
+  AssemblyDatum datum(elem, side, kokkosAssembly(), kokkosSystems(), _kokkos_var, jvar, comp);
+
+  if constexpr (std::is_same_v<Loop, ResidualLoop>)
+    object.computeResidualInternal(object, team, elem_threads, active, datum);
+  else if constexpr (std::is_same_v<Loop, JacobianLoop>)
+    object.computeJacobianInternal(object, team, elem_threads, active, datum);
+  else if constexpr (offdiag)
+    object.computeOffDiagJacobianInternal(object, team, elem_threads, active, datum);
+  else
+    object.computeOffDiagJacobianScalarInternal(object, team, elem_threads, active, datum);
 }
 
 } // namespace Moose::Kokkos

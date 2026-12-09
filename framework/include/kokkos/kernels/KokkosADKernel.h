@@ -10,6 +10,7 @@
 #pragma once
 
 #include "KokkosKernelBase.h"
+#include "KokkosLocalParallelInterface.h"
 
 namespace Moose::Kokkos
 {
@@ -35,7 +36,7 @@ namespace Moose::Kokkos
  *
  * Note that computeQpJacobian() and computeQpOffDiagJacobian() are unused for AD kernels.
  */
-class ADKernel : public KernelBase
+class ADKernel : public KernelBase, public LocalParallelInterface
 {
 public:
   static InputParameters validParams();

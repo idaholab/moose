@@ -15,7 +15,7 @@
     input = 'kokkos_coupled_scalar_vector_jacobian.i'
     recover = false
     ratio_tol = 5e-7
-    difference_tol = 5e-7
+    issues = '#33092 #34575'
     requirement = "The Kokkos system shall be able to couple a vector variable into a standard kernel and produce the correct Jacobian."
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
@@ -86,6 +86,28 @@
     difference_tol = 1e-6
     cli_args = 'Outputs/exodus=false Mesh/nx=3'
     requirement = "The Kokkos system shall be able to solve one-dimensional problems with vector Lagrange variables and produce the correct Jacobian."
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+  [penalty_bc_jacobian]
+    type = PetscJacobianTester
+    input = 'kokkos_coupled_scalar_vector.i'
+    cli_args = 'Mesh/nx=3 Mesh/ny=3 BCs/bnd/penalty=10'
+    requirement = "The Kokkos system shall compute the correct Jacobian of a penalty boundary condition "
+                  "on the tangential component of a vector variable."
+    design = 'syntax/KokkosBCs/index.md'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+  [coupled_vector_gradient_jacobian]
+    type = PetscJacobianTester
+    input = 'kokkos_coupled_vector_gradient.i'
+    cli_args = 'Mesh/nx=3 Mesh/ny=3 Executioner/num_steps=1'
+    requirement = "The Kokkos system shall compute the correct off-diagonal Jacobian of a vector kernel "
+                  "coupled to the gradient of another vector variable."
+    design = 'syntax/KokkosKernels/index.md'
+    issues = '#34086'
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []

@@ -10,4 +10,13 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []
+
+  [jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_kernel_precompute_test.i'
+    requirement = 'The Kokkos system shall compute the correct Jacobian of kernels with the test function or its gradient factored out.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []
