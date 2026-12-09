@@ -14,9 +14,7 @@
 #include "FEProblemBase.h"
 #include "SubChannelApp.h"
 #include "AddMeshGeneratorAction.h"
-
-#include <algorithm>
-#include <cctype>
+#include "MooseUtils.h"
 
 registerMooseAction("SubChannelApp", SubChannelAddVariablesAction, "add_aux_variable");
 
@@ -64,7 +62,7 @@ SubChannelAddVariablesAction::isAssemblyBlock(const SubdomainName & name,
   const auto prefix = block + "_";
   if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
     return false;
-  return std::all_of(name.begin() + prefix.size(), name.end(), ::isdigit);
+  return MooseUtils::isDigits(name.substr(prefix.size()));
 }
 
 std::vector<SubdomainName>
