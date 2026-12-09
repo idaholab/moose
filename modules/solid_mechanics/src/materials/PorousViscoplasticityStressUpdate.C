@@ -49,6 +49,12 @@ constexpr Real MAXIMUM_PROBE_POROSITY = 0.95;
  * Solve the small fixed-size linear systems used by the local constitutive update with partial
  * pivoting LU. A Real matrix is promoted when the right-hand side carries AD derivatives.
  *
+ * The matrix is first equilibrated, dividing each column and then each row by its largest
+ * magnitude, and the solution is unscaled afterwards. This makes the singularity test invariant to
+ * the scaling of the unknowns and equations, so one stiff column or row, such as the unbounded
+ * n > 1 hydrostatic curvature of the LPS surface as p -> 0, cannot make the remaining pivots appear
+ * negligible.
+ *
  * Returns false for nonfinite input or output and for a numerically singular matrix.
  */
 template <std::size_t N, typename MatrixValue, typename VectorValue>
@@ -60,36 +66,51 @@ solveLinearSystem(const FixedMatrix<MatrixValue, N> & input,
   using std::abs;
   using Scalar = decltype(MatrixValue() * VectorValue());
 
-  Eigen::Matrix<Scalar, N, N> matrix;
-  Eigen::Matrix<Scalar, N, 1> vector;
-  Real matrix_scale = 1.0;
+  std::array<Real, N> column_scale{};
   for (const auto row : make_range(N))
   {
-    vector(row) = rhs[row];
     if (!std::isfinite(MetaPhysicL::raw_value(rhs[row])))
       return false;
 
     for (const auto column : make_range(N))
     {
-      matrix(row, column) = input[row][column];
       const auto entry = MetaPhysicL::raw_value(input[row][column]);
       if (!std::isfinite(entry))
         return false;
-      matrix_scale = std::max(matrix_scale, abs(entry));
+      column_scale[column] = std::max(column_scale[column], abs(entry));
     }
   }
+  for (const auto scale : column_scale)
+    if (scale == 0.0)
+      return false;
 
-  // Treat a pivot below 1e-14 times the largest entry (about 50 machine epsilons) as numerically
-  // singular.
+  Eigen::Matrix<Scalar, N, N> matrix;
+  Eigen::Matrix<Scalar, N, 1> vector;
+  for (const auto row : make_range(N))
+  {
+    auto row_scale = Real(0.0);
+    for (const auto column : make_range(N))
+      row_scale = std::max(row_scale,
+                           abs(MetaPhysicL::raw_value(input[row][column])) / column_scale[column]);
+    if (row_scale == 0.0)
+      return false;
+
+    for (const auto column : make_range(N))
+      matrix(row, column) = input[row][column] / (row_scale * column_scale[column]);
+    vector(row) = rhs[row] / row_scale;
+  }
+
+  // Every equilibrated entry is at most one in magnitude and every row has a unit entry; treat a
+  // pivot below 1e-14 (about 50 machine epsilons) as numerically singular.
   const auto lu = matrix.partialPivLu();
   for (const auto i : make_range(N))
-    if (!(abs(MetaPhysicL::raw_value(lu.matrixLU()(i, i))) > 1.0e-14 * matrix_scale))
+    if (!(abs(MetaPhysicL::raw_value(lu.matrixLU()(i, i))) > 1.0e-14))
       return false;
 
   const Eigen::Matrix<Scalar, N, 1> result = lu.solve(vector);
   for (const auto row : make_range(N))
   {
-    solution[row] = result(row);
+    solution[row] = result(row) / column_scale[row];
     if (!std::isfinite(MetaPhysicL::raw_value(solution[row])))
       return false;
   }
