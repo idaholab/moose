@@ -17,6 +17,13 @@
 #include "SubChannelEnums.h"
 
 /**
+ * Geometry shared by the per-assembly data of all subchannel meshes
+ */
+struct SCMAssemblyData
+{
+};
+
+/**
  * Base class for subchannel meshes
  */
 class SubChannelMesh : public MooseMesh
@@ -24,6 +31,10 @@ class SubChannelMesh : public MooseMesh
 public:
   SubChannelMesh(const InputParameters & parameters);
   SubChannelMesh(const SubChannelMesh & other_mesh);
+
+  /// Per-assembly data of the given assembly
+  virtual const SCMAssemblyData & assemblyData(unsigned int assembly) const = 0;
+  virtual SCMAssemblyData & assemblyData(unsigned int assembly) = 0;
 
   /**
    * Get axial location of layers

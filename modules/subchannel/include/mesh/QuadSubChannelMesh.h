@@ -20,7 +20,7 @@
 /**
  * Connectivity of one assembly of a square-lattice subchannel mesh
  */
-struct QuadAssemblyData
+struct QuadAssemblyData : SCMAssemblyData
 {
   /// vector of subchannel nodes
   std::vector<std::vector<Node *>> nodes;
@@ -67,6 +67,12 @@ public:
   QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh);
 
   std::unique_ptr<MooseMesh> safeClone() const override;
+
+  const SCMAssemblyData & assemblyData(unsigned int assembly) const override
+  {
+    return _assemblies[assembly];
+  }
+  SCMAssemblyData & assemblyData(unsigned int assembly) override { return _assemblies[assembly]; }
   void buildMesh() override;
 
   /**
