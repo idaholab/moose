@@ -12,6 +12,8 @@
 #include "libmesh/petsc_vector.h"
 #include "libmesh/dense_matrix.h"
 #include "libmesh/dense_vector.h"
+
+#include <tuple>
 #include <iostream>
 #include <cmath>
 #include <limits>
@@ -369,81 +371,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
   _Wij_residual_matrix.zero();
   _converged = true;
 
-  // Mass conservation components
-  LibmeshPetscCall(
-      createPetscMatrix(_mc_sumWij_mat, _block_size * _n_channels, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_Wij_vec, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_prod, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_prodp, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _mc_axial_convection_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_mc_axial_convection_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _mc_density_pressure_mat, _block_size * _n_channels, _block_size * _n_channels));
-
-  // Axial momentum conservation components
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_turbulent_cross_flows_mat, _block_size * _n_gaps, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_turbulent_cross_flows_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_time_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_advective_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_cross_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_friction_force_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_friction_force_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_gravity_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _amc_pressure_force_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_pressure_force_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(
-      createPetscMatrix(_amc_sys_mdot_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_sys_mdot_rhs, _block_size * _n_channels));
-
-  // Lateral momentum conservation components
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_time_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_time_derivative_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_pseudo_time_inertia, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscMatrix(
-      _cmc_advective_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_advective_derivative_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_friction_force_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_friction_force_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_pressure_force_mat, _block_size * _n_gaps, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_cmc_pressure_force_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_sys_Wij_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_sys_Wij_rhs, _block_size * _n_gaps));
-
-  // Energy conservation components
-  LibmeshPetscCall(createPetscMatrix(
-      _hc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_time_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _hc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_advective_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscMatrix(
-      _hc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_cross_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_added_heat_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(
-      createPetscMatrix(_hc_sys_h_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_sys_h_rhs, _block_size * _n_channels));
-
-  if ((_n_blocks == _n_cells) && _implicit_bool)
-  {
-    mooseError(name(),
-               ": When implicit number of blocks can't be equal to number of cells. This will "
-               "cause problems with the subchannel interpolation scheme.");
-  }
+  createSolverStorage();
 }
 
 void
@@ -530,8 +458,7 @@ SubChannel1PhaseProblem::loadAssembly(const unsigned int assembly)
   mooseAssert(_assembly == 0, "The members must hold assembly 0 before loading another assembly");
   if (assembly > 0)
     swapAssemblyState(assembly);
-  _assembly = assembly;
-  readAssemblySizes();
+  setSolvedAssembly(assembly);
 }
 
 void
@@ -539,8 +466,23 @@ SubChannel1PhaseProblem::saveAssembly()
 {
   if (_assembly > 0)
     swapAssemblyState(_assembly);
-  _assembly = 0;
+  setSolvedAssembly(0);
+}
+
+void
+SubChannel1PhaseProblem::setSolvedAssembly(const unsigned int assembly)
+{
+  const auto old_sizes = std::make_tuple(_block_size, _n_channels, _n_gaps);
+  _assembly = assembly;
   readAssemblySizes();
+  // The matrices and vectors of the solve are shared by all assemblies and rebuilt only when the
+  // solved assembly has a different size
+  if (std::make_tuple(_block_size, _n_channels, _n_gaps) != old_sizes)
+  {
+    resizeSolverStorage();
+    _Wij_residual_matrix.resize(_n_gaps, _block_size);
+    _Wij_residual_matrix.zero();
+  }
 }
 
 void
@@ -639,6 +581,98 @@ SubChannel1PhaseProblem::addTermMatrices(Mat system,
   // sum fixes the system pattern. A new entry later is an assembly error, and PETSc reports it.
   pattern_set = true;
   PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+void
+SubChannel1PhaseProblem::createSolverStorage()
+{
+  // The system matrices are rebuilt, so their nonzero pattern is not set yet
+  _amc_sys_mdot_pattern_set = false;
+  _cmc_sys_Wij_pattern_set = false;
+  _hc_sys_h_pattern_set = false;
+
+  // Mass conservation components
+  LibmeshPetscCall(
+      createPetscMatrix(_mc_sumWij_mat, _block_size * _n_channels, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_Wij_vec, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_prod, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_prodp, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _mc_axial_convection_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_mc_axial_convection_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _mc_density_pressure_mat, _block_size * _n_channels, _block_size * _n_channels));
+
+  // Axial momentum conservation components
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_turbulent_cross_flows_mat, _block_size * _n_gaps, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_turbulent_cross_flows_rhs, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_time_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_advective_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_cross_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_friction_force_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_friction_force_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_gravity_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_pressure_force_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_pressure_force_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(
+      createPetscMatrix(_amc_sys_mdot_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_sys_mdot_rhs, _block_size * _n_channels));
+
+  // Lateral momentum conservation components
+  LibmeshPetscCall(
+      createPetscMatrix(_cmc_time_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_time_derivative_rhs, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_pseudo_time_inertia, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscMatrix(
+      _cmc_advective_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_advective_derivative_rhs, _block_size * _n_gaps));
+  LibmeshPetscCall(
+      createPetscMatrix(_cmc_friction_force_mat, _block_size * _n_gaps, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_friction_force_rhs, _block_size * _n_gaps));
+  LibmeshPetscCall(
+      createPetscMatrix(_cmc_pressure_force_mat, _block_size * _n_gaps, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_cmc_pressure_force_rhs, _block_size * _n_gaps));
+  LibmeshPetscCall(
+      createPetscMatrix(_cmc_sys_Wij_mat, _block_size * _n_gaps, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_sys_Wij_rhs, _block_size * _n_gaps));
+
+  // Energy conservation components
+  LibmeshPetscCall(createPetscMatrix(
+      _hc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_time_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _hc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_advective_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _hc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_cross_derivative_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_added_heat_rhs, _block_size * _n_channels));
+  LibmeshPetscCall(
+      createPetscMatrix(_hc_sys_h_mat, _block_size * _n_channels, _block_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_sys_h_rhs, _block_size * _n_channels));
+
+  if ((_n_blocks == _n_cells) && _implicit_bool)
+  {
+    mooseError(name(),
+               ": When implicit number of blocks can't be equal to number of cells. This will "
+               "cause problems with the subchannel interpolation scheme.");
+  }
+}
+
+void
+SubChannel1PhaseProblem::resizeSolverStorage()
+{
+  LibmeshPetscCall(cleanUp());
+  createSolverStorage();
 }
 
 PetscErrorCode
@@ -2889,6 +2923,21 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
 
 void
 SubChannel1PhaseProblem::externalSolve()
+{
+  // The assemblies of a core are not coupled, so each is solved on its own in turn
+  bool converged = true;
+  for (const auto assembly : make_range(_subchannel_mesh.getNumAssemblies()))
+  {
+    loadAssembly(assembly);
+    solveAssembly();
+    converged &= _converged;
+    saveAssembly();
+  }
+  _converged = converged;
+}
+
+void
+SubChannel1PhaseProblem::solveAssembly()
 {
   _console << "Executing subchannel solver\n";
   _dt = (isTransient() ? dt() : _one);

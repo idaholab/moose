@@ -222,6 +222,10 @@ protected:
   void saveAssembly();
   /// Exchange the solution state of assembly \p assembly > 0 with the members
   void swapAssemblyState(unsigned int assembly);
+  /// Make \p assembly the solved assembly, rebuilding the solver storage if its size differs
+  void setSolvedAssembly(unsigned int assembly);
+  /// Solve the solved assembly, which the members hold
+  void solveAssembly();
   /// Read the sizes and axial grid of the solved assembly from the mesh
   void readAssemblySizes();
 
@@ -270,6 +274,10 @@ protected:
   PetscErrorCode addTermMatrices(Mat system, const std::vector<Mat> & terms, bool & pattern_set);
 
   PetscErrorCode cleanUp();
+  /// Create the matrices and vectors of the solve, sized for the solved assembly
+  void createSolverStorage();
+  /// Rebuild the matrices and vectors of the solve for the solved assembly
+  virtual void resizeSolverStorage();
   SubChannelMesh & _subchannel_mesh;
   /// Index of the assembly being solved; it is declared before the members whose initializers read
   /// the mesh, so those read the right assembly
