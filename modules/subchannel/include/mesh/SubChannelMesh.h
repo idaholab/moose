@@ -21,6 +21,44 @@
  */
 struct SCMAssemblyData
 {
+  /// unheated length of the fuel Pin at the entry of the assembly
+  Real unheated_length_entry;
+  /// heated length of the fuel Pin
+  Real heated_length;
+  /// unheated length of the fuel Pin at the exit of the assembly
+  Real unheated_length_exit;
+  /// axial location of nodes
+  std::vector<Real> z_grid;
+  /// axial form loss coefficient per computational cell
+  std::vector<std::vector<Real>> k_grid;
+  /// axial location of the spacers
+  std::vector<Real> spacer_z;
+  /// form loss coefficient of the spacers
+  std::vector<Real> spacer_k;
+  /// axial location of blockage (inlet, outlet) [m]
+  std::vector<Real> z_blockage;
+  /// index of subchannels affected by blockage
+  std::vector<unsigned int> index_blockage;
+  /// area reduction of subchannels affected by blockage
+  std::vector<Real> reduction_blockage;
+  /// Lateral form loss coefficient
+  Real kij = 0.0;
+  /// Distance between the neighbor fuel pins, pitch
+  Real pitch;
+  /// fuel Pin diameter
+  Real pin_diameter;
+  /// Undeformed bundle inlet flow area
+  Real assembly_flow_area = 0.0;
+  /// Undeformed bundle inlet wetted perimeter
+  Real assembly_wetted_perimeter = 0.0;
+  /// Undeformed bundle-average hydraulic diameter
+  Real assembly_hydraulic_diameter = 0.0;
+  /// number of axial cells
+  unsigned int n_cells;
+  /// x,y coordinates of the subchannel centroids
+  std::vector<std::vector<Real>> subchannel_position;
+  /// Undeformed distance between the centers of the two subchannels of each gap
+  std::vector<Real> gap_center_distance;
 };
 
 /**
@@ -39,7 +77,7 @@ public:
   /**
    * Get axial location of layers
    */
-  virtual const std::vector<Real> & getZGrid() const { return _z_grid; }
+  virtual const std::vector<Real> & getZGrid() const { return assemblyData(0).z_grid; }
 
   /**
    * Get axial index of point
@@ -57,32 +95,41 @@ public:
   /**
    * Get axial cell location and value of loss coefficient
    */
-  virtual const std::vector<std::vector<Real>> & getKGrid() const { return _k_grid; }
+  virtual const std::vector<std::vector<Real>> & getKGrid() const { return assemblyData(0).k_grid; }
 
   /**
    * Get axial location of blockage (in,out) [m]
    */
-  virtual const std::vector<Real> & getZBlockage() const { return _z_blockage; }
+  virtual const std::vector<Real> & getZBlockage() const { return assemblyData(0).z_blockage; }
 
   /**
    * Get index of blocked subchannels
    */
-  virtual const std::vector<unsigned int> & getIndexBlockage() const { return _index_blockage; }
+  virtual const std::vector<unsigned int> & getIndexBlockage() const
+  {
+    return assemblyData(0).index_blockage;
+  }
 
   /**
    * Get area reduction of blocked subchannels
    */
-  virtual const std::vector<Real> & getReductionBlockage() const { return _reduction_blockage; }
+  virtual const std::vector<Real> & getReductionBlockage() const
+  {
+    return assemblyData(0).reduction_blockage;
+  }
 
   /**
    * Return lateral loss coefficient
    */
-  virtual const Real & getKij() const { return _kij; }
+  virtual const Real & getKij() const { return assemblyData(0).kij; }
 
   /**
    * Return the number of axial cells
    */
-  virtual unsigned int getNumOfAxialCells() const { return processor_id() == 0 ? _n_cells : 0; }
+  virtual unsigned int getNumOfAxialCells() const
+  {
+    return processor_id() == 0 ? assemblyData(0).n_cells : 0;
+  }
 
   /**
    * Get the subchannel mesh node for a given channel index, elevation index, and assembly index.
@@ -163,7 +210,10 @@ public:
   /**
    * Return the undeformed distance between the centers of the two subchannels of a gap
    */
-  Real getGapCenterDistance(unsigned int i_gap) const { return _gap_center_distance[i_gap]; }
+  Real getGapCenterDistance(unsigned int i_gap) const
+  {
+    return assemblyData(0).gap_center_distance[i_gap];
+  }
 
   /**
    * Compute the distance between the centers of the two subchannels of each gap from the
@@ -174,27 +224,27 @@ public:
   /**
    * Return the undeformed pitch between 2 subchannels
    */
-  virtual const Real & getPitch() const { return _pitch; }
+  virtual const Real & getPitch() const { return assemblyData(0).pitch; }
 
   /**
    * Return undeformed Pin diameter
    */
-  virtual const Real & getPinDiameter() const { return _pin_diameter; }
+  virtual const Real & getPinDiameter() const { return assemblyData(0).pin_diameter; }
 
   /**
    * Return undeformed bundle inlet flow area
    */
-  Real getAssemblyFlowArea() const { return _assembly_flow_area; }
+  Real getAssemblyFlowArea() const { return assemblyData(0).assembly_flow_area; }
 
   /**
    * Return undeformed bundle inlet wetted perimeter
    */
-  Real getAssemblyWettedPerimeter() const { return _assembly_wetted_perimeter; }
+  Real getAssemblyWettedPerimeter() const { return assemblyData(0).assembly_wetted_perimeter; }
 
   /**
    * Return undeformed bundle-average hydraulic diameter
    */
-  Real getAssemblyHydraulicDiameter() const { return _assembly_hydraulic_diameter; }
+  Real getAssemblyHydraulicDiameter() const { return assemblyData(0).assembly_hydraulic_diameter; }
 
   /**
    * Return undeformed flow area for a subchannel at an axial location, including any blockage
@@ -215,17 +265,20 @@ public:
   /**
    * Return unheated length at entry
    */
-  virtual const Real & getHeatedLengthEntry() const { return _unheated_length_entry; }
+  virtual const Real & getHeatedLengthEntry() const
+  {
+    return assemblyData(0).unheated_length_entry;
+  }
 
   /**
    * Return heated length
    */
-  virtual const Real & getHeatedLength() const { return _heated_length; }
+  virtual const Real & getHeatedLength() const { return assemblyData(0).heated_length; }
 
   /**
    * Return unheated length at exit
    */
-  virtual const Real & getHeatedLengthExit() const { return _unheated_length_exit; }
+  virtual const Real & getHeatedLengthExit() const { return assemblyData(0).unheated_length_exit; }
 
   /**
    * Return a subchannel index for a given physical point `p`
@@ -266,18 +319,6 @@ public:
   bool _duct_mesh_exist = false;
 
 protected:
-  /// unheated length of the fuel Pin at the entry of the assembly
-  Real _unheated_length_entry;
-  /// heated length of the fuel Pin
-  Real _heated_length;
-  /// unheated length of the fuel Pin at the exit of the assembly
-  Real _unheated_length_exit;
-
-  /// axial location of nodes
-  std::vector<Real> _z_grid;
-  /// axial form loss coefficient per computational cell
-  std::vector<std::vector<Real>> _k_grid;
-
   /// A list of all mesh nodes that form the (elements of) the duct
   /// mesh that surrounds the pins/subchannels.
   std::vector<Node *> _duct_nodes;
@@ -286,41 +327,7 @@ protected:
   std::map<Node *, Node *> _chan_to_duct_node_map;
   std::map<Node *, Node *> _duct_node_to_chan_map;
 
-  /// axial location of the spacers
-  std::vector<Real> _spacer_z;
-  /// form loss coefficient of the spacers
-  std::vector<Real> _spacer_k;
-
-  /// axial location of blockage (inlet, outlet) [m]
-  std::vector<Real> _z_blockage;
-  /// index of subchannels affected by blockage
-  std::vector<unsigned int> _index_blockage;
-  /// area reduction of subchannels affected by blockage
-  std::vector<Real> _reduction_blockage;
-
-  /// Lateral form loss coefficient
-  Real _kij;
-  /// Distance between the neighbor fuel pins, pitch
-  Real _pitch;
-  /// fuel Pin diameter
-  Real _pin_diameter;
-  /// Undeformed bundle inlet flow area
-  Real _assembly_flow_area;
-  /// Undeformed bundle inlet wetted perimeter
-  Real _assembly_wetted_perimeter;
-  /// Undeformed bundle-average hydraulic diameter
-  Real _assembly_hydraulic_diameter;
-
-  /// number of axial cells
-  unsigned int _n_cells;
-
-  /// Undeformed distance between the centers of the two subchannels of each gap
-  std::vector<Real> _gap_center_distance;
-
 public:
-  /// x,y coordinates of the subchannel centroids
-  std::vector<std::vector<Real>> _subchannel_position;
-
   static InputParameters validParams();
 
   /**

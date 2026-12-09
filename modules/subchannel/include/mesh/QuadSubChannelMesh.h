@@ -121,7 +121,7 @@ public:
   {
     return _assemblies[0].chan_to_pin_map[i_chan];
   }
-  const Real & getPitch() const override { return _pitch; }
+  const Real & getPitch() const override { return _assemblies[0].pitch; }
   const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const override
   {
     return _assemblies[0].sign_id_crossflow_map[i_chan][i_local];

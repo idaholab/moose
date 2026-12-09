@@ -72,8 +72,8 @@ TriSubChannelMesh::channelIndex(const Point & p) const
 
   // Projecting point into hexahedral coordinated to determine if the point belongs to a center
   // subchannel
-  Real distance_outer_ring =
-      _assemblies[0].flat_to_flat / 2 - _assemblies[0].duct_to_pin_gap - _pin_diameter / 2;
+  Real distance_outer_ring = _assemblies[0].flat_to_flat / 2 - _assemblies[0].duct_to_pin_gap -
+                             _assemblies[0].pin_diameter / 2;
   Real channel_distance = std::sqrt(std::pow(p(0), 2) + std::pow(p(1), 2));
   Real angle = std::abs(std::atan2(p(1), p(0)));
   Real projection_angle =
@@ -87,14 +87,14 @@ TriSubChannelMesh::channelIndex(const Point & p) const
     loc_angle += 2 * libMesh::pi;
   Real rem_ang = std::trunc(loc_angle / (libMesh::pi / 3)) * (libMesh::pi / 3) - libMesh::pi / 3;
   Real x_coord_new = (std::cos(-rem_ang) * p(0) - std::sin(-rem_ang) * p(1));
-  Real x_lim = (_assemblies[0].n_rings - 1) * _pitch / 2.0;
+  Real x_lim = (_assemblies[0].n_rings - 1) * _assemblies[0].pitch / 2.0;
 
   // looping over all channels
   for (const auto i : make_range(_assemblies[0].n_channels))
   {
     // Distance from the point to subchannel
-    distance1 = std::sqrt(std::pow((p(0) - _subchannel_position[i][0]), 2.0) +
-                          std::pow((p(1) - _subchannel_position[i][1]), 2.0));
+    distance1 = std::sqrt(std::pow((p(0) - _assemblies[0].subchannel_position[i][0]), 2.0) +
+                          std::pow((p(1) - _assemblies[0].subchannel_position[i][1]), 2.0));
 
     // If subchannel belongs to center ring
     if (channel_distance < distance_outer_ring)
@@ -137,22 +137,23 @@ TriSubChannelMesh::buildMesh()
 void
 TriSubChannelMesh::computeAssemblyHydraulicParameters()
 {
-  _assembly_flow_area = 0.0;
-  _assembly_wetted_perimeter = 0.0;
-  _assembly_hydraulic_diameter = 0.0;
+  _assemblies[0].assembly_flow_area = 0.0;
+  _assemblies[0].assembly_wetted_perimeter = 0.0;
+  _assemblies[0].assembly_hydraulic_diameter = 0.0;
 
-  const Real z = _z_grid.empty() ? 0.0 : _z_grid.front();
+  const Real z = _assemblies[0].z_grid.empty() ? 0.0 : _assemblies[0].z_grid.front();
 
   for (const auto i_ch : make_range(_assemblies[0].n_channels))
   {
-    _assembly_flow_area += getSubchannelFlowArea(i_ch, z);
-    _assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
+    _assemblies[0].assembly_flow_area += getSubchannelFlowArea(i_ch, z);
+    _assemblies[0].assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
   }
 
-  if (_assembly_wetted_perimeter == 0.0)
+  if (_assemblies[0].assembly_wetted_perimeter == 0.0)
     mooseError(name(), ": Assembly wetted perimeter is zero; cannot compute hydraulic diameter.");
 
-  _assembly_hydraulic_diameter = 4.0 * _assembly_flow_area / _assembly_wetted_perimeter;
+  _assemblies[0].assembly_hydraulic_diameter =
+      4.0 * _assemblies[0].assembly_flow_area / _assemblies[0].assembly_wetted_perimeter;
 }
 
 Real
@@ -162,38 +163,40 @@ TriSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
   Real rod_area = 0.0;
   Real wire_area = 0.0;
 
-  const Real theta =
-      std::acos(_assemblies[0].hwire /
-                std::sqrt(std::pow(_assemblies[0].hwire, 2) +
-                          std::pow(libMesh::pi * (_pin_diameter + _assemblies[0].dwire), 2)));
+  const Real theta = std::acos(
+      _assemblies[0].hwire /
+      std::sqrt(std::pow(_assemblies[0].hwire, 2) +
+                std::pow(libMesh::pi * (_assemblies[0].pin_diameter + _assemblies[0].dwire), 2)));
   const auto subch_type = getSubchannelType(i_chan);
   if (subch_type == EChannelType::CENTER)
   {
-    standard_area = std::pow(_pitch, 2) * std::sqrt(3.0) / 4.0;
-    rod_area = libMesh::pi * std::pow(_pin_diameter, 2) / 8.0;
+    standard_area = std::pow(_assemblies[0].pitch, 2) * std::sqrt(3.0) / 4.0;
+    rod_area = libMesh::pi * std::pow(_assemblies[0].pin_diameter, 2) / 8.0;
     wire_area = libMesh::pi * std::pow(_assemblies[0].dwire, 2) / 8.0 / std::cos(theta);
   }
   else if (subch_type == EChannelType::EDGE)
   {
-    standard_area = _pitch * (_pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap);
-    rod_area = libMesh::pi * std::pow(_pin_diameter, 2) / 8.0;
+    standard_area =
+        _assemblies[0].pitch * (_assemblies[0].pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap);
+    rod_area = libMesh::pi * std::pow(_assemblies[0].pin_diameter, 2) / 8.0;
     wire_area = libMesh::pi * std::pow(_assemblies[0].dwire, 2) / 8.0 / std::cos(theta);
   }
   else
   {
-    standard_area =
-        1.0 / std::sqrt(3.0) * std::pow(_pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap, 2);
-    rod_area = libMesh::pi * std::pow(_pin_diameter, 2) / 24.0;
+    standard_area = 1.0 / std::sqrt(3.0) *
+                    std::pow(_assemblies[0].pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap, 2);
+    rod_area = libMesh::pi * std::pow(_assemblies[0].pin_diameter, 2) / 24.0;
     wire_area = libMesh::pi * std::pow(_assemblies[0].dwire, 2) / 24.0 / std::cos(theta);
   }
 
   Real flow_area = standard_area - rod_area - wire_area;
 
   unsigned int blockage_index = 0;
-  for (const auto & i_blockage : _index_blockage)
+  for (const auto & i_blockage : _assemblies[0].index_blockage)
   {
-    if (i_chan == i_blockage && z >= _z_blockage.front() && z <= _z_blockage.back())
-      flow_area *= _reduction_blockage[blockage_index];
+    if (i_chan == i_blockage && z >= _assemblies[0].z_blockage.front() &&
+        z <= _assemblies[0].z_blockage.back())
+      flow_area *= _assemblies[0].reduction_blockage[blockage_index];
     blockage_index++;
   }
 
@@ -203,21 +206,23 @@ TriSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
 Real
 TriSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan) const
 {
-  const Real theta =
-      std::acos(_assemblies[0].hwire /
-                std::sqrt(std::pow(_assemblies[0].hwire, 2) +
-                          std::pow(libMesh::pi * (_pin_diameter + _assemblies[0].dwire), 2)));
-  const Real rod_circumference = libMesh::pi * _pin_diameter;
+  const Real theta = std::acos(
+      _assemblies[0].hwire /
+      std::sqrt(std::pow(_assemblies[0].hwire, 2) +
+                std::pow(libMesh::pi * (_assemblies[0].pin_diameter + _assemblies[0].dwire), 2)));
+  const Real rod_circumference = libMesh::pi * _assemblies[0].pin_diameter;
   const Real wire_circumference = libMesh::pi * _assemblies[0].dwire;
   const auto subch_type = getSubchannelType(i_chan);
 
   if (subch_type == EChannelType::CENTER)
     return 0.5 * rod_circumference + 0.5 * wire_circumference / std::cos(theta);
   else if (subch_type == EChannelType::EDGE)
-    return 0.5 * rod_circumference + 0.5 * wire_circumference / std::cos(theta) + _pitch;
+    return 0.5 * rod_circumference + 0.5 * wire_circumference / std::cos(theta) +
+           _assemblies[0].pitch;
   else
     return (rod_circumference + wire_circumference / std::cos(theta)) / 6.0 +
-           2.0 / std::sqrt(3.0) * (_pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap);
+           2.0 / std::sqrt(3.0) *
+               (_assemblies[0].pin_diameter / 2.0 + _assemblies[0].duct_to_pin_gap);
 }
 
 unsigned int
@@ -240,7 +245,7 @@ TriSubChannelMesh::pinIndex(const Point & p) const
 
   std::vector<Point> positions;
   Point center(0, 0);
-  this->pinPositions(positions, _assemblies[0].n_rings, _pitch, center);
+  this->pinPositions(positions, _assemblies[0].n_rings, _assemblies[0].pitch, center);
   for (const auto i : make_range(_assemblies[0].npins))
   {
     Real x_dist = positions[i](0) - p(0);
