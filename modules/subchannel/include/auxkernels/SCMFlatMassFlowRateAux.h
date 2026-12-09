@@ -10,12 +10,13 @@
 #pragma once
 
 #include "AuxKernel.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Computes a uniform mass flow rate at the inlet provided a total mass flow rate
  */
-class SCMFlatMassFlowRateAux : public AuxKernel
+class SCMFlatMassFlowRateAux : public AuxKernel, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
