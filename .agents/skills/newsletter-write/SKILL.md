@@ -160,9 +160,9 @@ substance lives, or in the month's catch-all section when it sits in neither.
 A framework change is the exception worth watching for. When the mechanism is framework-wide but
 the result a user reads out changes in one module's object, the framework section gets the
 mechanism and the module section gets the result, and the pull request is cited in both. The module
-entry is the one a reader searches for, and it is invisible to them under a framework heading. The
-same goes for a fix in a module's object that arrives in a framework-wide batch: it belongs under
-the module, not in the framework fix list.
+entry is the one a reader searches for. The same goes for a fix in a module's object that arrives 
+in a pull request centered around the framework: it belongs under the module, not in the framework 
+fix list.
 
 ## Step 5 - Group entries under headings
 
