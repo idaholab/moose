@@ -43,4 +43,11 @@
       detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
     []
   []
+  [visualization]
+    type = CSVDiff
+    input = core_viz.i
+    csvdiff = core_viz_out_viz0.csv
+    requirement = 'The system shall transfer the subchannel and pin solutions of every assembly of a '
+                  'subchannel core onto the same assembly of a 3D visualization core.'
+  []
 []

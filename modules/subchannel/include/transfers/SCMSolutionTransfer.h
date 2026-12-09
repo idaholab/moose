@@ -30,7 +30,10 @@ protected:
   void transferVarsToApp(unsigned int app_idx);
   void transferNodalVars(unsigned int app_idx);
   void validateVariableLocations(const SubChannelMesh & from_mesh, FEProblemBase & to_problem);
-  Node * getFromNode(const SubChannelMesh & from_mesh, const Point & src_node);
+  /// The source node at the location of target node \p node of assembly \p assembly
+  Node * getFromNode(const SubChannelMesh & from_mesh, const Point & node, unsigned int assembly);
+  /// The assembly of a target node: the "assembly_id" of its elements, or 0 without one
+  unsigned int nodeAssembly(MooseMesh & mesh, const Node & node) const;
 
   /// Variable names to transfer
   const std::vector<AuxVariableName> & _var_names;
