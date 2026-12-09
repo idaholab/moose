@@ -1,0 +1,659 @@
+[Tests]
+  issues = '#13494 #33518'
+  design = 'source/materials/PorousViscoplasticityStressUpdate.md source/materials/ADComputeMultipleInelasticStress.md'
+  parallel_scheduling = True
+  [exact_spherical]
+    type = CSVDiff
+    input = exact.i
+    csvdiff = exact_spherical_out.csv
+    requirement = 'The system shall compute a ratio between the gauge stress, equivalent stress, and hydrostatic stress in a viscoplasticity solve across a wide swath of exponents and stress states using spherical pore geometry in spherical coordinates.'
+    capabilities = 'method!=dbg'
+  []
+  [exact_spherical-jac]
+    type = 'PetscJacobianTester'
+    input = 'exact.i'
+    cli_args = "-snes_test_err 1e-11"
+    run_sim = 'True'
+    ratio_tol = 1e-7
+    difference_tol = 1e4
+    prereq = exact_spherical
+    requirement = 'The Jacobian for the AD exact spherical problem shall agree with a finite-difference Jacobian within the specified tolerances'
+  []
+
+  [creep_nonad]
+    type = CSVDiff
+    input = creep.i
+    csvdiff = creep_nonad_out.csv
+    cli_args = 'AD="" use_ad=false Outputs/file_base=creep_nonad_out'
+    design = 'source/materials/PowerLawCreepStressUpdate.md source/materials/ADComputeMultipleInelasticStress.md'
+    requirement = 'The system shall compute a creep strain based on an external loading not using automatic differentiation.'
+  []
+  [creep]
+    type = CSVDiff
+    input = creep.i
+    csvdiff = creep_out.csv
+    design = 'source/materials/PowerLawCreepStressUpdate.md source/materials/ADComputeMultipleInelasticStress.md'
+    requirement = 'The system shall compute a creep strain based on an external loading using automatic differentiation.'
+  []
+  [creep-jac]
+    type = 'PetscJacobianTester'
+    input = 'creep.i'
+    cli_args = "-snes_test_err 1e-11 Executioner/num_steps=1"
+    run_sim = 'True'
+    ratio_tol = 7e-7
+    difference_tol = 1e8
+    prereq = creep
+    requirement = 'The Jacobian for the AD regular creep problem shall agree with a finite-difference Jacobian within the specified tolerances'
+    design = 'source/materials/PowerLawCreepStressUpdate.md source/materials/ADComputeMultipleInelasticStress.md'
+  []
+  [lps_single_no_porosity]
+    type = CSVDiff
+    input = 'lps_single.i'
+    cli_args = 'porosity_name=0 Outputs/file_base=lps_single_no_porosity_out'
+    rel_err = 1e-3
+    csvdiff = 'lps_single_no_porosity_out.csv'
+    requirement = 'The system shall compute the viscoplastic response using a single model with LPS formulation that matches a simple radial return calculation if porosity is not coupled.'
+  []
+  [lps_single_nonad]
+    type = CSVDiff
+    input = 'lps_single.i'
+    csvdiff = 'lps_single_nonad_out.csv'
+    cli_args = 'AD="" use_ad=false Outputs/file_base=lps_single_nonad_out'
+    requirement = 'The system shall compute the viscoplastic response using a single model with LPS formulation that increases the porosity due to an external strain not using automatic differentiation.'
+  []
+  [lps_single]
+    type = CSVDiff
+    input = 'lps_single.i'
+    csvdiff = 'lps_single_out.csv'
+    requirement = 'The system shall compute the viscoplastic response using a single model with LPS formulation that increases the porosity due to an external strain using automatic differentiation.'
+  []
+  [lps_single-jac]
+    type = 'PetscJacobianTester'
+    input = 'lps_single.i'
+    cli_args = "-snes_test_err 1e-11 Executioner/num_steps=1"
+    run_sim = 'True'
+    ratio_tol = 1e-6
+    difference_tol = 1e8
+    prereq = lps_single
+    requirement = 'The Jacobian for the AD lps single problem shall agree with a finite-difference Jacobian within the specified tolerances'
+  []
+  [lps_single_negative_pressure]
+    type = CSVDiff
+    input = 'lps_single.i'
+    csvdiff = 'lps_single_negative_pressure_out.csv'
+    cli_args = 'Materials/lps/additional_porosity_pressure=-1e7 Outputs/file_base=lps_single_negative_pressure_out'
+    requirement = 'The system shall compute the viscoplastic response using a single model with LPS formulation that decreases the porosity due to an external strain and a negative porosity pressure.'
+  []
+  [lps_single_positive_pressure]
+    type = CSVDiff
+    input = 'lps_single.i'
+    csvdiff = 'lps_single_positive_pressure_out.csv'
+    cli_args = 'Materials/lps/additional_porosity_pressure=1e7 Outputs/file_base=lps_single_positive_pressure_out'
+    requirement = 'The system shall compute the viscoplastic response using a single model with LPS formulation that decreases the porosity due to an external strain and a positive porosity pressure.'
+  []
+  [lps_single_hydrostatic]
+    type = CSVDiff
+    input = 'lps_single_hydrostatic.i'
+    csvdiff = 'lps_single_hydrostatic_out.csv'
+    requirement = 'The system shall compute the viscoplastic response using the LPS formulation that increases the porosity due to an internal porosity pressure.'
+  []
+  [lps_single_negative_hydrostatic]
+    type = CSVDiff
+    input = 'lps_single_hydrostatic.i'
+    csvdiff = 'lps_single_negative_hydrostatic_out.csv'
+    cli_args = 'Materials/lps/additional_porosity_pressure=-1e7 Outputs/file_base=lps_single_negative_hydrostatic_out'
+    requirement = 'The system shall compute the viscoplastic response using the LPS formulation that decreases the porosity due to a negative internal porosity pressure.'
+  []
+
+  [lps_single_split_no_porosity]
+    type = CSVDiff
+    input = 'lps_single_split.i'
+    cli_args = 'porosity_name=0 Outputs/file_base=lps_single_split_no_porosity_out'
+    csvdiff = 'lps_single_split_no_porosity_out.csv'
+    rel_err = 1e-4
+    requirement = 'The system shall compute the viscoplastic response using a two models with LPS formulation that matches a simple radial return calculation if porosity is not coupled.'
+  []
+  [lps_single_split]
+    type = CSVDiff
+    input = 'lps_single_split.i'
+    csvdiff = 'lps_single_split_out.csv'
+    requirement = 'The system shall compute the viscoplastic response using a two models with LPS formulation that increase the porosity due to an external strain'
+  []
+  [lps_single_split-jac]
+    type = 'PetscJacobianTester'
+    input = 'lps_single_split.i'
+    cli_args = "-snes_test_err 1e-11 Executioner/num_steps=1"
+    run_sim = 'True'
+    ratio_tol = 1e-6
+    difference_tol = 1e8
+    prereq = lps_single_split
+    requirement = 'The Jacobian for the AD lps single split problem shall agree with a finite-difference Jacobian within the specified tolerances'
+  []
+
+  # Fast constitutive-integration equivalence: four fine global steps versus one coarse global
+  # step that adaptively refines into multiple local porous-LPS substeps.
+  [lps_single_nonsubstepping]
+    type = RunApp
+    input = lps_single_substep_equivalence.i
+    # Written to a subdirectory under the candidate's name so that it serves as the candidate's
+    # CSVDiff gold file.
+    cli_args = 'dt=0.25 substepping=NONE adaptive=false Outputs/file_base=lps_single_fine_global/lps_single_substepping'
+    requirement = 'The generic porous-LPS integration reference shall advance the linear loading history through four quarter-size global timesteps with local constitutive substepping disabled.'
+  []
+  [lps_single_substepping]
+    type = CSVDiff
+    input = lps_single_substep_equivalence.i
+    cli_args = 'dt=1 substepping=INCREMENT_BASED adaptive=true verbose=true Outputs/file_base=lps_single_substepping'
+    expect_out = 'substep 2/[0-9]+ dt_sub = .* global_dt = 1 shared_dt = 1'
+    csvdiff = 'lps_single_substepping.csv'
+    gold_dir = 'lps_single_fine_global'
+    # The 0.5% tolerance admits the time-discretization difference between the two integrations.
+    # The nominally zero hydrostatic stress carries a few Pa of local-solve residual, and porosity,
+    # the local constitutive state itself, must agree more tightly.
+    rel_err = 5e-3
+    override_columns = 'avg_hydro porosity'
+    override_rel_err = '5e-3 5e-5'
+    override_abs_zero = '10 1e-10'
+    prereq = lps_single_nonsubstepping
+    requirement = 'One coarse porous-LPS global step resolved by multiple adaptive local constitutive substeps shall reproduce the final stress, gauge, inelastic-strain, and porosity state from a four-step fine-global reference without changing the global timestep.'
+  []
+
+  [review_substep_tangent_smooth_diagnostics]
+    type = RunApp
+    input = lps_single_substepping.i
+    cli_args = 'AD="" use_ad=false dt=0.1 Materials/stress/tangent_operator=nonlinear Materials/lps/adaptive_substepping=false Materials/lps/verbose=true Outputs/csv=false Executioner/num_steps=1'
+    expect_out = 'substep 2/'
+    prereq = lps_single_substepping
+    requirement = 'A smooth generic non-AD fixed-multi-substep FULL tangent shall explicitly exercise more than one local substep.'
+  []
+
+  # The non-AD finite-strain kinematic tangent is approximate (about 3e-6 relative Jacobian error
+  # on these fixtures), so the non-AD Jacobian tests use small incremental kinematics to isolate
+  # the porous-LPS tangent. Each ratio_tol is 8x or more above the measured final-iteration ratio.
+  [review_nonad_substepped_consistent_tangent]
+    type = PetscJacobianTester
+    input = lps_single_substepping.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true dt=0.1 Materials/stress/tangent_operator=nonlinear Materials/lps/adaptive_substepping=false -snes_test_err 1e-9 Outputs/csv=false Executioner/num_steps=1'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-6
+    prereq = review_substep_tangent_smooth_diagnostics
+    requirement = 'The generic non-AD porous-LPS FULL tangent shall differentiate the complete accepted smooth multi-substep constitutive map rather than only its final local substep.'
+  []
+
+  [review_nonad_substepped_propagated_tangent]
+    type = PetscJacobianTester
+    input = lps_single_substepping.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true dt=0.1 Materials/stress/tangent_operator=nonlinear Materials/lps/adaptive_substepping=false Materials/lps/use_propagated_substep_tangent=true -snes_test_err 1e-9 Outputs/csv=false Executioner/num_steps=1'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-6
+    prereq = review_nonad_substepped_consistent_tangent
+    requirement = 'The smooth propagated non-AD porous-LPS multi-substep FULL tangent shall agree with the finite-difference global Jacobian.'
+  []
+
+  [negative]
+    requirement = 'The system shall handle a negative calculated porosity computed from a strain tensor, when automatic differentiaton is requested,'
+    [zero]
+      type = CSVDiff
+      input = 'lps_single_negative_porosity.i'
+      rel_err = 1e-4
+      csvdiff = 'lps_single_negative_porosity_out.csv'
+      detail = ' by setting the porosity to zero;'
+    []
+    [initial]
+      type = CSVDiff
+      input = 'lps_single_negative_porosity.i'
+      csvdiff = 'lps_single_negative_porosity_initial_out.csv'
+      rel_err = 1e-4
+      cli_args = 'Materials/lps/negative_behavior=INITIAL_CONDITION Materials/lps/initial_porosity=0 Outputs/file_base=lps_single_negative_porosity_initial_out'
+      detail = ' or by setting the porosity to the initial condition;'
+    []
+    [exception]
+      type = RunException
+      input = 'lps_single_negative_porosity.i'
+      expect_err = 'porosity is negative'
+      cli_args = 'Materials/lps/negative_behavior=EXCEPTION'
+      detail = ' or by throwing an exception.'
+    []
+  []
+
+  [local_substepping_preserves_global_dt]
+    type = RunApp
+    input = preserve_global_dt.i
+    cli_args = 'Materials/lps/verbose=true dt=0.1 Executioner/num_steps=1 Outputs/csv=false'
+    expect_out = 'global_dt = 0.1 shared_dt = 0.1'
+    requirement = 'The porous viscoplastic stress update shall perform local constitutive substepping without modifying the FEProblem global timestep.'
+  []
+
+  [local_substepping_preserves_global_dt_threaded]
+    type = RunApp
+    input = preserve_global_dt.i
+    cli_args = 'Materials/lps/verbose=true dt=0.1 Executioner/num_steps=1 Outputs/csv=false'
+    expect_out = 'global_dt = 0.1 shared_dt = 0.1'
+    min_threads = 2
+    max_threads = 2
+    prereq = local_substepping_preserves_global_dt
+    requirement = 'The porous viscoplastic stress update shall preserve the FEProblem global timestep when constitutive substepping executes with multiple threads.'
+  []
+  [review_equal_power_reference]
+    type = RunApp
+    input = lps_multi_equivalence.i
+    cli_args = 'Materials/lps/coefficient=coef_sum Materials/lps/power=3 Materials/lps/local_newton_tolerance=1e-11 Materials/lps/local_newton_stagnation_tolerance=1e-10 Outputs/file_base=review_reference/review_equal_power'
+    requirement = 'A summed single-power creep coefficient shall provide the reference for algebraically equivalent split mechanisms.'
+  []
+  [review_equal_power_split]
+    type = CSVDiff
+    input = lps_multi_equivalence.i
+    cli_args = 'Materials/lps/local_newton_tolerance=1e-11 Materials/lps/local_newton_stagnation_tolerance=1e-10 Outputs/file_base=review_equal_power'
+    csvdiff = review_equal_power.csv
+    gold_dir = review_reference
+    prereq = review_equal_power_reference
+    rel_err = 1e-8
+    abs_zero = 1e-12
+    requirement = 'Splitting a coefficient into two equal-power mechanisms shall preserve stress, strain, displacement, porosity, and time histories.'
+  []
+  [review_mixed_power_reference]
+    type = RunApp
+    input = lps_multi.i
+    cli_args = 'Materials/lps/local_newton_tolerance=1e-11 Materials/lps/local_newton_stagnation_tolerance=1e-10 Outputs/file_base=review_reference/review_mixed_power'
+    requirement = 'Simultaneous linear, cubic, and power-4.5 mechanisms shall provide a mixed-law trajectory for permutation verification.'
+  []
+  [review_mixed_power_reordered]
+    type = CSVDiff
+    input = lps_multi.i
+    cli_args = 'Materials/lps/coefficient="coef_45 coef_linear coef_cubic" Materials/lps/power="4.5 1 3" Materials/lps/local_newton_tolerance=1e-11 Materials/lps/local_newton_stagnation_tolerance=1e-10 Outputs/file_base=review_mixed_power'
+    csvdiff = review_mixed_power.csv
+    gold_dir = review_reference
+    prereq = review_mixed_power_reference
+    rel_err = 1e-8
+    abs_zero = 1e-12
+    requirement = 'Reordering simultaneous distinct-power creep mechanisms shall preserve the complete physical output history.'
+  []
+
+  # Generic multi-law edge behavior belongs to solid_mechanics rather than the BISON gas model.
+  [review_zero_law_reference]
+    type = RunApp
+    input = lps_multi_equivalence.i
+    cli_args = 'Materials/lps/coefficient=coef_linear Materials/lps/power=1 Outputs/file_base=review_zero_law_reference/review_zero_law_candidate'
+    requirement = 'A single active linear porous-LPS mechanism shall provide the reference trajectory for an otherwise identical model containing an exactly inactive creep law.'
+  []
+  [review_zero_law_candidate]
+    type = CSVDiff
+    input = lps_multi_equivalence.i
+    cli_args = 'Materials/lps/coefficient="coef_zero coef_linear" Materials/lps/power="3 1" Outputs/file_base=review_zero_law_candidate'
+    csvdiff = 'review_zero_law_candidate.csv'
+    gold_dir = 'review_zero_law_reference'
+    rel_err = 1e-12
+    abs_zero = 1e-13
+    prereq = review_zero_law_reference
+    requirement = 'An exactly zero porous-LPS creep coefficient shall disable that mechanism without altering the complete mechanics history on the same time grid.'
+  []
+  [review_leading_zero_gauge]
+    type = RunApp
+    input = lps_multi_zero_gauge.i
+    prereq = review_zero_law_candidate
+    requirement = 'For multiple porous-LPS laws, an exactly inactive leading mechanism shall report zero per-law gauge stress while the legacy gauge_stress diagnostic follows the first active mechanism.'
+  []
+  [review_negative_coefficient]
+    type = RunException
+    input = lps_multi_equivalence.i
+    cli_args = 'Materials/lps/coefficient=coef_negative Materials/lps/power=3 Outputs/csv=false'
+    expect_err = 'must be finite and nonnegative'
+    requirement = 'A negative Norton coefficient supplied to the generic porous-LPS model shall be rejected rather than interpreted as a signed creep rate.'
+  []
+  [review_invalid_maximum_gauge_ratio]
+    type = RunException
+    input = lps_single.i
+    cli_args = 'Materials/lps/maximum_gauge_ratio=1 Outputs/csv=false'
+    expect_err = 'maximum_gauge_ratio > 1.0'
+    requirement = 'The generic porous-LPS model shall reject a gauge-stress range ratio that cannot provide a positive-width admissible root interval.'
+  []
+  [review_invalid_minimum_stress_magnitude]
+    type = RunException
+    input = lps_single.i
+    cli_args = 'Materials/lps/minimum_stress_magnitude=-1 Outputs/csv=false'
+    expect_err = 'minimum_stress_magnitude must be finite and nonnegative'
+    requirement = 'The generic porous-LPS model shall reject a negative low-drive stress cutoff instead of using it as a gauge-stress scale.'
+  []
+  [review_inverted_stress_magnitude_bounds]
+    type = RunException
+    input = lps_single.i
+    cli_args = 'Materials/lps/minimum_stress_magnitude=1e3 Materials/lps/maximum_stress_magnitude=1e2 Outputs/csv=false'
+    expect_err = 'maximum_stress_magnitude must be greater than minimum_stress_magnitude'
+    requirement = 'The generic porous-LPS model shall reject an upper stress guard that does not exceed its low-drive cutoff.'
+  []
+  [review_multi_law_timestep_limit]
+    type = RunApp
+    input = lps_multi_timestep_limit.i
+    requirement = 'The generic porous-LPS material timestep recommendation shall use the admitted effective strain rate summed over all simultaneously active creep laws.'
+  []
+  [review_multi_law_pure_deviatoric]
+    type = RunApp
+    input = lps_multi_pure_deviatoric.i
+    requirement = 'Simultaneous n=1, n=3, and n=4.5 porous-LPS mechanisms shall accumulate inelastic strain under pure-deviatoric loading without producing a significant net porosity change, while retaining distinct positive gauge stresses.'
+  []
+  # Generic adaptive-substep history and floor-aware admitted-motion controls belong to MOOSE.
+  [review_adaptive_substepping_relaxed_increment]
+    type = RunApp
+    input = lps_adaptive_substepping.i
+    expect_out = 'substep 2/2 dt_sub = 0.5 global_dt = 1 shared_dt = 1'
+    requirement = 'Generic adaptive porous-LPS substepping shall reject an oversized converged local increment, refine the constitutive subdivision, and complete the unchanged global timestep.'
+  []
+  [review_adaptive_substepping_history_predictor]
+    type = RunApp
+    input = lps_adaptive_substepping.i
+    expect_out = 'adaptive history substep predictor'
+    prereq = review_adaptive_substepping_relaxed_increment
+    requirement = 'After an accepted global step, generic adaptive porous-LPS substepping shall initialize its local subdivision from the previous accepted admitted substep-control rate.'
+  []
+  [review_adaptive_substepping_history_cutback]
+    type = RunApp
+    input = lps_adaptive_history_cutback.i
+    # The last predictor before the forced cutback (global_dt = 2) and the first after it
+    # (global_dt = 1) must share the accepted rate R, with the retry predicting R * 1.
+    expect_out = 'previous_accepted_rate=(?!0 )(\S+) global_dt=2 [^\n]*predicted_increment=(?!\1 )\S+ (?:(?!substep predictor)[\s\S])*Intentional adaptive-history rollback test cutback\.(?:(?!substep predictor)[\s\S])*substep predictor[^\n]*previous_accepted_rate=\1 global_dt=1 [^\n]*predicted_increment=\1 '
+    prereq = review_adaptive_substepping_history_predictor
+    requirement = 'A failed global timestep shall not advance generic porous-LPS adaptive history, and the retry prediction shall rescale the previous accepted admitted controller rate using the current global timestep.'
+  []
+  # dtmin = dt makes the first global cutback request terminate the run with its message.
+  [review_adaptive_substep_exhaustion_preserves_cause]
+    type = RunException
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=elastic Materials/lps/use_substepping=INCREMENT_BASED Materials/lps/adaptive_substepping=true Materials/lps/max_inelastic_increment=1e-6 Materials/lps/substep_strain_tolerance=1 Materials/lps/maximum_number_substeps=1 Materials/lps/verbose=false Outputs/csv=false Executioner/num_steps=1 Executioner/dtmin=0.1'
+    expect_err = 'adaptive viscoplastic substepping failed after reaching maximum_number_substeps = 1\.[\s\S]*attempted substeps = 1[\s\S]*cause:[\s\S]*actual substep-control inelastic increment in local substep 1/1 is'
+    prereq = review_adaptive_substepping_history_cutback
+    requirement = 'When generic adaptive porous-LPS refinement exhausts its local substep budget, the global-cutback exception shall preserve the final recoverable constitutive failure cause and attempted subdivision.'
+  []
+  [review_floor_substep_budget]
+    type = RunApp
+    input = lps_floor_controls.i
+    cli_args = 'Materials/lps/use_substepping=INCREMENT_BASED Materials/lps/adaptive_substepping=true Materials/lps/maximum_number_substeps=2 Executioner/dtmin=0.1'
+    requirement = 'A stationary generic scalar porosity floor with zero admitted inelastic motion shall not exhaust the local adaptive refinement budget solely because unconstrained creep remains nonzero.'
+  []
+  [review_floor_global_timestep_limit]
+    type = RunApp
+    input = lps_floor_controls.i
+    requirement = 'A stationary generic scalar porosity floor with zero admitted inelastic motion shall not restrict the global material timestep through blocked creep.'
+  []
+  [review_floor_mixed_timestep_limit]
+    type = RunApp
+    input = lps_floor_mixed_controls.i
+    requirement = 'Mixed loading at the generic scalar porosity floor shall retain a finite material timestep recommendation from admitted deviatoric creep while blocking volumetric collapse.'
+  []
+
+  # Generic scalar reduced-porosity globalization and convergence-acceptance behavior.
+  [review_reduced_porosity_root_acceptance]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = lps_reduced_porosity_opening.i
+    expect_out = 'Reduced porosity root: converged by'
+    requirement = 'A generic porosity-dependent scalar pressure closure shall recover and certify an opening FREE root through reduced-porosity globalization after the coupled Newton iteration budget is exhausted.'
+  []
+  [review_porosity_merit_scale_cap]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = lps_reduced_porosity_opening.i
+    expect_out = 'porosity_variable_scale = [^ ]+ porosity_merit_scale = 1e-05 porosity_convergence_scale = 1e-06'
+    prereq = review_reduced_porosity_root_acceptance
+    requirement = 'At very small porosity, the generic coupled local line-search merit shall remain within one decade of the physical porosity convergence scale while retaining a separately conditioned porosity variable scale.'
+  []
+  [review_reduced_porosity_downward]
+    type = RunApp
+    input = lps_reduced_porosity_downward.i
+    expect_out = 'Reduced porosity downward probe:'
+    requirement = 'The generic scalar porous-LPS solver shall recover a FREE collapse root below an under-iterated coupled state by searching downward on the mechanically equilibrated reduced porosity residual.'
+  []
+  [review_reduced_porosity_downward_jacobian]
+    type = PetscJacobianTester
+    input = lps_reduced_porosity_downward.i
+    cli_args = 'Mesh/nx=2 Mesh/ny=2 -snes_test_err 1e-11 Executioner/num_steps=1'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-6
+    difference_tol = 1e8
+    prereq = review_reduced_porosity_downward
+    requirement = 'The generic AD Jacobian shall remain consistent after reduced-porosity globalization reconstructs a converged scalar p-q-f state from raw bracket coordinates.'
+  []
+  [review_adaptive_defers_reduced_porosity_recovery]
+    type = RunApp
+    input = lps_reduced_porosity_downward.i
+    cli_args = 'Materials/lps/use_substepping=INCREMENT_BASED Materials/lps/adaptive_substepping=true Materials/lps/maximum_number_substeps=2'
+    expect_out = 'deferring reduced-porosity recovery after the coupled Newton iteration limit to finer adaptive substeps'
+    prereq = review_reduced_porosity_downward
+    requirement = 'A failed coarse generic porous-LPS constitutive attempt shall request cheaper adaptive local refinement before paying for reduced-porosity globalization.'
+  []
+  [review_stagnation_acceptance_contract]
+    type = RunApp
+    input = lps_convergence_acceptance.i
+    expect_out = 'local solve accepted at the stagnation tolerance'
+    absent_out = 'Reduced porosity'
+    requirement = 'An iteration-limited generic scalar solve shall use the stagnation tolerance for fallback acceptance while the same state still fails the stricter ordinary local convergence tolerance.'
+  []
+  [review_nonfinite_local_state]
+    type = RunException
+    input = lps_nonfinite_local_state.i
+    expect_err = 'nonfinite .*inelastic increment'
+    requirement = 'A nonfinite generic porous-LPS constitutive trial shall raise a recoverable MooseException before nonfinite strain or stress can be committed.'
+  []
+
+  [prescribed_two_population_nonad]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Outputs/file_base=prescribed_two_population_nonad/prescribed_two_population_ad'
+    requirement = 'The generic non-AD porous-LPS material shall solve two independently evolving pore populations with prescribed pressure closures without relying on BISON gas physics.'
+  []
+  [prescribed_two_population_ad]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'Outputs/file_base=prescribed_two_population_ad'
+    csvdiff = 'prescribed_two_population_ad.csv'
+    gold_dir = 'prescribed_two_population_nonad'
+    rel_err = 2e-7
+    abs_zero = 1e-11
+    prereq = prescribed_two_population_nonad
+    requirement = 'The generic AD porous-LPS material shall reproduce the non-AD mechanical and pore-population histories for the same prescribed independent two-population problem.'
+  []
+  # The independent two-population formulation must reduce to the scalar formulation when
+  # only one population is present or when both populations have the same pressure closure.
+  # Each reduction case keeps its own gold history and writes a copy into population_reductions
+  # for the scalar reference comparison.
+  [prescribed_two_population_population_0_only]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/initial_population_0_fraction=1 Materials/lps/population_pressures="6e6 0" Materials/lps/population_pressure_derivatives="2e7 0 0 0" Outputs/file_base=prescribed_two_population_population_0_only Outputs/reduction/type=CSV Outputs/reduction/file_base=population_reductions/population_0_only'
+    csvdiff = 'prescribed_two_population_population_0_only.csv'
+    prereq = prescribed_two_population_ad
+    requirement = 'The generic independent two-population porous-LPS formulation shall keep population 1 empty when only population 0 has nonzero porosity.'
+  []
+  [prescribed_two_population_population_1_only]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/initial_population_0_fraction=0 Materials/lps/population_pressures="0 6e6" Materials/lps/population_pressure_derivatives="0 0 0 2e7" Outputs/file_base=prescribed_two_population_population_1_only Outputs/reduction/type=CSV Outputs/reduction/file_base=population_reductions/population_1_only'
+    csvdiff = 'prescribed_two_population_population_1_only.csv'
+    prereq = prescribed_two_population_population_0_only
+    requirement = 'The generic independent two-population porous-LPS formulation shall keep population 0 empty when only population 1 has nonzero porosity.'
+  []
+  [prescribed_two_population_equal_pressure]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/population_pressures="6e6 6e6" Materials/lps/population_pressure_derivatives="2e7 2e7 2e7 2e7" Outputs/file_base=prescribed_two_population_equal_pressure Outputs/reduction/type=CSV Outputs/reduction/file_base=population_reductions/equal_pressure'
+    csvdiff = 'prescribed_two_population_equal_pressure.csv'
+    prereq = prescribed_two_population_population_1_only
+    requirement = 'The generic independent two-population porous-LPS formulation shall preserve the initial population split and equal population pressures when both pore populations have the same pressure and total-porosity sensitivity.'
+  []
+  [prescribed_population_reduction_reference]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/use_prescribed_two_population_state=false Materials/lps/use_prescribed_scalar_pressure=true Materials/lps/scalar_pressure=6e6 Materials/lps/scalar_pressure_derivative=2e7 Outputs/csv=false Outputs/population_0_only/type=CSV Outputs/population_1_only/type=CSV Outputs/equal_pressure/type=CSV Outputs/population_0_only/file_base=population_0_only Outputs/population_1_only/file_base=population_1_only Outputs/equal_pressure/file_base=equal_pressure'
+    csvdiff = 'population_0_only.csv population_1_only.csv equal_pressure.csv'
+    gold_dir = 'population_reductions'
+    ignore_columns = 'population_0_porosity population_1_porosity population_0_effective_hydrostatic_stress population_1_effective_hydrostatic_stress'
+    rel_err = 2e-7
+    abs_zero = 1e-11
+    prereq = prescribed_two_population_equal_pressure
+    requirement = 'Pure-population and equal-pressure independent pore states shall reproduce the stress, deformation, inelastic-strain, and total-porosity histories of the scalar porous-LPS formulation with the same linear pressure-porosity closure.'
+  []
+
+  [prescribed_scalar_nonad_porosity_elasticity_jacobian]
+    type = PetscJacobianTester
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true Materials/stress/tangent_operator=nonlinear Materials/lps/use_prescribed_two_population_state=false Materials/lps/use_prescribed_scalar_pressure=true Materials/lps/scalar_pressure=6e6 Materials/lps/scalar_pressure_derivative=2e7 Materials/lps/youngs_modulus_porosity_factor=1.0 Materials/lps/poissons_ratio_porosity_factor=0.5 -snes_test_err 1e-10 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-8
+    prereq = prescribed_two_population_ad
+    requirement = 'The generic non-AD one-population FULL tangent shall include both prescribed pressure-porosity sensitivity and the local porosity dependence of isotropic elasticity.'
+  []
+
+  [prescribed_two_population_nonad_jacobian]
+    type = PetscJacobianTester
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true Materials/stress/tangent_operator=nonlinear -snes_test_err 1e-10 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-8
+    prereq = prescribed_two_population_ad
+    requirement = 'The generic non-AD independent two-population FULL tangent shall include both pore-population pressure and porosity sensitivities in a single accepted constitutive step.'
+  []
+
+  [prescribed_two_population_nonad_substep_path]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=elastic Materials/lps/use_substepping=INCREMENT_BASED Materials/lps/adaptive_substepping=false Materials/lps/max_inelastic_increment=4e-6 Materials/lps/substep_strain_tolerance=1 Materials/lps/maximum_number_substeps=16 Materials/lps/verbose=true Outputs/csv=false Executioner/num_steps=1'
+    expect_out = 'substep 2/2'
+    prereq = prescribed_two_population_nonad_jacobian
+    requirement = 'The generic non-AD independent-pore fixed substep predictor shall include the pore-population pressure drive and exercise two accepted local constitutive substeps away from an active porosity floor.'
+  []
+
+  [prescribed_two_population_nonad_substep_jacobian]
+    type = PetscJacobianTester
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true Materials/stress/tangent_operator=nonlinear Materials/lps/use_substepping=INCREMENT_BASED Materials/lps/adaptive_substepping=false Materials/lps/max_inelastic_increment=4e-6 Materials/lps/substep_strain_tolerance=1 Materials/lps/maximum_number_substeps=16 -snes_test_err 1e-7 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-8
+    prereq = prescribed_two_population_nonad_substep_path
+    requirement = 'The generic non-AD independent two-population FULL tangent shall differentiate the complete accepted multi-substep mechanics and pore-population state path.'
+  []
+
+  [prescribed_two_population_one_floor_nonad_jacobian]
+    type = PetscJacobianTester
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_active_floor.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true Materials/stress/tangent_operator=nonlinear Materials/lps/population_porosity_floors="0.05 0" UserObjects/active="check_population_sum check_deviatoric_response" -snes_test_err 1e-10 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-8
+    requirement = 'The generic non-AD two-population consistent tangent shall include the coupling of a population held on its porosity floor to the volumetric increment of a free population.'
+  []
+  # strain=1e-3 avoids the nearly elastic default load, where finite differencing the n=3 and
+  # n=4.5 laws carries a 2e-3 truncation error even for the AD Jacobian. At this load the AD and
+  # non-AD ratios both reach the 4e-6 finite-difference floor of the fixture, which sets this
+  # looser ratio_tol.
+  [review_multi_law_nonad_jacobian]
+    type = PetscJacobianTester
+    input = lps_multi.i
+    cli_args = 'AD="" use_ad=false Physics/SolidMechanics/QuasiStatic/All/strain=SMALL Physics/SolidMechanics/QuasiStatic/All/incremental=true strain=1e-3 Materials/stress/tangent_operator=nonlinear -snes_test_err 1e-10 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 1e-5
+    requirement = 'The generic non-AD consistent tangent shall sum the contributions of simultaneous creep mechanisms with different exponents.'
+  []
+  [prescribed_two_population_ad_jacobian]
+    type = PetscJacobianTester
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population.i
+    cli_args = '-snes_test_err 1e-11 Executioner/num_steps=1 Outputs/csv=false'
+    run_sim = true
+    only_final_jacobian = true
+    ratio_tol = 2e-6
+    difference_tol = 1e8
+    prereq = prescribed_two_population_ad
+    requirement = 'The AD Jacobian shall include the generic independent pore-population pressure and porosity sensitivities.'
+  []
+  [prescribed_two_population_active_floor]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_active_floor.i
+    cli_args = 'Outputs/csv=false'
+    prereq = prescribed_two_population_ad_jacobian
+    requirement = 'The generic independent two-population active set shall hold both explicit pore-population floors while retaining a finite deviatoric viscoplastic response.'
+  []
+
+  [prescribed_fixed_porosity_reference]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_fixed_porosity_recovery.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/verbose=true Outputs/file_base=prescribed_fixed_porosity_reference/prescribed_fixed_porosity_recovery'
+    absent_out = 'fixed-porosity mechanical recovery converged'
+    requirement = 'A normally converged generic non-AD independent-pore solve with both population floors active shall provide the reference history for the forced fixed-porosity recovery path.'
+  []
+  [prescribed_fixed_porosity_recovery]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_fixed_porosity_recovery.i
+    cli_args = 'AD="" use_ad=false Materials/stress/tangent_operator=nonlinear Materials/lps/local_newton_max_iterations=1 Materials/lps/local_newton_relaxation=0.75 Materials/lps/verbose=true Outputs/file_base=prescribed_fixed_porosity_recovery'
+    expect_out = 'fixed-porosity mechanical recovery converged at the finest constitutive subdivision'
+    csvdiff = 'prescribed_fixed_porosity_recovery.csv'
+    gold_dir = 'prescribed_fixed_porosity_reference'
+    rel_err = 5e-8
+    abs_zero = 1e-11
+    prereq = prescribed_fixed_porosity_reference
+    requirement = 'A deliberately under-iterated generic non-AD independent-pore solve at two active population floors shall recover p-q equilibrium at fixed porosities without cutting the global timestep and reproduce the normally converged mechanics and pore-population history.'
+  []
+  [prescribed_fixed_porosity_reference_ad]
+    type = RunApp
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_fixed_porosity_recovery.i
+    cli_args = 'Materials/lps/verbose=true Outputs/file_base=prescribed_fixed_porosity_reference_ad/prescribed_fixed_porosity_recovery_ad'
+    absent_out = 'fixed-porosity mechanical recovery converged'
+    prereq = prescribed_fixed_porosity_recovery
+    requirement = 'A normally converged generic AD independent-pore solve with both population floors active shall provide the reference history for the forced fixed-porosity recovery path.'
+  []
+  [prescribed_fixed_porosity_recovery_ad]
+    type = CSVDiff
+    allow_test_objects = true
+    executable_pattern = 'solid_mechanics-\w+$'
+    input = prescribed_two_population_fixed_porosity_recovery.i
+    cli_args = 'Materials/lps/local_newton_max_iterations=1 Materials/lps/local_newton_relaxation=0.75 Materials/lps/verbose=true Outputs/file_base=prescribed_fixed_porosity_recovery_ad'
+    expect_out = 'fixed-porosity mechanical recovery converged at the finest constitutive subdivision'
+    csvdiff = 'prescribed_fixed_porosity_recovery_ad.csv'
+    gold_dir = 'prescribed_fixed_porosity_reference_ad'
+    rel_err = 5e-8
+    abs_zero = 1e-11
+    prereq = prescribed_fixed_porosity_reference_ad
+    requirement = 'A deliberately under-iterated generic AD independent-pore solve at two active population floors shall recover p-q equilibrium at fixed porosities without cutting the global timestep and reproduce the normally converged mechanics and pore-population history.'
+  []
+
+[]
