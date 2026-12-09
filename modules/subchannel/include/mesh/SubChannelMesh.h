@@ -185,27 +185,31 @@ public:
    * Return a pair of subchannel indices for a given gap index
    */
   virtual const std::pair<unsigned int, unsigned int> &
-  getGapChannels(unsigned int i_gap) const = 0;
+  getGapChannels(unsigned int i_gap, unsigned int assembly = 0) const = 0;
 
   /**
    * Return a pair of pin indices for a given gap index
    */
-  virtual const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap) const = 0;
+  virtual const std::pair<unsigned int, unsigned int> &
+  getGapPins(unsigned int i_gap, unsigned int assembly = 0) const = 0;
 
   /**
    * Return a vector of gap indices for a given channel index
    */
-  virtual const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan) const = 0;
+  virtual const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan,
+                                                           unsigned int assembly = 0) const = 0;
 
   /**
    * Return a vector of channel indices for a given Pin index
    */
-  virtual const std::vector<unsigned int> & getPinChannels(unsigned int i_pin) const = 0;
+  virtual const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,
+                                                           unsigned int assembly = 0) const = 0;
 
   /**
    * Return a vector of pin indices for a given channel index
    */
-  virtual const std::vector<unsigned int> & getChannelPins(unsigned int i_chan) const = 0;
+  virtual const std::vector<unsigned int> & getChannelPins(unsigned int i_chan,
+                                                           unsigned int assembly = 0) const = 0;
 
   /**
    * Return the undeformed distance between the centers of the two subchannels of a gap
@@ -260,7 +264,8 @@ public:
   /**
    * Return a sign for the crossflow given a subchannel index and local neighbor index
    */
-  virtual const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const = 0;
+  virtual const Real &
+  getCrossflowSign(unsigned int i_chan, unsigned int i_local, unsigned int assembly = 0) const = 0;
 
   /**
    * Return unheated length at entry
@@ -297,12 +302,14 @@ public:
   /**
    * Return the type of the subchannel for given subchannel index
    */
-  virtual EChannelType getSubchannelType(unsigned int index) const = 0;
+  virtual EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const = 0;
 
   /**
    * Return gap width for a given gap index
    */
-  virtual Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const = 0;
+  virtual Real getGapWidth(unsigned int axial_index,
+                           unsigned int gap_index,
+                           unsigned int assembly = 0) const = 0;
 
   /**
    * Function that returns the vector with the duct nodes

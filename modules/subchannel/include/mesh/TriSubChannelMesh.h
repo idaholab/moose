@@ -151,37 +151,44 @@ public:
     return processor_id() == 0 ? _assemblies[assembly].n_gaps : 0;
   }
 
-  const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
+  const std::pair<unsigned int, unsigned int> &
+  getGapChannels(unsigned int i_gap, unsigned int assembly = 0) const override
   {
-    return _assemblies[0].gap_to_chan_map[i_gap];
+    return _assemblies[assembly].gap_to_chan_map[i_gap];
   }
 
-  const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap) const override
+  const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap,
+                                                           unsigned int assembly = 0) const override
   {
-    return _assemblies[0].gap_to_pin_map[i_gap];
+    return _assemblies[assembly].gap_to_pin_map[i_gap];
   }
 
-  const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan) const override
+  const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan,
+                                                   unsigned int assembly = 0) const override
   {
-    return _assemblies[0].chan_to_gap_map[i_chan];
+    return _assemblies[assembly].chan_to_gap_map[i_chan];
   }
 
-  const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const override
+  const Real & getCrossflowSign(unsigned int i_chan,
+                                unsigned int i_local,
+                                unsigned int assembly = 0) const override
   {
-    return _assemblies[0].sign_id_crossflow_map[i_chan][i_local];
+    return _assemblies[assembly].sign_id_crossflow_map[i_chan][i_local];
   }
 
   unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
   unsigned int channelIndex(const Point & point) const override;
 
-  EChannelType getSubchannelType(unsigned int index) const override
+  EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const override
   {
-    return _assemblies[0].subch_type[index];
+    return _assemblies[assembly].subch_type[index];
   }
 
-  Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
+  Real getGapWidth(unsigned int axial_index,
+                   unsigned int gap_index,
+                   unsigned int assembly = 0) const override
   {
-    return _assemblies[0].gij_map[axial_index][gap_index];
+    return _assemblies[assembly].gij_map[axial_index][gap_index];
   }
 
   /**
@@ -202,14 +209,16 @@ public:
     return _assemblies[0].chan_pairs_sf[i_chan];
   }
 
-  const std::vector<unsigned int> & getPinChannels(unsigned int i_pin) const override
+  const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,
+                                                   unsigned int assembly = 0) const override
   {
-    return _assemblies[0].pin_to_chan_map[i_pin];
+    return _assemblies[assembly].pin_to_chan_map[i_pin];
   }
 
-  const std::vector<unsigned int> & getChannelPins(unsigned int i_chan) const override
+  const std::vector<unsigned int> & getChannelPins(unsigned int i_chan,
+                                                   unsigned int assembly = 0) const override
   {
-    return _assemblies[0].chan_to_pin_map[i_chan];
+    return _assemblies[assembly].chan_to_pin_map[i_chan];
   }
 
   unsigned int getPinIndexFromPoint(const Point & p) const override;
