@@ -31,6 +31,9 @@ public:
   virtual void subdomainSetup() final {}
 
 protected:
+  /// Index of the assembly the subchannel problem is solving, at which the closures are evaluated
+  unsigned int assembly() const { return _scm_problem.getAssembly(); }
+
   /// Reference to the subchannel mesh
   const SubChannelMesh & _subchannel_mesh;
   /// Reference to the subchannel problem
