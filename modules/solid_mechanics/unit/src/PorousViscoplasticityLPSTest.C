@@ -9,15 +9,30 @@
 
 #include "gtest/gtest.h"
 
-#include "PorousLPSKernels.h"
+#include "PorousViscoplasticityStressUpdate.h"
 
 #include "libmesh/utility.h"
 
 namespace
 {
-using CreepLaw = PorousLPS::CreepLaw<false>;
-using HydrostaticStressState = PorousLPS::HydrostaticStressState<false, 2>;
-using PorePorosityState = PorousLPS::PopulationState<false, 2>;
+/// Exposes the static porous-LPS helpers to the tests; never constructed.
+struct LPS : public PorousViscoplasticityStressUpdateTempl<false, 2>
+{
+  using Base = PorousViscoplasticityStressUpdateTempl<false, 2>;
+  using Base::asymptoticGaugeStress;
+  using Base::computeCreepRate;
+  using Base::computeGaugeResidual;
+  using Base::computeH;
+  using Base::computeLpsDerivatives;
+  using Base::CreepLaw;
+  using Base::HydrostaticStressState;
+  using Base::PorePorosityState;
+  using Base::projectPopulationVolumetricIncrement;
+};
+
+using CreepLaw = LPS::CreepLaw;
+using HydrostaticStressState = LPS::HydrostaticStressState;
+using PorePorosityState = LPS::PorePorosityState;
 
 /// beta^2 for the LPS hydrostatic factor beta = 3/2.
 constexpr Real beta_squared = 2.25;
@@ -60,7 +75,7 @@ twoPopulationState(const Real pressure_0,
 }
 }
 
-TEST(PorousViscoplasticityKernels, LinearLawDerivatives)
+TEST(PorousViscoplasticityLPS, LinearLawDerivatives)
 {
   constexpr auto dA_df = 2.0 / 3.0;
   constexpr auto gauge_stress = 2.3e8;
@@ -74,7 +89,7 @@ TEST(PorousViscoplasticityKernels, LinearLawDerivatives)
     const auto pressure = sample.first;
     const auto deffective_hydro_df = sample.second;
     SCOPED_TRACE("p = " + std::to_string(pressure));
-    const auto d = PorousLPS::computeLpsDerivatives<1>(
+    const auto d = LPS::computeLpsDerivatives<1>(
         gauge_stress,
         HydrostaticStressState::onePopulation(pressure, deffective_hydro_df),
         equiv_stress,
@@ -149,7 +164,7 @@ TEST(PorousViscoplasticityKernels, LinearLawDerivatives)
   }
 }
 
-TEST(PorousViscoplasticityKernels, HigherPowerNearZeroPressure)
+TEST(PorousViscoplasticityLPS, HigherPowerNearZeroPressure)
 {
   constexpr auto beta = 1.5;
   constexpr auto gauge_stress = 2.3e8;
@@ -168,7 +183,7 @@ TEST(PorousViscoplasticityKernels, HigherPowerNearZeroPressure)
     const auto derivatives_at =
         [&lps_law, &gauge_stress, &equiv_stress, &deffective_hydro_df](const Real pressure)
     {
-      return PorousLPS::computeLpsDerivatives<1>(
+      return LPS::computeLpsDerivatives<1>(
           gauge_stress,
           HydrostaticStressState::onePopulation(pressure, deffective_hydro_df),
           equiv_stress,
@@ -177,7 +192,7 @@ TEST(PorousViscoplasticityKernels, HigherPowerNearZeroPressure)
     };
 
     const auto zero = derivatives_at(0.0);
-    const auto h_zero = PorousLPS::computeH(power, Real(0.0), true);
+    const auto h_zero = LPS::computeH(power, Real(0.0), true);
     EXPECT_TRUE(close(h_zero.value, 1.0));
     EXPECT_TRUE(close(h_zero.first, 0.0));
     EXPECT_TRUE(close(h_zero.second, 0.0));
@@ -241,17 +256,16 @@ TEST(PorousViscoplasticityKernels, HigherPowerNearZeroPressure)
                       1.0e-4,
                       1.0e-12));
 
-    // Repeat the signed/zero contract population-by-population for the two-population kernel.
+    // Repeat the signed/zero contract population-by-population for the two-population derivatives.
     const auto pore_porosity = PorePorosityState{0.08, 0.13};
     const auto population_at =
         [&lps_law, &pore_porosity, &gauge_stress, &equiv_stress](const Real pressure)
     {
-      return PorousLPS::computeLpsDerivatives<2>(
-          gauge_stress,
-          twoPopulationState(pressure, {deffective_hydro_df, 0.0}),
-          equiv_stress,
-          pore_porosity,
-          lps_law);
+      return LPS::computeLpsDerivatives<2>(gauge_stress,
+                                           twoPopulationState(pressure, {deffective_hydro_df, 0.0}),
+                                           equiv_stress,
+                                           pore_porosity,
+                                           lps_law);
     };
     const auto population_zero = population_at(0.0);
     EXPECT_TRUE(close(population_zero.population_F_p[0], 0.0));
@@ -276,9 +290,9 @@ TEST(PorousViscoplasticityKernels, HigherPowerNearZeroPressure)
   }
 }
 
-TEST(PorousViscoplasticityKernels, HAndCreepRate)
+TEST(PorousViscoplasticityLPS, HAndCreepRate)
 {
-  const auto n1_zero = PorousLPS::computeH(1.0, Real(0.0), true);
+  const auto n1_zero = LPS::computeH(1.0, Real(0.0), true);
   EXPECT_TRUE(close(n1_zero.value, 1.0));
   EXPECT_TRUE(close(n1_zero.first, 0.0));
   EXPECT_TRUE(close(n1_zero.second, 2.0 * beta_squared));
@@ -287,11 +301,11 @@ TEST(PorousViscoplasticityKernels, HAndCreepRate)
   constexpr auto coefficient = 2.7e-20;
   constexpr auto gauge_stress = 1.3e4;
   for (const auto power : {1.0, 3.0, 4.5})
-    EXPECT_TRUE(close(PorousLPS::computeCreepRate(law(power), coefficient, gauge_stress),
+    EXPECT_TRUE(close(LPS::computeCreepRate(law(power), coefficient, gauge_stress),
                       coefficient * std::pow(gauge_stress, power)));
 }
 
-TEST(PorousViscoplasticityKernels, PopulationDerivatives)
+TEST(PorousViscoplasticityLPS, PopulationDerivatives)
 {
   constexpr auto gauge_stress = 2.1e8;
   constexpr auto equiv_stress = 1.2e8;
@@ -301,10 +315,10 @@ TEST(PorousViscoplasticityKernels, PopulationDerivatives)
   for (const auto power : {1.0, 3.0, 4.5})
   {
     SCOPED_TRACE("n = " + std::to_string(power));
-    const auto flow = PorousLPS::computeLpsDerivatives<2>(
+    const auto flow = LPS::computeLpsDerivatives<2>(
         gauge_stress, state, equiv_stress, pore_porosity, law(power), false);
-    const auto full = PorousLPS::computeLpsDerivatives<2>(
-        gauge_stress, state, equiv_stress, pore_porosity, law(power));
+    const auto full =
+        LPS::computeLpsDerivatives<2>(gauge_stress, state, equiv_stress, pore_porosity, law(power));
 
     // First-order derivatives must not depend on whether second derivatives are requested.
     EXPECT_TRUE(close(flow.F_lambda, full.F_lambda));
@@ -327,7 +341,7 @@ TEST(PorousViscoplasticityKernels, PopulationDerivatives)
   }
 }
 
-TEST(PorousViscoplasticityKernels, PopulationProjection)
+TEST(PorousViscoplasticityLPS, PopulationProjection)
 {
   const auto unconstrained = PorePorosityState{0.02, -0.01};
   const auto pore_porosity_begin = PorePorosityState{0.08, 0.12};
@@ -341,7 +355,7 @@ TEST(PorousViscoplasticityKernels, PopulationProjection)
        {FloorSet{false, false}, FloorSet{true, false}, FloorSet{false, true}, FloorSet{true, true}})
   {
     const auto increment =
-        PorousLPS::projectPopulationVolumetricIncrement<2>(
+        LPS::projectPopulationVolumetricIncrement<2>(
             unconstrained, pore_porosity_begin, floor, dilution_coefficient, floor_active)
             .population_volumetric_increment;
     const auto total_increment = increment[0] + increment[1];
@@ -355,7 +369,7 @@ TEST(PorousViscoplasticityKernels, PopulationProjection)
   }
 }
 
-TEST(PorousViscoplasticityKernels, EdgeStateSampling)
+TEST(PorousViscoplasticityLPS, EdgeStateSampling)
 {
   struct EdgeSample
   {
@@ -395,7 +409,7 @@ TEST(PorousViscoplasticityKernels, EdgeStateSampling)
 
       const auto scalar_state =
           HydrostaticStressState::onePopulation(pressure, pressure_derivative);
-      const auto scalar = PorousLPS::computeLpsDerivatives<1>(
+      const auto scalar = LPS::computeLpsDerivatives<1>(
           gauge_stress, scalar_state, equiv_stress, {sample.porosity}, lps_law);
       for (const auto value : {scalar.F_lambda,
                                scalar.F_p,
@@ -409,7 +423,7 @@ TEST(PorousViscoplasticityKernels, EdgeStateSampling)
                                scalar.F_pporosity[0]})
         EXPECT_TRUE(std::isfinite(value));
       auto scalar_derivative = Real(0.0);
-      EXPECT_TRUE(std::isfinite(PorousLPS::computeGaugeResidual<Real>(
+      EXPECT_TRUE(std::isfinite(LPS::computeGaugeResidual<Real>(
           equiv_stress, gauge_stress, scalar_state, sample.porosity, lps_law, scalar_derivative)));
       EXPECT_TRUE(std::isfinite(scalar_derivative));
 
@@ -427,10 +441,10 @@ TEST(PorousViscoplasticityKernels, EdgeStateSampling)
           PorePorosityState{sample.population_0_fraction * sample.porosity,
                             (1.0 - sample.population_0_fraction) * sample.porosity};
 
-      const auto flow = PorousLPS::computeLpsDerivatives<2>(
+      const auto flow = LPS::computeLpsDerivatives<2>(
           gauge_stress, state, equiv_stress, pore_porosity, lps_law, false);
-      const auto full = PorousLPS::computeLpsDerivatives<2>(
-          gauge_stress, state, equiv_stress, pore_porosity, lps_law);
+      const auto full =
+          LPS::computeLpsDerivatives<2>(gauge_stress, state, equiv_stress, pore_porosity, lps_law);
       for (const auto value : {full.F_lambda,
                                full.F_p,
                                full.F_q,
@@ -469,14 +483,14 @@ TEST(PorousViscoplasticityKernels, EdgeStateSampling)
                               full.population_F_pporosity[1][porosity_index]));
 
       auto derivative = Real(0.0);
-      EXPECT_TRUE(std::isfinite(PorousLPS::computeGaugeResidual<Real>(
+      EXPECT_TRUE(std::isfinite(LPS::computeGaugeResidual<Real>(
           equiv_stress, gauge_stress, state, sample.porosity, lps_law, derivative)));
       EXPECT_TRUE(std::isfinite(derivative));
     }
 
     // The two-population solver requires positive total porosity, but the scalar formulation
     // admits f = 0.
-    const auto dense = PorousLPS::computeLpsDerivatives<1>(
+    const auto dense = LPS::computeLpsDerivatives<1>(
         gauge_stress,
         HydrostaticStressState::onePopulation(gauge_stress, -2.0 * gauge_stress),
         2.0 * gauge_stress,
@@ -496,7 +510,7 @@ TEST(PorousViscoplasticityKernels, EdgeStateSampling)
   }
 }
 
-TEST(PorousViscoplasticityKernels, GaugeRootAtHighPressureTinyPorosity)
+TEST(PorousViscoplasticityLPS, GaugeRootAtHighPressureTinyPorosity)
 {
   // A local-solve failure state with very high pore pressure at nearly zero porosity.
   constexpr auto p = 4.76735e10;
@@ -510,17 +524,17 @@ TEST(PorousViscoplasticityKernels, GaugeRootAtHighPressureTinyPorosity)
   {
     SCOPED_TRACE("n = " + std::to_string(power));
     auto dF_dlambda = Real(0.0);
-    const auto F = PorousLPS::computeGaugeResidual<Real>(q, root, state, f, law(power), dF_dlambda);
+    const auto F = LPS::computeGaugeResidual<Real>(q, root, state, f, law(power), dF_dlambda);
     // The reference roots are accurate to a relative 3e-10.
     EXPECT_LE(std::abs(F), 3.0e-10 * std::abs(root * dF_dlambda));
     EXPECT_TRUE(
-        close(PorousLPS::asymptoticGaugeStress(q, state, f, law(power)), root, estimate_tolerance));
+        close(LPS::asymptoticGaugeStress(q, state, f, law(power)), root, estimate_tolerance));
   }
   // The stress scale max(|p|, q) alone would start the n = 3 solve two decades from its root.
   EXPECT_GT(std::max(std::abs(p), q) / 9.928110618e7, 100.0);
 }
 
-TEST(PorousViscoplasticityKernels, GaugeDerivativesMatchFiniteDifferences)
+TEST(PorousViscoplasticityLPS, GaugeDerivativesMatchFiniteDifferences)
 {
   /*
    * Central differences of the gauge residual verify the first partial derivatives, and central
@@ -568,7 +582,7 @@ TEST(PorousViscoplasticityKernels, GaugeDerivativesMatchFiniteDifferences)
             const auto F = [&lps_law](const Coordinates & x)
             {
               auto dF_dlambda = Real(0.0);
-              return PorousLPS::computeGaugeResidual<Real>(
+              return LPS::computeGaugeResidual<Real>(
                   x[2],
                   x[0],
                   HydrostaticStressState::onePopulation(x[1], 0.0),
@@ -578,14 +592,14 @@ TEST(PorousViscoplasticityKernels, GaugeDerivativesMatchFiniteDifferences)
             };
             const auto D = [&lps_law](const Coordinates & x)
             {
-              return PorousLPS::computeLpsDerivatives<1>(
+              return LPS::computeLpsDerivatives<1>(
                   x[0], HydrostaticStressState::onePopulation(x[1], 0.0), x[2], {x[3]}, lps_law);
             };
             const auto F_lambda = [&D](const Coordinates & x) { return D(x).F_lambda; };
             const auto F_p = [&D](const Coordinates & x) { return D(x).F_p; };
 
             // Evaluate near the root, where the local solve uses these derivatives.
-            const auto lambda = PorousLPS::asymptoticGaugeStress(
+            const auto lambda = LPS::asymptoticGaugeStress(
                 q, HydrostaticStressState::onePopulation(p, 0.0), f, lps_law);
             const auto x = Coordinates{lambda, p, q, f};
             const auto h =
