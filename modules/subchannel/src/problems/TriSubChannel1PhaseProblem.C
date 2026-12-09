@@ -33,6 +33,19 @@ TriSubChannel1PhaseProblem::TriSubChannel1PhaseProblem(const InputParameters & p
   : SubChannel1PhaseProblem(params),
     _tri_sch_mesh(SCM::getMesh<TriSubChannelMesh>(_subchannel_mesh))
 {
+  createTriSolverStorage();
+}
+
+TriSubChannel1PhaseProblem::~TriSubChannel1PhaseProblem()
+{
+  PetscErrorCode ierr = cleanUp();
+  if (ierr)
+    mooseError(name(), ": Error in memory cleanup");
+}
+
+void
+TriSubChannel1PhaseProblem::createTriSolverStorage()
+{
   // Initializing heat conduction system
   LibmeshPetscCall(createPetscMatrix(
       _hc_axial_heat_conduction_mat, _block_size * _n_channels, _block_size * _n_channels));
@@ -45,11 +58,12 @@ TriSubChannel1PhaseProblem::TriSubChannel1PhaseProblem(const InputParameters & p
   LibmeshPetscCall(createPetscVector(_hc_sweep_enthalpy_rhs, _block_size * _n_channels));
 }
 
-TriSubChannel1PhaseProblem::~TriSubChannel1PhaseProblem()
+void
+TriSubChannel1PhaseProblem::resizeSolverStorage()
 {
-  PetscErrorCode ierr = cleanUp();
-  if (ierr)
-    mooseError(name(), ": Error in memory cleanup");
+  SubChannel1PhaseProblem::resizeSolverStorage();
+  LibmeshPetscCall(cleanUp());
+  createTriSolverStorage();
 }
 
 PetscErrorCode
