@@ -10,12 +10,13 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Calculates the value of a user selected variable at a user selected point in the assembly
  */
-class SubChannelPointValue : public GeneralPostprocessor
+class SubChannelPointValue : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
