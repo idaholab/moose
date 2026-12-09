@@ -195,6 +195,13 @@ public:
   static InputParameters validParams();
 
   /**
+   * Build the subchannel, gap, pin, and crossflow maps, subchannel types and positions, and axial
+   * form losses of an assembly from the lattice and geometry parameters already set in \p data.
+   * \p k_blockage holds the form loss of each blocked subchannel.
+   */
+  static void buildAssembly(QuadAssemblyData & data, const std::vector<Real> & k_blockage);
+
+  /**
    * Generate pin centers
    *
    * @param nx number of channels in x-direction (must be more than 1)
