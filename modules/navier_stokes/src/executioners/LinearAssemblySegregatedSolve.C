@@ -1315,9 +1315,12 @@ LinearAssemblySegregatedSolve::correctVelocity(const bool recompute_face_mass_fl
   auto & pressure_current_solution = *(_pressure_system.system().current_local_solution.get());
   auto & pressure_old_solution = *(_pressure_system.solutionPreviousNewton());
 
-  // Relax the pressure update for the next momentum predictor
+  // Relax the pressure update for the next momentum predictor. The parallel solution is relaxed
+  // and then localized because libMesh rebuilds current_local_solution from it for output and
+  // when advancing the time history.
   NS::FV::relaxSolutionUpdate(
-      pressure_current_solution, pressure_old_solution, _pressure_variable_relaxation);
+      *_pressure_system.system().solution, pressure_old_solution, _pressure_variable_relaxation);
+  _pressure_system.system().update();
 
   // Overwrite old solution
   pressure_old_solution = pressure_current_solution;
@@ -1384,9 +1387,8 @@ LinearAssemblySegregatedSolve::solveAdvectedSystem(const unsigned int system_num
   // Preconditioner reuse to reduce computational cost
   linear_solver.reuse_preconditioner(reuse_pc);
 
-  // Solve the system and update current local solution
+  // Solve the system
   auto its_res_pair = linear_solver.solve(mmat, mmat, solution, rhs);
-  li_system.update();
 
   if (_print_fields)
   {
@@ -1397,17 +1399,22 @@ LinearAssemblySegregatedSolve::solveAdvectedSystem(const unsigned int system_num
     _console << " Norm factor " << norm_factor << std::endl;
   }
 
+  // Limit and relax the parallel solution, then localize it. libMesh rebuilds
+  // current_local_solution from solution for output and when advancing the time history, so a
+  // limit or relaxation applied only to current_local_solution would be lost there.
+
   // Limiting scalar solution
   if (min_value_limiter != std::numeric_limits<Real>::min())
-    NS::FV::limitSolutionUpdate(current_local_solution, min_value_limiter);
+    NS::FV::limitSolutionUpdate(solution, min_value_limiter);
 
   // Relax the field update for the next momentum predictor
   if (field_relaxation != 1.0)
   {
     auto & old_local_solution = *(system.solutionPreviousNewton());
-    NS::FV::relaxSolutionUpdate(current_local_solution, old_local_solution, field_relaxation);
+    NS::FV::relaxSolutionUpdate(solution, old_local_solution, field_relaxation);
   }
 
+  li_system.update();
   system.setSolution(current_local_solution);
 
   // Store the accepted, possibly field-relaxed solution.

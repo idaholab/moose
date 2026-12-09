@@ -45,6 +45,7 @@ public:
   virtual void syncSolutions(Direction direction) override;
   virtual bool solverSystemConverged(const unsigned int) override;
   virtual void initialSetup() override;
+  virtual void advanceState() override;
 
   const SCMHTCClosureBase * getDuctHTCClosure() const { return _duct_HTC_closure; }
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
@@ -140,11 +141,22 @@ protected:
   void computeDP(int iblock);
   /// Computes Pressure per channel for block iblock
   void computeP(int iblock);
-  /// Computes Enthalpy per channel for block iblock
-  virtual void computeh(int iblock) = 0;
-  /// Computes and relaxes Temperature per channel for block iblock
-  /// @return The normalized norm of (T - T_prev).
+  /// Computes and relaxes Enthalpy per channel for block iblock
+  void computeh(int iblock);
+  /// Solves the enthalpy conservation equation for block iblock
+  virtual void solveh(int iblock) = 0;
+  /// Relaxes the enthalpy of block iblock against its values before the enthalpy update
+  /// @param h_old The block enthalpy before the update, ordered by axial level then channel
+  void relaxh(int iblock, const std::vector<Real> & h_old);
+  /// Computes Temperature per channel for block iblock from the enthalpy
+  /// @return The normalized norm of (T - T_prev) divided by h_relaxation, so that the measure
+  /// approximates the unrelaxed temperature change and h_relaxation does not redefine T_tol
   Real computeT(int iblock);
+  /// Returns the values of a solution field at axial levels first_node to last_node (inclusive),
+  /// ordered by axial level then channel
+  std::vector<Real> saveValues(const SolutionHandle & solution,
+                               unsigned int first_node,
+                               unsigned int last_node) const;
   /// Computes Density per channel for block iblock
   void computeRho(int iblock);
   /// Computes Viscosity per channel for block iblock
@@ -294,8 +306,8 @@ protected:
   const Real & _T_tol;
   /// Maximum iterations for the inner temperature loop
   const int & _T_maxit;
-  /// Relaxation factor for temperature updates in the inner thermal-hydraulic iteration
-  const Real & _T_relaxation;
+  /// Relaxation factor for enthalpy updates in the inner thermal-hydraulic iteration
+  const Real & _h_relaxation;
   /// Number of enthalpy, temperature, and property updates performed per flow solve
   const unsigned int & _enthalpy_subcycles;
   /// Equation relaxation factor for mass flow rate in the monolithic solve
