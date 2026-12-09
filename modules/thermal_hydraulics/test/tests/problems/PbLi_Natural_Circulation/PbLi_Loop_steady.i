@@ -1,14 +1,12 @@
-# This input file models the transient natural circulation startup of a
+# This input file solves for the steady-state natural circulation of a
 # lead-lithium eutectic (PbLi) loop based on an experiment conducted at Oak
 # Ridge National Laboratory (ORNL), with a code-to-code comparison against a
-# RELAP5 model developed at the University of Tennessee-Knoxville (UTK). It
-# is identical to PbLi_Loop_steady.i except that time derivatives are enabled
-# on all scalar variables and the loop is run from a uniform initial
-# temperature to a 21600 s end time, allowing the flow and temperature
-# distribution to develop from rest as the imposed wall heat fluxes drive
-# buoyant circulation. Loop geometry, boundary heat fluxes, and comparison
-# postprocessors against the RELAP5 model and the ORNL experimental
-# measurements are the same as in the steady-state case.
+# RELAP5 model developed at the University of Tennessee-Knoxville (UTK). The
+# imposed wall heat fluxes on the hot leg and the ambient cooling of the rest
+# of the loop drive buoyant circulation. PbLi_Loop_transient.i uses the same
+# geometry, boundary conditions, and comparison postprocessors, but adds time
+# derivatives on all scalar variables to march from a uniform initial
+# temperature toward this steady state.
 # Unit system: SI (length in meters, temperature in Kelvin, pressure in Pascals)
 
 Lx = 0.495

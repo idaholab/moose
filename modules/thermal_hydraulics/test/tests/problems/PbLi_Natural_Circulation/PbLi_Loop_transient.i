@@ -3,12 +3,13 @@
 # Ridge National Laboratory (ORNL), with a code-to-code comparison against a
 # RELAP5 model developed at the University of Tennessee-Knoxville (UTK). It
 # is identical to PbLi_Loop_steady.i except that time derivatives are enabled
-# on all scalar variables and the loop is run from a uniform initial
-# temperature to a 21600 s end time, allowing the flow and temperature
-# distribution to develop from rest as the imposed wall heat fluxes drive
-# buoyant circulation. Loop geometry, boundary heat fluxes, and comparison
-# postprocessors against the RELAP5 model and the ORNL experimental
-# measurements are the same as in the steady-state case.
+# on all scalar variables, the solve type is PJFNK, and the loop is run from a
+# uniform initial temperature and an initial mass flow rate of 0.1 kg/s to a
+# 21600 s end time, allowing the flow and temperature distribution to develop
+# as the imposed wall heat fluxes drive buoyant circulation. Loop geometry,
+# boundary heat fluxes, and comparison postprocessors against the RELAP5 model
+# and the ORNL experimental measurements are the same as in the steady-state
+# case.
 # Unit system: SI (length in meters, temperature in Kelvin, pressure in Pascals)
 
 Lx = 0.495
