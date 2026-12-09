@@ -9,6 +9,24 @@
     recover = false
     requirement = 'The system shall have the ability to remove elements based on their vertex average position.'
   []
+  [after_break_mesh_by_block]
+    type = 'Exodiff'
+    input = 'delete_after_break.i'
+    cli_args = '--mesh-only'
+    exodiff = 'delete_after_break_in.e'
+    mesh_mode = 'REPLICATED'
+    recover = false
+    requirement = 'The system shall have the ability to remove elements from a mesh with split block interfaces and to find the exterior sides that remain.'
+  []
+  [half_of_break_mesh_by_block]
+    type = 'RunException'
+    input = 'delete_half_break.i'
+    cli_args = '--mesh-only'
+    expect_err = 'Periodic boundary neighbor not found'
+    mesh_mode = 'REPLICATED'
+    recover = false
+    requirement = 'The system shall report an error if the elements on only one side of a split block interface are removed.'
+  []
   [volume_too_small]
     type = 'JSONDiff'
     input = 'cut_the_small.i'

@@ -21,6 +21,9 @@
 class NEML2BatchIndexGenerator : public DomainUserObject
 {
 public:
+  /// Gathers on elements, boundaries and interfaces only
+  bool executesOnInternalSides() const override { return false; }
+
   static InputParameters validParams();
 
   NEML2BatchIndexGenerator(const InputParameters & params);

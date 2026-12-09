@@ -514,4 +514,27 @@
     recover = false
     issues = '#33986'
   []
+  [MFEMVariableAnisotropicDiffusion]
+    type = CSVDiff
+    input = variable_anisotropic_diffusion.i
+    csvdiff = 'OutputData/VariableAnisotropicDiffusion.csv'
+    requirement = 'The system shall solve anisotropic diffusion on an embedded surface using a non-symmetric matrix assembled from spatially varying scalar functions and numeric literals.'
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
+  [MFEMTimeDependentAnisotropicDiffusion]
+    type = CSVDiff
+    input = time_dependent_anisotropic_diffusion.i
+    csvdiff = 'OutputData/TimeDependentAnisotropicDiffusion.csv'
+    requirement = 'The system shall solve a transient problem with time-dependent anisotropic diffusion on an embedded surface.'
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+    restep = false
+  []
 []
