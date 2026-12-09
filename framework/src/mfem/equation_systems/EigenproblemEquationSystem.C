@@ -122,7 +122,6 @@ EigenproblemEquationSystem::BuildEigenproblemJacobian(mfem::BlockVector & trueX,
 
   height = trueX.Size();
   width = trueX.Size();
-  ApplyEssentialConstraints();
   FormEigenproblemMatrix();
   FormMassMatrix(rhs_coefficient);
 }
