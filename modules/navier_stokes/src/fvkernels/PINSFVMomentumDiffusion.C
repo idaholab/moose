@@ -35,7 +35,7 @@ PINSFVMomentumDiffusion::PINSFVMomentumDiffusion(const InputParameters & params)
 }
 
 ADReal
-PINSFVMomentumDiffusion::computeStrongResidual(const bool populate_a_coeffs)
+PINSFVMomentumDiffusion::computeStrongResidual()
 {
   using namespace Moose::FV;
 
@@ -69,22 +69,19 @@ PINSFVMomentumDiffusion::computeStrongResidual(const bool populate_a_coeffs)
   // Compute face superficial velocity gradient
   auto dudn = _var.gradient(makeCDFace(*_face_info), state) * _face_info->normal();
 
-  if (populate_a_coeffs)
+  if (has_elem)
   {
-    if (has_elem)
-    {
-      const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
-      // A gradient is a linear combination of degrees of freedom so it's safe to straight-up index
-      // into the derivatives vector at the dof we care about
-      _ae = dudn.derivatives()[dof_number];
-      _ae *= -mu_face;
-    }
-    if (has_neighbor)
-    {
-      const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
-      _an = dudn.derivatives()[dof_number];
-      _an *= mu_face;
-    }
+    const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
+    // A gradient is a linear combination of degrees of freedom so it's safe to straight-up index
+    // into the derivatives vector at the dof we care about
+    _ae = dudn.derivatives()[dof_number];
+    _ae *= -mu_face;
+  }
+  if (has_neighbor)
+  {
+    const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
+    _an = dudn.derivatives()[dof_number];
+    _an *= mu_face;
   }
 
   // First term of residual

@@ -88,6 +88,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
+      max_parallel = 7 # mfem/mfem#5797
       detail = 'the stress of a linear elasticity kernel in 3D,'
     []
     [curlcurl]
@@ -491,5 +492,49 @@
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
+  []
+  [MFEMAnisotropicDiffusion]
+    type = CSVDiff
+    csvdiff = 'OutputData/AnisotropicDiffusion.csv'
+    input = anisotropic_diffusion.i
+    requirement = 'The system shall have the ability to solve anisotropic diffusion problems with a given coefficient matrix, using MFEM.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+    issues = '#33986'
+  []
+  [MFEMConflictingCoefficientsError]
+    type = RunException
+    input = anisotropic_diffusion.i
+    cli_args = 'Kernels/bilinear_form/coefficient=10.0'
+    expect_err = "Specify only one of "
+    requirement = 'The system shall error given a user specifies a scalar and matrix coefficient in an MFEM kernel.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+    issues = '#33986'
+  []
+  [MFEMVariableAnisotropicDiffusion]
+    type = CSVDiff
+    input = variable_anisotropic_diffusion.i
+    csvdiff = 'OutputData/VariableAnisotropicDiffusion.csv'
+    requirement = 'The system shall solve anisotropic diffusion on an embedded surface using a non-symmetric matrix assembled from spatially varying scalar functions and numeric literals.'
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
+  [MFEMTimeDependentAnisotropicDiffusion]
+    type = CSVDiff
+    input = time_dependent_anisotropic_diffusion.i
+    csvdiff = 'OutputData/TimeDependentAnisotropicDiffusion.csv'
+    requirement = 'The system shall solve a transient problem with time-dependent anisotropic diffusion on an embedded surface.'
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+    restep = false
   []
 []

@@ -28,6 +28,7 @@
     # The difference is relative and limited by the remaining transient at the end time
     abs_zero = 2e-4
     group = 'pump1phase'
+    max_time = 600 # long debug testing
     restep = false # Test is prescribed to abort on failed timestep
     issues = '#34089'
     requirement = 'The system shall add the work of an ideal pump, the mass flow rate times the gravitational acceleration times the head, to the energy of the flow passing through a pump in 1D single phase flow.'

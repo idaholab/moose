@@ -110,20 +110,20 @@ SCMQuadVisualizationAssemblyMeshGenerator::SCMQuadVisualizationAssemblyMeshGener
   declareMeshProperty<Real>("duct_size_y", (_ny - 1) * _pitch + 2.0 * _side_gap);
 
   const Real dz = L / _n_cells;
-  for (unsigned int i = 0; i < _n_cells + 1; i++)
+  for (const auto i : make_range(_n_cells + 1))
     _z_grid.push_back(dz * i);
 
   _subchannel_position.resize(_n_channels);
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     _subchannel_position[i].reserve(3);
-    for (unsigned int j = 0; j < 3; j++)
+    for ([[maybe_unused]] const auto j : make_range(3u))
       _subchannel_position.at(i).push_back(0.0);
   }
 
   _subch_type.resize(_n_channels);
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx))
     {
       const unsigned int i_ch = _nx * iy + ix;
       const bool is_corner = (ix == 0 && iy == 0) || (ix == _nx - 1 && iy == 0) ||
@@ -156,7 +156,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generatePin(std::unique_ptr<MeshBase>
   // triangular prism sectors.
   std::vector<std::vector<Node *>> nodes;
   nodes.resize(_n_cells + 1);
-  for (unsigned int k = 0; k < _n_cells + 1; k++)
+  for (const auto k : make_range(_n_cells + 1))
   {
     const Real elev = _z_grid[k];
     nodes[k].push_back(mesh_base->add_point(Point(center(0), center(1), elev)));
@@ -170,8 +170,8 @@ SCMQuadVisualizationAssemblyMeshGenerator::generatePin(std::unique_ptr<MeshBase>
   }
 
   // Add the pin volume elements, linking matching radial sectors between adjacent axial levels.
-  for (unsigned int k = 0; k < _n_cells; k++)
-    for (unsigned int i = 0; i < _num_sectors; i++)
+  for (const auto k : make_range(_n_cells))
+    for (const auto i : make_range(_num_sectors))
     {
       Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
       elem->subdomain_id() = _pin_block_id;
@@ -260,7 +260,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, theta_res + 1> circle_points;
   {
     Real theta = 0;
-    for (unsigned int i = 0; i < theta_res + 1; i++)
+    for (const auto i : make_range(theta_res + 1))
     {
       circle_points[i](0) = radius * std::cos(theta);
       circle_points[i](1) = radius * std::sin(theta);
@@ -290,7 +290,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   std::array<Point, points_per_center> center_points;
   {
     unsigned int start;
-    for (unsigned int i = 0; i < 4; i++)
+    for (const auto i : make_range(4u))
     {
       if (i == 0)
         start = 3 * m;
@@ -300,7 +300,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
         start = 1 * m;
       if (i == 3)
         start = 2 * m;
-      for (unsigned int ii = 0; ii < points_per_quad; ii++)
+      for (const auto ii : make_range(points_per_quad))
       {
         auto c_pt = circle_points[start - ii];
         center_points[i * points_per_quad + ii + 1] = quadrant_centers[i] + c_pt;
@@ -317,7 +317,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   // 6       1
   std::array<Point, points_per_corner> tl_corner_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[2 * m - ii];
       tl_corner_points[ii + 1] = quadrant_centers[3] + c_pt;
@@ -336,7 +336,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   //    3         4
   std::array<Point, points_per_corner> tr_corner_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[m - ii];
       tr_corner_points[ii + 1] = quadrant_centers[2] + c_pt;
@@ -355,7 +355,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   // 5            6
   std::array<Point, points_per_corner> bl_corner_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[3 * m - ii];
       bl_corner_points[ii + 1] = quadrant_centers[0] + c_pt;
@@ -374,7 +374,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   // 4           5
   std::array<Point, points_per_corner> br_corner_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[4 * m - ii];
       br_corner_points[ii + 1] = quadrant_centers[1] + c_pt;
@@ -393,12 +393,12 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   //    3     4
   std::array<Point, points_per_side> top_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[m - ii];
       top_points[ii + 1] = quadrant_centers[2] + c_pt;
     }
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[2 * m - ii];
       top_points[points_per_quad + ii + 1] = quadrant_centers[3] + c_pt;
@@ -416,12 +416,12 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   // 8        1
   std::array<Point, points_per_side> left_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[2 * m - ii];
       left_points[ii + 1] = quadrant_centers[3] + c_pt;
     }
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[3 * m - ii];
       left_points[points_per_quad + ii + 1] = quadrant_centers[0] + c_pt;
@@ -439,12 +439,12 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   // 7           8
   std::array<Point, points_per_side> bottom_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[3 * m - ii];
       bottom_points[ii + 1] = quadrant_centers[0] + c_pt;
     }
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[4 * m - ii];
       bottom_points[points_per_quad + ii + 1] = quadrant_centers[1] + c_pt;
@@ -462,12 +462,12 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   //   6         7
   std::array<Point, points_per_side> right_points;
   {
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[4 * m - ii];
       right_points[ii + 1] = quadrant_centers[1] + c_pt;
     }
-    for (unsigned int ii = 0; ii < points_per_quad; ii++)
+    for (const auto ii : make_range(points_per_quad))
     {
       auto c_pt = circle_points[m - ii];
       right_points[points_per_quad + ii + 1] = quadrant_centers[2] + c_pt;
@@ -482,26 +482,26 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
     unsigned int node_id = 0;
     const Real offset_x = (_nx - 1) * _pitch / 2.0;
     const Real offset_y = (_ny - 1) * _pitch / 2.0;
-    for (unsigned int iy = 0; iy < _ny; iy++)
+    for (const auto iy : make_range(_ny))
     {
       Point y0 = {0, _pitch * iy - offset_y, 0};
-      for (unsigned int ix = 0; ix < _nx; ix++)
+      for (const auto ix : make_range(_nx))
       {
         Point x0 = {_pitch * ix - offset_x, 0, 0};
         for (auto z : _z_grid)
         {
           Point z0{0, 0, z};
           if (_nx == 1 && iy == 0) // vertical orientation
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(bottom_points[i] + x0 + y0 + z0, node_id++);
           if (_nx == 1 && iy == 1) // vertical orientation
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(top_points[i] + x0 + y0 + z0, node_id++);
           if (_ny == 1 && ix == 0) // horizontal orientation
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(left_points[i] + x0 + y0 + z0, node_id++);
           if (_ny == 1 && ix == 1) // horizontal orientation
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(right_points[i] + x0 + y0 + z0, node_id++);
         }
       }
@@ -514,10 +514,10 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
     unsigned int node_id = 0;
     const Real offset_x = (_nx - 1) * _pitch / 2.0;
     const Real offset_y = (_ny - 1) * _pitch / 2.0;
-    for (unsigned int iy = 0; iy < _ny; iy++)
+    for (const auto iy : make_range(_ny))
     {
       Point y0 = {0, _pitch * iy - offset_y, 0};
-      for (unsigned int ix = 0; ix < _nx; ix++)
+      for (const auto ix : make_range(_nx))
       {
         Point x0 = {_pitch * ix - offset_x, 0, 0};
         for (auto z : _z_grid)
@@ -526,25 +526,25 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
           if (_nx == 1)
           {
             if (iy == 0)
-              for (unsigned int i = 0; i < points_per_side; i++)
+              for (const auto i : make_range(points_per_side))
                 mesh_base->add_point(bottom_points[i] + x0 + y0 + z0, node_id++);
             else if (iy == _ny - 1)
-              for (unsigned int i = 0; i < points_per_side; i++)
+              for (const auto i : make_range(points_per_side))
                 mesh_base->add_point(top_points[i] + x0 + y0 + z0, node_id++);
             else
-              for (unsigned int i = 0; i < points_per_center; i++)
+              for (const auto i : make_range(points_per_center))
                 mesh_base->add_point(center_points[i] + x0 + y0 + z0, node_id++);
           }
           else if (_ny == 1)
           {
             if (ix == 0)
-              for (unsigned int i = 0; i < points_per_side; i++)
+              for (const auto i : make_range(points_per_side))
                 mesh_base->add_point(left_points[i] + x0 + y0 + z0, node_id++);
             else if (ix == _nx - 1)
-              for (unsigned int i = 0; i < points_per_side; i++)
+              for (const auto i : make_range(points_per_side))
                 mesh_base->add_point(right_points[i] + x0 + y0 + z0, node_id++);
             else
-              for (unsigned int i = 0; i < points_per_center; i++)
+              for (const auto i : make_range(points_per_center))
                 mesh_base->add_point(center_points[i] + x0 + y0 + z0, node_id++);
           }
         }
@@ -557,73 +557,73 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
     unsigned int node_id = 0;
     const Real offset_x = (_nx - 1) * _pitch / 2.0;
     const Real offset_y = (_ny - 1) * _pitch / 2.0;
-    for (unsigned int iy = 0; iy < _ny; iy++)
+    for (const auto iy : make_range(_ny))
     {
       Point y0 = {0, _pitch * iy - offset_y, 0};
-      for (unsigned int ix = 0; ix < _nx; ix++)
+      for (const auto ix : make_range(_nx))
       {
         Point x0 = {_pitch * ix - offset_x, 0, 0};
         if (ix == 0 && iy == 0) // Bottom Left corner
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_corner; i++)
+            for (const auto i : make_range(points_per_corner))
               mesh_base->add_point(bl_corner_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (ix == _nx - 1 && iy == 0) // Bottom right corner
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_corner; i++)
+            for (const auto i : make_range(points_per_corner))
               mesh_base->add_point(br_corner_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (ix == 0 && iy == _ny - 1) // top Left corner
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_corner; i++)
+            for (const auto i : make_range(points_per_corner))
               mesh_base->add_point(tl_corner_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (ix == _nx - 1 && iy == _ny - 1) // top right corner
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_corner; i++)
+            for (const auto i : make_range(points_per_corner))
               mesh_base->add_point(tr_corner_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (ix == 0 && (iy != _ny - 1 || iy != 0)) // left side
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(left_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (ix == _nx - 1 && (iy != _ny - 1 || iy != 0)) // right side
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(right_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (iy == 0 && (ix != _nx - 1 || ix != 0)) // bottom side
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(bottom_points[i] + x0 + y0 + z0, node_id++);
           }
         else if (iy == _ny - 1 && (ix != _nx - 1 || ix != 0)) // top side
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_side; i++)
+            for (const auto i : make_range(points_per_side))
               mesh_base->add_point(top_points[i] + x0 + y0 + z0, node_id++);
           }
         else // center
           for (auto z : _z_grid)
           {
             Point z0{0, 0, z};
-            for (unsigned int i = 0; i < points_per_center; i++)
+            for (const auto i : make_range(points_per_center))
               mesh_base->add_point(center_points[i] + x0 + y0 + z0, node_id++);
           }
       }
@@ -633,12 +633,12 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
   if (_n_channels == 2)
   {
     // Build elements for the smallest line meshes.
-    for (unsigned int iy = 0; iy < _ny; iy++)
-      for (unsigned int ix = 0; ix < _nx; ix++)
+    for (const auto iy : make_range(_ny))
+      for (const auto ix : make_range(_nx))
       {
         const unsigned int i_ch = _nx * iy + ix;
-        for (unsigned int iz = 0; iz < _n_cells; iz++)
-          for (unsigned int i = 0; i < elems_per_side; i++)
+        for (const auto iz : make_range(_n_cells))
+          for (const auto i : make_range(elems_per_side))
           {
             Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
             elem->subdomain_id() = _subchannel_block_id;
@@ -675,8 +675,8 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
     unsigned int number_of_center = 0;
     unsigned int elems_per_channel = 0;
     unsigned int points_per_channel = 0;
-    for (unsigned int iy = 0; iy < _ny; iy++)
-      for (unsigned int ix = 0; ix < _nx; ix++)
+    for (const auto iy : make_range(_ny))
+      for (const auto ix : make_range(_nx))
       {
         const unsigned int i_ch = _nx * iy + ix;
         const auto subch_type = getSubchannelType(i_ch);
@@ -693,7 +693,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
           points_per_channel = points_per_center;
         }
 
-        for (unsigned int iz = 0; iz < _n_cells; iz++)
+        for (const auto iz : make_range(_n_cells))
         {
           const unsigned int elapsed_points =
               number_of_corner * points_per_corner * (_n_cells + 1) +
@@ -704,7 +704,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
           const unsigned int indx1 = iz * points_per_channel + elapsed_points;
           const unsigned int indx2 = (iz + 1) * points_per_channel + elapsed_points;
 
-          for (unsigned int i = 0; i < elems_per_channel; i++)
+          for (const auto i : make_range(elems_per_channel))
           {
             Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
             elem->subdomain_id() = _subchannel_block_id;
@@ -736,8 +736,8 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
     unsigned int number_of_center = 0;
     unsigned int elems_per_channel = 0;
     unsigned int points_per_channel = 0;
-    for (unsigned int iy = 0; iy < _ny; iy++)
-      for (unsigned int ix = 0; ix < _nx; ix++)
+    for (const auto iy : make_range(_ny))
+      for (const auto ix : make_range(_nx))
       {
         const unsigned int i_ch = _nx * iy + ix;
         const auto subch_type = getSubchannelType(i_ch);
@@ -760,7 +760,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
           points_per_channel = points_per_center;
         }
 
-        for (unsigned int iz = 0; iz < _n_cells; iz++)
+        for (const auto iz : make_range(_n_cells))
         {
           const unsigned int elapsed_points =
               number_of_corner * points_per_corner * (_n_cells + 1) +
@@ -771,7 +771,7 @@ SCMQuadVisualizationAssemblyMeshGenerator::generate()
           const unsigned int indx1 = iz * points_per_channel + elapsed_points;
           const unsigned int indx2 = (iz + 1) * points_per_channel + elapsed_points;
 
-          for (unsigned int i = 0; i < elems_per_channel; i++)
+          for (const auto i : make_range(elems_per_channel))
           {
             Elem * elem = mesh_base->add_elem(std::make_unique<Prism6>());
             elem->subdomain_id() = _subchannel_block_id;

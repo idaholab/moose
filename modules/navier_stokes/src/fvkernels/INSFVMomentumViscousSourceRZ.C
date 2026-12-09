@@ -55,14 +55,6 @@ INSFVMomentumViscousSourceRZ::computeCoefficient(const Moose::ElemArg & elem_arg
   return _expansion_multiplier * _mu(elem_arg, state) / (radius * radius);
 }
 
-ADReal
-INSFVMomentumViscousSourceRZ::computeSegregatedContribution()
-{
-  const auto elem_arg = makeElemArg(_current_elem);
-  const auto state = determineState();
-  return computeCoefficient(elem_arg, state) * _u_functor(elem_arg, state);
-}
-
 void
 INSFVMomentumViscousSourceRZ::gatherRCData(const Elem & elem)
 {

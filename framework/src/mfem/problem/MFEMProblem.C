@@ -20,6 +20,7 @@
 #include "Postprocessor.h"
 #include "VectorPostprocessor.h"
 #include "MFEMNonlinearSolverBase.h"
+#include "MFEMConstraint.h"
 #include "DependencyResolver.h"
 #include "MooseUtils.h"
 #include "DataIO.h"
@@ -387,6 +388,15 @@ MFEMProblem::addAuxKernel(const std::string & kernel_name,
 }
 
 void
+MFEMProblem::addConstraint(const std::string & constraint_name,
+                           const std::string & name,
+                           InputParameters & parameters)
+{
+  auto constraint = addObject<MFEMConstraint>(constraint_name, name, parameters).front();
+  _problem_data.constraints.Register(name, constraint);
+}
+
+void
 MFEMProblem::addKernel(const std::string & kernel_name,
                        const std::string & name,
                        InputParameters & parameters)
@@ -614,6 +624,7 @@ const std::vector<std::string> SCALAR_FUNCS = {"Axisymmetric2D3DSolutionFunction
                                                "TimeRampFunction"},
                                VECTOR_FUNCS = {"ParsedVectorFunction", "LevelSetOlssonVortex"},
                                MFEM_FUNCS = {"MFEMParsedFunction",
+                                             "MFEMMatrixCoefficientFunction",
                                              "MFEMCoordinateTransformations",
                                              "MFEMScalarQuadratureFunction",
                                              "MFEMVectorQuadratureFunction"};

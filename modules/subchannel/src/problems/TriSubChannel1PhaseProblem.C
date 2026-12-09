@@ -15,6 +15,7 @@
 #include "SCM.h"
 #include <limits> // for std::numeric_limits
 #include <cmath>  // for std::isnan
+#include <unordered_map>
 #include "SCMMixingClosureBase.h"
 
 registerMooseObject("SubChannelApp", TriSubChannel1PhaseProblem);
@@ -88,9 +89,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
         std::acos(wire_lead_length /
                   std::sqrt(Utility::pow<2>(wire_lead_length) +
                             Utility::pow<2>(libMesh::pi * (pin_diameter + wire_diameter))));
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -200,9 +201,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
       }
     }
     // update map of gap between pins (gij) based on: Dpin, displacement
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_gap = 0; i_gap < _n_gaps; i_gap++)
+      for (const auto i_gap : make_range(_n_gaps))
       {
         auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
         auto pin_1 = gap_pins.first;
@@ -243,9 +244,9 @@ TriSubChannel1PhaseProblem::initializeSolution()
     }
   }
 
-  for (unsigned int iz = 1; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(1u, _n_cells + 1))
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
       auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -321,8 +322,16 @@ TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) 
     mooseError("Channel is not a perimetric subchannel ");
 }
 
+Real
+TriSubChannel1PhaseProblem::computeConductionDiffusivity(const Node * node) const
+{
+  const auto P = (*_P_soln)(node) + _P_out;
+  const auto T = (*_T_soln)(node);
+  return _fp->k_from_p_T(P, T) / _fp->cp_from_p_T(P, T);
+}
+
 void
-TriSubChannel1PhaseProblem::computeh(int iblock)
+TriSubChannel1PhaseProblem::solveh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
@@ -333,7 +342,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (iblock == 0)
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
       auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
@@ -348,7 +357,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
   if (!_implicit_bool)
   {
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto z_grid = _subchannel_mesh.getZGrid();
       auto dz = z_grid[iz] - z_grid[iz - 1];
@@ -356,7 +365,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       Real edge_flux_ave = 0.0;
       Real mdot_sum = 0.0;
       Real si_sum = 0.0;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -370,7 +379,7 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
       }
       edge_flux_ave = mdot_sum / si_sum;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
@@ -446,62 +455,37 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           }
 
           // compute the radial heat conduction through the gaps
-          Real dist_ij = pitch;
+          // Distance between the subchannel centers
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
 
-          if (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::EDGE)
-          {
-            dist_ij = pitch;
-          }
-          else if ((subch_type_i == EChannelType::CORNER && subch_type_j == EChannelType::EDGE) ||
-                   (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::CORNER))
-          {
-            dist_ij = pitch;
-          }
-          else
-          {
-            dist_ij = pitch / std::sqrt(3);
-          }
-
-          auto thcon_i = _fp->k_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
-          auto thcon_j = _fp->k_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
+          // Radial conduction acts over the cell. The explicit solve marches upward with the
+          // upwind weight, so the cell-center values are those of the inlet node
+          const auto A_i = computeConductionDiffusivity(node_in_i);
+          const auto A_j = computeConductionDiffusivity(node_in_j);
+          const auto harm_A = 2.0 * A_i * A_j / (A_i + A_j);
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
               std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
-          if (ii_ch == i_ch)
-          {
-            e_cond += 0.5 * (thcon_i + thcon_j) * Sij * shape_factor *
-                      ((*_T_soln)(node_in_j) - (*_T_soln)(node_in_i)) / dist_ij;
-          }
-          else
-          {
-            e_cond += -0.5 * (thcon_i + thcon_j) * Sij * shape_factor *
-                      ((*_T_soln)(node_in_j) - (*_T_soln)(node_in_i)) / dist_ij;
-          }
+          const auto other_ch = (i_ch == ii_ch) ? jj_ch : ii_ch;
+          auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1);
+          e_cond += harm_A * Sij * shape_factor * ((*_h_soln)(node_in_other)-h_in) / dist_ij;
         }
 
-        // compute the axial heat conduction between current and lower axial node
-        auto * node_in_i = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto * node_in_j = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto thcon_i = _fp->k_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
-        auto thcon_j = _fp->k_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
-        auto Si = (*_S_flow_soln)(node_in_i);
-        auto dist_ij = z_grid[iz] - z_grid[iz - 1];
-
-        e_cond += 0.5 * (thcon_i + thcon_j) * Si * ((*_T_soln)(node_in_j) - (*_T_soln)(node_in_i)) /
-                  dist_ij;
+        // Axial heat conduction, with the stencil of the implicit solve centered on the outlet
+        // node, whose enthalpy of the current iterate is h_out_iter. The face values of the
+        // diffusivity and the flow area take the upwind (lower) node
+        const auto h_out_iter = (*_h_soln)(node_out);
+        e_cond += computeConductionDiffusivity(node_in) * (*_S_flow_soln)(node_in) *
+                  (h_in - h_out_iter) / dz;
 
         unsigned int nz = _subchannel_mesh.getNumOfAxialCells();
         // compute the axial heat conduction between current and upper axial node
         if (iz < nz)
         {
-          auto * node_in_i = _subchannel_mesh.getChannelNode(i_ch, iz);
-          auto * node_in_j = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto thcon_i = _fp->k_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
-          auto thcon_j = _fp->k_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
-          auto Si = (*_S_flow_soln)(node_in_i);
-          auto dist_ij = z_grid[iz + 1] - z_grid[iz];
-          e_cond += 0.5 * (thcon_i + thcon_j) * Si *
-                    ((*_T_soln)(node_in_j) - (*_T_soln)(node_in_i)) / dist_ij;
+          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
+          auto dz_up = z_grid[iz + 1] - z_grid[iz];
+          e_cond += computeConductionDiffusivity(node_out) * (*_S_flow_soln)(node_out) *
+                    ((*_h_soln)(node_top)-h_out_iter) / dz_up;
         }
 
         // end of radial heat conduction calc.
@@ -538,24 +522,62 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(VecZeroEntries(_hc_radial_heat_conduction_rhs));
     LibmeshPetscCall(VecZeroEntries(_hc_sweep_enthalpy_rhs));
 
+    // Thermal conductivity and specific heat are needed at every node many times during the
+    // assembly; evaluate each node once. Pressure and temperature do not change during assembly.
+    // The caches are keyed by node id, so they hold only the subchannel nodes of the block whatever
+    // the numbering of the mesh nodes.
+    std::unordered_map<dof_id_type, Real> k_cache;
+    std::unordered_map<dof_id_type, Real> cp_cache;
+    auto thermalConductivity = [&](const Node * node)
+    {
+      const auto [it, inserted] = k_cache.try_emplace(node->id());
+      if (inserted)
+        it->second = _fp->k_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      return it->second;
+    };
+    auto specificHeat = [&](const Node * node)
+    {
+      const auto [it, inserted] = cp_cache.try_emplace(node->id());
+      if (inserted)
+        it->second = _fp->cp_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      return it->second;
+    };
+
     LibmeshPetscCall(MatZeroEntries(_hc_sys_h_mat));
     LibmeshPetscCall(VecZeroEntries(_hc_sys_h_rhs));
 
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
       auto pitch = _subchannel_mesh.getPitch();
       auto pin_diameter = _subchannel_mesh.getPinDiameter();
       auto iz_ind = iz - first_node;
 
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      // Calculation of average mass flux of all periphery subchannels, used by the sweep flow
+      Real mdot_sum = 0.0;
+      Real si_sum = 0.0;
+      for (const auto i_ch : make_range(_n_channels))
+      {
+        const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+        if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
+        {
+          const auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          mdot_sum += (*_mdot_soln)(node_in);
+          si_sum += (*_S_flow_soln)(node_in);
+        }
+      }
+      const Real edge_flux_ave = mdot_sum / si_sum;
+
+      // Cell-center interpolation weight and conduction diffusivity k / cp of every channel.
+      // Radial conduction through a gap needs both for the two channels of the gap
+      std::vector<PetscScalar> alpha_ch(_n_channels);
+      std::vector<Real> diff_c(_n_channels);
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto S_in = (*_S_flow_soln)(node_in);
-        auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
-        auto volume = dz * S_interp;
+        auto S_interp =
+            computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in), 0.5);
 
         PetscScalar Pe = 0.5;
         if (_interpolation_scheme == 3)
@@ -564,11 +586,11 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           auto w_perim_in = (*_w_perim_soln)(node_in);
           auto w_perim_out = (*_w_perim_soln)(node_out);
           auto w_perim_interp = this->computeInterpolatedValue(w_perim_out, w_perim_in, 0.5);
-          auto K_in = _fp->k_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto K_out = _fp->k_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
+          auto K_in = thermalConductivity(node_in);
+          auto K_out = thermalConductivity(node_out);
           auto K = this->computeInterpolatedValue(K_out, K_in, 0.5);
-          auto cp_in = _fp->cp_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto cp_out = _fp->cp_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
+          auto cp_in = specificHeat(node_in);
+          auto cp_out = specificHeat(node_out);
           auto cp = this->computeInterpolatedValue(cp_out, cp_in, 0.5);
           auto mdot_loc =
               this->computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
@@ -576,7 +598,21 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           auto Dh_i = 4.0 * S_interp / w_perim_interp;
           Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
         }
-        auto alpha = computeInterpolationCoefficients(Pe);
+        alpha_ch[i_ch] = computeInterpolationCoefficients(Pe);
+        diff_c[i_ch] =
+            alpha_ch[i_ch] * thermalConductivity(node_in) / specificHeat(node_in) +
+            (1.0 - alpha_ch[i_ch]) * thermalConductivity(node_out) / specificHeat(node_out);
+      }
+
+      for (const auto i_ch : make_range(_n_channels))
+      {
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto S_in = (*_S_flow_soln)(node_in);
+        auto S_out = (*_S_flow_soln)(node_out);
+        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
+        auto volume = dz * S_interp;
+        const auto alpha = alpha_ch[i_ch];
 
         // Keep temporal storage independent of the spatial interpolation scheme. Applying the
         // upwind coefficient to this term puts the storage on the upstream node and makes the
@@ -619,21 +655,18 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
 
         // Axial heat conduction
         auto * node_center = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto K_center = _fp->k_from_p_T((*_P_soln)(node_center) + _P_out, (*_T_soln)(node_center));
-        auto cp_center =
-            _fp->cp_from_p_T((*_P_soln)(node_center) + _P_out, (*_T_soln)(node_center));
+        auto K_center = thermalConductivity(node_center);
+        auto cp_center = specificHeat(node_center);
         auto diff_center = K_center / (cp_center + 1e-15);
 
         if (iz == first_node)
         {
           auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
           auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom =
-              _fp->k_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
-          auto K_top = _fp->k_from_p_T((*_P_soln)(node_top) + _P_out, (*_T_soln)(node_top));
-          auto cp_bottom =
-              _fp->cp_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
-          auto cp_top = _fp->cp_from_p_T((*_P_soln)(node_top) + _P_out, (*_T_soln)(node_top));
+          auto K_bottom = thermalConductivity(node_bottom);
+          auto K_top = thermalConductivity(node_top);
+          auto cp_bottom = specificHeat(node_bottom);
+          auto cp_top = specificHeat(node_top);
           auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
           auto diff_top = K_top / (cp_top + 1e-15);
 
@@ -667,10 +700,8 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
         else if (iz == last_node)
         {
           auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom =
-              _fp->k_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
-          auto cp_bottom =
-              _fp->cp_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
+          auto K_bottom = thermalConductivity(node_bottom);
+          auto cp_bottom = specificHeat(node_bottom);
           auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
 
           auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
@@ -690,21 +721,23 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
           LibmeshPetscCall(MatSetValues(
               _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
 
-          // Outflow derivative
-          /// TODO: Current axial derivative is zero - check if outflow conditions may make a difference
-          // value_at = -1.0 * (*_mdot_soln)(node_center) * (*_h_soln)(node_center);
-          // VecSetValues(_hc_axial_heat_conduction_rhs, 1, &row_at, &value_at, ADD_VALUES);
+          // No conduction term for the outlet face: the two entries above are equal and opposite,
+          // so the row conducts only with the cell below and the outlet is modeled as adiabatic
+          // (zero enthalpy gradient). This neglects conduction into an outlet plenum, which is not
+          // part of the domain, and it is why the conduction of the block loses heat only through
+          // the inlet, where the enthalpy is prescribed (see
+          // SCMInletConductionHeatRatePostprocessor). The outflow enthalpy the flow itself carries
+          // is already in the advective term, whose diagonal holds mdot of this face for every cell
+          // including this one.
         }
         else
         {
           auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
           auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom =
-              _fp->k_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
-          auto K_top = _fp->k_from_p_T((*_P_soln)(node_top) + _P_out, (*_T_soln)(node_top));
-          auto cp_bottom =
-              _fp->cp_from_p_T((*_P_soln)(node_bottom) + _P_out, (*_T_soln)(node_bottom));
-          auto cp_top = _fp->cp_from_p_T((*_P_soln)(node_top) + _P_out, (*_T_soln)(node_top));
+          auto K_bottom = thermalConductivity(node_bottom);
+          auto K_top = thermalConductivity(node_top);
+          auto cp_bottom = specificHeat(node_bottom);
+          auto cp_top = specificHeat(node_top);
           auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
           auto diff_top = K_top / (cp_top + 1e-15);
 
@@ -859,71 +892,61 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_right_ct, ADD_VALUES));
 
           // Radial heat conduction
-          auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch);
-          auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch);
-          Real dist_ij = pitch;
+          // Distance between the subchannel centers
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
 
-          if (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::EDGE)
-          {
-            dist_ij = pitch;
-          }
-          else if ((subch_type_i == EChannelType::CORNER && subch_type_j == EChannelType::EDGE) ||
-                   (subch_type_i == EChannelType::EDGE && subch_type_j == EChannelType::CORNER))
-          {
-            dist_ij = pitch;
-          }
-          else
-          {
-            dist_ij = pitch / std::sqrt(3);
-          }
-
+          // Radial conduction acts over the cell: the harmonic mean of the cell-center
+          // diffusivities of the two channels, times the difference of their cell-center
+          // enthalpies. Each channel is interpolated with its own weight, so the flux leaving one
+          // channel enters the other
           auto Sij = dz * _subchannel_mesh.getGapWidth(iz, i_gap);
-          auto K_i = _fp->k_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
-          auto K_j = _fp->k_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
-          auto cp_i = _fp->cp_from_p_T((*_P_soln)(node_in_i) + _P_out, (*_T_soln)(node_in_i));
-          auto cp_j = _fp->cp_from_p_T((*_P_soln)(node_in_j) + _P_out, (*_T_soln)(node_in_j));
-          auto A_i = K_i / cp_i;
-          auto A_j = K_j / cp_j;
+          const auto other_ch = (i_ch == ii_ch) ? jj_ch : ii_ch;
+          const auto A_i = diff_c[i_ch];
+          const auto A_j = diff_c[other_ch];
           auto harm_A = 2.0 * A_i * A_j / (A_i + A_j);
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
               std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
-          // auto base_value =  0.5 * (A_i + A_j) * Sij * shape_factor / dist_ij;
-          auto base_value = harm_A * shape_factor * Sij / dist_ij;
-          auto neg_base_value = -1.0 * base_value;
+          // Conductance of the gap in kg/s: multiplied by the difference of the cell-center
+          // enthalpies of the two channels, it gives the conducted heat rate
+          const auto conductance = harm_A * shape_factor * Sij / dist_ij;
+          const auto alpha_other = alpha_ch[other_ch];
 
           // Each gap is visited once from each of its two channels, so only the row of the
           // current channel is written here
-          const auto other_ch = (i_ch == ii_ch) ? jj_ch : ii_ch;
+          // value_rc and value_vec_rc are the radial conduction entries of the matrix and RHS
           row_ct = i_ch + _n_channels * iz_ind;
+          if (iz == first_node)
+          {
+            auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1);
+            PetscScalar value_vec_rc = -conductance * (alpha * (*_h_soln)(node_in)-alpha_other *
+                                                       (*_h_soln)(node_in_other));
+            LibmeshPetscCall(VecSetValues(
+                _hc_radial_heat_conduction_rhs, 1, &row_ct, &value_vec_rc, ADD_VALUES));
+          }
+          else
+          {
+            PetscScalar value_rc = conductance * alpha;
+            col_ct = i_ch + _n_channels * (iz_ind - 1);
+            LibmeshPetscCall(MatSetValues(
+                _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
+            value_rc = -conductance * alpha_other;
+            col_ct = other_ch + _n_channels * (iz_ind - 1);
+            LibmeshPetscCall(MatSetValues(
+                _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
+          }
+          PetscScalar value_rc = conductance * (1.0 - alpha);
           col_ct = i_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
-              _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &base_value, ADD_VALUES));
-
+              _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
+          value_rc = -conductance * (1.0 - alpha_other);
           col_ct = other_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
-              _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &neg_base_value, ADD_VALUES));
+              _hc_radial_heat_conduction_mat, 1, &row_ct, 1, &col_ct, &value_rc, ADD_VALUES));
           counter++;
         }
 
         // Compute the sweep flow enthalpy change
-        // Calculation of average mass flux of all periphery subchannels
-        Real edge_flux_ave = 0.0;
-        Real mdot_sum = 0.0;
-        Real si_sum = 0.0;
-        for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
-        {
-          auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
-          if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
-          {
-            auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-            auto Si = (*_S_flow_soln)(node_in);
-            auto mdot_in = (*_mdot_soln)(node_in);
-            mdot_sum = mdot_sum + mdot_in;
-            si_sum = si_sum + Si;
-          }
-        }
-        edge_flux_ave = mdot_sum / si_sum;
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
         PetscScalar sweep_enthalpy = 0.0;
         if ((subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER) &&
@@ -1024,30 +1047,14 @@ TriSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
     LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
     // Add all matrices together
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_time_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_advective_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_cross_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_axial_heat_conduction_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_radial_heat_conduction_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_sweep_enthalpy_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
+    LibmeshPetscCall(addTermMatrices(_hc_sys_h_mat,
+                                     {_hc_time_derivative_mat,
+                                      _hc_advective_derivative_mat,
+                                      _hc_cross_derivative_mat,
+                                      _hc_axial_heat_conduction_mat,
+                                      _hc_radial_heat_conduction_mat,
+                                      _hc_sweep_enthalpy_mat},
+                                     _hc_sys_h_pattern_set));
     if (_verbose_subchannel)
       _console << "Block: " << iblock << " - Enthalpy conservation matrix assembled" << std::endl;
     // RHS

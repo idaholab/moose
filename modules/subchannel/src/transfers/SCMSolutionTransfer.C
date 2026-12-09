@@ -67,7 +67,7 @@ void
 SCMSolutionTransfer::initialSetup()
 {
   MultiAppTransfer::initialSetup();
-  for (std::size_t var_index = 0; var_index < _var_names.size(); ++var_index)
+  for (const auto var_index : index_range(_var_names))
   {
     if (_to_problems.empty())
       continue;
@@ -120,7 +120,7 @@ SCMSolutionTransfer::transferToMultiApps()
     mooseError(
         "This transfer was configured for pin variables, but the source mesh has no pin mesh.");
 
-  for (unsigned int i = 0; i < getToMultiApp()->numGlobalApps(); i++)
+  for (const auto i : make_range(getToMultiApp()->numGlobalApps()))
     if (getToMultiApp()->hasLocalApp(i))
       transferVarsToApp(i);
 }

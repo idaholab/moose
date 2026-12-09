@@ -134,4 +134,18 @@
     requirement = 'The system shall report an error if wall boundaries are specified on a turbulent transport kernel acting on the turbulent kinetic energy variable in a linear finite volume k-epsilon model.'
     max_threads = 1
   []
+  [limited_output]
+    type = 'CSVDiff'
+    design = 'SIMPLE.md'
+    issues = '#34628'
+    input = 'channel_ERCOFTAC.i'
+    # The lower bounds are above the unlimited solution so that the limiter is active. Twenty
+    # iterations keep the test short while the limiter is still clipping cells. The centerline
+    # sampler crosses the channel core, where the limiter acts on both turbulence fields.
+    cli_args = "Executioner/num_iterations=20 Executioner/turbulence_field_min_limit='0.01 1e-4' Outputs/file_base=channel_ERCOFTAC_limited_out"
+    csvdiff = 'channel_ERCOFTAC_limited_out_line_center_channel_0001.csv'
+    recover = false # we don't support recovery for SIMPLE yet
+    max_threads = 1 # see libmesh issue #3808
+    requirement = 'The system shall output the limited and relaxed turbulence fields, rather than the unlimited linear solution, when solving a k-epsilon model with the linear finite volume segregated solver.'
+  []
 []
