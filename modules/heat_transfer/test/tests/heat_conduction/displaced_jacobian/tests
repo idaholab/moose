@@ -1,0 +1,47 @@
+[Tests]
+  issues = '#34657'
+  design = 'HeatConduction.md'
+
+  [displaced_jacobian]
+    requirement = 'The system shall compute the exact Jacobian of heat conduction on a displaced mesh with respect to the displacements'
+    [xyz]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      detail = 'in 3D Cartesian coordinates,'
+    []
+    [rz]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      cli_args = "Mesh/gen/dim=2 Mesh/displacements='disp_x disp_y' Mesh/coord_type=RZ"
+      detail = 'in axisymmetric coordinates about the y axis,'
+    []
+    [rz_x_axis]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      cli_args = "Mesh/gen/dim=2 Mesh/gen/ymin=1 Mesh/gen/ymax=2 Mesh/displacements='disp_x disp_y' "
+                 "Mesh/coord_type=RZ Mesh/rz_coord_axis=X"
+      detail = 'in axisymmetric coordinates about the x axis,'
+    []
+    [rz_general_axis]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      cli_args = "Mesh/gen/dim=2 Mesh/gen/xmin=2 Mesh/gen/xmax=3 Mesh/displacements='disp_x disp_y' "
+                 "Mesh/coord_type=RZ Mesh/rz_coord_blocks=0 Mesh/rz_coord_origins='0 -1 0' "
+                 "Mesh/rz_coord_directions='1 2 0'"
+      detail = 'in axisymmetric coordinates about a general axis,'
+    []
+    [rspherical]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      cli_args = "Mesh/gen/dim=1 Mesh/displacements=disp_x Mesh/coord_type=RSPHERICAL"
+      detail = 'in spherical coordinates,'
+    []
+    [truss]
+      type = 'PetscJacobianTester'
+      input = 'displaced_jacobian.i'
+      cli_args = "Mesh/gen/dim=1 Kernels/heat/type=TrussHeatConduction Kernels/heat/area=0.3"
+      detail = 'and on truss elements that bend and stretch in 3D.'
+      design = 'TrussHeatConduction.md'
+    []
+  []
+[]

@@ -32,6 +32,12 @@ The Jacobian will account for partial derivatives of $\rho$ and $C_p$
 with respect to the unknown variable if the [!param](/Kernels/HeatConductionTimeDerivative/density_name_dT) and [!param](/Kernels/HeatConductionTimeDerivative/specific_heat_dT) property
 names are also provided.
 
+By default, `HeatConductionTimeDerivative` integrates over the displaced mesh. The Jacobian does
+not include derivatives with respect to the displacements. This is exact when the density
+conserves mass under deformation, as with `StrainAdjustedDensity` from the solid mechanics module,
+because $\rho \, dV$ then does not change with the displacements. With a density that does not
+depend on the displacements, the Jacobian misses the change of the volume element.
+
 See also [/HeatCapacityConductionTimeDerivative.md] and [/SpecificHeatConductionTimeDerivative.md].
 
 ## Example Input File Syntax
