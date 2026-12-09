@@ -9795,40 +9795,30 @@ FEProblemBase::checkDisplacementNodes()
   {
     const auto & var = getVariable(
         /*tid=*/0, var_name, Moose::VarKindType::VAR_ANY, Moose::VarFieldType::VAR_FIELD_STANDARD);
-    const bool lagrange = var.feType().family == LAGRANGE;
+    if (var.feType().family == LAGRANGE)
+      continue;
     const auto sys_num = var.sys().number();
     const auto & dof_map_var = var.sys().dofMap().variable(var.number());
     bool has_nodes_without_dofs = false;
-    bool has_first_order_prism21 = false;
     for (const auto & elem :
          as_range(_mesh.activeLocalElementsBegin(), _mesh.activeLocalElementsEnd()))
     {
       if (!dof_map_var.active_on_subdomain(elem->subdomain_id()))
         continue;
-      // libMesh's nodal_soln for Lagrange variables below SECOND order does not compute the
-      // interior node of a PRISM21 from the element degrees of freedom
-      if (lagrange && var.order() < SECOND && elem->type() == PRISM21)
-        has_first_order_prism21 = true;
-      else if (!lagrange)
-        for (const auto & node : elem->node_ref_range())
-          if (!node.n_dofs(sys_num, var.number()))
-            has_nodes_without_dofs = true;
-      if (has_nodes_without_dofs || has_first_order_prism21)
+      for (const auto & node : elem->node_ref_range())
+        if (!node.n_dofs(sys_num, var.number()))
+          has_nodes_without_dofs = true;
+      if (has_nodes_without_dofs)
         break;
     }
 
     // We checked our local elements, so take the max over all processors.
     _mesh.comm().max(has_nodes_without_dofs);
-    _mesh.comm().max(has_first_order_prism21);
     if (has_nodes_without_dofs)
       mooseError("The displacement variable '",
                  var_name,
                  "' has no degrees of freedom on some mesh nodes, so the displaced mesh cannot be "
                  "updated at those nodes. Use a LAGRANGE displacement variable.");
-    if (has_first_order_prism21)
-      mooseError("The displacement variable '",
-                 var_name,
-                 "' must be at least SECOND order on PRISM21 elements.");
   }
 }
 
@@ -10154,14 +10144,27 @@ FEProblemBase::needInternalNeighborSideMaterial(SubdomainID subdomain_id, const 
     if (theWarehouse()
             .query()
             .condition<AttribThread>(tid)
-            .condition<AttribInterfaces>(Interfaces::InternalSideUserObject |
-                                         Interfaces::DomainUserObject)
+            .condition<AttribInterfaces>(Interfaces::InternalSideUserObject)
             .condition<AttribSubdomains>(subdomain_id)
             .count() > 0)
     {
       _block_mat_side_cache[tid][subdomain_id] = true;
       return true;
     }
+    // Domain user objects only need internal-side materials if they run on internal sides
+    std::vector<DomainUserObject *> domain_objs;
+    theWarehouse()
+        .query()
+        .condition<AttribThread>(tid)
+        .condition<AttribInterfaces>(Interfaces::DomainUserObject)
+        .condition<AttribSubdomains>(subdomain_id)
+        .queryInto(domain_objs);
+    for (const auto * const uo : domain_objs)
+      if (uo->executesOnInternalSides())
+      {
+        _block_mat_side_cache[tid][subdomain_id] = true;
+        return true;
+      }
   }
 
   return _block_mat_side_cache[tid][subdomain_id];

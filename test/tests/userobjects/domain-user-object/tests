@@ -73,6 +73,151 @@
     issues = '#34282'
   []
 
+  [execution_restrictions]
+    requirement = 'The system shall respect domain user object execution restrictions'
+    design = 'UserObjects/index.md'
+    issues = '#19995 #34421 #34631'
+    [unrestricted]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/expected_element_calls=4 '
+                 'UserObjects/domain_uo/expected_boundary_calls=10 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=4 '
+                 'UserObjects/domain_uo/expected_external_side_calls=8 '
+                 'UserObjects/domain_uo/expected_interface_calls=0'
+      detail = 'when unrestricted across all blocks and boundaries,'
+    []
+    [block_restricted]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/block=0 '
+                 'UserObjects/domain_uo/expected_element_calls=2 '
+                 'UserObjects/domain_uo/expected_boundary_calls=6 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=1 '
+                 'UserObjects/domain_uo/expected_external_side_calls=4 '
+                 'UserObjects/domain_uo/expected_interface_calls=0'
+      detail = 'when restricted to a subset of blocks,'
+    []
+    [interface_selected]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/block=0 '
+                 'UserObjects/domain_uo/interface_boundaries=mid '
+                 'UserObjects/domain_uo/expected_element_calls=2 '
+                 'UserObjects/domain_uo/expected_boundary_calls=4 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=1 '
+                 'UserObjects/domain_uo/expected_external_side_calls=4 '
+                 'UserObjects/domain_uo/expected_interface_calls=2'
+      detail = 'when interface boundaries are selected,'
+    []
+    [boundaries_selected]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/block=0 '
+                 'UserObjects/domain_uo/boundaries=bottom '
+                 'UserObjects/domain_uo/interface_boundaries=mid '
+                 'UserObjects/domain_uo/expected_element_calls=2 '
+                 'UserObjects/domain_uo/expected_boundary_calls=2 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=1 '
+                 'UserObjects/domain_uo/expected_external_side_calls=4 '
+                 'UserObjects/domain_uo/expected_interface_calls=2'
+      detail = 'when both boundary and interface selections are set,'
+    []
+    [boundaries_empty]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/block=0 '
+                 'UserObjects/domain_uo/boundaries= '
+                 'UserObjects/domain_uo/interface_boundaries=mid '
+                 'UserObjects/domain_uo/expected_element_calls=2 '
+                 'UserObjects/domain_uo/expected_boundary_calls=0 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=1 '
+                 'UserObjects/domain_uo/expected_external_side_calls=4 '
+                 'UserObjects/domain_uo/expected_interface_calls=2'
+      detail = 'when boundary execution is disabled with an empty boundary list,'
+    []
+    [internal_sides_opted_out]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/executes_on_internal_sides=false '
+                 'UserObjects/domain_uo/expected_element_calls=4 '
+                 'UserObjects/domain_uo/expected_boundary_calls=10 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=0 '
+                 'UserObjects/domain_uo/expected_external_side_calls=8 '
+                 'UserObjects/domain_uo/expected_interface_calls=0'
+      detail = 'when internal-side execution is disabled on an unrestricted object, and'
+    []
+    [block_and_internal_sides_opted_out]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'UserObjects/domain_uo/block=0 '
+                 'UserObjects/domain_uo/boundaries=bottom '
+                 'UserObjects/domain_uo/interface_boundaries=mid '
+                 'UserObjects/domain_uo/executes_on_internal_sides=false '
+                 'UserObjects/domain_uo/expected_element_calls=2 '
+                 'UserObjects/domain_uo/expected_boundary_calls=2 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=0 '
+                 'UserObjects/domain_uo/expected_external_side_calls=4 '
+                 'UserObjects/domain_uo/expected_interface_calls=2'
+      detail = 'when internal-side execution is disabled alongside block, boundary, and interface '
+               'restrictions.'
+    []
+  []
+
+  [internal_side_material_reinit]
+    requirement = 'The system shall skip internal-side face and neighbor material evaluation for '
+                  'domain user objects that opt out of internal-side execution'
+    design = 'UserObjects/index.md'
+    issues = '#34631'
+    [default_evaluates_neighbor]
+      type = RunException
+      input = execution-restrictions.i
+      cli_args = 'Materials/active=test_mat Materials/test_mat/error_on_neighbor=true '
+                 'UserObjects/domain_uo/boundaries= UserObjects/domain_uo/mat_prop=test_prop'
+      expect_err = 'The neighbor copy of test_mat_neighbor should not have been computed'
+      detail = 'while still evaluating neighbor materials by default,'
+    []
+    [opted_out_skips_reinit]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'Materials/active=test_mat Materials/test_mat/error_on_face=true '
+                 'Materials/test_mat/error_on_neighbor=true '
+                 'UserObjects/domain_uo/boundaries= '
+                 'UserObjects/domain_uo/executes_on_internal_sides=false '
+                 'UserObjects/domain_uo/mat_prop=test_prop '
+                 'UserObjects/domain_uo/expected_element_calls=4 '
+                 'UserObjects/domain_uo/expected_boundary_calls=0 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=0 '
+                 'UserObjects/domain_uo/expected_external_side_calls=8 '
+                 'UserObjects/domain_uo/expected_interface_calls=0'
+      detail = 'when all domain user objects opt out, and'
+    []
+    [mixed_opt_in_and_opt_out]
+      type = RunApp
+      input = execution-restrictions.i
+      cli_args = 'Materials/active=test_mat Materials/test_mat/error_on_face=true '
+                 'Materials/test_mat/error_on_neighbor=true '
+                 'UserObjects/domain_uo/boundaries= '
+                 'UserObjects/domain_uo/executes_on_internal_sides=false '
+                 'UserObjects/domain_uo/mat_prop=test_prop '
+                 'UserObjects/domain_uo/expected_element_calls=4 '
+                 'UserObjects/domain_uo/expected_boundary_calls=0 '
+                 'UserObjects/domain_uo/expected_internal_side_calls=0 '
+                 'UserObjects/domain_uo/expected_external_side_calls=8 '
+                 'UserObjects/domain_uo/expected_interface_calls=0 '
+                 'UserObjects/domain_uo_internal/type=TestDomainUserObject '
+                 'UserObjects/domain_uo_internal/execute_on=TIMESTEP_END '
+                 'UserObjects/domain_uo_internal/boundaries= '
+                 'UserObjects/domain_uo_internal/expected_element_calls=4 '
+                 'UserObjects/domain_uo_internal/expected_boundary_calls=0 '
+                 'UserObjects/domain_uo_internal/expected_internal_side_calls=4 '
+                 'UserObjects/domain_uo_internal/expected_external_side_calls=8 '
+                 'UserObjects/domain_uo_internal/expected_interface_calls=0'
+      detail = 'when another domain user object on the same block still executes on internal '
+               'sides.'
+    []
+  []
+
   [boundary_selection]
     requirement = 'The system shall execute domain user objects'
     design = 'UserObjects/index.md'

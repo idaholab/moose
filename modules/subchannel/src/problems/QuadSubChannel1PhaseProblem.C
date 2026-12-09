@@ -240,7 +240,7 @@ QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch)
 }
 
 void
-QuadSubChannel1PhaseProblem::computeh(int iblock)
+QuadSubChannel1PhaseProblem::solveh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
