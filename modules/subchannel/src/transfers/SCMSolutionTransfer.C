@@ -12,6 +12,7 @@
 #include "FEProblemBase.h"
 #include "DisplacedProblem.h"
 #include "SubChannelMesh.h"
+#include "SubChannelAddVariablesAction.h"
 
 namespace
 {
@@ -151,7 +152,7 @@ SCMSolutionTransfer::transferNodalVars(unsigned int app_idx)
   {
     if (processor_id() != 0)
       continue;
-    Node * from_node = getFromNode(from_mesh, *node);
+    Node * from_node = getFromNode(from_mesh, *node, nodeAssembly(*mesh, *node));
 
     for (auto & var_name : _var_names)
     {
@@ -201,8 +202,23 @@ SCMSolutionTransfer::validateVariableLocations(const SubChannelMesh & from_mesh,
   const auto transfer_type = _pin_transfer ? "pin" : "subchannel";
   const auto other_transfer_type = _pin_transfer ? "subchannel" : "pin";
   const auto expected_block = _pin_transfer ? "fuel_pins" : "subchannel";
-  const auto source_block_id = from_mesh.getSubdomainID(expected_block);
-  const auto target_block_id = to_problem.mesh().getSubdomainID(expected_block);
+  // A core names the blocks of assembly k <block>_k
+  const auto blocks = [expected_block](const MooseMesh & mesh)
+  {
+    std::set<SubdomainID> ids;
+    for (const auto id : mesh.meshSubdomains())
+      if (SubChannelAddVariablesAction::isAssemblyBlock(mesh.getSubdomainName(id), expected_block))
+        ids.insert(id);
+    return ids;
+  };
+  const auto source_block_ids = blocks(from_mesh);
+  const auto target_block_ids = blocks(to_problem.mesh());
+  const auto active = [](const MooseVariableFieldBase & var, const std::set<SubdomainID> & ids)
+  {
+    return !ids.empty() && std::all_of(ids.begin(),
+                                       ids.end(),
+                                       [&var](const auto id) { return var.activeOnSubdomain(id); });
+  };
 
   for (const auto & var_name : _var_names)
   {
@@ -214,8 +230,7 @@ SCMSolutionTransfer::validateVariableLocations(const SubChannelMesh & from_mesh,
     const auto from_sys_num = from_sys->number();
     const auto from_var_num = from_sys->variable_number(var_name);
 
-    if (!from_var.activeOnSubdomain(source_block_id) ||
-        !to_var.activeOnSubdomain(target_block_id) ||
+    if (!active(from_var, source_block_ids) || !active(to_var, target_block_ids) ||
         from_node->n_dofs(from_sys_num, from_var_num) == 0)
       paramError("variable",
                  "The variable '",
@@ -231,11 +246,24 @@ SCMSolutionTransfer::validateVariableLocations(const SubChannelMesh & from_mesh,
 }
 
 Node *
-SCMSolutionTransfer::getFromNode(const SubChannelMesh & from_mesh, const Point & src_node)
+SCMSolutionTransfer::getFromNode(const SubChannelMesh & from_mesh,
+                                 const Point & node,
+                                 const unsigned int assembly)
 {
   unsigned int sch_idx =
-      _pin_transfer ? from_mesh.pinIndex(src_node, 0) : from_mesh.channelIndex(src_node, 0);
-  unsigned iz = from_mesh.getZIndex(src_node);
-  return _pin_transfer ? from_mesh.getPinNode(sch_idx, iz, 0)
-                       : from_mesh.getChannelNode(sch_idx, iz, 0);
+      _pin_transfer ? from_mesh.pinIndex(node, assembly) : from_mesh.channelIndex(node, assembly);
+  unsigned iz = from_mesh.getZIndex(node, assembly);
+  return _pin_transfer ? from_mesh.getPinNode(sch_idx, iz, assembly)
+                       : from_mesh.getChannelNode(sch_idx, iz, assembly);
+}
+
+unsigned int
+SCMSolutionTransfer::nodeAssembly(MooseMesh & mesh, const Node & node) const
+{
+  if (!mesh.getMesh().has_elem_integer("assembly_id"))
+    return 0;
+  const auto index = mesh.getMesh().get_elem_integer_index("assembly_id");
+  // The elements of a node belong to one assembly, since the assemblies of a core do not touch
+  const auto & elems = libmesh_map_find(mesh.nodeToElemMap(), node.id());
+  return mesh.elemPtr(elems.front())->get_extra_integer(index);
 }
