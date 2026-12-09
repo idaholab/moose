@@ -26,7 +26,8 @@ ReducerBase::ReducerBase(const ReducerBase & reducer)
   : MeshHolder(reducer),
     AssemblyHolder(reducer),
     FESystemHolder(reducer),
-    _reducer_object(reducer._reducer_object)
+    _reducer_object(reducer._reducer_object),
+    _deformation(reducer._deformation)
 {
 }
 
@@ -39,8 +40,8 @@ ReducerBase::computeReducer()
   Policy policy(0, numReducerThreads());
 
   if (!_reducer_dispatcher)
-    _reducer_dispatcher =
-        DispatcherRegistry::build<ReducerLoop>(_reducer_object, _reducer_object->type());
+    _reducer_dispatcher = DispatcherRegistry::buildDeformation<ReducerLoop>(
+        _reducer_object, _reducer_object->type(), _deformation.displaced());
 
   _reducer_dispatcher->parallelReduce(policy, _reduction_buffer);
 }

@@ -24,7 +24,9 @@ DirichletBCBaseTempl<is_ad>::validParams()
 
 template <bool is_ad>
 DirichletBCBaseTempl<is_ad>::DirichletBCBaseTempl(const InputParameters & parameters)
-  : Base(parameters), _preset(this->template getParam<bool>("preset"))
+  : Base(parameters),
+    _preset(this->template getParam<bool>("preset")),
+    _nodal_value(makeNodalValue())
 {
 }
 
@@ -38,7 +40,7 @@ DirichletBCBaseTempl<is_ad>::presetSolution(TagID tag)
 
   Policy policy(0, _thread.size());
 
-  auto dispatcher = DispatcherRegistry::build<PresetLoop>(this, this->type());
+  auto dispatcher = this->template buildDeformationDispatcher<PresetLoop>(this);
 
   dispatcher->parallelFor(policy);
 }

@@ -1,0 +1,23 @@
+[Tests]
+  design = 'syntax/KokkosKernels/index.md'
+  issues = '#34086'
+
+  [ad_slots]
+    requirement = 'The system shall assign derivative slots to the values and gradients read by a Kokkos automatic differentiation kernel'
+    [full_coupling]
+      type = GoogleTest
+      unit_test = KokkosADSlotTest.FullCouplingSeedsCoupledVariable
+      detail = 'for the kernel variable and a coupled variable that the coupling matrix couples to it,'
+    []
+    [diagonal_coupling]
+      type = GoogleTest
+      unit_test = KokkosADSlotTest.DiagonalCouplingLeavesCoupledVariableUnseeded
+      detail = 'for the kernel variable only, when the coupling matrix leaves the coupled variable uncoupled, and'
+    []
+    [multi_variable]
+      type = GoogleTest
+      unit_test = KokkosADSlotTest.MultiVariableKernelHasOneTablePerComponent
+      detail = 'for each variable of a multi-variable kernel, from the coupling of that variable.'
+    []
+  []
+[]

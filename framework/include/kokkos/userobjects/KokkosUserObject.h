@@ -79,6 +79,10 @@ protected:
    * Get the number of threads
    */
   virtual ThreadID numUserObjectThreads() const = 0;
+  /**
+   * Get whether the user object is posed on the current configuration
+   */
+  virtual bool onCurrentConfiguration() const = 0;
 
   /**
    * Kokkos functor dispatcher

@@ -33,21 +33,28 @@ public:
   /**
    * The parallel computation entry function called by Kokkos
    */
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(ReducerLoop, const ThreadID tid, const Derived & reducer, Real * result) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ReducerLoop, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & reducer,
+                                  Real * result) const;
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-ElementReducer::operator()(ReducerLoop,
+ElementReducer::operator()(DeformationLoop<ReducerLoop, displaced>,
                            const ThreadID tid,
                            const Derived & reducer,
                            Real * result) const
 {
   auto elem = kokkosBlockElementID(tid);
 
-  Datum datum(elem, libMesh::invalid_uint, kokkosAssembly(), kokkosSystems());
+  Datum datum(elem,
+              libMesh::invalid_uint,
+              kokkosAssembly(),
+              kokkosSystems(),
+              _deformation,
+              std::bool_constant<displaced>{});
 
   reducer.template reduce<Derived>(datum, result);
 }

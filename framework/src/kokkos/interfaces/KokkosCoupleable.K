@@ -353,65 +353,64 @@ Coupleable::kokkosZeroVariable() const
 
 /**
  * Define all accessors of a variable family that take a vector tag parameter or a solution state
- * @param AD Empty, or AD for the automatic differentiation accessors
  * @param F Empty, Vector, or Array for the variable family
  * @param Val The value wrapper type
  * @param Grad The gradient wrapper type
  * @param Vals The multi-component value wrapper type
  * @param Grads The multi-component gradient wrapper type
  */
-#define KOKKOS_COUPLED_FAMILY(AD, F, Val, Grad, Vals, Grads)                                       \
-  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkos##AD##CoupledVectorTag##F##Value)                      \
-  KOKKOS_COUPLED_TAG_PARAM(Grad, Grads, kokkos##AD##CoupledVectorTag##F##Gradient)                 \
-  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkos##AD##CoupledVectorTag##F##NodalValue)                 \
-  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkos##AD##CoupledVectorTag##F##DofValue)                   \
-  KOKKOS_COUPLED_FAMILY_STATE(AD, F, Val, Grad, Vals, Grads, , Moose::SOLUTION_TAG)                \
-  KOKKOS_COUPLED_FAMILY_STATE(AD, F, Val, Grad, Vals, Grads, Old, Moose::OLD_SOLUTION_TAG)         \
-  KOKKOS_COUPLED_FAMILY_STATE(AD, F, Val, Grad, Vals, Grads, Older, Moose::OLDER_SOLUTION_TAG)     \
+#define KOKKOS_COUPLED_FAMILY(F, Val, Grad, Vals, Grads)                                           \
+  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkosCoupledVectorTag##F##Value)                            \
+  KOKKOS_COUPLED_TAG_PARAM(Grad, Grads, kokkosCoupledVectorTag##F##Gradient)                       \
+  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkosCoupledVectorTag##F##NodalValue)                       \
+  KOKKOS_COUPLED_TAG_PARAM(Val, Vals, kokkosCoupledVectorTag##F##DofValue)                         \
+  KOKKOS_COUPLED_FAMILY_STATE(F, Val, Grad, Vals, Grads, , Moose::SOLUTION_TAG)                    \
+  KOKKOS_COUPLED_FAMILY_STATE(F, Val, Grad, Vals, Grads, Old, Moose::OLD_SOLUTION_TAG)             \
+  KOKKOS_COUPLED_FAMILY_STATE(F, Val, Grad, Vals, Grads, Older, Moose::OLDER_SOLUTION_TAG)         \
   KOKKOS_COUPLED_NODAL_STATE(Val,                                                                  \
                              Vals,                                                                 \
-                             kokkos##AD##Coupled##F##Dot,                                          \
+                             kokkosCoupled##F##Dot,                                                \
                              ,                                                                     \
                              Moose::SOLUTION_DOT_TAG,                                              \
-                             kokkos##AD##CoupledVectorTag##F##Value,                               \
-                             kokkos##AD##CoupledVectorTag##F##NodalValue)                          \
+                             kokkosCoupledVectorTag##F##Value,                                     \
+                             kokkosCoupledVectorTag##F##NodalValue)                                \
   KOKKOS_COUPLED_STATE(Val,                                                                        \
                        Vals,                                                                       \
-                       kokkos##AD##Coupled##F##NodalDot,                                           \
+                       kokkosCoupled##F##NodalDot,                                                 \
                        ,                                                                           \
                        Moose::SOLUTION_DOT_TAG,                                                    \
-                       kokkos##AD##CoupledVectorTag##F##NodalValue)
+                       kokkosCoupledVectorTag##F##NodalValue)
 
 /**
  * Define the value, gradient, nodal value, and DOF value accessors of a variable family for the
  * solution state State with the vector tag Tag
  */
-#define KOKKOS_COUPLED_FAMILY_STATE(AD, F, Val, Grad, Vals, Grads, State, Tag)                     \
+#define KOKKOS_COUPLED_FAMILY_STATE(F, Val, Grad, Vals, Grads, State, Tag)                         \
   KOKKOS_COUPLED_NODAL_STATE(Val,                                                                  \
                              Vals,                                                                 \
-                             kokkos##AD##Coupled##F##Value,                                        \
+                             kokkosCoupled##F##Value,                                              \
                              State,                                                                \
                              Tag,                                                                  \
-                             kokkos##AD##CoupledVectorTag##F##Value,                               \
-                             kokkos##AD##CoupledVectorTag##F##NodalValue)                          \
+                             kokkosCoupledVectorTag##F##Value,                                     \
+                             kokkosCoupledVectorTag##F##NodalValue)                                \
   KOKKOS_COUPLED_STATE(Grad,                                                                       \
                        Grads,                                                                      \
-                       kokkos##AD##Coupled##F##Gradient,                                           \
+                       kokkosCoupled##F##Gradient,                                                 \
                        State,                                                                      \
                        Tag,                                                                        \
-                       kokkos##AD##CoupledVectorTag##F##Gradient)                                  \
+                       kokkosCoupledVectorTag##F##Gradient)                                        \
   KOKKOS_COUPLED_STATE(Val,                                                                        \
                        Vals,                                                                       \
-                       kokkos##AD##Coupled##F##NodalValue,                                         \
+                       kokkosCoupled##F##NodalValue,                                               \
                        State,                                                                      \
                        Tag,                                                                        \
-                       kokkos##AD##CoupledVectorTag##F##NodalValue)                                \
+                       kokkosCoupledVectorTag##F##NodalValue)                                      \
   KOKKOS_COUPLED_STATE(Val,                                                                        \
                        Vals,                                                                       \
-                       kokkos##AD##Coupled##F##DofValue,                                           \
+                       kokkosCoupled##F##DofValue,                                                 \
                        State,                                                                      \
                        Tag,                                                                        \
-                       kokkos##AD##CoupledVectorTag##F##DofValue)
+                       kokkosCoupledVectorTag##F##DofValue)
 
 // Standard variables
 KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::VariableValue,
@@ -437,7 +436,6 @@ KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::VariableGradient,
                        return Moose::Kokkos::VariableGradient(variable))
 
 KOKKOS_COUPLED_FAMILY(,
-                      ,
                       Moose::Kokkos::VariableValue,
                       Moose::Kokkos::VariableGradient,
                       Moose::Kokkos::VariableValue,
@@ -466,8 +464,7 @@ KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::VectorVariableValue,
                        checkNodal(variable, var_name, "vector variable");
                        return Moose::Kokkos::VectorVariableValue(variable, true))
 
-KOKKOS_COUPLED_FAMILY(,
-                      Vector,
+KOKKOS_COUPLED_FAMILY(Vector,
                       Moose::Kokkos::VectorVariableValue,
                       Moose::Kokkos::VectorVariableGradient,
                       Moose::Kokkos::VectorVariableValue,
@@ -492,42 +489,11 @@ KOKKOS_COUPLED_ARRAY_BY_NAME(Moose::Kokkos::ArrayVariableValue,
                              false,
                              return Moose::Kokkos::ArrayVariableValue(variable, true))
 
-KOKKOS_COUPLED_FAMILY(,
-                      Array,
+KOKKOS_COUPLED_FAMILY(Array,
                       Moose::Kokkos::ArrayVariableValue,
                       Moose::Kokkos::ArrayVariableGradient,
                       Moose::Kokkos::Array<Moose::Kokkos::ArrayVariableValue>,
                       Moose::Kokkos::Array<Moose::Kokkos::ArrayVariableGradient>)
-
-// Automatic differentiation variables
-KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::ADVariableValue,
-                       kokkosADCoupledVectorTagValue,
-                       kokkosCoupledVectorTag,
-                       false,
-                       return Moose::Kokkos::ADVariableValue(variable))
-KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::ADVariableGradient,
-                       kokkosADCoupledVectorTagGradient,
-                       kokkosCoupledVectorTag,
-                       true,
-                       return Moose::Kokkos::ADVariableGradient(variable))
-KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::ADVariableValue,
-                       kokkosADCoupledVectorTagNodalValue,
-                       kokkosCoupledVectorTag,
-                       false,
-                       checkNodal(variable, var_name, "variable");
-                       return Moose::Kokkos::ADVariableValue(variable, true))
-KOKKOS_COUPLED_BY_NAME(Moose::Kokkos::ADVariableValue,
-                       kokkosADCoupledVectorTagDofValue,
-                       kokkosCoupledVectorTag,
-                       false,
-                       return Moose::Kokkos::ADVariableValue(variable, true))
-
-KOKKOS_COUPLED_FAMILY(AD,
-                      ,
-                      Moose::Kokkos::ADVariableValue,
-                      Moose::Kokkos::ADVariableGradient,
-                      Moose::Kokkos::ADVariableValue,
-                      Moose::Kokkos::ADVariableGradient)
 
 #undef KOKKOS_COUPLED_BY_NAME
 #undef KOKKOS_COUPLED_ARRAY_BY_NAME

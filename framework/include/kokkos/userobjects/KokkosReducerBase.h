@@ -11,6 +11,7 @@
 
 #include "KokkosHeader.h"
 #include "KokkosDatum.h"
+#include "KokkosDeformation.h"
 #include "KokkosDispatcher.h"
 #include "KokkosFESystem.h"
 
@@ -95,6 +96,10 @@ protected:
    * MOOSE object
    */
   const MooseObject * _reducer_object;
+  /**
+   * Deformation that poses the object
+   */
+  Deformation _deformation;
   /**
    * Kokkos functor dispatcher
    */

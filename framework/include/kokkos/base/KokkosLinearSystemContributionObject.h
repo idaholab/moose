@@ -99,10 +99,11 @@ protected:
   /// Kokkos variable
   Variable _var;
 
-  /// Vector (residual) tags this object contributes to
-  Array<TagID> _vector_tags;
+  /// Vector (residual) tags this object contributes to. The tag arrays are mutable because the copy
+  /// constructor caches the tag sets of the copied object across copies.
+  mutable Array<TagID> _vector_tags;
   /// Matrix tags this object contributes to
-  Array<TagID> _matrix_tags;
+  mutable Array<TagID> _matrix_tags;
 
   /// Dispatcher for the right-hand side computation loop
   std::unique_ptr<DispatcherBase> _rhs_dispatcher;

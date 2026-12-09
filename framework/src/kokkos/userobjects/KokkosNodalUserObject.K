@@ -31,6 +31,7 @@ NodalUserObject::NodalUserObject(const InputParameters & parameters)
     ::TransientInterface(this),
     ::RandomInterface(parameters, _fe_problem, _tid, false)
 {
+  _deformation = Deformation(*this);
 }
 
 NodalUserObject::NodalUserObject(const NodalUserObject & object)
@@ -49,15 +50,15 @@ NodalUserObject::NodalUserObject(const NodalUserObject & object)
 void
 NodalUserObject::compute()
 {
-  if (DispatcherRegistry::hasUserMethod<DefaultLoop>(type()) ==
-      DispatcherRegistry::hasUserMethod<ReducerLoop>(type()))
+  if (DispatcherRegistry::hasDeformationUserMethod<DefaultLoop>(type()) ==
+      DispatcherRegistry::hasDeformationUserMethod<ReducerLoop>(type()))
     mooseError("Cannot determine whether '",
                name(),
                "' is a regular user object or a reducer object. Either none or both of the "
                "execute() and reduce() methods were specified. Check if they were defined properly "
                "and override compute() if you want to manually choose the behavior.");
 
-  if (DispatcherRegistry::hasUserMethod<ReducerLoop>(type()))
+  if (DispatcherRegistry::hasDeformationUserMethod<ReducerLoop>(type()))
     computeReducer();
   else
     computeUserObject();

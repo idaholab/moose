@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "KokkosDeformation.h"
+
 // initQpStatefulProperties() and computeQpProperties() are intentionally hidden
 // but some compilers generate ugly warnings
 
@@ -51,6 +53,10 @@ class Material : public MaterialBase, public Coupleable, public MaterialProperty
 {
 public:
   static InputParameters validParams();
+
+  /// Whether this material computes pointwise AD properties, whose property loops are compiled with
+  /// and without the displacement derivatives
+  static constexpr bool uses_ad_properties = false;
 
   /**
    * Constructor
@@ -109,20 +115,30 @@ public:
    * The parallel computation entry functions called by Kokkos
    */
   ///@{
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(ElementInit, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(SideInit, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(NeighborInit, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(ElementCompute, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void operator()(SideCompute, const ThreadID tid, const Derived & material) const;
-  template <typename Derived>
-  KOKKOS_FUNCTION void
-  operator()(NeighborCompute, const ThreadID tid, const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ElementInit, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<SideInit, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<NeighborInit, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<ElementCompute, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<SideCompute, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
+  template <typename Derived, bool displaced>
+  KOKKOS_FUNCTION void operator()(DeformationLoop<NeighborCompute, displaced>,
+                                  const ThreadID tid,
+                                  const Derived & material) const;
   ///@}
 
 protected:
@@ -152,6 +168,23 @@ protected:
   virtual MaterialDataType materialDataType() override { return _material_data_type; }
 
   /**
+   * Build the dispatcher of a property loop compiled for the deformation of this material
+   * @tparam Compute The function tag of the property loop
+   * @returns The dispatcher
+   */
+  template <typename Compute>
+  std::unique_ptr<DispatcherBase> buildDeformationDispatcher()
+  {
+    return DispatcherRegistry::buildDeformation<Compute>(this, type(), _deformation.displaced());
+  }
+  /**
+   * Build the dispatcher of the property loop of the faces or elements of this material
+   * @param data_type The material data type selecting the loop
+   * @returns The dispatcher
+   */
+  virtual std::unique_ptr<DispatcherBase> buildComputeDispatcher(MaterialDataType data_type);
+
+  /**
    * Flag whether the material is on faces
    */
   const bool _bnd;
@@ -159,6 +192,11 @@ protected:
    * Flag whether the material is on neighbor faces
    */
   const bool _neighbor;
+
+  /**
+   * Deformation that poses the properties
+   */
+  const Deformation _deformation;
 
 private:
   /**
@@ -170,15 +208,22 @@ private:
   ///@}
 };
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(ElementInit, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<ElementInit, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   // When constant option is subdomain, elem is an arbitrary element in each subdomain, and thus
   // datum is invalid
   auto elem = kokkosElementID(tid);
 
-  Datum datum(elem, libMesh::invalid_uint, kokkosAssembly(), kokkosSystems());
+  Datum datum(elem,
+              libMesh::invalid_uint,
+              kokkosAssembly(),
+              kokkosSystems(),
+              _deformation,
+              std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 
@@ -186,13 +231,16 @@ Material::operator()(ElementInit, const ThreadID tid, const Derived & material) 
     material.template initQpStatefulProperties<Derived>(qp, datum);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(SideInit, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<SideInit, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  Datum datum(elem, side, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 
@@ -200,13 +248,16 @@ Material::operator()(SideInit, const ThreadID tid, const Derived & material) con
     material.template initQpStatefulProperties<Derived>(qp, datum);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(NeighborInit, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<NeighborInit, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  Datum datum(elem, side, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 
@@ -214,15 +265,22 @@ Material::operator()(NeighborInit, const ThreadID tid, const Derived & material)
     material.template initQpStatefulProperties<Derived>(qp, datum);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(ElementCompute, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<ElementCompute, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   // When constant option is subdomain, elem is an arbitrary element in each subdomain, and thus
   // datum is invalid
   auto elem = kokkosElementID(tid);
 
-  Datum datum(elem, libMesh::invalid_uint, kokkosAssembly(), kokkosSystems());
+  Datum datum(elem,
+              libMesh::invalid_uint,
+              kokkosAssembly(),
+              kokkosSystems(),
+              _deformation,
+              std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 
@@ -230,13 +288,16 @@ Material::operator()(ElementCompute, const ThreadID tid, const Derived & materia
     material.template computeQpProperties<Derived>(qp, datum);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(SideCompute, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<SideCompute, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  Datum datum(elem, side, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 
@@ -244,13 +305,16 @@ Material::operator()(SideCompute, const ThreadID tid, const Derived & material) 
     material.template computeQpProperties<Derived>(qp, datum);
 }
 
-template <typename Derived>
+template <typename Derived, bool displaced>
 KOKKOS_FUNCTION void
-Material::operator()(NeighborCompute, const ThreadID tid, const Derived & material) const
+Material::operator()(DeformationLoop<NeighborCompute, displaced>,
+                     const ThreadID tid,
+                     const Derived & material) const
 {
   auto [elem, side] = kokkosElementSideID(tid);
 
-  Datum datum(elem, side, kokkosAssembly(), kokkosSystems());
+  Datum datum(
+      elem, side, kokkosAssembly(), kokkosSystems(), _deformation, std::bool_constant<displaced>{});
 
   const unsigned int num_qps = _constant_option == PropertyConstantOption::NONE ? datum.n_qps() : 1;
 

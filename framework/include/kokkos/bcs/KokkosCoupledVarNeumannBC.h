@@ -9,13 +9,13 @@
 
 #pragma once
 
-#include "KokkosIntegratedBCValue.h"
+#include "KokkosIntegratedBC.h"
 
 /**
  * Implements a Neumann BC where grad(u)=_coupled_var on the boundary.
  * Uses the term produced from integrating the diffusion operator by parts.
  */
-class KokkosCoupledVarNeumannBC : public Moose::Kokkos::IntegratedBCValue
+class KokkosCoupledVarNeumannBC : public Moose::Kokkos::IntegratedBC
 {
 public:
   static InputParameters validParams();
@@ -23,12 +23,13 @@ public:
   KokkosCoupledVarNeumannBC(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real precomputeQpResidualValue(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpOffDiagJacobian(const unsigned int j,
-                                                   const unsigned int jvar,
-                                                   const unsigned int qp,
-                                                   AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real precomputeQpOffDiagJacobianValue(const unsigned int j,
+                                                        const unsigned int jvar,
+                                                        const unsigned int qp,
+                                                        AssemblyDatum & datum) const;
 
 protected:
   /// Variable providing the value of grad(u) on the boundary.
@@ -46,17 +47,18 @@ protected:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledVarNeumannBC::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosCoupledVarNeumannBC::precomputeQpResidualValue(const unsigned int qp,
+                                                     AssemblyDatum & datum) const
 {
   return -_scale_factor(datum, qp) * _coef * _coupled_var(datum, qp);
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledVarNeumannBC::precomputeQpOffDiagJacobian(const unsigned int j,
-                                                       const unsigned int jvar,
-                                                       const unsigned int qp,
-                                                       AssemblyDatum & datum) const
+KokkosCoupledVarNeumannBC::precomputeQpOffDiagJacobianValue(const unsigned int j,
+                                                            const unsigned int jvar,
+                                                            const unsigned int qp,
+                                                            AssemblyDatum & datum) const
 {
   if (jvar == _coupled_num)
     return -_scale_factor(datum, qp) * _coef * _phi(datum, j, qp);

@@ -33,7 +33,7 @@ NodalBC::computeResidual()
   Policy policy(0, _thread.size());
 
   if (!_residual_dispatcher)
-    _residual_dispatcher = DispatcherRegistry::build<ResidualLoop>(this, type());
+    _residual_dispatcher = buildDeformationDispatcher<ResidualLoop>(this);
 
   _residual_dispatcher->parallelFor(policy);
 }
@@ -46,11 +46,11 @@ NodalBC::computeJacobian()
   Policy policy(0, _thread.size());
 
   if (!_jacobian_dispatcher)
-    _jacobian_dispatcher = DispatcherRegistry::build<JacobianLoop>(this, type());
+    _jacobian_dispatcher = buildDeformationDispatcher<JacobianLoop>(this);
 
   _jacobian_dispatcher->parallelFor(policy);
 
-  if (DispatcherRegistry::hasUserMethod<OffDiagJacobianLoop>(type()))
+  if (hasDeformationUserMethod<OffDiagJacobianLoop>())
   {
     auto & sys = kokkosSystem(_kokkos_var.sys());
 
@@ -66,7 +66,7 @@ NodalBC::computeJacobian()
     Policy policy(0, _thread.size());
 
     if (!_offdiag_jacobian_dispatcher)
-      _offdiag_jacobian_dispatcher = DispatcherRegistry::build<OffDiagJacobianLoop>(this, type());
+      _offdiag_jacobian_dispatcher = buildDeformationDispatcher<OffDiagJacobianLoop>(this);
 
     _offdiag_jacobian_dispatcher->parallelFor(policy);
   }
