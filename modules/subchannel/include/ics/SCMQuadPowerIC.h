@@ -24,23 +24,24 @@ public:
   virtual void initialSetup() override;
 
 protected:
-  /// The total power of the assembly
-  const PostprocessorValue & _power;
-  /// The number of lines associated with the radial power profile .txt file
-  unsigned int _numberoflines;
-  /// The name of the radial power profile file
-  std::string _filename;
-  /// Matrix that holds the relative pin power
-  Eigen::MatrixXd _power_dis;
+  /// Compute the reference linear heat rate and the power correction of assembly \p k
+  void computeAssemblyCorrection(unsigned int k);
+
+  /// The total power of each assembly
+  std::vector<const PostprocessorValue *> _power;
+  /// The names of the radial power profile files, one per assembly or one shared by all
+  const std::vector<std::string> & _filename;
+  /// The relative pin power of each assembly
+  std::vector<Eigen::MatrixXd> _power_dis;
   const Function & _axial_heat_rate;
-  /// Average linear heat rate over the whole pin [W/m]
-  Eigen::MatrixXd _ref_qprime;
-  /// Actual pin power [W]
-  Eigen::MatrixXd _ref_power;
-  /// The correction that will be applied to the estimated calculation [unitless]
-  Eigen::MatrixXd _pin_power_correction;
-  /// Matrix which will hold the total estimated power of each pin [W]
-  Eigen::MatrixXd _estimate_power;
+  /// Average linear heat rate over the whole pin of each assembly [W/m]
+  std::vector<Eigen::MatrixXd> _ref_qprime;
+  /// Actual pin power of each assembly [W]
+  std::vector<Eigen::MatrixXd> _ref_power;
+  /// The correction that will be applied to the estimated calculation of each assembly [unitless]
+  std::vector<Eigen::MatrixXd> _pin_power_correction;
+  /// The total estimated power of each pin of each assembly [W]
+  std::vector<Eigen::MatrixXd> _estimate_power;
 
 public:
   static InputParameters validParams();
