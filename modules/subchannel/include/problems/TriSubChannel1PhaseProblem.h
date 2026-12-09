@@ -32,6 +32,9 @@ protected:
   Real computeConductionDiffusivity(const Node * node) const;
   virtual void solveh(int iblock) override;
   PetscErrorCode cleanUp();
+  /// Create the heat conduction matrices and vectors, sized for the solved assembly
+  void createTriSolverStorage();
+  void resizeSolverStorage() override;
   TriSubChannelMesh & _tri_sch_mesh;
   // Extra objects for heat conduction, which is important with metal coolants
   Mat _hc_axial_heat_conduction_mat;
