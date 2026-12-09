@@ -56,6 +56,11 @@ public:
    */
   KOKKOS_FUNCTION unsigned int getMaxQpsPerElem() const { return _max_qps_per_elem; }
   /**
+   * Get the maximum number of quadrature points per side in the current partition
+   * @returns The maximum number of quadrature points per side
+   */
+  KOKKOS_FUNCTION unsigned int getMaxQpsPerSide() const { return _max_qps_per_side; }
+  /**
    * Get the total number of elemental quadrature points in a subdomain
    * @param subdomain The contiguous subdomain ID
    * @returns The number of quadrature points
@@ -253,9 +258,9 @@ public:
    * @param qp The local quadrature point index
    * @returns The inverse of Jacobian matrix
    */
-  KOKKOS_FUNCTION Real33 getJacobian(ElementInfo info, unsigned int qp) const
+  KOKKOS_FUNCTION Real33 getDxiDx(ElementInfo info, unsigned int qp) const
   {
-    return _jacobian[info.subdomain][getQpOffset(info) + qp];
+    return _dxi_dx[info.subdomain][getQpOffset(info) + qp];
   }
   /**
    * Get the transformed Jacobian weight of an element quadrature point
@@ -290,13 +295,13 @@ public:
    * Compute physical transformation data for an element
    * @param info The element information object
    * @param qp The local quadrature point index
-   * @param jacobian The pointer to store the inverse of Jacobian matrix
+   * @param dxi_dx The pointer to store the inverse of Jacobian matrix
    * @param JxW The pointer to store transformed Jacobian weight
    * @param q_points The pointer to store physical quadrature point coordinate
    */
   KOKKOS_FUNCTION void computePhysicalMap(const ElementInfo info,
                                           const unsigned int qp,
-                                          Real33 * const jacobian,
+                                          Real33 * const dxi_dx,
                                           Real * const JxW,
                                           Real3 * const q_points) const;
   /**
@@ -304,7 +309,7 @@ public:
    * @param info The element information object
    * @param side The side index
    * @param qp The local quadrature point index
-   * @param jacobian The pointer to store the inverse of Jacobian matrix
+   * @param dxi_dx The pointer to store the inverse of Jacobian matrix
    * @param JxW The pointer to store transformed Jacobian weight
    * @param q_points The pointer to store physical quadrature point coordinate
    * @param normal The pointer to store normal vector
@@ -312,7 +317,7 @@ public:
   KOKKOS_FUNCTION void computePhysicalMap(const ElementInfo info,
                                           const unsigned int side,
                                           const unsigned int qp,
-                                          Real33 * const jacobian,
+                                          Real33 * const dxi_dx,
                                           Real * const JxW,
                                           Real3 * const q_points,
                                           Real3 * const normal) const;
@@ -365,9 +370,15 @@ private:
    */
   Array<Moose::CoordinateSystemType> _coord_type;
   /**
-   * Radial coordinate index in cylindrical coordinate system
+   * Whether the cylindrical coordinate system uses a general axis per subdomain
    */
-  unsigned int _rz_radial_coord = libMesh::invalid_uint;
+  bool _rz_general_axes = false;
+  /**
+   * Unit vector of the radial coordinate in the cylindrical coordinate system without general
+   * axes. A dot product with it selects the radial coordinate without a runtime index, which would
+   * place the point in local memory.
+   */
+  Real3 _rz_radial_direction;
   /**
    * General axisymmetric axis of each subdomain in cylindrical coordinate system
    */
@@ -389,6 +400,7 @@ private:
   Array2D<unsigned int> _n_qps_face;
 
   unsigned int _max_qps_per_elem = 0;
+  unsigned int _max_qps_per_side = 0;
 
   Array<dof_id_type> _n_subdomain_qps;
   Array<dof_id_type> _n_subdomain_qps_face;
@@ -446,7 +458,7 @@ private:
    * Cached physical maps on element quadrature points
    */
   ///@{
-  Array<Array<Real33>> _jacobian;
+  Array<Array<Real33>> _dxi_dx;
   Array<Array<Real>> _jxw;
   Array<Array<Real3>> _xyz;
   ///@}
@@ -466,11 +478,11 @@ Assembly::coordTransformFactor(const ContiguousSubdomainID subdomain, const Real
     case Moose::COORD_XYZ:
       return 1;
     case Moose::COORD_RZ:
-      if (_rz_radial_coord == libMesh::invalid_uint)
+      if (_rz_general_axes)
         return 2 * M_PI *
                (point - _rz_axis[subdomain].first).cross_product(_rz_axis[subdomain].second).norm();
       else
-        return 2 * M_PI * point(_rz_radial_coord);
+        return 2 * M_PI * (point * _rz_radial_direction);
     case Moose::COORD_RSPHERICAL:
       return 4 * M_PI * point(0) * point(0);
     default:
@@ -481,7 +493,7 @@ Assembly::coordTransformFactor(const ContiguousSubdomainID subdomain, const Real
 KOKKOS_FUNCTION inline void
 Assembly::computePhysicalMap(const ElementInfo info,
                              const unsigned int qp,
-                             Real33 * const jacobian,
+                             Real33 * const dxi_dx,
                              Real * const JxW,
                              Real3 * const q_points) const
 {
@@ -500,14 +512,14 @@ Assembly::computePhysicalMap(const ElementInfo info,
   {
     auto points = kokkosMesh().getNodePoint(kokkosMesh().getContiguousNodeID(eid, node));
 
-    if (jacobian || JxW)
+    if (dxi_dx || JxW)
       J += grad_phi(node, qp).cartesian_product(points);
 
     xyz += phi(node, qp) * points;
   }
 
-  if (jacobian)
-    *jacobian = J.inverse(_dimension);
+  if (dxi_dx)
+    *dxi_dx = J.inverse(_dimension);
 
   if (JxW)
     *JxW =
@@ -521,7 +533,7 @@ KOKKOS_FUNCTION inline void
 Assembly::computePhysicalMap(const ElementInfo info,
                              const unsigned int side,
                              const unsigned int qp,
-                             Real33 * const jacobian,
+                             Real33 * const dxi_dx,
                              Real * const JxW,
                              Real3 * const q_points,
                              Real3 * const normal) const
@@ -548,7 +560,7 @@ Assembly::computePhysicalMap(const ElementInfo info,
   {
     auto points = kokkosMesh().getNodePoint(kokkosMesh().getContiguousNodeID(eid, node));
 
-    if (jacobian)
+    if (dxi_dx)
       J += grad_phi(node, qp).cartesian_product(points);
 
     if (JxW || q_points)
@@ -563,8 +575,8 @@ Assembly::computePhysicalMap(const ElementInfo info,
     }
   }
 
-  if (jacobian)
-    *jacobian = J.inverse(_dimension);
+  if (dxi_dx)
+    *dxi_dx = J.inverse(_dimension);
 
   if (q_points)
     *q_points = xyz;

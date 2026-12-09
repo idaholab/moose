@@ -22,4 +22,14 @@
       compute_devices = 'cpu cuda xpu'
     []
   []
+
+  [jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_kernel_restartable.i'
+    cli_args = 'Executioner/num_steps=2 Outputs/restart/enable=false'
+    requirement = 'The Kokkos system shall compute the correct Jacobian of a kernel whose coefficient is restartable data that changes every time step.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []
