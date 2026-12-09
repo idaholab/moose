@@ -16,6 +16,7 @@ InputParameters
 SCMFlatMassFlowRateAux::validParams()
 {
   InputParameters params = AuxKernel::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addRequiredParam<Real>("mass_flow", "Specified total mass flow at the inlet [kg/s]");
   params.addClassDescription("Computes a uniform mass flow rate at the inlet");
   return params;
@@ -23,6 +24,7 @@ SCMFlatMassFlowRateAux::validParams()
 
 SCMFlatMassFlowRateAux::SCMFlatMassFlowRateAux(const InputParameters & parameters)
   : AuxKernel(parameters),
+    SCMAssemblyInterface(this),
     _mass_flow(getParam<Real>("mass_flow")),
     _subchannel_mesh(SCM::getConstMesh<SubChannelMesh>(_mesh))
 {
@@ -31,6 +33,6 @@ SCMFlatMassFlowRateAux::SCMFlatMassFlowRateAux(const InputParameters & parameter
 Real
 SCMFlatMassFlowRateAux::computeValue()
 {
-  unsigned int n_ch = _subchannel_mesh.getNumOfChannels(0);
+  unsigned int n_ch = _subchannel_mesh.getNumOfChannels(_scm_assembly);
   return _mass_flow / n_ch;
 }

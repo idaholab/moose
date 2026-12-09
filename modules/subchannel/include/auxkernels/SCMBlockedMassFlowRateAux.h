@@ -10,13 +10,14 @@
 #pragma once
 
 #include "AuxKernel.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Computes mass flow rate from specified uniform mass flux and cross-sectional area and applies
  * inlet blockage conditions
  */
-class SCMBlockedMassFlowRateAux : public AuxKernel
+class SCMBlockedMassFlowRateAux : public AuxKernel, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
