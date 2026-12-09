@@ -114,4 +114,7 @@ SCMCoreMeshGeneratorBase::storeAssemblyRecord(const unsigned int k,
   for (auto * const table : data.nodeTables())
     remap(*table);
   sch_mesh->setAssembly(k, data);
+  // The assembly generator computes these on the mesh record, not on the record it hands out
+  sch_mesh->computeGapCenterDistances(k);
+  sch_mesh->computeAssemblyHydraulicParameters(k);
 }
