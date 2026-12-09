@@ -95,8 +95,8 @@ public:
    */
   void computeAssemblyHydraulicParameters();
 
-  Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
-  Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
+  Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const override;
+  Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly = 0) const override;
 
   unsigned int getNumOfPins(unsigned int assembly = 0) const override
   {
