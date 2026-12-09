@@ -51,15 +51,18 @@ TriSubChannelMesh::safeClone() const
 }
 
 unsigned int
-TriSubChannelMesh::getSubchannelIndexFromPoint(const Point & p) const
+TriSubChannelMesh::getSubchannelIndexFromPoint(const Point & p, unsigned int assembly) const
 {
   /// Function that returns the subchannel index given a point
-  return this->channelIndex(p);
+  return this->channelIndex(p, assembly);
 }
 
 unsigned int
-TriSubChannelMesh::channelIndex(const Point & p) const
+TriSubChannelMesh::channelIndex(const Point & p_global, unsigned int assembly) const
 {
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point p = p_global - a.center;
   /// Function that returns the subchannel index given a point
   /// Determining a channel index given a point
   /// Looping over all subchannels to determine the closest one to the point
@@ -72,8 +75,7 @@ TriSubChannelMesh::channelIndex(const Point & p) const
 
   // Projecting point into hexahedral coordinated to determine if the point belongs to a center
   // subchannel
-  Real distance_outer_ring = _assemblies[0].flat_to_flat / 2 - _assemblies[0].duct_to_pin_gap -
-                             _assemblies[0].pin_diameter / 2;
+  Real distance_outer_ring = a.flat_to_flat / 2 - a.duct_to_pin_gap - a.pin_diameter / 2;
   Real channel_distance = std::sqrt(std::pow(p(0), 2) + std::pow(p(1), 2));
   Real angle = std::abs(std::atan2(p(1), p(0)));
   Real projection_angle =
@@ -87,19 +89,19 @@ TriSubChannelMesh::channelIndex(const Point & p) const
     loc_angle += 2 * libMesh::pi;
   Real rem_ang = std::trunc(loc_angle / (libMesh::pi / 3)) * (libMesh::pi / 3) - libMesh::pi / 3;
   Real x_coord_new = (std::cos(-rem_ang) * p(0) - std::sin(-rem_ang) * p(1));
-  Real x_lim = (_assemblies[0].n_rings - 1) * _assemblies[0].pitch / 2.0;
+  Real x_lim = (a.n_rings - 1) * a.pitch / 2.0;
 
   // looping over all channels
-  for (const auto i : make_range(_assemblies[0].n_channels))
+  for (const auto i : make_range(a.n_channels))
   {
     // Distance from the point to subchannel
-    distance1 = std::sqrt(std::pow((p(0) - _assemblies[0].subchannel_position[i][0]), 2.0) +
-                          std::pow((p(1) - _assemblies[0].subchannel_position[i][1]), 2.0));
+    distance1 = std::sqrt(std::pow((p(0) - a.subchannel_position[i][0]), 2.0) +
+                          std::pow((p(1) - a.subchannel_position[i][1]), 2.0));
 
     // If subchannel belongs to center ring
     if (channel_distance < distance_outer_ring)
     {
-      if ((distance1 < distance0) && (_assemblies[0].subch_type[i] == EChannelType::CENTER))
+      if ((distance1 < distance0) && (a.subch_type[i] == EChannelType::CENTER))
       {
         j = i;
         distance0 = distance1;
@@ -108,17 +110,17 @@ TriSubChannelMesh::channelIndex(const Point & p) const
     // If subchannel belongs to outer ring
     else
     {
-      if ((distance1 < distance0) && (_assemblies[0].subch_type[i] == EChannelType::EDGE ||
-                                      _assemblies[0].subch_type[i] == EChannelType::CORNER))
+      if ((distance1 < distance0) &&
+          (a.subch_type[i] == EChannelType::EDGE || a.subch_type[i] == EChannelType::CORNER))
       {
         if (((x_coord_new > x_lim) || (x_coord_new < -x_lim)) &&
-            _assemblies[0].subch_type[i] == EChannelType::CORNER)
+            a.subch_type[i] == EChannelType::CORNER)
         {
           j = i;
           distance0 = distance1;
         } // if
         else if ((x_coord_new <= x_lim && x_coord_new >= -x_lim) &&
-                 _assemblies[0].subch_type[i] == EChannelType::EDGE)
+                 a.subch_type[i] == EChannelType::EDGE)
         {
           j = i;
           distance0 = distance1;
@@ -221,16 +223,19 @@ TriSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan, unsigned in
 }
 
 unsigned int
-TriSubChannelMesh::getPinIndexFromPoint(const Point & p) const
+TriSubChannelMesh::getPinIndexFromPoint(const Point & p, unsigned int assembly) const
 {
   /// Function that returns the pin number given a point
 
-  return this->pinIndex(p);
+  return this->pinIndex(p, assembly);
 }
 
 unsigned int
-TriSubChannelMesh::pinIndex(const Point & p) const
+TriSubChannelMesh::pinIndex(const Point & p_global, unsigned int assembly) const
 {
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point p = p_global - a.center;
   /// Function that returns the pin number given a point
 
   // Define the current ring
@@ -240,8 +245,8 @@ TriSubChannelMesh::pinIndex(const Point & p) const
 
   std::vector<Point> positions;
   Point center(0, 0);
-  this->pinPositions(positions, _assemblies[0].n_rings, _assemblies[0].pitch, center);
-  for (const auto i : make_range(_assemblies[0].npins))
+  this->pinPositions(positions, a.n_rings, a.pitch, center);
+  for (const auto i : make_range(a.npins))
   {
     Real x_dist = positions[i](0) - p(0);
     Real y_dist = positions[i](1) - p(1);
