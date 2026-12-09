@@ -42,27 +42,25 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
     _is_tri_lattice(dynamic_cast<const TriSubChannelMesh *>(&_subchannel_mesh) != nullptr),
     _tri_sch_mesh(dynamic_cast<const TriSubChannelMesh *>(&_subchannel_mesh)),
     _quad_sch_mesh(dynamic_cast<const QuadSubChannelMesh *>(&_subchannel_mesh)),
-    _has_wire_wrap(_is_tri_lattice && _tri_sch_mesh->getWireDiameter(0) != 0.0 &&
-                   _tri_sch_mesh->getWireLeadLength(0) != 0.0),
     _friction_model(getParam<MooseEnum>("friction_model"))
 {
-  if (_is_tri_lattice &&
-      ((_tri_sch_mesh->getWireDiameter(0) != 0.0) != (_tri_sch_mesh->getWireLeadLength(0) != 0.0)))
-    mooseError("Wire-wrapped bundle friction requires both wire diameter and wire lead length. "
-               "Set both to zero for a bare pin bundle.");
-
-  if (_is_tri_lattice && !_has_wire_wrap && _friction_model == "Pacio")
-    paramError("friction_model",
-               "The Pacio-Chen-Todreas friction correlation applies only to wire-wrapped "
-               "triangular assemblies.");
-
-  if (_is_tri_lattice)
+  // Every assembly of a core is solved with this closure, so each one is checked
+  for (const auto k : make_range(_is_tri_lattice ? _subchannel_mesh.getNumAssemblies() : 0))
   {
-    const auto pitch = _subchannel_mesh.getPitch(assembly());
-    const auto pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
+    if ((_tri_sch_mesh->getWireDiameter(k) != 0.0) != (_tri_sch_mesh->getWireLeadLength(k) != 0.0))
+      mooseError("Wire-wrapped bundle friction requires both wire diameter and wire lead length. "
+                 "Set both to zero for a bare pin bundle.");
+
+    if (!hasWireWrap(k) && _friction_model == "Pacio")
+      paramError("friction_model",
+                 "The Pacio-Chen-Todreas friction correlation applies only to wire-wrapped "
+                 "triangular assemblies.");
+
+    const auto pitch = _subchannel_mesh.getPitch(k);
+    const auto pin_diameter = _subchannel_mesh.getPinDiameter(k);
     const auto p_over_d = pitch / pin_diameter;
-    const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(0) / pin_diameter;
-    const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
+    const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(k) / pin_diameter;
+    const unsigned int Nr = _tri_sch_mesh->getNumOfRings(k);
     const unsigned int num_pins = 1 + 3 * Nr * (Nr - 1);
 
     // Reported ranges of validity from Table 1 of Pacio et al. (2022):
@@ -73,7 +71,7 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
       if (p_over_d < 1.0 || p_over_d > 1.42)
         flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the Upgraded "
                             "Chen-Todreas friction correlation data range.");
-      if (_has_wire_wrap && (wire_lead_to_diameter < 8.0 || wire_lead_to_diameter > 52.0))
+      if (hasWireWrap(k) && (wire_lead_to_diameter < 8.0 || wire_lead_to_diameter > 52.0))
         flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the Upgraded "
                             "Chen-Todreas friction correlation data range.");
       if (num_pins < 7 || num_pins > 217)
@@ -85,7 +83,7 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
       if (p_over_d < 1.02 || p_over_d > 1.42)
         flagSolutionWarning("Pitch-over-pin diameter ratio (P/D) outside the "
                             "Pacio-Chen-Todreas friction correlation data range.");
-      if (_has_wire_wrap && (wire_lead_to_diameter < 7.5 || wire_lead_to_diameter > 54.0))
+      if (hasWireWrap(k) && (wire_lead_to_diameter < 7.5 || wire_lead_to_diameter > 54.0))
         flagSolutionWarning("Wire lead length-over-pin diameter ratio (H/D) outside the "
                             "Pacio-Chen-Todreas friction correlation data range.");
       if (num_pins < 19 || num_pins > 217)
@@ -93,6 +91,13 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
                             "data range.");
     }
   }
+}
+
+bool
+SCMFrictionChenTodreas::hasWireWrap(const unsigned int assembly) const
+{
+  return _is_tri_lattice && _tri_sch_mesh->getWireDiameter(assembly) != 0.0 &&
+         _tri_sch_mesh->getWireLeadLength(assembly) != 0.0;
 }
 
 Real
@@ -175,9 +180,9 @@ SCMFrictionChenTodreas::computeTriLatticeFrictionFactor(const FrictionStruct & f
 
   const Real & pitch = _subchannel_mesh.getPitch(assembly());
   const Real & pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
-  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength();
-  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter();
-  const auto gap = _tri_sch_mesh->getDuctToPinGap();
+  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength(assembly());
+  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter(assembly());
+  const auto gap = _tri_sch_mesh->getDuctToPinGap(assembly());
   const auto p_over_d = pitch / pin_diameter;
   const auto w_over_d = (pin_diameter + gap) / pin_diameter;
   const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly());
@@ -280,7 +285,7 @@ SCMFrictionChenTodreas::computeTriLatticeFrictionFactor(const FrictionStruct & f
   // Find the coefficients of wire-wrapped Pin bundle friction factor
   // correlations for turbulent and laminar flow regimes. Todreas & Kazimi, Nuclear Systems
   // Volume 1 Chapter 9-6 also Chen and Todreas (2018).
-  if (_has_wire_wrap)
+  if (hasWireWrap(assembly()))
   {
     const auto theta =
         std::acos(wire_lead_length /
@@ -392,7 +397,7 @@ SCMFrictionChenTodreas::computeQuadLatticeFrictionFactor(const FrictionStruct & 
   const auto pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
   // This gap is a constant value for the whole assembly. Might want to make it
   // subchannel specific in the future if we have duct deformation.
-  const auto side_gap = _quad_sch_mesh->getSideGap(0);
+  const auto side_gap = _quad_sch_mesh->getSideGap(assembly());
   const auto w = (pin_diameter / 2.0) + (pitch / 2.0) + side_gap;
   const auto p_over_d = pitch / pin_diameter;
   const auto w_over_d = w / pin_diameter;
