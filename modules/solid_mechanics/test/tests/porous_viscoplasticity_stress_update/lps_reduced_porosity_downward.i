@@ -79,7 +79,6 @@
     local_newton_stagnation_tolerance = 1e-5
     local_newton_max_iterations = 1
     local_newton_relaxation = 0.5
-    reduced_porosity_root_max_iterations = 64
     verbose = true
   []
 []

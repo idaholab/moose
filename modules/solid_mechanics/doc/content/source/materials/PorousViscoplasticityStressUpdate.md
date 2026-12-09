@@ -81,7 +81,7 @@ With fixed increment-based substepping, the initial substep count is estimated f
 
 !listing modules/solid_mechanics/test/tests/porous_viscoplasticity_stress_update/lps_single_substepping.i block=Materials
 
-For non-AD calculations using more than one local substep, the default full tangent differentiates the complete accepted substep path numerically. [!param](/Materials/PorousViscoplasticityStressUpdate/use_propagated_substep_tangent) can replace that replay with analytical state-sensitivity propagation on smooth scalar paths with constant isotropic elasticity. It falls back to the complete-path tangent when that restricted contract is not satisfied and should remain disabled in derived models that advance additional substep state unless they explicitly support it.
+For non-AD calculations using more than one local substep, the full tangent differentiates the complete accepted substep path numerically.
 
 The local Newton, line-search, gauge-root, and reduced-porosity controls are advanced options. Their defaults are intended to be robust; they normally should not be changed to compensate for a poorly resolved global timestep.
 

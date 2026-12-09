@@ -24,6 +24,28 @@ template <typename T, std::size_t N>
 using FixedVector = std::array<T, N>;
 
 /**
+ * Porosity brackets whose bounds differ by more than this ratio are bisected geometrically, so a
+ * bracket spanning orders of magnitude above the porosity floor shrinks in log space instead of
+ * collapsing toward its upper end.
+ */
+constexpr Real GEOMETRIC_BISECTION_RATIO = 4.0;
+
+/// Arithmetic or, for wide brackets, geometric midpoint of a nonnegative porosity bracket.
+Real
+porosityBracketMidpoint(const Real lower, const Real upper)
+{
+  if (lower > 0.0 && upper / lower > GEOMETRIC_BISECTION_RATIO)
+    return std::sqrt(lower * upper);
+  return 0.5 * (lower + upper);
+}
+
+/**
+ * Upper limit for reduced-porosity search probes. The LPS gauge surface degenerates as f -> 1, so
+ * probes stay well inside the admissible range.
+ */
+constexpr Real MAXIMUM_PROBE_POROSITY = 0.95;
+
+/**
  * Solve the small fixed-size linear systems used by the local constitutive update with partial
  * pivoting LU. A Real matrix is promoted when the right-hand side carries AD derivatives.
  *
@@ -257,26 +279,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::validParams()
       "maximum_number_substeps>=1",
       "Maximum number of local constitutive substeps before cutting the global timestep.");
 
-  params.addRangeCheckedParam<Real>(
-      "substep_tangent_perturbation",
-      1.0e-8,
-      "substep_tangent_perturbation>0.0",
-      "Absolute symmetric-strain perturbation used to numerically differentiate the complete "
-      "accepted non-AD constitutive path when more than one local substep is used. The accepted "
-      "substep count is held fixed during the tangent replay so controller branch changes are not "
-      "included in the material tangent. Centered differences are used when both perturbations "
-      "succeed, with a one-sided fallback if one perturbation is inadmissible.");
-  params.setDocUnit("substep_tangent_perturbation", "unitless");
-
-  params.addParam<bool>(
-      "use_propagated_substep_tangent",
-      false,
-      "Try analytical state-sensitivity propagation for smooth scalar non-AD multi-substep FULL "
-      "tangents before falling back to complete-path numerical replay. The propagation currently "
-      "covers constant isotropic elasticity, scalar porosity kinematics, and constitutive state "
-      "owned by this generic material. Derived models that advance additional state must opt out "
-      "until those state sensitivities are included.");
-
   params.addRangeCheckedParam<Real>("minimum_porosity",
                                     0.0,
                                     "minimum_porosity >= 0.0 & minimum_porosity < 1.0",
@@ -324,20 +326,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::validParams()
       "Initial damping applied to the coupled local Newton correction.");
 
   params.addRangeCheckedParam<unsigned int>(
-      "local_newton_max_backtracks",
-      12,
-      "local_newton_max_backtracks > 0",
-      "Maximum number of line-search halvings for one coupled local Newton correction.");
-
-  params.addRangeCheckedParam<Real>(
-      "local_porosity_scale_floor",
-      1.0e-6,
-      "local_porosity_scale_floor > 0.0",
-      "Minimum physical scale used to certify convergence of the local porosity residual. The "
-      "Newton variable and line-search merit use a separate characteristic porosity-change scale "
-      "so conditioning can be improved without loosening the accepted constitutive tolerance.");
-
-  params.addRangeCheckedParam<unsigned int>(
       "reduced_porosity_max_probes",
       20,
       "reduced_porosity_max_probes > 0",
@@ -350,25 +338,16 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::validParams()
       "Trust-region growth factor applied to distance from the porosity floor during reduced-root "
       "bracket discovery.");
 
-  params.addRangeCheckedParam<unsigned int>(
-      "reduced_porosity_root_max_iterations",
-      64,
-      "reduced_porosity_root_max_iterations > 0",
-      "Maximum hybrid Newton/bisection iterations after a sign-changing reduced-porosity bracket "
-      "has been found.");
-
   params.addParamNamesToGroup("youngs_modulus_porosity_factor poissons_ratio_porosity_factor",
                               "Porous Elasticity");
 
   params.addParamNamesToGroup(
       "verbose maximum_gauge_ratio maximum_stress_magnitude use_substepping "
       "substep_strain_tolerance adaptive_substepping maximum_number_substeps "
-      "substep_tangent_perturbation use_propagated_substep_tangent minimum_porosity "
+      "minimum_porosity "
       "porosity_bound_tolerance local_newton_tolerance local_newton_stagnation_tolerance "
       "local_newton_absolute_stress_tolerance local_newton_max_iterations "
-      "local_newton_relaxation local_newton_max_backtracks "
-      "local_porosity_scale_floor reduced_porosity_max_probes reduced_porosity_probe_growth "
-      "reduced_porosity_root_max_iterations",
+      "local_newton_relaxation reduced_porosity_max_probes reduced_porosity_probe_growth",
       "Advanced");
 
   return params;
@@ -393,15 +372,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::PorousViscoplasticityStressUpd
     _substep_tolerance(this->template getParam<Real>("substep_strain_tolerance")),
     _adaptive_substepping(this->template getParam<bool>("adaptive_substepping")),
     _maximum_number_substeps(this->template getParam<unsigned int>("maximum_number_substeps")),
-    _substep_tangent_perturbation(this->template getParam<Real>("substep_tangent_perturbation")),
-    _use_propagated_substep_tangent(
-        this->template getParam<bool>("use_propagated_substep_tangent")),
-    _effective_inelastic_strain_rate(this->template declareGenericProperty<Real, is_ad>(
-        this->_base_name + "effective_" +
-        this->template getParam<std::string>("inelastic_strain_name") + "_rate")),
-    _effective_inelastic_strain_rate_old(this->template getMaterialPropertyOld<Real>(
-        this->_base_name + "effective_" +
-        this->template getParam<std::string>("inelastic_strain_name") + "_rate")),
     _substep_control_inelastic_strain_rate(this->template declareGenericProperty<Real, is_ad>(
         this->_base_name + "substep_control_effective_" +
         this->template getParam<std::string>("inelastic_strain_name") + "_rate")),
@@ -414,7 +384,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::PorousViscoplasticityStressUpd
     _identity_two(RankTwoTensor::initIdentity),
     _derivative(0.0),
     _compute_consistent_tangent(false),
-    _compute_substep_sensitivity(false),
     _last_consistent_tangent(RankFourTensor::initIdentityFour),
     _youngs_modulus_porosity_factor(
         this->template getParam<Real>("youngs_modulus_porosity_factor")),
@@ -432,14 +401,9 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::PorousViscoplasticityStressUpd
     _local_newton_max_iterations(
         this->template getParam<unsigned int>("local_newton_max_iterations")),
     _local_newton_relaxation(this->template getParam<Real>("local_newton_relaxation")),
-    _local_newton_max_backtracks(
-        this->template getParam<unsigned int>("local_newton_max_backtracks")),
-    _local_porosity_scale_floor(this->template getParam<Real>("local_porosity_scale_floor")),
     _reduced_porosity_max_probes(
         this->template getParam<unsigned int>("reduced_porosity_max_probes")),
-    _reduced_porosity_probe_growth(this->template getParam<Real>("reduced_porosity_probe_growth")),
-    _reduced_porosity_root_max_iterations(
-        this->template getParam<unsigned int>("reduced_porosity_root_max_iterations"))
+    _reduced_porosity_probe_growth(this->template getParam<Real>("reduced_porosity_probe_growth"))
 {
   this->_check_range = true;
 
@@ -527,22 +491,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::creepCoefficient(
 }
 
 template <bool is_ad, unsigned int N>
-GenericReal<is_ad>
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeCreepRate(
-    const CreepLaw & law,
-    const GenericReal<is_ad> & coefficient,
-    const GenericReal<is_ad> & gauge_stress)
-{
-  if (law.power == 1.0)
-    return coefficient * gauge_stress;
-  if (law.power == 3.0)
-    return coefficient * gauge_stress * gauge_stress * gauge_stress;
-
-  using std::pow;
-  return coefficient * pow(gauge_stress, law.power);
-}
-
-template <bool is_ad, unsigned int N>
 void
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::setGaugeStress(
     const std::size_t law_index, const GenericReal<is_ad> & gauge_stress)
@@ -594,7 +542,6 @@ void
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::initQpStatefulProperties()
 {
   ViscoplasticityStressUpdateBaseTempl<is_ad>::initQpStatefulProperties();
-  _effective_inelastic_strain_rate[_qp] = 0.0;
   _substep_control_inelastic_strain_rate[_qp] = 0.0;
 }
 
@@ -603,7 +550,6 @@ void
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::propagateQpStatefulProperties()
 {
   ViscoplasticityStressUpdateBaseTempl<is_ad>::propagateQpStatefulProperties();
-  _effective_inelastic_strain_rate[_qp] = _effective_inelastic_strain_rate_old[_qp];
   _substep_control_inelastic_strain_rate[_qp] = _substep_control_inelastic_strain_rate_old[_qp];
 }
 
@@ -613,7 +559,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::resetIncrementalMaterialProper
 {
   _effective_inelastic_strain[_qp] = _effective_inelastic_strain_old[_qp];
   _inelastic_strain[_qp] = _inelastic_strain_old[_qp];
-  _effective_inelastic_strain_rate[_qp] = _effective_inelastic_strain_rate_old[_qp];
   _substep_control_inelastic_strain_rate[_qp] = _substep_control_inelastic_strain_rate_old[_qp];
   _substep_control_inelastic_strain_increment = std::numeric_limits<Real>::quiet_NaN();
 }
@@ -647,18 +592,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateHydrostaticStress(
 }
 
 template <bool is_ad, unsigned int N>
-typename PorousViscoplasticityStressUpdateTempl<is_ad, N>::HydrostaticStressState
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::HydrostaticStressState::onePopulation(
-    const GenericReal<is_ad> & effective_hydro_stress,
-    const GenericReal<is_ad> & deffective_hydro_df)
-{
-  auto state = HydrostaticStressState{};
-  state.populations[0].effective_hydro_stress = effective_hydro_stress;
-  state.populations[0].deffective_hydro_dporosity[0] = deffective_hydro_df;
-  return state;
-}
-
-template <bool is_ad, unsigned int N>
 typename PorousViscoplasticityStressUpdateTempl<is_ad, N>::PorePorosityState
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::porePorosityState(
     const GenericReal<is_ad> & total_porosity) const
@@ -676,7 +609,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::porePorosityFloor(
   if (population_index >= N)
     mooseException("In ", this->_name, ": invalid pore-population floor index.");
 
-  const auto total_begin = populationSum(pore_porosity_begin);
+  const auto total_begin = PorousLPS::populationSum(pore_porosity_begin);
   if (total_begin <= 0.0)
     mooseException("In ", this->_name, ": pore-population floor requires positive porosity.");
 
@@ -688,7 +621,7 @@ typename PorousViscoplasticityStressUpdateTempl<is_ad, N>::HydrostaticStressStat
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluatePorePopulationHydrostaticStress(
     const GenericReal<is_ad> & matrix_hydro_stress, const PorePorosityState & pore_porosity) const
 {
-  const auto total_porosity = populationSum(pore_porosity);
+  const auto total_porosity = PorousLPS::populationSum(pore_porosity);
   const auto one_population =
       evaluateHydrostaticStress(matrix_hydro_stress, total_porosity).populations[0];
   auto state = HydrostaticStressState{};
@@ -710,7 +643,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::porePorosityStateAccepted(
     const GenericRankTwoTensor<is_ad> & inelastic_strain_increment,
     const PorePorosityState & pore_porosity)
 {
-  porosityStateAccepted(inelastic_strain_increment, populationSum(pore_porosity));
+  porosityStateAccepted(inelastic_strain_increment, PorousLPS::populationSum(pore_porosity));
 }
 
 template <bool is_ad, unsigned int N>
@@ -853,51 +786,19 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::hasViscoplasticDrive(
     const HydrostaticStressState & hydrostatic_stress,
     const GenericReal<is_ad> & porosity) const
 {
-  using std::abs;
-
-  if (equiv_stress > _minimum_stress_magnitude)
-    return true;
-
-  if (porosity <= 0.0)
-    return false;
-
-  const auto population_count = hydrostatic_stress.population_count;
-  for (auto population_index = 0u; population_index < population_count; ++population_index)
-  {
-    const auto & population = hydrostatic_stress.populations[population_index];
-    if (population.fraction > 0.0 &&
-        abs(population.effective_hydro_stress) > _minimum_stress_magnitude)
-      return true;
-  }
-
-  return false;
+  return equiv_stress > _minimum_stress_magnitude ||
+         (porosity > 0.0 &&
+          PorousLPS::maximumEffectiveHydroStress(hydrostatic_stress) > _minimum_stress_magnitude);
 }
 
 template <bool is_ad, unsigned int N>
-GenericReal<is_ad>
+Real
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::gaugeStressScale(
-    const GenericReal<is_ad> & equiv_stress,
-    const HydrostaticStressState & hydrostatic_stress) const
+    const Real equiv_stress, const HydrostaticStressState & hydrostatic_stress) const
 {
-  using std::abs;
-
-  auto scale = equiv_stress;
-  const auto population_count = hydrostatic_stress.population_count;
-  for (auto population_index = 0u; population_index < population_count; ++population_index)
-  {
-    const auto & population = hydrostatic_stress.populations[population_index];
-    if (population.fraction <= 0.0)
-      continue;
-
-    const auto hydro_scale = abs(population.effective_hydro_stress);
-    if (hydro_scale > scale)
-      scale = hydro_scale;
-  }
-
-  if (scale < _minimum_stress_magnitude)
-    scale = _minimum_stress_magnitude;
-
-  return scale;
+  return std::max({equiv_stress,
+                   PorousLPS::maximumEffectiveHydroStress(hydrostatic_stress),
+                   _minimum_stress_magnitude});
 }
 
 template <bool is_ad, unsigned int N>
@@ -1045,88 +946,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::restoreConstitutiveState(
 }
 
 template <bool is_ad, unsigned int N>
-std::optional<RankFourTensor>
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::computePropagatedSubsteppedConsistentTangent(
-    const ConstitutiveStateSnapshot & snapshot,
-    const GenericReal<is_ad> & beginning_porosity,
-    GenericRankTwoTensor<is_ad> & strain_increment,
-    GenericRankTwoTensor<is_ad> & inelastic_strain_increment,
-    GenericRankTwoTensor<is_ad> & stress_new,
-    const GenericRankFourTensor<is_ad> & elasticity_tensor,
-    const RankTwoTensor & elastic_strain_old,
-    const unsigned int total_number_substeps)
-{
-  if constexpr (is_ad)
-    return std::nullopt;
-  else
-  {
-
-    /*
-     * The first propagation tranche is deliberately narrow. With constant isotropic elasticity,
-     * the local mechanical map depends on elastic_strain_old and the current substep increment only
-     * through their sum, so the existing one-step analytical tangent supplies both partial
-     * derivatives. Porosity contributes one additional scalar history sensitivity. Multiple
-     * pore populations, porosity-dependent elasticity, active porosity bounds, and derived-model
-     * state retain the complete-path numerical tangent until their history sensitivities are
-     * explicitly represented.
-     */
-    if (!supportsGenericSubstepTangentPropagation() || porosityDependentElasticityEnabled())
-      return std::nullopt;
-
-    mooseAssert(total_number_substeps > 1,
-                "Propagated substep tangents are only needed for multiple local substeps.");
-
-    restoreConstitutiveState(snapshot, strain_increment, inelastic_strain_increment, stress_new);
-    _intermediate_porosity = beginning_porosity;
-    _suggested_number_substeps = 0;
-    strain_increment = snapshot.strain_increment;
-    inelastic_strain_increment.zero();
-    stress_new = snapshot.stress;
-
-    const auto previous_tangent_request = _compute_consistent_tangent;
-    const auto previous_sensitivity_request = _compute_substep_sensitivity;
-    _compute_consistent_tangent = true;
-    _compute_substep_sensitivity = true;
-
-    auto tangent = RankFourTensor{};
-    tangent.zero();
-    auto tangent_valid = true;
-
-    try
-    {
-      updateStateSubstepInternal(strain_increment,
-                                 inelastic_strain_increment,
-                                 stress_new,
-                                 elasticity_tensor,
-                                 elastic_strain_old,
-                                 total_number_substeps,
-                                 false,
-                                 &tangent,
-                                 &tangent_valid);
-    }
-    catch (const MooseException &)
-    {
-      tangent_valid = false;
-    }
-
-    _compute_consistent_tangent = previous_tangent_request;
-    _compute_substep_sensitivity = previous_sensitivity_request;
-
-    if (!tangent_valid)
-      return std::nullopt;
-
-    for (auto i = 0u; i < 3; ++i)
-      for (auto j = 0u; j < 3; ++j)
-        for (auto k = 0u; k < 3; ++k)
-          for (auto l = 0u; l < 3; ++l)
-            if (!std::isfinite(tangent(i, j, k, l)))
-              return std::nullopt;
-
-    return tangent;
-  }
-}
-
-template <bool is_ad, unsigned int N>
 RankFourTensor
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeSubsteppedConsistentTangent(
     const ConstitutiveStateSnapshot & snapshot,
@@ -1204,7 +1023,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeSubsteppedConsistentTan
       return RankTwoTensor(replay_stress);
     };
 
-    const auto h = _substep_tangent_perturbation;
+    const auto h = SUBSTEP_TANGENT_PERTURBATION;
     for (const auto & component : symmetric_components)
     {
       const auto k = component[0];
@@ -1230,7 +1049,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeSubsteppedConsistentTan
                        k,
                        ", ",
                        l,
-                       "). Reduce substep_tangent_perturbation or cut the global timestep.");
+                       "). Cut the global timestep.");
       }
 
       // A symmetric shear perturbation changes both epsilon_kl and epsilon_lk by h. Rank-four
@@ -1302,7 +1121,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateState(
 {
   const auto tangent_requested = !is_ad && compute_full_tangent_operator;
   _compute_consistent_tangent = tangent_requested;
-  _compute_substep_sensitivity = false;
 
   // _dt aliases FEProblem::dt(), so never use it as constitutive scratch storage.
   this->resetConstitutiveTimeStep();
@@ -1423,7 +1241,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateDenseLimitPoint(
         continue;
 
       const auto & law = _creep_laws[law_index];
-      creep_rate += computeCreepRate(law, coefficient, point.q);
+      creep_rate += PorousLPS::computeCreepRate(law, coefficient, point.q);
       if (law.power == 1.0)
         dcreep_rate_dq += coefficient;
       else if (law.power == 3.0)
@@ -1705,7 +1523,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reducedBracketMidpoint(
   auto fraction = 0.5;
   auto f_mid = 0.5 * (lower.pore_porosity[0] + upper.pore_porosity[0]);
 
-  if (f_lower > 0.0 && f_upper / f_lower > 4.0)
+  if (f_lower > 0.0 && f_upper / f_lower > GEOMETRIC_BISECTION_RATIO)
   {
     const auto f_mid_raw = std::sqrt(f_lower * f_upper);
     f_mid = f_mid_raw;
@@ -1784,7 +1602,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::recoverReducedPorosityRootBefo
                         abs(MetaPhysicL::raw_value(tangent_upper_point.pore_porosity[0])),
                         MetaPhysicL::raw_value(context.porosity_floor[0])}));
 
-  for (auto iteration = 0u; iteration < _reduced_porosity_root_max_iterations; ++iteration)
+  for (auto iteration = 0u; iteration < REDUCED_POROSITY_ROOT_MAX_ITERATIONS; ++iteration)
   {
     const auto lower_f = MetaPhysicL::raw_value(tangent_lower_point.pore_porosity[0]);
     const auto upper_f = MetaPhysicL::raw_value(tangent_upper_point.pore_porosity[0]);
@@ -1900,7 +1718,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::discoverReducedPorosityBracket
                                      initial_f - porosity_floor,
                                      1.0e-16});
   const auto search_target = reducedPorositySearchTarget();
-  constexpr auto maximum_probe_porosity = Real(0.95);
 
   /*
    * Search upward by continuation from the last mechanically equilibrated point. Use the exact
@@ -1914,13 +1731,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::discoverReducedPorosityBracket
   std::optional<Real> failed_probe;
   auto retry_failed_probe = false;
 
-  const auto continuation_midpoint = [&](const Real lower, const Real upper)
-  {
-    if (lower > 0.0 && upper / lower > 4.0)
-      return sqrt(lower * upper);
-    return 0.5 * (lower + upper);
-  };
-
   for (auto probe = 0u; probe < _reduced_porosity_max_probes; ++probe)
   {
     const auto lower_f = MetaPhysicL::raw_value(bracket.lower.pore_porosity[0]);
@@ -1931,7 +1741,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::discoverReducedPorosityBracket
     {
       probing_failed_target = retry_failed_probe;
       f_probe =
-          probing_failed_target ? *failed_probe : continuation_midpoint(lower_f, *failed_probe);
+          probing_failed_target ? *failed_probe : porosityBracketMidpoint(lower_f, *failed_probe);
     }
     else
     {
@@ -1962,7 +1772,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::discoverReducedPorosityBracket
       const auto distance_from_floor = max(lower_f - porosity_floor, initial_distance);
       const auto trust_target =
           min(porosity_floor + _reduced_porosity_probe_growth * distance_from_floor,
-              maximum_probe_porosity);
+              MAXIMUM_PROBE_POROSITY);
       f_probe = min(newton_target, trust_target);
       if (search_target && *search_target > lower_f && *search_target < f_probe)
       {
@@ -2147,7 +1957,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveReducedPorosityBracket(
    * Use the Schur predictor while it is productive. Near the residual floor, force midpoint
    * contraction so the sign-changing bracket itself provides a robust termination certificate.
    */
-  for (auto root_iteration = 0u; root_iteration < _reduced_porosity_root_max_iterations;
+  for (auto root_iteration = 0u; root_iteration < REDUCED_POROSITY_ROOT_MAX_ITERATIONS;
        ++root_iteration)
   {
     const auto & upper = *bracket.upper;
@@ -2270,7 +2080,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveReducedPorosityDownward(
       target_f = porosity_floor;
 
     auto f_probe = target_f;
-    if (target_f > 0.0 && current_f / target_f > 4.0)
+    if (target_f > 0.0 && current_f / target_f > GEOMETRIC_BISECTION_RATIO)
       f_probe = sqrt(current_f * target_f);
 
     const auto probe_seed = LocalCoordinates<1>{upper.p, upper.q, {f_probe}};
@@ -2279,8 +2089,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveReducedPorosityDownward(
     if (!probe_result)
     {
       /* Backtrack toward the last mechanically solved positive-residual point. */
-      target_f = f_probe > 0.0 && current_f / f_probe > 4.0 ? sqrt(current_f * f_probe)
-                                                            : 0.5 * (current_f + f_probe);
+      target_f = porosityBracketMidpoint(f_probe, current_f);
       continue;
     }
 
@@ -2351,8 +2160,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveReducedPorosityUpward(
                                        porosity_begin - porosity_floor,
                                        lower_f - porosity_floor,
                                        1.0e-16});
-    const auto trust_target =
-        min(porosity_floor + _reduced_porosity_probe_growth * initial_distance, Real(0.95));
+    const auto trust_target = min(
+        porosity_floor + _reduced_porosity_probe_growth * initial_distance, MAXIMUM_PROBE_POROSITY);
     const auto search_target = reducedPorositySearchTarget();
 
     auto probe_f = trust_target;
@@ -2506,7 +2315,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
   const auto & p = coordinates.p;
   const auto & q = coordinates.q;
   const auto & pore_porosity = coordinates.pore_porosity;
-  const auto total_porosity = populationSum(pore_porosity);
+  const auto total_porosity = PorousLPS::populationSum(pore_porosity);
 
   auto point = LocalPoint<M>{};
   point.p = p;
@@ -2530,7 +2339,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
   const auto & hydrostatic_stress = point.hydrostatic_stress;
   validateHydrostaticStressState(hydrostatic_stress, "local coupled evaluation");
 
-  if (this->gaugeStressScale(q_flow, hydrostatic_stress) > this->_maximum_stress_magnitude)
+  if (this->gaugeStressScale(MetaPhysicL::raw_value(q_flow), hydrostatic_stress) >
+      this->_maximum_stress_magnitude)
     mooseException("In ",
                    this->_name,
                    ": local solve exceeded maximum_stress_magnitude at p = ",
@@ -2574,7 +2384,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
    * sum identically to the total-porosity update while reducing to the exact quotient kinematics
    * at the beginning of an unsubstepped update.
    */
-  const auto pore_porosity_begin_total = populationSum(context.pore_porosity_begin);
+  const auto pore_porosity_begin_total = PorousLPS::populationSum(context.pore_porosity_begin);
   if (pore_porosity_begin_total <= 0.0)
     mooseException("In ", this->_name, ": porous local solve requires positive porosity.");
 
@@ -2584,7 +2394,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
         porosity_old * context.pore_porosity_begin[population_index] / pore_porosity_begin_total;
 
   const auto raw_total_volumetric_increment =
-      populationSum(response.population_volumetric_strain_increment);
+      PorousLPS::populationSum(response.population_volumetric_strain_increment);
   PopulationState<M> raw_population_porosity_increment{};
   for (const auto population_index : make_range(M))
     raw_population_porosity_increment[population_index] =
@@ -2598,18 +2408,18 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
    * projection with the AD reconstruction, while retaining the analytical local-coordinate
    * derivatives here.
    */
-  const auto projection =
-      projectPopulationVolumetricIncrement(response.population_volumetric_strain_increment,
-                                           context.pore_porosity_begin,
-                                           context.porosity_floor,
-                                           dilution_coefficient,
-                                           floor_active);
+  const auto projection = PorousLPS::projectPopulationVolumetricIncrement(
+      response.population_volumetric_strain_increment,
+      context.pore_porosity_begin,
+      context.porosity_floor,
+      dilution_coefficient,
+      floor_active);
   const auto & population_volumetric_increment = projection.population_volumetric_increment;
   auto dpopulation_volumetric_dx = response.dpopulation_volumetric_dx;
 
   // The active increments depend on the local unknowns only through S_F:
   // d eps_a = d_a / (1 - D_A) d S_F, which vanishes when every population is at its floor.
-  if (anyFloorActive(floor_active))
+  if (PorousLPS::anyFloorActive(floor_active))
   {
     std::array<GenericReal<is_ad>, LOCAL_SYSTEM_SIZE<M>> dfree_increment_dx{};
     for (const auto population_index : make_range(M))
@@ -2624,7 +2434,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
               dfree_increment_dx[x_index];
   }
 
-  const auto total_volumetric_increment = populationSum(population_volumetric_increment);
+  const auto total_volumetric_increment = PorousLPS::populationSum(population_volumetric_increment);
   std::array<GenericReal<is_ad>, LOCAL_SYSTEM_SIZE<M>> dtotal_volumetric_dx{};
   for (const auto population_index : make_range(M))
     for (const auto x_index : make_range(LOCAL_SYSTEM_SIZE<M>))
@@ -2649,7 +2459,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLocalPoint(
       substepControlIncrement(response.effective_inelastic_strain_increment,
                               response.inelastic_strain_increment,
                               point.inelastic_strain_increment,
-                              anyFloorActive(floor_active));
+                              PorousLPS::anyFloorActive(floor_active));
 
   std::array<GenericRankTwoTensor<is_ad>, LOCAL_SYSTEM_SIZE<M>> dinelastic_dx{};
   for (const auto x_index : make_range(LOCAL_SYSTEM_SIZE<M>))
@@ -2730,12 +2540,13 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::initializeLocalSolveScales(
    * K=(C1111+2 C1122)/3 and G=C1212. The separate physical convergence scale below intentionally
    * includes the active pore-pressure drive.
    */
-  const auto total_porosity_begin = populationSum(context.pore_porosity_begin);
+  const auto total_porosity_begin = PorousLPS::populationSum(context.pore_porosity_begin);
   const auto beginning_elasticity =
       evaluatePorosityElasticity(context.elasticity_tensor, total_porosity_begin).tensor;
-  const auto bulk_modulus = abs(MetaPhysicL::raw_value(
-      (beginning_elasticity(0, 0, 0, 0) + 2.0 * beginning_elasticity(0, 0, 1, 1)) / 3.0));
-  const auto shear_modulus = abs(MetaPhysicL::raw_value(beginning_elasticity(0, 1, 0, 1)));
+  const auto bulk_modulus = abs(
+      MetaPhysicL::raw_value(ElasticityTensorTools::getIsotropicBulkModulus(beginning_elasticity)));
+  const auto shear_modulus = abs(MetaPhysicL::raw_value(
+      ElasticityTensorTools::getIsotropicShearModulus(beginning_elasticity)));
   context.p_scale = max({abs(MetaPhysicL::raw_value(context.p_trial)),
                          bulk_modulus * this->_max_inelastic_increment,
                          this->_minimum_stress_magnitude,
@@ -2750,8 +2561,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::initializeLocalSolveScales(
   validateHydrostaticStressState(trial_hydrostatic_stress, "physical convergence scaling");
   context.mechanical_convergence_scale =
       max(abs(MetaPhysicL::raw_value(context.p_trial)),
-          MetaPhysicL::raw_value(
-              gaugeStressScale(context.trial_equiv_stress, trial_hydrostatic_stress)));
+          gaugeStressScale(MetaPhysicL::raw_value(context.trial_equiv_stress),
+                           trial_hydrostatic_stress));
 
   /*
    * Keep separate porosity scales for the Newton variable, line-search merit, and physical
@@ -2768,7 +2579,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::initializeLocalSolveScales(
   {
     const auto physical_scale =
         max({abs(MetaPhysicL::raw_value(context.pore_porosity_begin[population_index])),
-             _local_porosity_scale_floor,
+             LOCAL_POROSITY_SCALE_FLOOR,
              MetaPhysicL::raw_value(context.porosity_floor[population_index]),
              10.0 * _porosity_bound_tolerance});
     context.porosity_convergence_scale[population_index] = physical_scale;
@@ -2902,7 +2713,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::backtrackingLineSearch(
     current_norm_squared += raw * raw;
   }
 
-  for (auto backtrack = 0u; backtrack <= _local_newton_max_backtracks; ++backtrack)
+  for (auto backtrack = 0u; backtrack <= LOCAL_NEWTON_MAX_BACKTRACKS; ++backtrack)
   {
     auto trial = point.coordinates();
     trial.p += alpha * context.p_scale * correction_scaled[P_INDEX];
@@ -2924,7 +2735,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::backtrackingLineSearch(
 
     const auto admissible = std::isfinite(MetaPhysicL::raw_value(trial.p)) &&
                             std::isfinite(MetaPhysicL::raw_value(trial.q)) && trial.q >= 0.0 &&
-                            populations_admissible && populationSum(trial.pore_porosity) < 1.0;
+                            populations_admissible &&
+                            PorousLPS::populationSum(trial.pore_porosity) < 1.0;
     if (admissible)
       try
       {
@@ -2967,6 +2779,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveMechanicalAtFixedPorosity
     return std::nullopt;
   }
 
+  // The fixed-porosity (p, q) system is smooth and starts from a nearby seed, so Newton converges
+  // in a few iterations; a point not converged after 15 is reported to the caller as a failure.
   constexpr auto max_iterations = 15u;
   for (auto iteration = 0u; iteration < max_iterations; ++iteration)
   {
@@ -2996,7 +2810,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveMechanicalAtFixedPorosity
     auto alpha = _local_newton_relaxation;
     auto accepted_candidate = std::optional<LocalPoint<M>>{};
 
-    for (auto backtrack = 0u; backtrack <= _local_newton_max_backtracks; ++backtrack)
+    for (auto backtrack = 0u; backtrack <= LOCAL_NEWTON_MAX_BACKTRACKS; ++backtrack)
     {
       auto trial = point->coordinates();
       trial.p += alpha * context.p_scale * mechanical_correction[0];
@@ -3054,8 +2868,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveCoupledNewton(
   // Total porosity implied by the unconstrained population increments at one Newton state.
   const auto implied_total_porosity = [&context](const LocalPoint<M> & state)
   {
-    return populationSum(context.pore_porosity_begin) +
-           populationSum(state.raw_population_porosity_increment);
+    return PorousLPS::populationSum(context.pore_porosity_begin) +
+           PorousLPS::populationSum(state.raw_population_porosity_increment);
   };
   const auto total_floor_reached = [this, &implied_total_porosity](const LocalPoint<M> & state)
   { return implied_total_porosity(state) <= _minimum_porosity + _porosity_bound_tolerance; };
@@ -3073,7 +2887,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveCoupledNewton(
                    state.raw_population_porosity_increment[population_index] <=
                context.porosity_floor[population_index] + _porosity_bound_tolerance))
         activate_floor[population_index] = true;
-    return anyFloorActive(activate_floor);
+    return PorousLPS::anyFloorActive(activate_floor);
   };
   // Return a converged or floor-reaching one-population reduced-porosity recovery, if any.
   const auto try_reduced_recovery = [&]() -> std::optional<LocalPoint<M>>
@@ -3114,7 +2928,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveCoupledNewton(
     if (!solveLinearSystem(jacobian, rhs, correction))
       mooseException("In ", this->_name, ": singular analytical local (p,q,f_k) Jacobian.");
 
-    if (populationSum(point.pore_porosity) <=
+    if (PorousLPS::populationSum(point.pore_porosity) <=
             _minimum_porosity + 10.0 * _porosity_bound_tolerance &&
         total_floor_reached(point) && activate_reached_floors(point))
       return point;
@@ -3190,7 +3004,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveCoupledNewton(
                    ", mechanical residual magnitude [Pa] = ",
                    physicalMechanicalResidualMagnitude(point.residual),
                    ", total porosity = ",
-                   MetaPhysicL::raw_value(populationSum(point.pore_porosity)),
+                   MetaPhysicL::raw_value(PorousLPS::populationSum(point.pore_porosity)),
                    ", reduced fallback used = ",
                    reduced_porosity_attempted,
                    ".");
@@ -3230,7 +3044,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solveCoupledNewton(
                    "constitutive substeps remain available.");
   }
 
-  if (!anyFloorActive(point.floor_active) && !reduced_porosity_attempted)
+  if (!PorousLPS::anyFloorActive(point.floor_active) && !reduced_porosity_attempted)
   {
     if (this->_verbose)
       Moose::out << "Reduced porosity recovery after coupled Newton iteration limit." << std::endl;
@@ -3311,7 +3125,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::solvePorosityActiveSet(
     std::array<bool, M> activate_floor{};
     point = solveCoupledNewton(point, context, activate_floor, reduced_porosity_attempted);
 
-    if (anyFloorActive(activate_floor))
+    if (PorousLPS::anyFloorActive(activate_floor))
     {
       for (const auto population_index : make_range(M))
         if (activate_floor[population_index])
@@ -3412,7 +3226,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reconstructImplicitSensitivity
     reconstructed.q = coordinates.q;
     reconstructed.pore_porosity = coordinates.pore_porosity;
 
-    const auto total_porosity = populationSum(coordinates.pore_porosity);
+    const auto total_porosity = PorousLPS::populationSum(coordinates.pore_porosity);
     reconstructed.hydrostatic_stress =
         localHydrostaticStress(coordinates.p, coordinates.pore_porosity);
     validateHydrostaticStressState(reconstructed.hydrostatic_stress, "implicit AD reconstruction");
@@ -3438,7 +3252,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reconstructImplicitSensitivity
 
     const auto porosity_old = this->_porosity_old[this->_qp];
     const auto solid_fraction_old = 1.0 - porosity_old;
-    const auto pore_porosity_begin_total = populationSum(context.pore_porosity_begin);
+    const auto pore_porosity_begin_total = PorousLPS::populationSum(context.pore_porosity_begin);
     if (solid_fraction_old <= 0.0 || pore_porosity_begin_total <= 0.0)
       mooseException(
           "In ", this->_name, ": invalid porosity state during AD sensitivity reconstruction.");
@@ -3448,14 +3262,14 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reconstructImplicitSensitivity
       dilution_coefficient[population_index] =
           porosity_old * context.pore_porosity_begin[population_index] / pore_porosity_begin_total;
 
-    const auto projection =
-        projectPopulationVolumetricIncrement(response.population_volumetric_strain_increment,
-                                             context.pore_porosity_begin,
-                                             context.porosity_floor,
-                                             dilution_coefficient,
-                                             point.floor_active);
+    const auto projection = PorousLPS::projectPopulationVolumetricIncrement(
+        response.population_volumetric_strain_increment,
+        context.pore_porosity_begin,
+        context.porosity_floor,
+        dilution_coefficient,
+        point.floor_active);
     const auto total_volumetric_increment =
-        populationSum(projection.population_volumetric_increment);
+        PorousLPS::populationSum(projection.population_volumetric_increment);
     reconstructed.inelastic_strain_increment =
         response.inelastic_strain_increment.deviatoric() +
         this->_identity_two * (total_volumetric_increment / 3.0);
@@ -3463,7 +3277,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reconstructImplicitSensitivity
         substepControlIncrement(response.effective_inelastic_strain_increment,
                                 response.inelastic_strain_increment,
                                 reconstructed.inelastic_strain_increment,
-                                anyFloorActive(point.floor_active));
+                                PorousLPS::anyFloorActive(point.floor_active));
 
     validateFiniteLocalPoint(reconstructed, "implicit AD reconstruction");
     return reconstructed;
@@ -3474,17 +3288,8 @@ template <bool is_ad, unsigned int N>
 template <std::size_t M>
 RankFourTensor
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeConsistentTangent(
-    const LocalPoint<M> & point,
-    const LocalSolveContext<M> & context,
-    ScalarSubstepSensitivity * const substep_sensitivity) const
+    const LocalPoint<M> & point, const LocalSolveContext<M> & context) const
 {
-  if (substep_sensitivity)
-  {
-    *substep_sensitivity = ScalarSubstepSensitivity{};
-    substep_sensitivity->porosity_trial_strain.zero();
-    substep_sensitivity->stress_porosity_begin.zero();
-  }
-
   /*
    * The converged local coordinates x=(p,q,f_k) satisfy R(x,p_trial,q_trial)=0. With
    * porosity-dependent isotropic elasticity, the current local K(f) and G(f) can differ from the
@@ -3496,23 +3301,20 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeConsistentTangent(
    */
   validateFiniteLocalPoint(point, "consistent tangent evaluation");
 
-  const auto beginning_total_porosity = populationSum(context.pore_porosity_begin);
-  const auto current_total_porosity = populationSum(point.pore_porosity);
+  const auto beginning_total_porosity = PorousLPS::populationSum(context.pore_porosity_begin);
+  const auto current_total_porosity = PorousLPS::populationSum(point.pore_porosity);
   const auto beginning_elasticity_state =
       evaluatePorosityElasticity(context.elasticity_tensor, beginning_total_porosity);
   const auto current_elasticity_state =
       evaluatePorosityElasticity(context.elasticity_tensor, current_total_porosity);
-  const auto beginning_bulk =
-      MetaPhysicL::raw_value((beginning_elasticity_state.tensor(0, 0, 0, 0) +
-                              2.0 * beginning_elasticity_state.tensor(0, 0, 1, 1)) /
-                             3.0);
-  const auto current_bulk =
-      MetaPhysicL::raw_value((current_elasticity_state.tensor(0, 0, 0, 0) +
-                              2.0 * current_elasticity_state.tensor(0, 0, 1, 1)) /
-                             3.0);
+  const RankFourTensor beginning_elasticity =
+      MetaPhysicL::raw_value(beginning_elasticity_state.tensor);
+  const RankFourTensor current_elasticity = MetaPhysicL::raw_value(current_elasticity_state.tensor);
+  const auto beginning_bulk = ElasticityTensorTools::getIsotropicBulkModulus(beginning_elasticity);
+  const auto current_bulk = ElasticityTensorTools::getIsotropicBulkModulus(current_elasticity);
   const auto beginning_shear =
-      MetaPhysicL::raw_value(beginning_elasticity_state.tensor(0, 1, 0, 1));
-  const auto current_shear = MetaPhysicL::raw_value(current_elasticity_state.tensor(0, 1, 0, 1));
+      ElasticityTensorTools::getIsotropicShearModulus(beginning_elasticity);
+  const auto current_shear = ElasticityTensorTools::getIsotropicShearModulus(current_elasticity);
 
   const auto jacobian = scaledJacobian(point.jacobian, context);
   const auto variable_scale = localScales(context, /*residual=*/false);
@@ -3542,102 +3344,51 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeConsistentTangent(
   if (has_deviatoric_direction)
     sensitivity_q_trial = solve_trial_sensitivity(Q_INDEX, current_shear / beginning_shear);
 
-  const auto elasticity =
-      [&](const unsigned int i, const unsigned int j, const unsigned int k, const unsigned int l)
-  { return MetaPhysicL::raw_value(beginning_elasticity_state.tensor(i, j, k, l)); };
+  // Gradients of p_trial = tr(sigma_trial)/3 and q_trial = sqrt(3/2 s:s) with respect to strain.
   const auto identity = RankTwoTensor(RankTwoTensor::initIdentity);
-  auto hydro_trial_gradient = RankTwoTensor();
-  auto equiv_trial_gradient = RankTwoTensor();
-  auto dev_direction = RankTwoTensor();
-  hydro_trial_gradient.zero();
-  equiv_trial_gradient.zero();
-  dev_direction.zero();
-
+  const RankTwoTensor hydro_trial_gradient =
+      beginning_elasticity.innerProductTranspose(identity) / 3.0;
+  RankTwoTensor dev_direction;
   if (has_deviatoric_direction)
-    for (auto i = 0u; i < 3; ++i)
-      for (auto j = 0u; j < 3; ++j)
-        dev_direction(i, j) = MetaPhysicL::raw_value(context.trial_dev_stress(i, j)) / q_trial;
+    dev_direction = RankTwoTensor(MetaPhysicL::raw_value(context.trial_dev_stress)) / q_trial;
+  const RankTwoTensor equiv_trial_gradient =
+      1.5 * beginning_elasticity.innerProductTranspose(dev_direction);
 
-  for (auto k = 0u; k < 3; ++k)
-    for (auto l = 0u; l < 3; ++l)
-    {
-      for (auto i = 0u; i < 3; ++i)
-        hydro_trial_gradient(k, l) += elasticity(i, i, k, l) / 3.0;
-      if (has_deviatoric_direction)
-        for (auto i = 0u; i < 3; ++i)
-          for (auto j = 0u; j < 3; ++j)
-            equiv_trial_gradient(k, l) += 1.5 * dev_direction(i, j) * elasticity(i, j, k, l);
-    }
-
-  auto tangent = RankFourTensor();
-  tangent.zero();
+  RankFourTensor tangent;
   if (!has_deviatoric_direction)
   {
-    const auto dp_dp_trial = sensitivity_p_trial[P_INDEX];
+    // sigma = p I + s, with the deviatoric stress following the current elasticity and the
+    // porosity dependence of the elastic moduli.
     auto df_dp_trial = Real(0.0);
     for (const auto population_index : make_range(M))
       df_dp_trial += sensitivity_p_trial[POROSITY_INDEX + population_index];
     const auto total_elastic_strain = context.elastic_strain_old +
                                       context.trial_elastic_strain_increment -
                                       point.inelastic_strain_increment;
-    const auto dporosity_stress = current_elasticity_state.dporosity * total_elastic_strain;
-    const auto dporosity_stress_hydro = MetaPhysicL::raw_value(dporosity_stress.trace() / 3.0);
+    const RankTwoTensor dporosity_deviatoric_stress =
+        MetaPhysicL::raw_value(current_elasticity_state.dporosity * total_elastic_strain)
+            .deviatoric();
+    const RankTwoTensor current_hydro_gradient =
+        current_elasticity.innerProductTranspose(identity) / 3.0;
 
-    for (auto i = 0u; i < 3; ++i)
-      for (auto j = 0u; j < 3; ++j)
-        for (auto k = 0u; k < 3; ++k)
-          for (auto l = 0u; l < 3; ++l)
-          {
-            auto current_hydro_gradient = Real(0.0);
-            for (auto m = 0u; m < 3; ++m)
-              current_hydro_gradient +=
-                  MetaPhysicL::raw_value(current_elasticity_state.tensor(m, m, k, l)) / 3.0;
-
-            const auto current_deviatoric_gradient =
-                MetaPhysicL::raw_value(current_elasticity_state.tensor(i, j, k, l)) -
-                identity(i, j) * current_hydro_gradient;
-            const auto dporosity_deviatoric_stress =
-                MetaPhysicL::raw_value(dporosity_stress(i, j)) -
-                identity(i, j) * dporosity_stress_hydro;
-            const auto f_gradient = df_dp_trial * hydro_trial_gradient(k, l);
-
-            tangent(i, j, k, l) = identity(i, j) * dp_dp_trial * hydro_trial_gradient(k, l) +
-                                  current_deviatoric_gradient +
-                                  dporosity_deviatoric_stress * f_gradient;
-          }
+    const RankTwoTensor stress_gradient_direction =
+        sensitivity_p_trial[P_INDEX] * identity + df_dp_trial * dporosity_deviatoric_stress;
+    tangent = current_elasticity - identity.outerProduct(current_hydro_gradient) +
+              stress_gradient_direction.outerProduct(hydro_trial_gradient);
   }
   else
   {
-    const auto dp_dp_trial = sensitivity_p_trial[P_INDEX];
-    const auto dq_dp_trial = sensitivity_p_trial[Q_INDEX];
-    const auto dp_dq_trial = sensitivity_q_trial[P_INDEX];
-    const auto dq_dq_trial = sensitivity_q_trial[Q_INDEX];
-    const auto q = MetaPhysicL::raw_value(point.q);
-    auto p_gradient = RankTwoTensor();
-    auto q_gradient = RankTwoTensor();
-    p_gradient.zero();
-    q_gradient.zero();
-    for (auto k = 0u; k < 3; ++k)
-      for (auto l = 0u; l < 3; ++l)
-      {
-        p_gradient(k, l) =
-            dp_dp_trial * hydro_trial_gradient(k, l) + dp_dq_trial * equiv_trial_gradient(k, l);
-        q_gradient(k, l) =
-            dq_dp_trial * hydro_trial_gradient(k, l) + dq_dq_trial * equiv_trial_gradient(k, l);
-      }
-    for (auto i = 0u; i < 3; ++i)
-      for (auto j = 0u; j < 3; ++j)
-        for (auto k = 0u; k < 3; ++k)
-          for (auto l = 0u; l < 3; ++l)
-          {
-            const auto dev_trial_gradient =
-                elasticity(i, j, k, l) - identity(i, j) * hydro_trial_gradient(k, l);
-            const auto dev_direction_gradient =
-                (dev_trial_gradient - dev_direction(i, j) * equiv_trial_gradient(k, l)) / q_trial;
-            tangent(i, j, k, l) = identity(i, j) * p_gradient(k, l) +
-                                  dev_direction(i, j) * q_gradient(k, l) +
-                                  q * dev_direction_gradient;
-          }
+    // sigma = p I + q n with n = s_trial / q_trial fixed by the radial return direction.
+    const RankTwoTensor p_gradient = sensitivity_p_trial[P_INDEX] * hydro_trial_gradient +
+                                     sensitivity_q_trial[P_INDEX] * equiv_trial_gradient;
+    const RankTwoTensor q_gradient = sensitivity_p_trial[Q_INDEX] * hydro_trial_gradient +
+                                     sensitivity_q_trial[Q_INDEX] * equiv_trial_gradient;
+    const RankFourTensor dev_direction_gradient =
+        (beginning_elasticity - identity.outerProduct(hydro_trial_gradient) -
+         dev_direction.outerProduct(equiv_trial_gradient)) /
+        q_trial;
+    tangent = identity.outerProduct(p_gradient) + dev_direction.outerProduct(q_gradient) +
+              MetaPhysicL::raw_value(point.q) * dev_direction_gradient;
   }
 
   for (auto i = 0u; i < 3; ++i)
@@ -3659,43 +3410,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeConsistentTangent(
                            tangent(i, j, k, l),
                            ".");
 
-  if constexpr (M == 1)
-    if (substep_sensitivity && !point.floor_active[0] && !porosityDependentElasticityEnabled() &&
-        MetaPhysicL::raw_value(context.pore_porosity_begin[0]) >
-            MetaPhysicL::raw_value(context.porosity_floor[0]) + _porosity_bound_tolerance)
-    {
-      for (auto k = 0u; k < 3; ++k)
-        for (auto l = 0u; l < 3; ++l)
-          substep_sensitivity->porosity_trial_strain(k, l) =
-              sensitivity_p_trial[POROSITY_INDEX] * hydro_trial_gradient(k, l) +
-              sensitivity_q_trial[POROSITY_INDEX] * equiv_trial_gradient(k, l);
-
-      // R_f contains -f_begin on the smooth free-porosity branch, hence J dx/df_begin = e_f.
-      FixedVector<Real, LOCAL_SYSTEM_SIZE<M>> rhs{};
-      rhs[POROSITY_INDEX] = 1.0 / residual_scale[POROSITY_INDEX];
-      FixedVector<Real, LOCAL_SYSTEM_SIZE<M>> scaled_sensitivity{};
-      if (solveLinearSystem(jacobian, rhs, scaled_sensitivity))
-      {
-        FixedVector<Real, LOCAL_SYSTEM_SIZE<M>> sensitivity_f_begin{};
-        for (const auto i : make_range(LOCAL_SYSTEM_SIZE<M>))
-          sensitivity_f_begin[i] = variable_scale[i] * scaled_sensitivity[i];
-
-        for (auto i = 0u; i < 3; ++i)
-          for (auto j = 0u; j < 3; ++j)
-            substep_sensitivity->stress_porosity_begin(i, j) =
-                identity(i, j) * sensitivity_f_begin[P_INDEX] +
-                dev_direction(i, j) * sensitivity_f_begin[Q_INDEX];
-        substep_sensitivity->porosity_porosity_begin = sensitivity_f_begin[POROSITY_INDEX];
-
-        auto finite = std::isfinite(substep_sensitivity->porosity_porosity_begin);
-        for (auto i = 0u; i < 3; ++i)
-          for (auto j = 0u; j < 3; ++j)
-            finite = finite && std::isfinite(substep_sensitivity->porosity_trial_strain(i, j)) &&
-                     std::isfinite(substep_sensitivity->stress_porosity_begin(i, j));
-        substep_sensitivity->valid = finite;
-      }
-    }
-
   return tangent;
 }
 
@@ -3713,7 +3427,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::commitLocalPoint(
   validateFiniteLocalPoint(point, "local state commit");
   inelastic_strain_increment = point.inelastic_strain_increment;
   elastic_strain_increment = context.trial_elastic_strain_increment - inelastic_strain_increment;
-  const auto total_porosity = populationSum(point.pore_porosity);
+  const auto total_porosity = PorousLPS::populationSum(point.pore_porosity);
   const auto candidate_elasticity =
       evaluatePorosityElasticity(context.elasticity_tensor, total_porosity);
   stress = candidate_elasticity.tensor * (context.elastic_strain_old + elastic_strain_increment);
@@ -3747,7 +3461,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::commitLocalPoint(
       accepted_porosity[population_index] = floor;
     }
   }
-  this->_intermediate_porosity = populationSum(accepted_porosity);
+  this->_intermediate_porosity = PorousLPS::populationSum(accepted_porosity);
   localPorosityStateAccepted(inelastic_strain_increment, accepted_porosity);
 }
 
@@ -3792,7 +3506,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateOneStepLocal(
   else
   {
     context.pore_porosity_begin = porePorosityState(total_porosity_begin);
-    const auto population_sum = populationSum(context.pore_porosity_begin);
+    const auto population_sum = PorousLPS::populationSum(context.pore_porosity_begin);
     const auto population_sum_raw = MetaPhysicL::raw_value(population_sum);
     auto populations_nonnegative = true;
     for (const auto & population_porosity : context.pore_porosity_begin)
@@ -3838,10 +3552,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateOneStepLocal(
 
   if constexpr (!is_ad)
     if (_compute_consistent_tangent)
-      _last_consistent_tangent = computeConsistentTangent(
-          point,
-          context,
-          _compute_substep_sensitivity && !dense_limit ? &_last_substep_sensitivity : nullptr);
+      _last_consistent_tangent = computeConsistentTangent(point, context);
 
   commitLocalPoint(point,
                    context,
@@ -3857,13 +3568,13 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateOneStepLocal(
     for (const auto population_index : make_range(M))
       Moose::out << " f_" << population_index << " = "
                  << MetaPhysicL::raw_value(point.pore_porosity[population_index]);
-    Moose::out << " f = " << MetaPhysicL::raw_value(populationSum(point.pore_porosity))
+    Moose::out << " f = " << MetaPhysicL::raw_value(PorousLPS::populationSum(point.pore_porosity))
                << " dense_limit = " << dense_limit;
     for (const auto population_index : make_range(M))
       Moose::out << " population_" << population_index
                  << "_floor = " << point.floor_active[population_index];
     Moose::out << " hydro_scale = "
-               << MetaPhysicL::raw_value(gaugeStressScale(point.q, point.hydrostatic_stress))
+               << gaugeStressScale(MetaPhysicL::raw_value(point.q), point.hydrostatic_stress)
                << " constitutive_dt = " << this->constitutiveTimeStep()
                << " global_dt = " << this->globalTimeStep() << " shared_dt = " << this->_dt
                << " ordinary_convergence_norm = "
@@ -3891,14 +3602,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateOneStep(
     const GenericRankTwoTensor<is_ad> & elastic_strain_old,
     GenericReal<is_ad> & effective_inelastic_strain_increment)
 {
-  if constexpr (!is_ad)
-    if (_compute_substep_sensitivity)
-    {
-      _last_substep_sensitivity = ScalarSubstepSensitivity{};
-      _last_substep_sensitivity.porosity_trial_strain.zero();
-      _last_substep_sensitivity.stress_porosity_begin.zero();
-    }
-
   if constexpr (N > 1)
     if (solveAllPorePopulations())
     {
@@ -3948,12 +3651,13 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::estimateNumberSubstepsFromStat
   if (!hasViscoplasticDrive(equiv_stress, hydrostatic_stress, porosity))
     return 1;
 
-  const auto stress_scale = gaugeStressScale(equiv_stress, hydrostatic_stress);
+  const auto stress_scale =
+      gaugeStressScale(MetaPhysicL::raw_value(equiv_stress), hydrostatic_stress);
   if (stress_scale > _maximum_stress_magnitude)
     mooseException("In ",
                    _name,
                    ": equivalent stress (",
-                   MetaPhysicL::raw_value(stress_scale),
+                   stress_scale,
                    ") is higher than maximum_stress_magnitude (",
                    _maximum_stress_magnitude,
                    ") while estimating local substeps.\nCutting time step.");
@@ -3968,7 +3672,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::estimateNumberSubstepsFromStat
     const auto & law = _creep_laws[law_index];
     const auto gauge_stress = computeGaugeStress(equiv_stress, hydrostatic_stress, porosity, law);
     estimated_effective_increment +=
-        std::abs(MetaPhysicL::raw_value(computeCreepRate(law, coefficient, gauge_stress))) *
+        std::abs(
+            MetaPhysicL::raw_value(PorousLPS::computeCreepRate(law, coefficient, gauge_stress))) *
         this->globalTimeStep();
   }
 
@@ -3987,8 +3692,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::estimateNumberSubstepsFromStat
                << " _qp=" << _qp << " position=" << _q_point[_qp]
                << " global_dt=" << this->globalTimeStep()
                << " hydro_population_count=" << hydrostatic_stress.population_count
-               << " hydro_scale=" << MetaPhysicL::raw_value(stress_scale)
-               << " q=" << MetaPhysicL::raw_value(equiv_stress)
+               << " hydro_scale=" << stress_scale << " q=" << MetaPhysicL::raw_value(equiv_stress)
                << " porosity=" << MetaPhysicL::raw_value(porosity)
                << " target_increment=" << target_increment
                << " estimated_increment=" << estimated_effective_increment
@@ -4006,8 +3710,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::estimateNumberSubstepsFromStat
 
       const auto & law = _creep_laws[law_index];
       const auto gauge_stress = computeGaugeStress(equiv_stress, hydrostatic_stress, porosity, law);
-      const auto creep_rate =
-          std::abs(MetaPhysicL::raw_value(computeCreepRate(law, coefficient, gauge_stress)));
+      const auto creep_rate = std::abs(
+          MetaPhysicL::raw_value(PorousLPS::computeCreepRate(law, coefficient, gauge_stress)));
       Moose::out << "  law " << law_index << ": n=" << law.power
                  << " coefficient=" << coefficient_raw
                  << " gauge_stress=" << MetaPhysicL::raw_value(gauge_stress)
@@ -4105,23 +3809,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::estimateAdaptiveNumberSubsteps
 
 template <bool is_ad, unsigned int N>
 void
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::recordEffectiveInelasticStrainRate(
-    const GenericReal<is_ad> & effective_inelastic_strain_increment)
-{
-  if (!_adaptive_substepping)
-    return;
-
-  const auto increment = std::abs(MetaPhysicL::raw_value(effective_inelastic_strain_increment));
-  if (!std::isfinite(increment))
-    mooseException("In ", _name, ": converged effective inelastic strain increment is nonfinite.");
-
-  const auto global_time_step = this->globalTimeStep();
-  _effective_inelastic_strain_rate[_qp] =
-      global_time_step > 0.0 ? increment / global_time_step : 0.0;
-}
-
-template <bool is_ad, unsigned int N>
-void
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::recordSubstepControlInelasticStrainRate(
     const Real substep_control_inelastic_strain_increment)
 {
@@ -4188,17 +3875,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstepInternal(
     const GenericRankFourTensor<is_ad> & elasticity_tensor,
     const RankTwoTensor & elastic_strain_old,
     const unsigned int total_number_substeps,
-    const bool enforce_substep_control,
-    RankFourTensor * const propagated_tangent,
-    bool * const propagated_tangent_valid)
+    const bool enforce_substep_control)
 {
-  mooseAssert((propagated_tangent == nullptr) == (propagated_tangent_valid == nullptr),
-              "The propagated tangent and validity flag must be supplied together.");
-  if (propagated_tangent)
-  {
-    propagated_tangent->zero();
-    *propagated_tangent_valid = !porosityDependentElasticityEnabled();
-  }
   _gauge_solve_state.previous_gauge_stresses.assign(_creep_laws.size(),
                                                     std::numeric_limits<Real>::quiet_NaN());
   mooseAssert(total_number_substeps > 0,
@@ -4211,11 +3889,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstepInternal(
   GenericReal<is_ad> accumulated_effective_inelastic_strain_increment = 0.0;
   auto accumulated_substep_control_inelastic_strain_increment = 0.0;
   inelastic_strain_increment.zero();
-
-  auto elastic_state_sensitivity = RankFourTensor{};
-  auto porosity_sensitivity = RankTwoTensor{};
-  elastic_state_sensitivity.zero();
-  porosity_sensitivity.zero();
 
   if (total_number_substeps == 1)
   {
@@ -4271,103 +3944,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstepInternal(
                          sub_elastic_strain_old,
                          sub_effective_inelastic_strain_increment);
 
-      if (propagated_tangent && *propagated_tangent_valid)
-      {
-        if constexpr (is_ad)
-          mooseError("Substep tangent propagation is only used by the non-AD stress update.");
-        else if (!_last_substep_sensitivity.valid)
-          *propagated_tangent_valid = false;
-        else
-        {
-          auto trial_strain_sensitivity = elastic_state_sensitivity;
-          const auto inverse_substeps = 1.0 / static_cast<Real>(total_number_substeps);
-          for (auto i = 0u; i < 3; ++i)
-            for (auto j = 0u; j < 3; ++j)
-              for (auto k = 0u; k < 3; ++k)
-                for (auto l = 0u; l < 3; ++l)
-                  trial_strain_sensitivity(i, j, k, l) +=
-                      0.5 * inverse_substeps *
-                      static_cast<Real>((i == k && j == l) + (i == l && j == k));
-
-          auto stress_sensitivity = RankFourTensor{};
-          auto next_porosity_sensitivity = RankTwoTensor{};
-          stress_sensitivity.zero();
-          next_porosity_sensitivity.zero();
-
-          for (auto k = 0u; k < 3; ++k)
-            for (auto l = 0u; l < 3; ++l)
-            {
-              next_porosity_sensitivity(k, l) =
-                  _last_substep_sensitivity.porosity_porosity_begin * porosity_sensitivity(k, l);
-              for (auto m = 0u; m < 3; ++m)
-                for (auto n = 0u; n < 3; ++n)
-                  next_porosity_sensitivity(k, l) +=
-                      _last_substep_sensitivity.porosity_trial_strain(m, n) *
-                      trial_strain_sensitivity(m, n, k, l);
-
-              for (auto i = 0u; i < 3; ++i)
-                for (auto j = 0u; j < 3; ++j)
-                {
-                  stress_sensitivity(i, j, k, l) =
-                      _last_substep_sensitivity.stress_porosity_begin(i, j) *
-                      porosity_sensitivity(k, l);
-                  for (auto m = 0u; m < 3; ++m)
-                    for (auto n = 0u; n < 3; ++n)
-                      stress_sensitivity(i, j, k, l) += _last_consistent_tangent(i, j, m, n) *
-                                                        trial_strain_sensitivity(m, n, k, l);
-                }
-            }
-
-          const auto bulk = MetaPhysicL::raw_value(
-              (elasticity_tensor(0, 0, 0, 0) + 2.0 * elasticity_tensor(0, 0, 1, 1)) / 3.0);
-          const auto shear = MetaPhysicL::raw_value(elasticity_tensor(0, 1, 0, 1));
-          if (!(bulk > 0.0) || !(shear > 0.0) || !std::isfinite(bulk) || !std::isfinite(shear))
-            *propagated_tangent_valid = false;
-          else
-          {
-            auto next_elastic_state_sensitivity = RankFourTensor{};
-            next_elastic_state_sensitivity.zero();
-            for (auto k = 0u; k < 3; ++k)
-              for (auto l = 0u; l < 3; ++l)
-              {
-                auto trace = Real(0.0);
-                for (auto i = 0u; i < 3; ++i)
-                  trace += stress_sensitivity(i, i, k, l);
-
-                for (auto i = 0u; i < 3; ++i)
-                  for (auto j = 0u; j < 3; ++j)
-                  {
-                    const auto deviatoric_stress_sensitivity =
-                        stress_sensitivity(i, j, k, l) - (i == j ? trace / 3.0 : 0.0);
-                    next_elastic_state_sensitivity(i, j, k, l) =
-                        deviatoric_stress_sensitivity / (2.0 * shear) +
-                        (i == j ? trace / (9.0 * bulk) : 0.0);
-                  }
-              }
-
-            auto finite = true;
-            for (auto i = 0u; i < 3; ++i)
-              for (auto j = 0u; j < 3; ++j)
-              {
-                finite = finite && std::isfinite(next_porosity_sensitivity(i, j));
-                for (auto k = 0u; k < 3; ++k)
-                  for (auto l = 0u; l < 3; ++l)
-                    finite = finite && std::isfinite(stress_sensitivity(i, j, k, l)) &&
-                             std::isfinite(next_elastic_state_sensitivity(i, j, k, l));
-              }
-
-            if (!finite)
-              *propagated_tangent_valid = false;
-            else
-            {
-              *propagated_tangent = stress_sensitivity;
-              elastic_state_sensitivity = next_elastic_state_sensitivity;
-              porosity_sensitivity = next_porosity_sensitivity;
-            }
-          }
-        }
-      }
-
       const auto substep_control_inelastic_strain_increment =
           std::isfinite(_substep_control_inelastic_strain_increment)
               ? _substep_control_inelastic_strain_increment
@@ -4409,7 +3985,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstepInternal(
   _inelastic_strain[_qp] = _inelastic_strain_old[_qp] + inelastic_strain_increment;
 
   this->computeStressFinalize(inelastic_strain_increment);
-  recordEffectiveInelasticStrainRate(accumulated_effective_inelastic_strain_increment);
   recordSubstepControlInelasticStrainRate(accumulated_substep_control_inelastic_strain_increment);
 
   // With one substep, finalize the accepted trial state before the
@@ -4441,7 +4016,6 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstep(
   { restoreConstitutiveState(snapshot, strain_increment, inelastic_strain_increment, stress_new); };
   const auto tangent_requested = !is_ad && compute_full_tangent_operator;
   _compute_consistent_tangent = false;
-  _compute_substep_sensitivity = false;
 
   // Initialize this model's substep porosity from inelastic increments already computed by other
   // inelastic models. Each successful local p-q-f solve commits the next porosity state directly.
@@ -4556,81 +4130,17 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::updateStateSubstep(
       {
         const auto accepted_stress = stress_new;
         _compute_consistent_tangent = false;
-        auto propagated_tangent = std::optional<RankFourTensor>{};
-        if (_use_propagated_substep_tangent)
-          propagated_tangent =
-              computePropagatedSubsteppedConsistentTangent(snapshot,
-                                                           beginning_porosity,
-                                                           strain_increment,
-                                                           inelastic_strain_increment,
-                                                           stress_new,
-                                                           elasticity_tensor,
-                                                           elastic_strain_old,
-                                                           number_substeps);
-
-        if (propagated_tangent)
-          tangent_operator = *propagated_tangent;
-        else
-          tangent_operator = computeSubsteppedConsistentTangent(snapshot,
-                                                                beginning_porosity,
-                                                                accepted_stress,
-                                                                strain_increment,
-                                                                inelastic_strain_increment,
-                                                                stress_new,
-                                                                elasticity_tensor,
-                                                                elastic_strain_old,
-                                                                number_substeps);
+        tangent_operator = computeSubsteppedConsistentTangent(snapshot,
+                                                              beginning_porosity,
+                                                              accepted_stress,
+                                                              strain_increment,
+                                                              inelastic_strain_increment,
+                                                              stress_new,
+                                                              elasticity_tensor,
+                                                              elastic_strain_old,
+                                                              number_substeps);
       }
     }
-}
-
-template <bool is_ad, unsigned int N>
-Real
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::asymptoticGaugeStress(
-    const Real q,
-    const HydrostaticStressState & hydrostatic_stress,
-    const Real f,
-    const CreepLaw & law)
-{
-  using std::abs;
-  using std::pow;
-  using std::sqrt;
-
-  const auto alpha = law.power_factor;
-  const auto A = 1.0 + 2.0 * f / 3.0;
-  const auto denominator = 1.0 - (1.0 + alpha) * f + alpha * Utility::pow<2>(f);
-
-  auto lambda_q = 0.0;
-  if (denominator > 0.0)
-    lambda_q = q * sqrt(A / denominator);
-
-  auto maximum_hydro = 0.0;
-  const auto population_count = hydrostatic_stress.population_count;
-  for (auto population_index = 0u; population_index < population_count; ++population_index)
-  {
-    const auto population = hydrostatic_stress.populations[population_index];
-    if (population.fraction <= 0.0)
-      continue;
-
-    maximum_hydro =
-        std::max(maximum_hydro, abs(MetaPhysicL::raw_value(population.effective_hydro_stress)));
-  }
-
-  auto lambda_h = 0.0;
-  if (maximum_hydro > 0.0)
-  {
-    if (law.power == 3.0)
-      // n = 3 gives n^n = 27 and 1 / (n + 1) = 1 / 4; avoid two general pow() calls
-      // in the hot root-solve initialization path.
-      lambda_h = 1.5 * maximum_hydro * sqrt(sqrt(f / 27.0));
-    else
-    {
-      const auto n_to_n = pow(law.power, law.power);
-      lambda_h = 1.5 * maximum_hydro * pow(f / n_to_n, 1.0 / (law.power + 1.0));
-    }
-  }
-
-  return std::max(lambda_q, lambda_h);
 }
 
 template <bool is_ad, unsigned int N>
@@ -4644,15 +4154,16 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::initialGuess(
    * through the initial-guess estimate only adds work without changing the scalar solve.
    */
   const auto q = MetaPhysicL::raw_value(effective_trial_stress);
-  const auto scale = gaugeStressScaleRaw(q, _gauge_solve_state.hydrostatic_stress);
+  const auto scale = gaugeStressScale(q, _gauge_solve_state.hydrostatic_stress);
   if (!_gauge_solve_state.law || _gauge_solve_state.porosity <= 0.0)
     return GenericReal<is_ad>(scale);
 
   const auto & law = *_gauge_solve_state.law;
-  const auto asymptote = asymptoticGaugeStress(q,
-                                               _gauge_solve_state.hydrostatic_stress,
-                                               MetaPhysicL::raw_value(_gauge_solve_state.porosity),
-                                               law);
+  const auto asymptote =
+      PorousLPS::asymptoticGaugeStress(q,
+                                       _gauge_solve_state.hydrostatic_stress,
+                                       MetaPhysicL::raw_value(_gauge_solve_state.porosity),
+                                       law);
 
   const auto minimum = std::max(q, scale / _maximum_gauge_ratio);
   const auto maximum = scale * _maximum_gauge_ratio;
@@ -4676,6 +4187,8 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::initialGuess(
       break;
     }
 
+  // Reuse a cached root only within a factor of four of the fresh estimate, where it is the
+  // better Newton start.
   if (std::isfinite(previous_gauge) && previous_gauge >= minimum && previous_gauge <= maximum &&
       previous_gauge >= 0.25 * guess && previous_gauge <= 4.0 * guess)
   {
@@ -4690,13 +4203,9 @@ GenericReal<is_ad>
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::maximumPermissibleValue(
     const GenericReal<is_ad> & effective_trial_stress) const
 {
-  if constexpr (is_ad)
-    return GenericReal<is_ad>(gaugeStressScaleRaw(MetaPhysicL::raw_value(effective_trial_stress),
-                                                  _gauge_solve_state.hydrostatic_stress) *
-                              _maximum_gauge_ratio);
-  else
-    return gaugeStressScale(effective_trial_stress, _gauge_solve_state.hydrostatic_stress) *
-           _maximum_gauge_ratio;
+  return gaugeStressScale(MetaPhysicL::raw_value(effective_trial_stress),
+                          _gauge_solve_state.hydrostatic_stress) *
+         _maximum_gauge_ratio;
 }
 
 template <bool is_ad, unsigned int N>
@@ -4709,43 +4218,9 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::minimumPermissibleValue(
    * but when q=0 use a small positive floor based on the pressure/deviatoric
    * stress scale. Increasing maximum_gauge_ratio widens this admissible range.
    */
-  if constexpr (is_ad)
-  {
-    const auto q = MetaPhysicL::raw_value(effective_trial_stress);
-    const auto positive_floor =
-        gaugeStressScaleRaw(q, _gauge_solve_state.hydrostatic_stress) / _maximum_gauge_ratio;
-    return GenericReal<is_ad>(std::max(q, positive_floor));
-  }
-  else
-  {
-    auto minimum = effective_trial_stress;
-    const auto positive_floor =
-        gaugeStressScale(effective_trial_stress, _gauge_solve_state.hydrostatic_stress) /
-        _maximum_gauge_ratio;
-    if (positive_floor > minimum)
-      minimum = positive_floor;
-
-    return minimum;
-  }
-}
-
-template <bool is_ad, unsigned int N>
-Real
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::gaugeStressScaleRaw(
-    const Real equiv_stress, const HydrostaticStressState & hydrostatic_stress) const
-{
-  auto scale = equiv_stress;
-  const auto population_count = hydrostatic_stress.population_count;
-  for (auto population_index = 0u; population_index < population_count; ++population_index)
-  {
-    const auto & population = hydrostatic_stress.populations[population_index];
-    if (MetaPhysicL::raw_value(population.fraction) <= 0.0)
-      continue;
-
-    scale = std::max(scale, std::abs(MetaPhysicL::raw_value(population.effective_hydro_stress)));
-  }
-
-  return std::max(scale, _minimum_stress_magnitude);
+  const auto q = MetaPhysicL::raw_value(effective_trial_stress);
+  return std::max(
+      q, gaugeStressScale(q, _gauge_solve_state.hydrostatic_stress) / _maximum_gauge_ratio);
 }
 
 template <bool is_ad, unsigned int N>
@@ -4761,7 +4236,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::reconstructGaugeStressSensitiv
   if constexpr (is_ad)
   {
     auto derivative = GenericReal<is_ad>(0.0);
-    const auto residual = computeGaugeResidual(
+    const auto residual = PorousLPS::computeGaugeResidual(
         equiv_stress, reconstructed, hydrostatic_stress, porosity, law, derivative);
     const auto derivative_raw = MetaPhysicL::raw_value(derivative);
     if (_verbose)
@@ -4807,72 +4282,14 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeResidual(
 
   auto derivative = 0.0;
   const auto residual =
-      computeGaugeResidual<Real>(MetaPhysicL::raw_value(equiv_stress),
-                                 trial_gauge_raw,
-                                 _gauge_solve_state.hydrostatic_stress,
-                                 MetaPhysicL::raw_value(_gauge_solve_state.porosity),
-                                 *_gauge_solve_state.law,
-                                 derivative);
+      PorousLPS::computeGaugeResidual<Real>(MetaPhysicL::raw_value(equiv_stress),
+                                            trial_gauge_raw,
+                                            _gauge_solve_state.hydrostatic_stress,
+                                            MetaPhysicL::raw_value(_gauge_solve_state.porosity),
+                                            *_gauge_solve_state.law,
+                                            derivative);
   _derivative = GenericReal<is_ad>(derivative);
   return GenericReal<is_ad>(residual);
-}
-
-template <bool is_ad, unsigned int N>
-typename PorousViscoplasticityStressUpdateTempl<is_ad, N>::LpsPopulationTerms
-PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeLpsPopulationTerms(
-    const CreepLaw & law,
-    const GenericReal<is_ad> & gauge_stress,
-    const GenericReal<is_ad> & effective_hydro_stress,
-    const bool second_derivatives)
-{
-  using std::abs;
-
-  auto t = LpsPopulationTerms{};
-  const auto & lambda = gauge_stress;
-  const auto & p_eff = effective_hydro_stress;
-
-  if (law.power == 1.0)
-  {
-    // For the linear law Z = 1 + (3 p_eff / 2 Lambda)^2. Differentiate this expression
-    // directly in signed pressure so the exact finite curvature is retained at p_eff = 0.
-    constexpr auto beta_squared = 2.25;
-    const auto pressure_ratio_squared = Utility::pow<2>(p_eff / lambda);
-    t.Z = 1.0 + beta_squared * pressure_ratio_squared;
-    t.Z_lambda = -2.0 * beta_squared * pressure_ratio_squared / lambda;
-    t.Z_p = 2.0 * beta_squared * p_eff / Utility::pow<2>(lambda);
-    if (second_derivatives)
-    {
-      t.Z_lambdalambda = 6.0 * beta_squared * pressure_ratio_squared / Utility::pow<2>(lambda);
-      t.Z_lambdap = -4.0 * beta_squared * p_eff / Utility::pow<3>(lambda);
-      t.Z_pp = 2.0 * beta_squared / Utility::pow<2>(lambda);
-    }
-    return t;
-  }
-
-  const auto alpha = law.power_factor;
-  const auto M = abs(p_eff) / lambda;
-  const auto sign_p = p_eff > 0.0 ? Real(1.0) : (p_eff < 0.0 ? Real(-1.0) : Real(0.0));
-
-  const auto h = computeH(law.power, M, second_derivatives);
-  t.Z = h.value + alpha / h.value;
-  const auto dZ_dM = h.first * (1.0 - alpha / Utility::pow<2>(h.value));
-
-  const auto M_lambda = -M / lambda;
-  const auto M_p = sign_p / lambda;
-  t.Z_lambda = dZ_dM * M_lambda;
-  t.Z_p = dZ_dM * M_p;
-
-  if (second_derivatives)
-  {
-    const auto d2Z_dM2 = h.second * (1.0 - alpha / Utility::pow<2>(h.value)) +
-                         2.0 * alpha * Utility::pow<2>(h.first) / Utility::pow<3>(h.value);
-    const auto M_lambdalambda = 2.0 * M / Utility::pow<2>(lambda);
-    const auto M_lambdap = -sign_p / Utility::pow<2>(lambda);
-    t.Z_lambdalambda = d2Z_dM2 * Utility::pow<2>(M_lambda) + dZ_dM * M_lambdalambda;
-    t.Z_lambdap = d2Z_dM2 * M_lambda * M_p + dZ_dM * M_lambdap;
-    t.Z_pp = d2Z_dM2 * Utility::pow<2>(M_p);
-  }
-  return t;
 }
 
 template <bool is_ad, unsigned int N>
@@ -4892,7 +4309,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLpsCreepResponse(
   for (auto & derivative : response.dinelastic_dx)
     derivative.zero();
 
-  const auto total_porosity = populationSum(pore_porosity);
+  const auto total_porosity = PorousLPS::populationSum(pore_porosity);
   const auto dev_stress = dev_direction * equiv_stress;
   const auto A = 1.0 + 2.0 * total_porosity / 3.0;
   constexpr auto dA_df = 2.0 / 3.0;
@@ -4906,7 +4323,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLpsCreepResponse(
     const auto & law = _creep_laws[law_index];
     const auto gauge_stress =
         computeGaugeStress(equiv_stress, hydrostatic_stress, total_porosity, law);
-    const auto lps = computeLpsDerivatives(
+    const auto lps = PorousLPS::computeLpsDerivatives(
         gauge_stress, hydrostatic_stress, equiv_stress, pore_porosity, law, derivatives);
 
     const auto scaled_F_lambda_raw = MetaPhysicL::raw_value(gauge_stress * lps.F_lambda);
@@ -4921,7 +4338,7 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::evaluateLpsCreepResponse(
 
     const auto dev_factor = 3.0 * A / Utility::pow<2>(gauge_stress);
     const auto B = this->_identity_two * (lps.F_p / 3.0) + dev_stress * dev_factor;
-    const auto creep_rate = computeCreepRate(law, coefficient, gauge_stress);
+    const auto creep_rate = PorousLPS::computeCreepRate(law, coefficient, gauge_stress);
     const auto W = -this->constitutiveTimeStep() * creep_rate / lps.F_lambda;
 
     response.inelastic_strain_increment += B * W;
@@ -4998,17 +4415,9 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::computeGaugeStress(
   if (porosity == 0.0)
     return equiv_stress;
 
-  auto has_hydrostatic_drive = false;
+  const auto has_hydrostatic_drive =
+      PorousLPS::maximumEffectiveHydroStress(hydrostatic_stress) > 0.0;
   const auto population_count = hydrostatic_stress.population_count;
-  for (auto population_index = 0u; population_index < population_count; ++population_index)
-  {
-    const auto & population = hydrostatic_stress.populations[population_index];
-    if (population.fraction > 0.0 && abs(population.effective_hydro_stress) > 0.0)
-    {
-      has_hydrostatic_drive = true;
-      break;
-    }
-  }
 
   auto gauge_stress = equiv_stress;
   if (law.power == 1.0)

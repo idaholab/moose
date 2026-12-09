@@ -86,7 +86,6 @@
     porosity_bound_tolerance = 1e-12
     reduced_porosity_probe_growth = 4
     reduced_porosity_max_probes = 24
-    reduced_porosity_root_max_iterations = 64
     use_substepping = NONE
     verbose = true
   []
