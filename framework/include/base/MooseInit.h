@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Moose.h"
+#include <optional>
 
 // libMesh
 #include "libmesh/libmesh.h"
@@ -21,6 +22,9 @@ class MooseDeviceInit
 {
 public:
   MooseDeviceInit();
+
+  /// Device ID assigned to this process, if an accelerator is available.
+  static std::optional<int> deviceID();
 };
 
 /**
