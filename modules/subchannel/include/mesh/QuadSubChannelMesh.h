@@ -59,6 +59,11 @@ struct QuadAssemblyData : SCMAssemblyData
   unsigned int n_gaps;
   /// Number of pins
   unsigned int n_pins;
+  /**
+   * The side gap, not to be confused with the gap between pins, this refers to the gap
+   * next to the duct or else the distance between the subchannel centroid to the duct wall.
+   * Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
+   */
   Real side_gap;
   /// Subchannel type
   std::vector<EChannelType> subch_type;
