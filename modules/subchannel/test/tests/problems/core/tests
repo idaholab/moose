@@ -1,0 +1,46 @@
+[Tests]
+  design = 'TriSubChannel1PhaseProblem.md SCMTriCoreMeshGenerator.md'
+  issues = '#34649'
+  [core]
+    requirement = 'The system shall solve every assembly of a subchannel core independently, so that '
+                  'each assembly reproduces the solution of the same assembly solved alone,'
+    [small]
+      type = CSVDiff
+      input = assembly.i
+      cli_args = 'Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      input = assembly.i
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=large_out'
+      csvdiff = large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [identical]
+      type = CSVDiff
+      input = core.i
+      cli_args = 'Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      prereq = core/small
+      detail = 'for a core of identical 7-pin assemblies,'
+    []
+    [mixed_small]
+      type = CSVDiff
+      input = core_mixed.i
+      cli_args = 'assembly=5 Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      prereq = core/identical
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [mixed_large]
+      type = CSVDiff
+      input = core_mixed.i
+      cli_args = 'Outputs/file_base=large_out'
+      csvdiff = large_out.csv
+      prereq = core/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
+[]
