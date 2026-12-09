@@ -57,7 +57,7 @@ protected:
   const MaterialProperty<RankTwoTensor> & _stress;
   const MaterialProperty<RankFourTensor> & _Jacobian_mult;
 
-  /// Per qp: the finite deformation Jacobian multiplier, or dstress/dFhat^-1 for _locked_jacobian
+  /// Per qp Jacobian multiplier wrt the displacement gradient on the undisplaced mesh
   std::vector<RankFourTensor> _finite_deform_Jacobian_mult;
   const MaterialProperty<RankTwoTensor> * _deformation_gradient;
   const MaterialProperty<RankTwoTensor> * _deformation_gradient_old;

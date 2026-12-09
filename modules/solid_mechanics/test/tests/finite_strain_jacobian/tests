@@ -49,7 +49,6 @@
                'Physics/SolidMechanics/QuasiStatic/all/planar_formulation=PLANE_STRAIN'
     # The finite deformation Jacobian linearizes the Taylor-expanded increments only to ~1e-3 here
     ratio_tol = 1e-3
-    difference_tol = 1e10
     issues = '#34320'
     design = '/ComputePlaneFiniteStrain.md /StressDivergenceTensors.md'
     requirement = 'The system shall include the volumetric locking correction of the stress '

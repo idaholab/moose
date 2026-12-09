@@ -497,8 +497,9 @@ StressDivergenceTensors::computeLockedFiniteDeformJacobian(const unsigned int co
   Fhat_avg /= volume_undisplaced;
   const RankTwoTensor Fhat_avg_invT = Fhat_avg.inverse().transpose();
 
-  // Locked Fhat^-1, dstress/dFhat^-1 (in _finite_deform_Jacobian_mult), pressure and stress_tilde
+  // Locked Fhat^-1, dstress/dFhat^-1 at the locked Fhat, pressure and stress_tilde
   std::vector<RankTwoTensor> Fhat_l_inv(nqp), stress_tilde(nqp);
+  std::vector<RankFourTensor> dstress_dFhat_l_inv(nqp);
   std::vector<Real> pressure(nqp);
   Real pressure_avg = 0.0;
   for (_qp = 0; _qp < nqp; ++_qp)
@@ -507,7 +508,7 @@ StressDivergenceTensors::computeLockedFiniteDeformJacobian(const unsigned int co
     if (_material_lock)
       Fhat_l *= std::cbrt(Fhat_avg.det() / Fhat[_qp].det());
     Fhat_l_inv[_qp] = Fhat_l.inverse();
-    _finite_deform_Jacobian_mult[_qp] = finiteDeformStressDerivative(Fhat_l);
+    dstress_dFhat_l_inv[_qp] = finiteDeformStressDerivative(Fhat_l);
     pressure[_qp] = _stress[_qp].trace() / 3.0;
     pressure_avg += pressure[_qp] * _JxW[_qp] * _coord[_qp];
     stress_tilde[_qp] = _stress[_qp];
@@ -545,7 +546,7 @@ StressDivergenceTensors::computeLockedFiniteDeformJacobian(const unsigned int co
       RankTwoTensor dFhat_l_inv = -Fhat_l_inv[_qp] * G[_qp];
       if (_material_lock)
         dFhat_l_inv -= (s - grad_phi(k)) / 3.0 * Fhat_l_inv[_qp];
-      dstress[_qp] = _finite_deform_Jacobian_mult[_qp] * dFhat_l_inv;
+      dstress[_qp] = dstress_dFhat_l_inv[_qp] * dFhat_l_inv;
 
       dpressure_avg += (dstress[_qp].trace() / 3.0 + (pressure[_qp] - pressure_avg) * grad_phi(k)) *
                        _JxW[_qp] * _coord[_qp];
