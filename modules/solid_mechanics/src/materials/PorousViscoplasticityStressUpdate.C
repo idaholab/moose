@@ -2740,9 +2740,10 @@ PorousViscoplasticityStressUpdateTempl<is_ad, N>::convergenceResidualNorm(
 
 template <bool is_ad, unsigned int N>
 template <std::size_t M>
-std::array<Real, PorousViscoplasticityStressUpdateTempl<is_ad, N>::template LOCAL_SYSTEM_SIZE<M>>
+auto
 PorousViscoplasticityStressUpdateTempl<is_ad, N>::localScales(const LocalSolveContext<M> & context,
                                                               const bool residual) const
+    -> std::array<Real, LOCAL_SYSTEM_SIZE<M>>
 {
   std::array<Real, LOCAL_SYSTEM_SIZE<M>> scale = {context.p_scale, context.q_scale};
   for (const auto population_index : make_range(M))
