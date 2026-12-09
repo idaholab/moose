@@ -66,22 +66,23 @@ QuadSubChannelMesh::buildMesh()
 void
 QuadSubChannelMesh::computeAssemblyHydraulicParameters()
 {
-  _assembly_flow_area = 0.0;
-  _assembly_wetted_perimeter = 0.0;
-  _assembly_hydraulic_diameter = 0.0;
+  _assemblies[0].assembly_flow_area = 0.0;
+  _assemblies[0].assembly_wetted_perimeter = 0.0;
+  _assemblies[0].assembly_hydraulic_diameter = 0.0;
 
-  const Real z = _z_grid.empty() ? 0.0 : _z_grid.front();
+  const Real z = _assemblies[0].z_grid.empty() ? 0.0 : _assemblies[0].z_grid.front();
 
   for (const auto i_ch : make_range(_assemblies[0].n_channels))
   {
-    _assembly_flow_area += getSubchannelFlowArea(i_ch, z);
-    _assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
+    _assemblies[0].assembly_flow_area += getSubchannelFlowArea(i_ch, z);
+    _assemblies[0].assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
   }
 
-  if (_assembly_wetted_perimeter == 0.0)
+  if (_assemblies[0].assembly_wetted_perimeter == 0.0)
     mooseError(name(), ": Assembly wetted perimeter is zero; cannot compute hydraulic diameter.");
 
-  _assembly_hydraulic_diameter = 4.0 * _assembly_flow_area / _assembly_wetted_perimeter;
+  _assemblies[0].assembly_hydraulic_diameter =
+      4.0 * _assemblies[0].assembly_flow_area / _assemblies[0].assembly_wetted_perimeter;
 }
 
 Real
@@ -94,30 +95,32 @@ QuadSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
   const auto subch_type = getSubchannelType(i_chan);
   if (subch_type == EChannelType::CORNER)
   {
-    standard_area = 0.25 * _pitch * _pitch;
-    rod_area = 0.25 * 0.25 * libMesh::pi * _pin_diameter * _pin_diameter;
-    additional_area =
-        _pitch * _assemblies[0].side_gap + _assemblies[0].side_gap * _assemblies[0].side_gap;
+    standard_area = 0.25 * _assemblies[0].pitch * _assemblies[0].pitch;
+    rod_area =
+        0.25 * 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
+    additional_area = _assemblies[0].pitch * _assemblies[0].side_gap +
+                      _assemblies[0].side_gap * _assemblies[0].side_gap;
   }
   else if (subch_type == EChannelType::EDGE)
   {
-    standard_area = 0.5 * _pitch * _pitch;
-    rod_area = 0.5 * 0.25 * libMesh::pi * _pin_diameter * _pin_diameter;
-    additional_area = _pitch * _assemblies[0].side_gap;
+    standard_area = 0.5 * _assemblies[0].pitch * _assemblies[0].pitch;
+    rod_area = 0.5 * 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
+    additional_area = _assemblies[0].pitch * _assemblies[0].side_gap;
   }
   else
   {
-    standard_area = _pitch * _pitch;
-    rod_area = 0.25 * libMesh::pi * _pin_diameter * _pin_diameter;
+    standard_area = _assemblies[0].pitch * _assemblies[0].pitch;
+    rod_area = 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
   }
 
   Real flow_area = standard_area + additional_area - rod_area;
 
   unsigned int blockage_index = 0;
-  for (const auto & i_blockage : _index_blockage)
+  for (const auto & i_blockage : _assemblies[0].index_blockage)
   {
-    if (i_chan == i_blockage && z >= _z_blockage.front() && z <= _z_blockage.back())
-      flow_area *= _reduction_blockage[blockage_index];
+    if (i_chan == i_blockage && z >= _assemblies[0].z_blockage.front() &&
+        z <= _assemblies[0].z_blockage.back())
+      flow_area *= _assemblies[0].reduction_blockage[blockage_index];
     blockage_index++;
   }
 
@@ -127,13 +130,13 @@ QuadSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
 Real
 QuadSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan) const
 {
-  const Real rod_circumference = libMesh::pi * _pin_diameter;
+  const Real rod_circumference = libMesh::pi * _assemblies[0].pin_diameter;
   const auto subch_type = getSubchannelType(i_chan);
 
   if (subch_type == EChannelType::CORNER)
-    return 0.25 * rod_circumference + _pitch + 2.0 * _assemblies[0].side_gap;
+    return 0.25 * rod_circumference + _assemblies[0].pitch + 2.0 * _assemblies[0].side_gap;
   else if (subch_type == EChannelType::EDGE)
-    return 0.5 * rod_circumference + _pitch;
+    return 0.5 * rod_circumference + _assemblies[0].pitch;
   else
     return rod_circumference;
 }
@@ -141,10 +144,10 @@ QuadSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan) const
 unsigned int
 QuadSubChannelMesh::getSubchannelIndexFromPoint(const Point & p) const
 {
-  Real offset_x = (_assemblies[0].nx - 1) * _pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 1) * _pitch / 2.0;
-  unsigned int i = (p(0) + offset_x + 0.5 * _pitch) / _pitch;
-  unsigned int j = (p(1) + offset_y + 0.5 * _pitch) / _pitch;
+  Real offset_x = (_assemblies[0].nx - 1) * _assemblies[0].pitch / 2.0;
+  Real offset_y = (_assemblies[0].ny - 1) * _assemblies[0].pitch / 2.0;
+  unsigned int i = (p(0) + offset_x + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
+  unsigned int j = (p(1) + offset_y + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
   return j * _assemblies[0].nx + i;
 }
 
@@ -155,10 +158,10 @@ QuadSubChannelMesh::channelIndex(const Point & pt) const
   // normal subchannel geometry (i.e. a point that lies in a gap around the lattice) we still report
   // a valid subchannel index this is needed for transferring the solution onto a visualization mesh
 
-  Real offset_x = (_assemblies[0].nx - 1) * _pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 1) * _pitch / 2.0;
-  int i = (pt(0) + offset_x + 0.5 * _pitch) / _pitch;
-  int j = (pt(1) + offset_y + 0.5 * _pitch) / _pitch;
+  Real offset_x = (_assemblies[0].nx - 1) * _assemblies[0].pitch / 2.0;
+  Real offset_y = (_assemblies[0].ny - 1) * _assemblies[0].pitch / 2.0;
+  int i = (pt(0) + offset_x + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
+  int j = (pt(1) + offset_y + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
 
   i = std::max(0, i);
   i = std::min(i, (int)(_assemblies[0].nx - 1));
@@ -175,10 +178,10 @@ QuadSubChannelMesh::getPinIndexFromPoint(const Point & p) const
   if (_assemblies[0].n_pins == 0)
     mooseError(name(), ": Cannot compute a pin index because this mesh has no pins.");
 
-  Real offset_x = (_assemblies[0].nx - 2) * _pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 2) * _pitch / 2.0;
-  unsigned int i = (p(0) + offset_x) / _pitch;
-  unsigned int j = (p(1) + offset_y) / _pitch;
+  Real offset_x = (_assemblies[0].nx - 2) * _assemblies[0].pitch / 2.0;
+  Real offset_y = (_assemblies[0].ny - 2) * _assemblies[0].pitch / 2.0;
+  unsigned int i = (p(0) + offset_x) / _assemblies[0].pitch;
+  unsigned int j = (p(1) + offset_y) / _assemblies[0].pitch;
   return j * (_assemblies[0].nx - 1) + i;
 }
 
@@ -188,10 +191,10 @@ QuadSubChannelMesh::pinIndex(const Point & p) const
   if (_assemblies[0].n_pins == 0)
     mooseError(name(), ": Cannot compute a pin index because this mesh has no pins.");
 
-  Real offset_x = (_assemblies[0].nx - 2) * _pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 2) * _pitch / 2.0;
-  unsigned int i = (p(0) + offset_x) / _pitch;
-  unsigned int j = (p(1) + offset_y) / _pitch;
+  Real offset_x = (_assemblies[0].nx - 2) * _assemblies[0].pitch / 2.0;
+  Real offset_y = (_assemblies[0].ny - 2) * _assemblies[0].pitch / 2.0;
+  unsigned int i = (p(0) + offset_x) / _assemblies[0].pitch;
+  unsigned int j = (p(1) + offset_y) / _assemblies[0].pitch;
   return j * (_assemblies[0].nx - 1) + i;
 }
 
