@@ -255,7 +255,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
-      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       if (h_out < 0)
       {
         mooseError(

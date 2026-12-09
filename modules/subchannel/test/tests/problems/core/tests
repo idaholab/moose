@@ -43,6 +43,44 @@
       detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
     []
   []
+  [p_out]
+    requirement = 'The system shall apply the outlet pressure of each assembly of a subchannel core, '
+                  'so that an assembly reproduces the solution of the same assembly solved alone at '
+                  'its outlet pressure,'
+    [reference]
+      type = CSVDiff
+      input = assembly.i
+      # The sodium properties do not depend on pressure, so a fluid whose density does is used
+      cli_args = 'outlet_pressure=2.0e5 FluidProperties/sodium/type=SimpleFluidProperties '
+                 'FluidProperties/sodium/bulk_modulus=1e8 Postprocessors/rho_out/type=SCMPlanarMean '
+                 'Postprocessors/rho_out/variable=rho Postprocessors/rho_out/height=1.145 '
+                 'Outputs/file_base=p_out_out'
+      csvdiff = p_out_out.csv
+      detail = 'for a single assembly, and'
+    []
+    [core]
+      type = CSVDiff
+      input = core_mixed.i
+      cli_args = 'assembly=5 FluidProperties/sodium/type=SimpleFluidProperties '
+                 'FluidProperties/sodium/bulk_modulus=1e8 Postprocessors/rho_out/type=SCMPlanarMean '
+                 'Postprocessors/rho_out/variable=rho Postprocessors/rho_out/height=1.145 '
+                 'Postprocessors/rho_out/assembly=5 '
+                 'SubChannel/P_out="1.01325e5 1.01325e5 1.01325e5 1.01325e5 1.01325e5 2.0e5 1.01325e5" '
+                 'Outputs/file_base=p_out_out'
+      csvdiff = p_out_out.csv
+      prereq = p_out/reference
+      detail = 'for an assembly of a core whose assemblies have different outlet pressures.'
+    []
+  []
+  [p_out_error]
+    type = RunException
+    input = core_mixed.i
+    cli_args = 'SubChannel/P_out="1.01325e5 2.0e5"'
+    expect_err = 'Give one outlet pressure for all assemblies or one per assembly; the mesh has 7 '
+                 'assemblies.'
+    requirement = 'The system shall report an error if the number of outlet pressures is neither '
+                  'one nor the number of assemblies of a subchannel core.'
+  []
   [visualization]
     type = CSVDiff
     input = core_viz.i
