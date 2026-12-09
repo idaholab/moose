@@ -133,8 +133,8 @@ SubChannelAddVariablesAction::act()
     if (generator_type == "SCMTriDuctMeshGenerator" || generator_type == "SCMQuadDuctMeshGenerator")
     {
       duct_mesh_exist = true;
-      // Use the user-provided mesh generator block name
-      duct_blocks = {mesh_action->name()};
+      // Use the user-provided mesh generator block name; a core may have several duct generators
+      duct_blocks.push_back(mesh_action->name());
     }
   }
 

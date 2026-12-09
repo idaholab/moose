@@ -112,6 +112,11 @@ SCMCoreMeshGeneratorBase::generate()
     if (!inputs.back()->is_replicated())
       paramError("inputs",
                  "Input '",
+  // The duct generators map the nodes of their own meshes, which the core copies; the maps are
+  // rebuilt for the copies
+  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
+    sch_mesh->clearChannelToDuctMaps();
+
                  _input_names[i],
                  "' is not a replicated mesh. SCM core meshes require a replicated mesh; run "
                  "without --distributed-mesh.");

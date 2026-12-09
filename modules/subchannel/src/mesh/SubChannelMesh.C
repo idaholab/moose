@@ -25,7 +25,6 @@ SubChannelMesh::SubChannelMesh(const SubChannelMesh & other_mesh)
   : MooseMesh(other_mesh),
     _pin_mesh_exist(other_mesh._pin_mesh_exist),
     _duct_mesh_exist(other_mesh._duct_mesh_exist),
-    _duct_nodes(other_mesh._duct_nodes),
     _chan_to_duct_node_map(other_mesh._chan_to_duct_node_map),
     _duct_node_to_chan_map(other_mesh._duct_node_to_chan_map)
 {
@@ -45,9 +44,9 @@ SubChannelMesh::generateZGrid(Real unheated_length_entry,
 }
 
 unsigned int
-SubChannelMesh::getZIndex(const Point & point) const
+SubChannelMesh::getZIndex(const Point & point, const unsigned int assembly) const
 {
-  const auto & z_grid = assemblyData(0).z_grid;
+  const auto & z_grid = assemblyData(assembly).z_grid;
   if (z_grid.size() == 0)
     mooseError("_z_grid is empty.");
 
@@ -117,13 +116,20 @@ SubChannelMesh::computeGapCenterDistances(unsigned int assembly)
 }
 
 void
-SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
+SubChannelMesh::clearChannelToDuctMaps()
 {
-  const auto & z_grid = assemblyData(0).z_grid;
-  const auto & subchannel_position = assemblyData(0).subchannel_position;
-  _duct_nodes.clear();
   _chan_to_duct_node_map.clear();
   _duct_node_to_chan_map.clear();
+}
+
+void
+SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes,
+                                     const unsigned int assembly)
+{
+  const auto & z_grid = assemblyData(assembly).z_grid;
+  const auto & subchannel_position = assemblyData(assembly).subchannel_position;
+  // The subchannel positions are relative to the assembly center
+  const auto & center = assemblyData(assembly).center;
 
   if (z_grid.empty())
     mooseError("setChannelToDuctMaps: _z_grid is empty; cannot match duct nodes by z.");
@@ -140,7 +146,7 @@ SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
     unsigned int min_chan = 0;
     Real min_dist = std::numeric_limits<Real>::max();
 
-    const Point ductpos((*dn)(0), (*dn)(1), 0.0);
+    const Point ductpos((*dn)(0) - center(0), (*dn)(1) - center(1), 0.0);
 
     for (const auto j : index_range(subchannel_position))
     {
@@ -155,14 +161,14 @@ SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
     }
 
     // 2) Find channel node at the same z using getZIndex + virtual accessor
-    const unsigned int iz = getZIndex(*dn);
-    Node * chan_node = getChannelNode(min_chan, iz, 0);
+    const unsigned int iz = getZIndex(*dn, assembly);
+    Node * chan_node = getChannelNode(min_chan, iz, assembly);
 
     // 3) Store bidirectional mapping
     _duct_node_to_chan_map[dn] = chan_node;
     _chan_to_duct_node_map[chan_node] = dn;
   }
 
-  _duct_nodes = duct_nodes;
+  assemblyData(assembly).duct_nodes = duct_nodes;
   _duct_mesh_exist = true;
 }

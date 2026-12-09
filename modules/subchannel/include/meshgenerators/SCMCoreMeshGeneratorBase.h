@@ -95,8 +95,20 @@ SCMCoreMeshGeneratorBase::storeAssemblyRecord(const unsigned int k,
     return;
 
   const MeshGenerator * gen = &_app.getMeshGenerator(_input_names[input]);
+  // The duct generator names the duct subdomain after itself, and the core appends "_k"
+  std::vector<Node *> duct_nodes;
   if (dynamic_cast<const DuctT *>(gen))
+  {
+    const auto duct_id = mesh.get_id_by_name(gen->name() + "_" + std::to_string(k));
+    std::set<dof_id_type> node_ids;
+    for (const auto * const elem : mesh.element_ptr_range())
+      if (elem->subdomain_id() == duct_id)
+        for (const auto & node : elem->node_ref_range())
+          node_ids.insert(node.id());
+    for (const auto id : node_ids)
+      duct_nodes.push_back(mesh.node_ptr(id));
     gen = &_app.getMeshGenerator(gen->template getParam<MeshGeneratorName>("input"));
+  }
   const auto * const assembly_gen = dynamic_cast<const AssemblyT *>(gen);
   if (!assembly_gen)
     paramError("inputs", "Input '", _input_names[input], "' is not an SCM assembly or duct mesh.");
@@ -114,6 +126,8 @@ SCMCoreMeshGeneratorBase::storeAssemblyRecord(const unsigned int k,
   for (auto * const table : data.nodeTables())
     remap(*table);
   sch_mesh->setAssembly(k, data);
+  if (!duct_nodes.empty())
+    sch_mesh->setChannelToDuctMaps(duct_nodes, k);
   // The assembly generator computes these on the mesh record, not on the record it hands out
   sch_mesh->computeGapCenterDistances(k);
   sch_mesh->computeAssemblyHydraulicParameters(k);
