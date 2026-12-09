@@ -10,6 +10,7 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 class SubChannel1PhaseProblem;
@@ -18,7 +19,7 @@ class SubChannel1PhaseProblem;
  * Calculates the total heat flow $[W]$ that goes into the coolant through the duct based on
  * the variable duct_heat_flux
  */
-class SCMDuctHeatRatePostprocessor : public GeneralPostprocessor
+class SCMDuctHeatRatePostprocessor : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();

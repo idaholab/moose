@@ -23,6 +23,7 @@ InputParameters
 SCMPinSurfaceTemperature::validParams()
 {
   InputParameters params = GeneralPostprocessor::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addClassDescription(
       "Returns the surface temperature of a specific fuel pin at a user defined height. Applies a "
       "linear reconstruction for the temperature.");
@@ -33,6 +34,7 @@ SCMPinSurfaceTemperature::validParams()
 
 SCMPinSurfaceTemperature::SCMPinSurfaceTemperature(const InputParameters & parameters)
   : GeneralPostprocessor(parameters),
+    SCMAssemblyInterface(this),
     _mesh(SCM::getConstMesh<SubChannelMesh>(_fe_problem.mesh())),
     _height(getParam<Real>("height")),
     _i_pin(getParam<unsigned int>("index")),
@@ -44,13 +46,16 @@ SCMPinSurfaceTemperature::SCMPinSurfaceTemperature(const InputParameters & param
         " : The SCMPinSurfaceTemperature post processor calculates temperature on pins. A Pin "
         "Mesh should be defined.");
   // getNumOfPins() is zero off rank 0, so every rank checks against the rank 0 count
-  auto n_pins = _mesh.getNumOfPins(0);
+  auto n_pins = _mesh.getNumOfPins(_scm_assembly);
   _communicator.broadcast(n_pins);
   if (_i_pin >= n_pins)
     paramError("index", "is out of range; valid pin indices are 0 to ", n_pins - 1, ".");
-  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid(0).front()))
-    paramError(
-        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid(0).front(), ".");
+  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid(_scm_assembly).front()))
+    paramError("height",
+               _height,
+               " is below the inlet of the mesh at ",
+               _mesh.getZGrid(_scm_assembly).front(),
+               ".");
   std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
 }
 
@@ -62,8 +67,9 @@ SCMPinSurfaceTemperature::execute()
   // No data on other ranks
   if (processor_id() != 0)
     return;
-  _value = Tpin_soln.interpolate(
-      _mesh.getPinNode(_i_pin, _iz, 0), _mesh.getPinNode(_i_pin, _iz + 1, 0), _weight);
+  _value = Tpin_soln.interpolate(_mesh.getPinNode(_i_pin, _iz, _scm_assembly),
+                                 _mesh.getPinNode(_i_pin, _iz + 1, _scm_assembly),
+                                 _weight);
 }
 
 void

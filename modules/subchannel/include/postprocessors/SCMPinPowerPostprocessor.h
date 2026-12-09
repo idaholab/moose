@@ -10,6 +10,7 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 class SubChannel1PhaseProblem;
@@ -18,7 +19,7 @@ class SubChannel1PhaseProblem;
  * Calculates the total heat rate $[W]$ that goes into the coolant from all the heated fuel pins
  * based on the variable q_prime
  */
-class SCMPinPowerPostprocessor : public GeneralPostprocessor
+class SCMPinPowerPostprocessor : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
