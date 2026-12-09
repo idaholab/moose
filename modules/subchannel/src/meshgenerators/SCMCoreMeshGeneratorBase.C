@@ -40,14 +40,6 @@ SCMCoreMeshGeneratorBase::SCMCoreMeshGeneratorBase(const InputParameters & param
     _pattern(getParam<std::vector<std::vector<int>>>("pattern")),
     _assembly_pitch(getParam<Real>("assembly_pitch"))
 {
-  // Each SCM assembly and duct mesh generator stores its channel, gap and pin maps in the single
-  // SubChannelMesh, so with several assemblies only the data of the last generated one remains,
-  // and it refers to nodes of a mesh that is merged here. The SCM solver cannot use a core built
-  // from those generators until that data is stored per assembly. A core of 3D visualization
-  // assembly meshes is a plain [Mesh] and can be used in a run.
-  if (dynamic_cast<const SubChannelMesh *>(_mesh) && !_app.isParamSetByUser("mesh_only"))
-    mooseError("An SCM core mesh built from subchannel assembly or duct inputs can only be "
-               "generated with --mesh-only; solving on it is not supported yet.");
 }
 
 void
@@ -112,11 +104,6 @@ SCMCoreMeshGeneratorBase::generate()
     if (!inputs.back()->is_replicated())
       paramError("inputs",
                  "Input '",
-  // The duct generators map the nodes of their own meshes, which the core copies; the maps are
-  // rebuilt for the copies
-  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
-    sch_mesh->clearChannelToDuctMaps();
-
                  _input_names[i],
                  "' is not a replicated mesh. SCM core meshes require a replicated mesh; run "
                  "without --distributed-mesh.");
@@ -124,6 +111,11 @@ SCMCoreMeshGeneratorBase::generate()
 
   auto mesh = dynamic_pointer_cast<UnstructuredMesh>(buildMeshBaseObject());
   mesh->set_spatial_dimension(3);
+
+  // The duct generators map the nodes of their own meshes, which the core copies; the maps are
+  // rebuilt for the copies
+  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
+    sch_mesh->clearChannelToDuctMaps();
 
   // Every subdomain and boundary of every placed assembly gets a new id and its name gets the
   // assembly index as a suffix, so each assembly can be addressed by block or boundary
