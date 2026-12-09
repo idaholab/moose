@@ -176,8 +176,9 @@ public:
     return _assemblies[assembly].sign_id_crossflow_map[i_chan][i_local];
   }
 
-  unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
-  unsigned int channelIndex(const Point & point) const override;
+  unsigned int getSubchannelIndexFromPoint(const Point & p,
+                                           unsigned int assembly = 0) const override;
+  unsigned int channelIndex(const Point & point, unsigned int assembly = 0) const override;
 
   EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const override
   {
@@ -221,8 +222,8 @@ public:
     return _assemblies[assembly].chan_to_pin_map[i_chan];
   }
 
-  unsigned int getPinIndexFromPoint(const Point & p) const override;
-  unsigned int pinIndex(const Point & p) const override;
+  unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly = 0) const override;
+  unsigned int pinIndex(const Point & p, unsigned int assembly = 0) const override;
 
 protected:
   /// Connectivity of each assembly, indexed by assembly

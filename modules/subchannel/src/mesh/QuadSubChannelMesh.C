@@ -141,60 +141,72 @@ QuadSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan, unsigned i
 }
 
 unsigned int
-QuadSubChannelMesh::getSubchannelIndexFromPoint(const Point & p) const
+QuadSubChannelMesh::getSubchannelIndexFromPoint(const Point & p_global, unsigned int assembly) const
 {
-  Real offset_x = (_assemblies[0].nx - 1) * _assemblies[0].pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 1) * _assemblies[0].pitch / 2.0;
-  unsigned int i = (p(0) + offset_x + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
-  unsigned int j = (p(1) + offset_y + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
-  return j * _assemblies[0].nx + i;
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point p = p_global - a.center;
+  Real offset_x = (a.nx - 1) * a.pitch / 2.0;
+  Real offset_y = (a.ny - 1) * a.pitch / 2.0;
+  unsigned int i = (p(0) + offset_x + 0.5 * a.pitch) / a.pitch;
+  unsigned int j = (p(1) + offset_y + 0.5 * a.pitch) / a.pitch;
+  return j * a.nx + i;
 }
 
 unsigned int
-QuadSubChannelMesh::channelIndex(const Point & pt) const
+QuadSubChannelMesh::channelIndex(const Point & pt_global, unsigned int assembly) const
 {
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point pt = pt_global - a.center;
   // this is identical to getSubchannelIndexFromPoint, but when it is given a point "outside" the
   // normal subchannel geometry (i.e. a point that lies in a gap around the lattice) we still report
   // a valid subchannel index this is needed for transferring the solution onto a visualization mesh
 
-  Real offset_x = (_assemblies[0].nx - 1) * _assemblies[0].pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 1) * _assemblies[0].pitch / 2.0;
-  int i = (pt(0) + offset_x + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
-  int j = (pt(1) + offset_y + 0.5 * _assemblies[0].pitch) / _assemblies[0].pitch;
+  Real offset_x = (a.nx - 1) * a.pitch / 2.0;
+  Real offset_y = (a.ny - 1) * a.pitch / 2.0;
+  int i = (pt(0) + offset_x + 0.5 * a.pitch) / a.pitch;
+  int j = (pt(1) + offset_y + 0.5 * a.pitch) / a.pitch;
 
   i = std::max(0, i);
-  i = std::min(i, (int)(_assemblies[0].nx - 1));
+  i = std::min(i, (int)(a.nx - 1));
 
   j = std::max(0, j);
-  j = std::min(j, (int)(_assemblies[0].ny - 1));
+  j = std::min(j, (int)(a.ny - 1));
 
-  return j * _assemblies[0].nx + i;
+  return j * a.nx + i;
 }
 
 unsigned int
-QuadSubChannelMesh::getPinIndexFromPoint(const Point & p) const
+QuadSubChannelMesh::getPinIndexFromPoint(const Point & p_global, unsigned int assembly) const
 {
-  if (_assemblies[0].n_pins == 0)
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point p = p_global - a.center;
+  if (a.n_pins == 0)
     mooseError(name(), ": Cannot compute a pin index because this mesh has no pins.");
 
-  Real offset_x = (_assemblies[0].nx - 2) * _assemblies[0].pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 2) * _assemblies[0].pitch / 2.0;
-  unsigned int i = (p(0) + offset_x) / _assemblies[0].pitch;
-  unsigned int j = (p(1) + offset_y) / _assemblies[0].pitch;
-  return j * (_assemblies[0].nx - 1) + i;
+  Real offset_x = (a.nx - 2) * a.pitch / 2.0;
+  Real offset_y = (a.ny - 2) * a.pitch / 2.0;
+  unsigned int i = (p(0) + offset_x) / a.pitch;
+  unsigned int j = (p(1) + offset_y) / a.pitch;
+  return j * (a.nx - 1) + i;
 }
 
 unsigned int
-QuadSubChannelMesh::pinIndex(const Point & p) const
+QuadSubChannelMesh::pinIndex(const Point & p_global, unsigned int assembly) const
 {
-  if (_assemblies[0].n_pins == 0)
+  const auto & a = _assemblies[assembly];
+  // The lookup below is written for an assembly centered at the origin
+  const Point p = p_global - a.center;
+  if (a.n_pins == 0)
     mooseError(name(), ": Cannot compute a pin index because this mesh has no pins.");
 
-  Real offset_x = (_assemblies[0].nx - 2) * _assemblies[0].pitch / 2.0;
-  Real offset_y = (_assemblies[0].ny - 2) * _assemblies[0].pitch / 2.0;
-  unsigned int i = (p(0) + offset_x) / _assemblies[0].pitch;
-  unsigned int j = (p(1) + offset_y) / _assemblies[0].pitch;
-  return j * (_assemblies[0].nx - 1) + i;
+  Real offset_x = (a.nx - 2) * a.pitch / 2.0;
+  Real offset_y = (a.ny - 2) * a.pitch / 2.0;
+  unsigned int i = (p(0) + offset_x) / a.pitch;
+  unsigned int j = (p(1) + offset_y) / a.pitch;
+  return j * (a.nx - 1) + i;
 }
 
 void

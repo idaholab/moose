@@ -148,11 +148,12 @@ public:
    */
   const Real & getSideGap() const { return _assemblies[0].side_gap; }
 
-  unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
-  unsigned int channelIndex(const Point & point) const override;
+  unsigned int getSubchannelIndexFromPoint(const Point & p,
+                                           unsigned int assembly = 0) const override;
+  unsigned int channelIndex(const Point & point, unsigned int assembly = 0) const override;
 
-  unsigned int getPinIndexFromPoint(const Point & p) const override;
-  unsigned int pinIndex(const Point & p) const override;
+  unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly = 0) const override;
+  unsigned int pinIndex(const Point & p, unsigned int assembly = 0) const override;
 
   EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const override
   {
