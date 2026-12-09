@@ -18,8 +18,20 @@ QuadSubChannelBaseIC::validParams()
 }
 
 QuadSubChannelBaseIC::QuadSubChannelBaseIC(const InputParameters & params)
-  : InitialCondition(params), _mesh(getMesh(_fe_problem.mesh()))
+  : InitialCondition(params),
+    _mesh(getMesh(_fe_problem.mesh())),
+    _assembly_id_index(_fe_problem.mesh().getMesh().has_elem_integer("assembly_id")
+                           ? _fe_problem.mesh().getMesh().get_elem_integer_index("assembly_id")
+                           : libMesh::invalid_uint)
 {
+}
+
+unsigned int
+QuadSubChannelBaseIC::assembly() const
+{
+  if (_assembly_id_index == libMesh::invalid_uint)
+    return 0;
+  return _current_elem->get_extra_integer(_assembly_id_index);
 }
 
 const QuadSubChannelMesh &

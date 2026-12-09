@@ -29,6 +29,16 @@ protected:
 
   const TriSubChannelMesh & _mesh;
 
+  /**
+   * The assembly of the element being initialized: its "assembly_id" in an SCM core, or 0 for a
+   * single assembly
+   */
+  unsigned int assembly() const;
+
+private:
+  /// Index of the "assembly_id" extra element integer, if the mesh has one
+  const unsigned int _assembly_id_index;
+
 public:
   static InputParameters validParams();
 };

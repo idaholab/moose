@@ -30,13 +30,13 @@ FCTFdisplacementIC::FCTFdisplacementIC(const InputParameters & params)
 Real
 FCTFdisplacementIC::value(const Point & p)
 {
-  auto L = _mesh.getHeatedLength(0);
-  auto LIN = _mesh.getHeatedLengthEntry(0);
-  auto P = _mesh.getPitch(0);
+  auto L = _mesh.getHeatedLength(assembly());
+  auto LIN = _mesh.getHeatedLengthEntry(assembly());
+  auto P = _mesh.getPitch(assembly());
   auto Dmax = 0.001064;
   auto Side = 0.05291;
-  auto i = _mesh.getSubchannelIndexFromPoint(p, 0);
-  auto subch_type = _mesh.getSubchannelType(i, 0);
+  auto i = _mesh.getSubchannelIndexFromPoint(p, assembly());
+  auto subch_type = _mesh.getSubchannelType(i, assembly());
   auto x = p(0);
   auto y = p(1);
   auto z = p(2);
