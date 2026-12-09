@@ -77,7 +77,10 @@ public:
   /**
    * Get axial location of layers
    */
-  virtual const std::vector<Real> & getZGrid() const { return assemblyData(0).z_grid; }
+  virtual const std::vector<Real> & getZGrid(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).z_grid;
+  }
 
   /**
    * Get axial index of point
@@ -95,33 +98,42 @@ public:
   /**
    * Get axial cell location and value of loss coefficient
    */
-  virtual const std::vector<std::vector<Real>> & getKGrid() const { return assemblyData(0).k_grid; }
+  virtual const std::vector<std::vector<Real>> & getKGrid(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).k_grid;
+  }
 
   /**
    * Get axial location of blockage (in,out) [m]
    */
-  virtual const std::vector<Real> & getZBlockage() const { return assemblyData(0).z_blockage; }
+  virtual const std::vector<Real> & getZBlockage(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).z_blockage;
+  }
 
   /**
    * Get index of blocked subchannels
    */
-  virtual const std::vector<unsigned int> & getIndexBlockage() const
+  virtual const std::vector<unsigned int> & getIndexBlockage(unsigned int assembly = 0) const
   {
-    return assemblyData(0).index_blockage;
+    return assemblyData(assembly).index_blockage;
   }
 
   /**
    * Get area reduction of blocked subchannels
    */
-  virtual const std::vector<Real> & getReductionBlockage() const
+  virtual const std::vector<Real> & getReductionBlockage(unsigned int assembly = 0) const
   {
-    return assemblyData(0).reduction_blockage;
+    return assemblyData(assembly).reduction_blockage;
   }
 
   /**
    * Return lateral loss coefficient
    */
-  virtual const Real & getKij() const { return assemblyData(0).kij; }
+  virtual const Real & getKij(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).kij;
+  }
 
   /**
    * Return the number of axial cells
@@ -228,38 +240,55 @@ public:
   /**
    * Return the undeformed pitch between 2 subchannels
    */
-  virtual const Real & getPitch() const { return assemblyData(0).pitch; }
+  virtual const Real & getPitch(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).pitch;
+  }
 
   /**
    * Return undeformed Pin diameter
    */
-  virtual const Real & getPinDiameter() const { return assemblyData(0).pin_diameter; }
+  virtual const Real & getPinDiameter(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).pin_diameter;
+  }
 
   /**
    * Return undeformed bundle inlet flow area
    */
-  Real getAssemblyFlowArea() const { return assemblyData(0).assembly_flow_area; }
+  Real getAssemblyFlowArea(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).assembly_flow_area;
+  }
 
   /**
    * Return undeformed bundle inlet wetted perimeter
    */
-  Real getAssemblyWettedPerimeter() const { return assemblyData(0).assembly_wetted_perimeter; }
+  Real getAssemblyWettedPerimeter(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).assembly_wetted_perimeter;
+  }
 
   /**
    * Return undeformed bundle-average hydraulic diameter
    */
-  Real getAssemblyHydraulicDiameter() const { return assemblyData(0).assembly_hydraulic_diameter; }
+  Real getAssemblyHydraulicDiameter(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).assembly_hydraulic_diameter;
+  }
 
   /**
    * Return undeformed flow area for a subchannel at an axial location, including any blockage
    * reduction
    */
-  virtual Real getSubchannelFlowArea(unsigned int i_chan, Real z) const = 0;
+  virtual Real
+  getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const = 0;
 
   /**
    * Return undeformed wetted perimeter for a subchannel
    */
-  virtual Real getSubchannelWettedPerimeter(unsigned int i_chan) const = 0;
+  virtual Real getSubchannelWettedPerimeter(unsigned int i_chan,
+                                            unsigned int assembly = 0) const = 0;
 
   /**
    * Return a sign for the crossflow given a subchannel index and local neighbor index
@@ -270,20 +299,26 @@ public:
   /**
    * Return unheated length at entry
    */
-  virtual const Real & getHeatedLengthEntry() const
+  virtual const Real & getHeatedLengthEntry(unsigned int assembly = 0) const
   {
-    return assemblyData(0).unheated_length_entry;
+    return assemblyData(assembly).unheated_length_entry;
   }
 
   /**
    * Return heated length
    */
-  virtual const Real & getHeatedLength() const { return assemblyData(0).heated_length; }
+  virtual const Real & getHeatedLength(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).heated_length;
+  }
 
   /**
    * Return unheated length at exit
    */
-  virtual const Real & getHeatedLengthExit() const { return assemblyData(0).unheated_length_exit; }
+  virtual const Real & getHeatedLengthExit(unsigned int assembly = 0) const
+  {
+    return assemblyData(assembly).unheated_length_exit;
+  }
 
   /**
    * Return a subchannel index for a given physical point `p`

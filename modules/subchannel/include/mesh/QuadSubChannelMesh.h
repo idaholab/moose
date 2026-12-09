@@ -80,8 +80,8 @@ public:
    */
   void computeAssemblyHydraulicParameters();
 
-  Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
-  Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
+  Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const override;
+  Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly = 0) const override;
 
   Node *
   getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
@@ -126,7 +126,10 @@ public:
   {
     return _assemblies[assembly].chan_to_pin_map[i_chan];
   }
-  const Real & getPitch() const override { return _assemblies[0].pitch; }
+  const Real & getPitch(unsigned int assembly = 0) const override
+  {
+    return _assemblies[assembly].pitch;
+  }
   const Real & getCrossflowSign(unsigned int i_chan,
                                 unsigned int i_local,
                                 unsigned int assembly = 0) const override

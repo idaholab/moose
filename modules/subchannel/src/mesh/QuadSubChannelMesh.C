@@ -86,41 +86,39 @@ QuadSubChannelMesh::computeAssemblyHydraulicParameters()
 }
 
 Real
-QuadSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
+QuadSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly) const
 {
+  const auto & a = _assemblies[assembly];
   Real standard_area = 0.0;
   Real rod_area = 0.0;
   Real additional_area = 0.0;
 
-  const auto subch_type = getSubchannelType(i_chan);
+  const auto subch_type = getSubchannelType(i_chan, assembly);
   if (subch_type == EChannelType::CORNER)
   {
-    standard_area = 0.25 * _assemblies[0].pitch * _assemblies[0].pitch;
-    rod_area =
-        0.25 * 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
-    additional_area = _assemblies[0].pitch * _assemblies[0].side_gap +
-                      _assemblies[0].side_gap * _assemblies[0].side_gap;
+    standard_area = 0.25 * a.pitch * a.pitch;
+    rod_area = 0.25 * 0.25 * libMesh::pi * a.pin_diameter * a.pin_diameter;
+    additional_area = a.pitch * a.side_gap + a.side_gap * a.side_gap;
   }
   else if (subch_type == EChannelType::EDGE)
   {
-    standard_area = 0.5 * _assemblies[0].pitch * _assemblies[0].pitch;
-    rod_area = 0.5 * 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
-    additional_area = _assemblies[0].pitch * _assemblies[0].side_gap;
+    standard_area = 0.5 * a.pitch * a.pitch;
+    rod_area = 0.5 * 0.25 * libMesh::pi * a.pin_diameter * a.pin_diameter;
+    additional_area = a.pitch * a.side_gap;
   }
   else
   {
-    standard_area = _assemblies[0].pitch * _assemblies[0].pitch;
-    rod_area = 0.25 * libMesh::pi * _assemblies[0].pin_diameter * _assemblies[0].pin_diameter;
+    standard_area = a.pitch * a.pitch;
+    rod_area = 0.25 * libMesh::pi * a.pin_diameter * a.pin_diameter;
   }
 
   Real flow_area = standard_area + additional_area - rod_area;
 
   unsigned int blockage_index = 0;
-  for (const auto & i_blockage : _assemblies[0].index_blockage)
+  for (const auto & i_blockage : a.index_blockage)
   {
-    if (i_chan == i_blockage && z >= _assemblies[0].z_blockage.front() &&
-        z <= _assemblies[0].z_blockage.back())
-      flow_area *= _assemblies[0].reduction_blockage[blockage_index];
+    if (i_chan == i_blockage && z >= a.z_blockage.front() && z <= a.z_blockage.back())
+      flow_area *= a.reduction_blockage[blockage_index];
     blockage_index++;
   }
 
@@ -128,15 +126,16 @@ QuadSubChannelMesh::getSubchannelFlowArea(unsigned int i_chan, Real z) const
 }
 
 Real
-QuadSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan) const
+QuadSubChannelMesh::getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly) const
 {
-  const Real rod_circumference = libMesh::pi * _assemblies[0].pin_diameter;
-  const auto subch_type = getSubchannelType(i_chan);
+  const auto & a = _assemblies[assembly];
+  const Real rod_circumference = libMesh::pi * a.pin_diameter;
+  const auto subch_type = getSubchannelType(i_chan, assembly);
 
   if (subch_type == EChannelType::CORNER)
-    return 0.25 * rod_circumference + _assemblies[0].pitch + 2.0 * _assemblies[0].side_gap;
+    return 0.25 * rod_circumference + a.pitch + 2.0 * a.side_gap;
   else if (subch_type == EChannelType::EDGE)
-    return 0.5 * rod_circumference + _assemblies[0].pitch;
+    return 0.5 * rod_circumference + a.pitch;
   else
     return rod_circumference;
 }
