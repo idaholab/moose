@@ -51,6 +51,8 @@ public:
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
   const SCMFrictionClosureBase * getFrictionClosure() const { return _friction_closure; }
   Real getBulkReynoldsNumber() const { return _bulk_Re; }
+  /// Index of the assembly being solved
+  unsigned int getAssembly() const { return _assembly; }
   Real getBulkVelocity() const { return _bulk_V; }
 
   /// structure with the needed information to compute the friction factor at a specific subchannel cell

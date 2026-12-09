@@ -58,8 +58,8 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
 
   if (_is_tri_lattice)
   {
-    const auto pitch = _subchannel_mesh.getPitch(0);
-    const auto pin_diameter = _subchannel_mesh.getPinDiameter(0);
+    const auto pitch = _subchannel_mesh.getPitch(assembly());
+    const auto pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
     const auto p_over_d = pitch / pin_diameter;
     const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(0) / pin_diameter;
     const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
@@ -173,14 +173,14 @@ SCMFrictionChenTodreas::computeTriLatticeFrictionFactor(const FrictionStruct & f
     gamma = 0.362;
   }
 
-  const Real & pitch = _subchannel_mesh.getPitch(0);
-  const Real & pin_diameter = _subchannel_mesh.getPinDiameter(0);
-  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength(0);
-  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter(0);
-  const auto gap = _tri_sch_mesh->getDuctToPinGap(0);
+  const Real & pitch = _subchannel_mesh.getPitch(assembly());
+  const Real & pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
+  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength();
+  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter();
+  const auto gap = _tri_sch_mesh->getDuctToPinGap();
   const auto p_over_d = pitch / pin_diameter;
   const auto w_over_d = (pin_diameter + gap) / pin_diameter;
-  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, 0);
+  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly());
   const auto ReL = std::pow(10, CbL2 * (p_over_d - 1)) * CbL1;
   const auto ReT = std::pow(10, CbT2 * (p_over_d - 1)) * CbT1;
   const auto Reb = _scm_problem.getBulkReynoldsNumber();
@@ -388,8 +388,8 @@ SCMFrictionChenTodreas::computeQuadLatticeFrictionFactor(const FrictionStruct & 
   /// Todreas-Kazimi NUCLEAR SYSTEMS, second edition, Volume 1, 2011
   Real k1L, k2L, k3L, CfL;
   Real k1T, k2T, k3T, CfT;
-  const auto pitch = _subchannel_mesh.getPitch(0);
-  const auto pin_diameter = _subchannel_mesh.getPinDiameter(0);
+  const auto pitch = _subchannel_mesh.getPitch(assembly());
+  const auto pin_diameter = _subchannel_mesh.getPinDiameter(assembly());
   // This gap is a constant value for the whole assembly. Might want to make it
   // subchannel specific in the future if we have duct deformation.
   const auto side_gap = _quad_sch_mesh->getSideGap(0);
@@ -400,7 +400,7 @@ SCMFrictionChenTodreas::computeQuadLatticeFrictionFactor(const FrictionStruct & 
   const auto ReT = std::pow(10, 0.7 * (p_over_d - 1)) * 1.0E+4;
   const auto Reb = _scm_problem.getBulkReynoldsNumber();
   const auto psi = std::log(Reb / ReL) / std::log(ReT / ReL);
-  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, 0);
+  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly());
   // interpolation exponent
   Real lambda;
   // transition smoothing coefficient
