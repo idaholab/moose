@@ -19,14 +19,24 @@ public:
 
   KokkosDirichletBCTempl(const InputParameters & parameters);
 
-  KOKKOS_FUNCTION Real computeValue(const unsigned int /* qp */, AssemblyDatum & /* datum */) const
-  {
-    return _value;
-  }
+  template <typename Derived>
+  KOKKOS_FUNCTION auto computeValue(const unsigned int qp, AssemblyDatum & datum) const;
 
 protected:
   const Moose::Kokkos::Scalar<const Real> _value;
 };
+
+template <bool is_ad>
+template <typename Derived>
+KOKKOS_FUNCTION auto
+KokkosDirichletBCTempl<is_ad>::computeValue(const unsigned int /* qp */,
+                                            AssemblyDatum & /* datum */) const
+{
+  if constexpr (is_ad)
+    return Moose::Kokkos::DenseADReal<Derived::max_ad_slots>(_value);
+  else
+    return Real(_value);
+}
 
 typedef KokkosDirichletBCTempl<false> KokkosDirichletBC;
 typedef KokkosDirichletBCTempl<true> KokkosADDirichletBC;

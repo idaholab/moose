@@ -18,4 +18,13 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []
+  [jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_concrete_function.i'
+    cli_args = 'Executioner/num_steps=1'
+    requirement = 'The Kokkos function system shall compute the correct Jacobian of a kernel using a function retrieved in a concrete type.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []

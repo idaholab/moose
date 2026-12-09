@@ -9,13 +9,13 @@
 
 #pragma once
 
-#include "KokkosIntegratedBCValue.h"
+#include "KokkosIntegratedBC.h"
 
 /**
  * Implements a constant Neumann BC where grad(u) is a equal to a postprocessor on the boundary.
  * Uses the term produced from integrating the diffusion operator by parts.
  */
-class KokkosPostprocessorNeumannBC : public Moose::Kokkos::IntegratedBCValue
+class KokkosPostprocessorNeumannBC : public Moose::Kokkos::IntegratedBC
 {
 public:
   /**
@@ -27,7 +27,7 @@ public:
   KokkosPostprocessorNeumannBC(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int, AssemblyDatum &) const;
+  KOKKOS_FUNCTION Real precomputeQpResidualValue(const unsigned int, AssemblyDatum &) const;
 
 protected:
   /// Value of grad(u) on the boundary.
@@ -36,7 +36,7 @@ protected:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosPostprocessorNeumannBC::precomputeQpResidual(const unsigned int, AssemblyDatum &) const
+KokkosPostprocessorNeumannBC::precomputeQpResidualValue(const unsigned int, AssemblyDatum &) const
 {
   return -_value;
 }

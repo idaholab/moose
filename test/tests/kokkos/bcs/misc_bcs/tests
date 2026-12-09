@@ -19,4 +19,25 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
   []
+
+  [convective_flux_bc_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_convective_flux_bc.i'
+    # An initial condition near the far-field value keeps the residual small at the test state.
+    # Otherwise the forcing term dominates the finite-difference roundoff.
+    cli_args = 'Executioner/num_steps=1 Variables/u/initial_condition=10'
+    requirement = 'The Kokkos system shall compute the correct Jacobian of a convective flux boundary condition.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+
+  [vacuumbc_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_vacuum_bc_test.i'
+    requirement = 'The Kokkos system shall compute the correct Jacobian of a vacuum boundary condition for neutron diffusion.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
 []
