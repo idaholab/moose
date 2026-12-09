@@ -13,6 +13,7 @@
 #include "SubChannelEnums.h"
 
 #include <map>
+#include <array>
 #include <vector>
 #include <memory>  // for unique_ptr
 #include <utility> // for std::pair
@@ -22,6 +23,12 @@
  */
 struct QuadAssemblyData : SCMAssemblyData
 {
+  /// The node tables of the assembly, which hold nodes of the mesh
+  std::array<std::vector<std::vector<Node *>> *, 3> nodeTables()
+  {
+    return {&nodes, &pin_nodes, &gapnodes};
+  }
+
   /// vector of subchannel nodes
   std::vector<std::vector<Node *>> nodes;
   /// vector of fuel pin nodes
@@ -73,6 +80,14 @@ public:
     return _assemblies[assembly];
   }
   SCMAssemblyData & assemblyData(unsigned int assembly) override { return _assemblies[assembly]; }
+
+  /// Store the record of assembly \p assembly, adding assemblies as needed
+  void setAssembly(unsigned int assembly, const QuadAssemblyData & data)
+  {
+    if (assembly >= _assemblies.size())
+      _assemblies.resize(assembly + 1);
+    _assemblies[assembly] = data;
+  }
   void buildMesh() override;
 
   /**

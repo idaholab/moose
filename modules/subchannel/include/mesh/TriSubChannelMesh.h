@@ -12,6 +12,7 @@
 #include "SubChannelMesh.h"
 
 #include <map>
+#include <array>
 #include <vector>
 #include <memory>  // std::unique_ptr
 #include <utility> // std::pair
@@ -21,6 +22,9 @@
  */
 struct TriAssemblyData : SCMAssemblyData
 {
+  /// The node tables of the assembly, which hold nodes of the mesh
+  std::array<std::vector<std::vector<Node *>> *, 2> nodeTables() { return {&nodes, &pin_nodes}; }
+
   /// subchannel nodes, indexed by channel and then by axial level
   std::vector<std::vector<Node *>> nodes;
   /// pin nodes, indexed by pin and then by axial level
@@ -88,6 +92,14 @@ public:
     return _assemblies[assembly];
   }
   SCMAssemblyData & assemblyData(unsigned int assembly) override { return _assemblies[assembly]; }
+
+  /// Store the record of assembly \p assembly, adding assemblies as needed
+  void setAssembly(unsigned int assembly, const TriAssemblyData & data)
+  {
+    if (assembly >= _assemblies.size())
+      _assemblies.resize(assembly + 1);
+    _assemblies[assembly] = data;
+  }
   void buildMesh() override;
 
   /**

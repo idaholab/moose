@@ -26,6 +26,9 @@ public:
 
   virtual std::unique_ptr<MeshBase> generate() override;
 
+  /// Connectivity and geometry of the assembly, as computed from the parameters
+  const QuadAssemblyData & data() const { return _data; }
+
 protected:
   /// Connectivity and geometry of the assembly, computed from the parameters
   QuadAssemblyData _data;
