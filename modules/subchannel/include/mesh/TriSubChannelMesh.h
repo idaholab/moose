@@ -87,6 +87,8 @@ public:
 
   std::unique_ptr<MooseMesh> safeClone() const override;
 
+  unsigned int getNumAssemblies() const override { return _assemblies.size(); }
+
   const SCMAssemblyData & assemblyData(unsigned int assembly) const override
   {
     return _assemblies[assembly];

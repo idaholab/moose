@@ -72,6 +72,9 @@ public:
   SubChannelMesh(const InputParameters & parameters);
   SubChannelMesh(const SubChannelMesh & other_mesh);
 
+  /// Number of assemblies the mesh holds: one for an assembly, one per placed assembly for a core
+  virtual unsigned int getNumAssemblies() const = 0;
+
   /// Per-assembly data of the given assembly
   virtual const SCMAssemblyData & assemblyData(unsigned int assembly) const = 0;
   virtual SCMAssemblyData & assemblyData(unsigned int assembly) = 0;
