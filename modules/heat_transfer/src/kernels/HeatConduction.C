@@ -11,6 +11,8 @@
 #include "MooseMesh.h"
 #include "DisplacedProblem.h"
 
+#include <algorithm>
+
 registerMooseObjectAliased("HeatTransferApp", HeatConductionKernel, "HeatConduction");
 
 InputParameters
@@ -38,7 +40,9 @@ HeatConductionKernel::HeatConductionKernel(const InputParameters & parameters)
                                  ? &getMaterialProperty<Real>("thermal_conductivity_dT")
                                  : NULL)
 {
-  // On the displaced mesh the residual depends on the displacements that move the mesh
+  // On the displaced mesh the residual depends on the displacements that move the mesh. The
+  // displaced problem moves the mesh in the direction given by each displacement's position in
+  // Mesh/displacements, so _disp_num is indexed the same way.
   if (_use_displaced_mesh)
   {
     for (const auto & disp_name : _fe_problem.getDisplacedProblem()->getDisplacementVarNames())
@@ -87,7 +91,10 @@ HeatConductionKernel::computeQpOffDiagJacobian(const unsigned int jvar)
              grad_u(direction) * (grad_test * grad_phi);
 
   // Derivative of the coordinate transformation factor, divided by the factor:
-  // 2 pi r for RZ (d r / d x is the unit vector from the axis), 4 pi r^2 for RSPHERICAL
+  // 2 pi r for RZ (d r / d x is the unit vector from the axis), 4 pi r^2 for RSPHERICAL.
+  // The factor is zero at a quadrature point on the RZ axis or at the RSPHERICAL origin, which
+  // only nodal quadrature rules have. There this ratio is undefined and is left out; for RZ that
+  // drops the nonzero derivative 2 pi of the factor at that point.
   switch (_assembly.coordSystem())
   {
     case Moose::COORD_XYZ:
@@ -109,12 +116,13 @@ HeatConductionKernel::computeQpOffDiagJacobian(const unsigned int jvar)
         const auto radial_coord = _mesh.getAxisymmetricRadialCoord();
         radial(radial_coord) = _q_point[_qp](radial_coord);
       }
-      jac += flux * _phi[_j][_qp] * radial(direction) / radial.norm_sq();
+      if (radial.norm_sq() > 0)
+        jac += flux * _phi[_j][_qp] * radial(direction) / radial.norm_sq();
       break;
     }
 
     case Moose::COORD_RSPHERICAL:
-      if (direction == 0)
+      if (direction == 0 && _q_point[_qp](0) != 0)
         jac += flux * _phi[_j][_qp] * 2.0 / _q_point[_qp](0);
       break;
   }
