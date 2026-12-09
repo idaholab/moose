@@ -40,14 +40,6 @@ SCMCoreMeshGeneratorBase::SCMCoreMeshGeneratorBase(const InputParameters & param
     _pattern(getParam<std::vector<std::vector<int>>>("pattern")),
     _assembly_pitch(getParam<Real>("assembly_pitch"))
 {
-  // Each SCM assembly and duct mesh generator stores its channel, gap and pin maps in the single
-  // SubChannelMesh, so with several assemblies only the data of the last generated one remains,
-  // and it refers to nodes of a mesh that is merged here. The SCM solver cannot use a core built
-  // from those generators until that data is stored per assembly. A core of 3D visualization
-  // assembly meshes is a plain [Mesh] and can be used in a run.
-  if (dynamic_cast<const SubChannelMesh *>(_mesh) && !_app.isParamSetByUser("mesh_only"))
-    mooseError("An SCM core mesh built from subchannel assembly or duct inputs can only be "
-               "generated with --mesh-only; solving on it is not supported yet.");
 }
 
 void

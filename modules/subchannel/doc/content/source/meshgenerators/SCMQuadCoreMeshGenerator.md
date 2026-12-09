@@ -50,10 +50,8 @@ Because the subdomains are renamed, the auxiliary variables that SCM adds automa
 `subchannel` and `fuel_pins` subdomains (see [SCMAuxVariables.md]) are not defined on a core mesh.
 Variables restricted to subdomains must list the renamed subdomains.
 
-!alert warning
-Each subchannel assembly and duct mesh generator stores the subchannel connectivity in a single mesh
-object, so the subchannel solvers cannot use the core mesh yet. A core of those inputs can only be
-generated with `--mesh-only`. A 3D visualization core has no such restriction.
+The subchannel mesh stores the connectivity of every placed assembly, so the subchannel solvers
+solve a core assembly by assembly; the assemblies are not coupled.
 
 ## Example Input File Syntax
 
