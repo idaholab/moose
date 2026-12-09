@@ -21,14 +21,14 @@ build:
     # exact moose-* packages that this was built with
     - moose-build 2026.12.01 {{ mpi }}
     - moose-libmesh 2026.12.07_6c9c3f9 {{ mpi }}_0
-    - moose-wasp 2026.10.22_4eb02a2 build_1
+    - moose-wasp 2026.11.03_462fc90 build_0
     - moose-tools 2026.12.01
 
 requirements:
   run:
     - moose-build 2026.12.01 {{ mpi }}
     - moose-libmesh 2026.12.07_6c9c3f9 {{ mpi }}_0
-    - moose-wasp 2026.10.22_4eb02a2 build_1
+    - moose-wasp 2026.11.03_462fc90 build_0
     - moose-tools 2026.12.01
     # Python dependencies of the optional NEML2 build (update_and_rebuild_neml2.sh)
     # that moose-tools does not provide. nmhit, pyzag and pyro-ppl are built from
