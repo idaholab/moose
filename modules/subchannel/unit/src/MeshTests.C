@@ -8,6 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "TriSubChannelMesh.h"
+#include "SubChannelAddVariablesAction.h"
 
 #include "gtest/gtest.h"
 #include <algorithm>
@@ -89,4 +90,21 @@ TEST(MeshTests, triRodCoordinates)
 
   if (msg.str().size() > 0)
     FAIL() << msg.str();
+}
+
+TEST(SubChannelAddVariablesActionTest, isAssemblyBlock)
+{
+  // the block of a single assembly
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel", "subchannel"));
+  // the copies of the block in an SCM core, including alternating assembly types
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_0", "subchannel"));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_4", "small_duct"));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("large_duct_3", "large_duct"));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_12", "subchannel"));
+  // other blocks that only share a prefix
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_3", "large_duct"));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("duct_wall", "duct"));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_", "subchannel"));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannels", "subchannel"));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("fuel_pins_0", "subchannel"));
 }
