@@ -19,7 +19,7 @@
 /**
  * Connectivity of one assembly of a triangular-lattice subchannel mesh
  */
-struct TriAssemblyData
+struct TriAssemblyData : SCMAssemblyData
 {
   /// subchannel nodes, indexed by channel and then by axial level
   std::vector<std::vector<Node *>> nodes;
@@ -82,6 +82,12 @@ public:
   TriSubChannelMesh(const TriSubChannelMesh & other_mesh);
 
   std::unique_ptr<MooseMesh> safeClone() const override;
+
+  const SCMAssemblyData & assemblyData(unsigned int assembly) const override
+  {
+    return _assemblies[assembly];
+  }
+  SCMAssemblyData & assemblyData(unsigned int assembly) override { return _assemblies[assembly]; }
   void buildMesh() override;
 
   /**
