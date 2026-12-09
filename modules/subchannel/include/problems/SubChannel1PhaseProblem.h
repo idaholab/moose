@@ -257,6 +257,9 @@ protected:
 
   PetscErrorCode cleanUp();
   SubChannelMesh & _subchannel_mesh;
+  /// Index of the assembly being solved; it is declared before the members whose initializers read
+  /// the mesh, so those read the right assembly
+  unsigned int _assembly = 0;
   /// number of axial blocks
   unsigned int _n_blocks;
   libMesh::DenseMatrix<Real> _DP;
