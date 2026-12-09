@@ -24,10 +24,14 @@ SCMQuadPowerIC::validParams()
   params.addClassDescription("Computes axial heat rate (W/m) assigned to the fuel pins in a square "
                              "lattice arrangement");
   // params.addRequiredParam<Real>("power", "The total power of the subassembly [W]");
-  params.addRequiredParam<PostprocessorName>(
-      "power", "The postprocessor or Real to use for the total power of the subassembly [W]");
-  params.addRequiredParam<std::string>(
-      "filename", "name of radial power profile .txt file (should be a single column) [UnitLess].");
+  params.addRequiredParam<std::vector<PostprocessorName>>(
+      "power",
+      "The postprocessors or Reals to use for the total power of each assembly [W]: one for a "
+      "single assembly, or one per assembly of a core in assembly order");
+  params.addRequiredParam<std::vector<std::string>>(
+      "filename",
+      "Names of the radial power profile .txt files (each a single column) [UnitLess]: one shared "
+      "by all assemblies, or one per assembly of a core in assembly order");
   params.addParam<FunctionName>(
       "axial_heat_rate",
       "1.0",
@@ -39,50 +43,68 @@ SCMQuadPowerIC::validParams()
 
 SCMQuadPowerIC::SCMQuadPowerIC(const InputParameters & params)
   : QuadSubChannelBaseIC(params),
-    _power(getPostprocessorValue("power")),
-    _numberoflines(0),
-    _filename(getParam<std::string>("filename")),
+    _filename(getParam<std::vector<std::string>>("filename")),
     _axial_heat_rate(getFunction("axial_heat_rate"))
 {
+  const auto n_assemblies = _mesh.getNumAssemblies();
+  const auto n_power = coupledPostprocessors("power");
+  if (n_power != n_assemblies)
+    paramError("power", "Give one power per assembly; the mesh has ", n_assemblies, " assemblies.");
+  for (const auto k : make_range(n_power))
+    _power.push_back(&getPostprocessorValue("power", k));
+  if (_filename.size() != 1 && _filename.size() != n_assemblies)
+    paramError(
+        "filename",
+        "Give one radial power profile for all assemblies or one per assembly; the mesh has ",
+        n_assemblies,
+        " assemblies.");
+
   if (processor_id() > 0)
     return;
 
   if (!_mesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
-  auto n_pins = _mesh.getNumOfPins(0);
-
-  _power_dis.resize(n_pins, 1);
-  _power_dis.setZero();
-  _pin_power_correction.resize(n_pins, 1);
-  _pin_power_correction.setOnes();
-
-  Real vin;
-  ifstream inFile;
-
-  inFile.open(_filename);
-  if (!inFile)
-    mooseError(name(), "unable to open file : ", _filename);
-
-  while (inFile >> vin)
-    _numberoflines += 1;
-
-  if (inFile.fail() && !inFile.eof())
-    mooseError(name(), " non numerical input at line : ", _numberoflines);
-
-  if (_numberoflines != n_pins)
-    mooseError(name(), " Radial profile file doesn't have correct size : ", n_pins);
-  inFile.close();
-
-  inFile.open(_filename);
-  int i(0);
-  while (inFile >> vin)
+  _power_dis.resize(n_assemblies);
+  _pin_power_correction.resize(n_assemblies);
+  for (const auto k : make_range(n_assemblies))
   {
-    _power_dis(i, 0) = vin;
-    i++;
+    const auto & filename = _filename[_filename.size() == 1 ? 0 : k];
+    auto n_pins = _mesh.getNumOfPins(k);
+
+    _power_dis[k].resize(n_pins, 1);
+    _power_dis[k].setZero();
+    _pin_power_correction[k].resize(n_pins, 1);
+    _pin_power_correction[k].setOnes();
+
+    Real vin;
+    ifstream inFile;
+    unsigned int numberoflines = 0;
+
+    inFile.open(filename);
+    if (!inFile)
+      mooseError(name(), "unable to open file : ", filename);
+
+    while (inFile >> vin)
+      numberoflines += 1;
+
+    if (inFile.fail() && !inFile.eof())
+      mooseError(name(), " non numerical input at line : ", numberoflines);
+
+    if (numberoflines != n_pins)
+      mooseError(name(), " Radial profile file doesn't have correct size : ", n_pins);
+    inFile.close();
+
+    inFile.open(filename);
+    int i(0);
+    while (inFile >> vin)
+    {
+      _power_dis[k](i, 0) = vin;
+      i++;
+    }
+    inFile.close();
+    _console << " Power distribution matrix :\n" << _power_dis[k] << " \n";
   }
-  inFile.close();
-  _console << " Power distribution matrix :\n" << _power_dis << " \n";
 }
 
 void
@@ -91,32 +113,48 @@ SCMQuadPowerIC::initialSetup()
   // A power postprocessor executes before initial conditions only if it executes on INITIAL;
   // otherwise it still holds its default of zero here. A Receiver is set by a transfer instead,
   // so its execute_on does not control its value.
-  if (!isDefaultPostprocessorValue("power") &&
-      !dynamic_cast<const Receiver *>(&getUserObjectBase("power")) &&
-      !getUserObjectBase("power").getExecuteOnEnum().isValueSet(EXEC_INITIAL))
-    paramError("power",
-               "The 'execute_on' parameter of the power postprocessor must include 'initial'");
+  for (const auto k : index_range(_power))
+    if (!isDefaultPostprocessorValue("power", k))
+    {
+      const auto & power_pp = getUserObjectBaseByName(getPostprocessorName("power", k));
+      if (!dynamic_cast<const Receiver *>(&power_pp) &&
+          !power_pp.getExecuteOnEnum().isValueSet(EXEC_INITIAL))
+        paramError("power",
+                   "The 'execute_on' parameter of the power postprocessor must include 'initial'");
+    }
 
   if (processor_id() > 0)
     return;
-  auto n_pins = _mesh.getNumOfPins(0);
-  auto nz = _mesh.getNumOfAxialCells(0);
-  auto z_grid = _mesh.getZGrid(0);
-  auto heated_length = _mesh.getHeatedLength(0);
-  auto unheated_length_entry = _mesh.getHeatedLengthEntry(0);
+
+  const auto n_assemblies = _mesh.getNumAssemblies();
+  _ref_qprime.resize(n_assemblies);
+  _ref_power.resize(n_assemblies);
+  _estimate_power.resize(n_assemblies);
+  for (const auto k : make_range(n_assemblies))
+    computeAssemblyCorrection(k);
+}
+
+void
+SCMQuadPowerIC::computeAssemblyCorrection(const unsigned int k)
+{
+  auto n_pins = _mesh.getNumOfPins(k);
+  auto nz = _mesh.getNumOfAxialCells(k);
+  auto z_grid = _mesh.getZGrid(k);
+  auto heated_length = _mesh.getHeatedLength(k);
+  auto unheated_length_entry = _mesh.getHeatedLengthEntry(k);
 
   // The power postprocessor executes on INITIAL before initial conditions are set up, so its
   // value is only available here, not in the constructor
-  auto sum = _power_dis.sum();
+  auto sum = _power_dis[k].sum();
   // full (100%) power of one pin [W]
-  auto fpin_power = _power / sum;
+  auto fpin_power = *_power[k] / sum;
   // actual pin power [W]
-  _ref_power = _power_dis * fpin_power;
+  _ref_power[k] = _power_dis[k] * fpin_power;
   // Convert the actual pin power to a linear heat rate [W/m]
-  _ref_qprime = _ref_power / heated_length;
+  _ref_qprime[k] = _ref_power[k] / heated_length;
 
-  _estimate_power.resize(n_pins, 1);
-  _estimate_power.setZero();
+  _estimate_power[k].resize(n_pins, 1);
+  _estimate_power[k].setZero();
   for (const auto iz : make_range(1u, nz + 1))
   {
     // Compute axial location of nodes.
@@ -131,8 +169,8 @@ SCMQuadPowerIC::initialSetup()
         // Evaluate the axial shape at this pin's nodes, where value() assigns q_prime and the
         // solver integrates it, so the correction also holds for shapes that vary between pins
         const Point shift(0, 0, unheated_length_entry);
-        auto heat1 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz - 1, 0) - shift));
-        auto heat2 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz, 0) - shift));
+        auto heat1 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz - 1, k) - shift));
+        auto heat2 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz, k) - shift));
 
         // Compute the height of this element.
         auto dz = z2 - z1;
@@ -151,7 +189,7 @@ SCMQuadPowerIC::initialSetup()
           heat2 = 0.0;
         }
 
-        _estimate_power(i_pin) += _ref_qprime(i_pin) * (heat1 + heat2) * dz / 2.0;
+        _estimate_power[k](i_pin) += _ref_qprime[k](i_pin) * (heat1 + heat2) * dz / 2.0;
       }
     }
   }
@@ -161,25 +199,26 @@ SCMQuadPowerIC::initialSetup()
   auto total_power = 0.0;
   for (const auto i_pin : make_range(n_pins))
   {
-    total_power += _estimate_power(i_pin);
-    if (_estimate_power(i_pin) == 0.0)
-      _estimate_power(i_pin) = 1.0;
+    total_power += _estimate_power[k](i_pin);
+    if (_estimate_power[k](i_pin) == 0.0)
+      _estimate_power[k](i_pin) = 1.0;
   }
   // We need to correct the linear power assigned to the nodes of each pin
   // so that the total power calculated  by the trapezoidal rule agrees with the power assigned by
   // the user.
-  _pin_power_correction = _ref_power.cwiseQuotient(_estimate_power);
+  _pin_power_correction[k] = _ref_power[k].cwiseQuotient(_estimate_power[k]);
   _console << "###########################################" << std::endl;
   _console << "Total power estimation by IC kernel before correction: " << total_power << " [W] "
            << std::endl;
-  _console << "IC Power correction vector :\n" << _pin_power_correction << " \n";
+  _console << "IC Power correction vector :\n" << _pin_power_correction[k] << " \n";
 }
 
 Real
 SCMQuadPowerIC::value(const Point & p)
 {
-  auto heated_length = _mesh.getHeatedLength(0);
-  auto unheated_length_entry = _mesh.getHeatedLengthEntry(0);
+  const auto k = assembly();
+  auto heated_length = _mesh.getHeatedLength(k);
+  auto unheated_length_entry = _mesh.getHeatedLengthEntry(k);
   Point p1(0, 0, unheated_length_entry);
   Point P = p - p1;
 
@@ -187,8 +226,8 @@ SCMQuadPowerIC::value(const Point & p)
   if (MooseUtils::absoluteFuzzyGreaterEqual(p(2), unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessEqual(p(2), unheated_length_entry + heated_length))
   {
-    auto i_pin = _mesh.getPinIndexFromPoint(p, 0);
-    return _ref_qprime(i_pin) * _pin_power_correction(i_pin) * _axial_heat_rate.value(_t, P);
+    auto i_pin = _mesh.getPinIndexFromPoint(p, k);
+    return _ref_qprime[k](i_pin) * _pin_power_correction[k](i_pin) * _axial_heat_rate.value(_t, P);
   }
   else
     return 0.0;
