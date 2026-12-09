@@ -30,6 +30,6 @@ SCMTriWettedPerimIC::SCMTriWettedPerimIC(const InputParameters & params)
 Real
 SCMTriWettedPerimIC::value(const Point & p)
 {
-  auto i = _mesh.getSubchannelIndexFromPoint(p, 0);
-  return _mesh.getSubchannelWettedPerimeter(i, 0);
+  auto i = _mesh.getSubchannelIndexFromPoint(p, assembly());
+  return _mesh.getSubchannelWettedPerimeter(i, assembly());
 }

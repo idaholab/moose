@@ -26,6 +26,6 @@ SCMTriFlowAreaIC::SCMTriFlowAreaIC(const InputParameters & params) : TriSubChann
 Real
 SCMTriFlowAreaIC::value(const Point & p)
 {
-  auto i = _mesh.getSubchannelIndexFromPoint(p, 0);
-  return _mesh.getSubchannelFlowArea(i, p(2), 0);
+  auto i = _mesh.getSubchannelIndexFromPoint(p, assembly());
+  return _mesh.getSubchannelFlowArea(i, p(2), assembly());
 }
