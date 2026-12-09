@@ -59,6 +59,8 @@ struct SCMAssemblyData
   std::vector<std::vector<Real>> subchannel_position;
   /// Undeformed distance between the centers of the two subchannels of each gap
   std::vector<Real> gap_center_distance;
+  /// center of the assembly in the mesh; the positions above are relative to it
+  Point center;
 };
 
 /**
@@ -323,16 +325,17 @@ public:
   /**
    * Return a subchannel index for a given physical point `p`
    */
-  virtual unsigned int getSubchannelIndexFromPoint(const Point & p) const = 0;
+  virtual unsigned int getSubchannelIndexFromPoint(const Point & p,
+                                                   unsigned int assembly = 0) const = 0;
 
-  virtual unsigned int channelIndex(const Point & point) const = 0;
+  virtual unsigned int channelIndex(const Point & point, unsigned int assembly = 0) const = 0;
 
   /**
    * Return a pin index for a given physical point `p`
    */
-  virtual unsigned int getPinIndexFromPoint(const Point & p) const = 0;
+  virtual unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly = 0) const = 0;
 
-  virtual unsigned int pinIndex(const Point & p) const = 0;
+  virtual unsigned int pinIndex(const Point & p, unsigned int assembly = 0) const = 0;
 
   /**
    * Return the type of the subchannel for given subchannel index
