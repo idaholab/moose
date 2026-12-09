@@ -93,7 +93,7 @@ public:
   /**
    * Compute undeformed bundle-average inlet hydraulic quantities from generated mesh geometry
    */
-  void computeAssemblyHydraulicParameters();
+  void computeAssemblyHydraulicParameters(unsigned int assembly = 0);
 
   Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const override;
   Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly = 0) const override;
@@ -108,12 +108,18 @@ public:
   /**
    * Return the the gap thickness between the duct and peripheral fuel pins
    */
-  const Real & getDuctToPinGap() const { return _assemblies[0].duct_to_pin_gap; }
+  const Real & getDuctToPinGap(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].duct_to_pin_gap;
+  }
 
   /**
    * Return the number of fuel-pin rings, counting the center pin as the first ring
    */
-  const unsigned int & getNumOfRings() const { return _assemblies[0].n_rings; }
+  const unsigned int & getNumOfRings(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].n_rings;
+  }
 
   /**
    * Return Pin index given subchannel index and local neighbor index
@@ -126,17 +132,26 @@ public:
   /**
    * Return wire diameter
    */
-  const Real & getWireDiameter() const { return _assemblies[0].dwire; }
+  const Real & getWireDiameter(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].dwire;
+  }
 
   /**
    * Return flat to flat [m]
    */
-  const Real & getFlatToFlat() const { return _assemblies[0].flat_to_flat; }
+  const Real & getFlatToFlat(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].flat_to_flat;
+  }
 
   /**
    * Return the wire lead length
    */
-  const Real & getWireLeadLength() const { return _assemblies[0].hwire; }
+  const Real & getWireLeadLength(unsigned int assembly = 0) const
+  {
+    return _assemblies[assembly].hwire;
+  }
 
   Node *
   getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
@@ -195,19 +210,24 @@ public:
   /**
    * Set the gap width for a given axial cell and gap index
    */
-  void setGapWidth(unsigned int axial_index, unsigned int gap_index, Real gap_width)
+  void setGapWidth(unsigned int axial_index,
+                   unsigned int gap_index,
+                   Real gap_width,
+                   unsigned int assembly = 0)
   {
-    _assemblies[0].gij_map[axial_index][gap_index] = gap_width;
+    _assemblies[assembly].gij_map[axial_index][gap_index] = gap_width;
   }
 
-  const std::pair<unsigned int, unsigned int> & getSweepFlowGaps(unsigned int i_chan) const
+  const std::pair<unsigned int, unsigned int> & getSweepFlowGaps(unsigned int i_chan,
+                                                                 unsigned int assembly = 0) const
   {
-    return _assemblies[0].gap_pairs_sf[i_chan];
+    return _assemblies[assembly].gap_pairs_sf[i_chan];
   }
 
-  const std::pair<unsigned int, unsigned int> & getSweepFlowChans(unsigned int i_chan) const
+  const std::pair<unsigned int, unsigned int> & getSweepFlowChans(unsigned int i_chan,
+                                                                  unsigned int assembly = 0) const
   {
-    return _assemblies[0].chan_pairs_sf[i_chan];
+    return _assemblies[assembly].chan_pairs_sf[i_chan];
   }
 
   const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,

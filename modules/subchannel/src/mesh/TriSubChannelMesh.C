@@ -137,25 +137,25 @@ TriSubChannelMesh::buildMesh()
 }
 
 void
-TriSubChannelMesh::computeAssemblyHydraulicParameters()
+TriSubChannelMesh::computeAssemblyHydraulicParameters(unsigned int assembly)
 {
-  _assemblies[0].assembly_flow_area = 0.0;
-  _assemblies[0].assembly_wetted_perimeter = 0.0;
-  _assemblies[0].assembly_hydraulic_diameter = 0.0;
+  auto & a = _assemblies[assembly];
+  a.assembly_flow_area = 0.0;
+  a.assembly_wetted_perimeter = 0.0;
+  a.assembly_hydraulic_diameter = 0.0;
 
-  const Real z = _assemblies[0].z_grid.empty() ? 0.0 : _assemblies[0].z_grid.front();
+  const Real z = a.z_grid.empty() ? 0.0 : a.z_grid.front();
 
-  for (const auto i_ch : make_range(_assemblies[0].n_channels))
+  for (const auto i_ch : make_range(a.n_channels))
   {
-    _assemblies[0].assembly_flow_area += getSubchannelFlowArea(i_ch, z);
-    _assemblies[0].assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
+    a.assembly_flow_area += getSubchannelFlowArea(i_ch, z, assembly);
+    a.assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch, assembly);
   }
 
-  if (_assemblies[0].assembly_wetted_perimeter == 0.0)
+  if (a.assembly_wetted_perimeter == 0.0)
     mooseError(name(), ": Assembly wetted perimeter is zero; cannot compute hydraulic diameter.");
 
-  _assemblies[0].assembly_hydraulic_diameter =
-      4.0 * _assemblies[0].assembly_flow_area / _assemblies[0].assembly_wetted_perimeter;
+  a.assembly_hydraulic_diameter = 4.0 * a.assembly_flow_area / a.assembly_wetted_perimeter;
 }
 
 Real
