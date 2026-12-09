@@ -211,6 +211,13 @@ SCMCoreMeshGeneratorBase::generate()
       for (const auto i_ch : make_range(sch_mesh->getNumOfChannels(k)))
         if (sch_mesh->channelIndex(*sch_mesh->getChannelNode(i_ch, 0, k), k) != i_ch)
           mooseError("The connectivity of assembly ", k, " does not match its nodes in the core.");
+  // The derived geometry of every assembly must be computed for that assembly
+  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
+    for (const auto k : index_range(_assemblies))
+      if (sch_mesh->assemblyData(k).gap_center_distance.size() !=
+              sch_mesh->getNumOfGapsPerLayer(k) ||
+          !(sch_mesh->getAssemblyHydraulicDiameter(k) > 0))
+        mooseError("The derived geometry of assembly ", k, " was not computed.");
 
   mesh->unset_is_prepared();
   return dynamic_pointer_cast<MeshBase>(mesh);

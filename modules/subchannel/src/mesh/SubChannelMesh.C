@@ -102,14 +102,14 @@ SubChannelMesh::getChannelNodeFromDuct(Node * duct_node) const
 }
 
 void
-SubChannelMesh::computeGapCenterDistances()
+SubChannelMesh::computeGapCenterDistances(unsigned int assembly)
 {
-  auto & a = assemblyData(0);
-  const auto n_gaps = getNumOfGapsPerLayer();
+  auto & a = assemblyData(assembly);
+  const auto n_gaps = getNumOfGapsPerLayer(assembly);
   a.gap_center_distance.resize(n_gaps);
   for (const auto i_gap : make_range(n_gaps))
   {
-    const auto & [i_ch, j_ch] = getGapChannels(i_gap);
+    const auto & [i_ch, j_ch] = getGapChannels(i_gap, assembly);
     const auto & pos_i = a.subchannel_position[i_ch];
     const auto & pos_j = a.subchannel_position[j_ch];
     a.gap_center_distance[i_gap] = std::hypot(pos_i[0] - pos_j[0], pos_i[1] - pos_j[1]);

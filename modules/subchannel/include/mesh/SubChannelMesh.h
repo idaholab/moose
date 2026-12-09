@@ -228,16 +228,16 @@ public:
   /**
    * Return the undeformed distance between the centers of the two subchannels of a gap
    */
-  Real getGapCenterDistance(unsigned int i_gap) const
+  Real getGapCenterDistance(unsigned int i_gap, unsigned int assembly = 0) const
   {
-    return assemblyData(0).gap_center_distance[i_gap];
+    return assemblyData(assembly).gap_center_distance[i_gap];
   }
 
   /**
    * Compute the distance between the centers of the two subchannels of each gap from the
    * subchannel positions
    */
-  void computeGapCenterDistances();
+  void computeGapCenterDistances(unsigned int assembly = 0);
 
   /**
    * Return the undeformed pitch between 2 subchannels
