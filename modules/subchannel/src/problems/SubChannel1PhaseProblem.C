@@ -247,6 +247,9 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _n_blocks(getParam<unsigned int>("n_blocks")),
     _Wij(declareRestartableData<libMesh::DenseMatrix<Real>>("Wij")),
     _Wij_old(declareRestartableData<libMesh::DenseMatrix<Real>>("Wij_old")),
+    _Wij_others(declareRestartableData<std::vector<libMesh::DenseMatrix<Real>>>("Wij_others")),
+    _Wij_old_others(
+        declareRestartableData<std::vector<libMesh::DenseMatrix<Real>>>("Wij_old_others")),
     _g_grav(9.81),
     _kij(_subchannel_mesh.getKij(_assembly)),
     _one(1.0),
@@ -326,14 +329,28 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                    "The '",
                    damping_param,
                    "' parameter is only used with 'crossflow_pseudo_time_damping = true'.");
-  // NOTE: The four quantities below are 0 for processor_id != 0
-  _n_cells = _subchannel_mesh.getNumOfAxialCells(_assembly);
-  _n_gaps = _subchannel_mesh.getNumOfGapsPerLayer(_assembly);
-  _n_pins = _subchannel_mesh.getNumOfPins(_assembly);
-  _n_channels = _subchannel_mesh.getNumOfChannels(_assembly);
-  // NOTE: The four quantities above are 0 for processor_id != 0
-  _z_grid = _subchannel_mesh.getZGrid(_assembly);
-  _block_size = _n_cells / _n_blocks;
+  readAssemblySizes();
+  // The solution state of assemblies 1..N-1 of a core; assembly 0 is sized below in the members
+  const auto n_others = _subchannel_mesh.getNumAssemblies() - 1;
+  _DP_others.resize(n_others);
+  _WijPrime_others.resize(n_others);
+  if (!_app.isRestarting() && !_app.isRecovering())
+  {
+    _Wij_others.resize(n_others);
+    _Wij_old_others.resize(n_others);
+  }
+  for (const auto k : make_range(n_others))
+  {
+    const auto n_cells = _subchannel_mesh.getNumOfAxialCells(k + 1);
+    const auto n_gaps = _subchannel_mesh.getNumOfGapsPerLayer(k + 1);
+    _DP_others[k].resize(_subchannel_mesh.getNumOfChannels(k + 1), n_cells + 1);
+    _WijPrime_others[k].resize(n_gaps, n_cells + 1);
+    if (!_app.isRestarting() && !_app.isRecovering())
+    {
+      _Wij_others[k].resize(n_gaps, n_cells + 1);
+      _Wij_old_others[k].resize(n_gaps, n_cells + 1);
+    }
+  }
   // Pressure drop (lives on subchannel nodes)
   _DP.resize(_n_channels, _n_cells + 1);
   _DP.zero();
@@ -482,6 +499,48 @@ SubChannel1PhaseProblem::initialSetup()
   if (_duct_mesh_exist)
     _duct_HTC_closure =
         &getUserObject<SCMHTCClosureBase>(getParam<UserObjectName>("duct_HTC_closure"));
+}
+
+void
+SubChannel1PhaseProblem::readAssemblySizes()
+{
+  // NOTE: The four quantities below are 0 for processor_id != 0
+  _n_cells = _subchannel_mesh.getNumOfAxialCells(_assembly);
+  _n_gaps = _subchannel_mesh.getNumOfGapsPerLayer(_assembly);
+  _n_pins = _subchannel_mesh.getNumOfPins(_assembly);
+  _n_channels = _subchannel_mesh.getNumOfChannels(_assembly);
+  // NOTE: The four quantities above are 0 for processor_id != 0
+  _z_grid = _subchannel_mesh.getZGrid(_assembly);
+  _block_size = _n_cells / _n_blocks;
+}
+
+void
+SubChannel1PhaseProblem::swapAssemblyState(const unsigned int assembly)
+{
+  mooseAssert(assembly > 0, "Assembly 0 keeps its solution state in the members");
+  _DP.swap(_DP_others[assembly - 1]);
+  _Wij.swap(_Wij_others[assembly - 1]);
+  _Wij_old.swap(_Wij_old_others[assembly - 1]);
+  _WijPrime.swap(_WijPrime_others[assembly - 1]);
+}
+
+void
+SubChannel1PhaseProblem::loadAssembly(const unsigned int assembly)
+{
+  mooseAssert(_assembly == 0, "The members must hold assembly 0 before loading another assembly");
+  if (assembly > 0)
+    swapAssemblyState(assembly);
+  _assembly = assembly;
+  readAssemblySizes();
+}
+
+void
+SubChannel1PhaseProblem::saveAssembly()
+{
+  if (_assembly > 0)
+    swapAssemblyState(_assembly);
+  _assembly = 0;
+  readAssemblySizes();
 }
 
 void

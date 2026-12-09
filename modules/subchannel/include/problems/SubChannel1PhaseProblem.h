@@ -212,6 +212,18 @@ protected:
   void detectDeformation();
   /// Computes the assembly bulk Reynolds number from inlet flow conditions
   void computeBulkReynoldsNumber();
+  /**
+   * Make \p assembly the solved assembly by moving its solution state into the members that the
+   * solve works on. The members must hold assembly 0, which is the case outside of a core loop.
+   */
+  void loadAssembly(unsigned int assembly);
+  /// Move the solution state of the solved assembly back out of the members, so they hold
+  /// assembly 0 again
+  void saveAssembly();
+  /// Exchange the solution state of assembly \p assembly > 0 with the members
+  void swapAssemblyState(unsigned int assembly);
+  /// Read the sizes and axial grid of the solved assembly from the mesh
+  void readAssemblySizes();
 
   /// Functions that computes the interpolation scheme given the Peclet number
   PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
@@ -269,6 +281,15 @@ protected:
   libMesh::DenseMatrix<Real> & _Wij_old;
   libMesh::DenseMatrix<Real> _WijPrime;
   libMesh::DenseMatrix<Real> _Wij_residual_matrix;
+  /**
+   * The pressure drop, crossflow, previous-step crossflow, and turbulent crossflow of assemblies
+   * 1..N-1 of a core, while the members above hold those of the assembly being solved. Assembly 0
+   * keeps its crossflow in the members, so the restart data of a single assembly is unchanged.
+   */
+  std::vector<libMesh::DenseMatrix<Real>> _DP_others;
+  std::vector<libMesh::DenseMatrix<Real>> & _Wij_others;
+  std::vector<libMesh::DenseMatrix<Real>> & _Wij_old_others;
+  std::vector<libMesh::DenseMatrix<Real>> _WijPrime_others;
   const Real _g_grav;
   const Real & _kij;
   unsigned int _n_cells;
