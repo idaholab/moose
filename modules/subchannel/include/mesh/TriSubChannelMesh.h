@@ -253,6 +253,12 @@ public:
   static InputParameters validParams();
 
   /**
+   * Compute the connectivity, pin and subchannel positions, and crossflow signs of an assembly
+   * from the lattice and geometry parameters already set in \p data
+   */
+  static void buildAssembly(TriAssemblyData & data);
+
+  /**
    * Calculates and stores the pin positions/centers for a hexagonal assembly
    * containing the given number of rings in a triangular/alternating row grid
    * spaced 'pitch' apart. The points are generated such that the duct is
