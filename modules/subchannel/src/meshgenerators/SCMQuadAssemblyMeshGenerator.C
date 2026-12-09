@@ -522,20 +522,20 @@ void
 SCMQuadAssemblyMeshGenerator::transferMetadata(QuadSubChannelMesh & sch_mesh)
 {
   // Move the metadata into QuadSubChannelMesh.
-  sch_mesh._unheated_length_entry = _unheated_length_entry;
-  sch_mesh._heated_length = _heated_length;
-  sch_mesh._unheated_length_exit = _unheated_length_exit;
-  sch_mesh._z_grid = _z_grid;
-  sch_mesh._k_grid = _k_grid;
-  sch_mesh._spacer_z = _spacer_z;
-  sch_mesh._spacer_k = _spacer_k;
-  sch_mesh._z_blockage = _z_blockage;
-  sch_mesh._index_blockage = _index_blockage;
-  sch_mesh._reduction_blockage = _reduction_blockage;
-  sch_mesh._kij = _kij;
-  sch_mesh._pitch = _pitch;
-  sch_mesh._pin_diameter = _pin_diameter;
-  sch_mesh._n_cells = _n_cells;
+  sch_mesh._assemblies[0].unheated_length_entry = _unheated_length_entry;
+  sch_mesh._assemblies[0].heated_length = _heated_length;
+  sch_mesh._assemblies[0].unheated_length_exit = _unheated_length_exit;
+  sch_mesh._assemblies[0].z_grid = _z_grid;
+  sch_mesh._assemblies[0].k_grid = _k_grid;
+  sch_mesh._assemblies[0].spacer_z = _spacer_z;
+  sch_mesh._assemblies[0].spacer_k = _spacer_k;
+  sch_mesh._assemblies[0].z_blockage = _z_blockage;
+  sch_mesh._assemblies[0].index_blockage = _index_blockage;
+  sch_mesh._assemblies[0].reduction_blockage = _reduction_blockage;
+  sch_mesh._assemblies[0].kij = _kij;
+  sch_mesh._assemblies[0].pitch = _pitch;
+  sch_mesh._assemblies[0].pin_diameter = _pin_diameter;
+  sch_mesh._assemblies[0].n_cells = _n_cells;
 
   sch_mesh._assemblies[0].nx = _nx;
   sch_mesh._assemblies[0].ny = _ny;
@@ -554,7 +554,7 @@ SCMQuadAssemblyMeshGenerator::transferMetadata(QuadSubChannelMesh & sch_mesh)
   sch_mesh._assemblies[0].pin_to_chan_map = _pin_to_chan_map;
   sch_mesh._assemblies[0].sign_id_crossflow_map = _sign_id_crossflow_map;
   sch_mesh._assemblies[0].gij_map = _gij_map;
-  sch_mesh._subchannel_position = _subchannel_position;
+  sch_mesh._assemblies[0].subchannel_position = _subchannel_position;
   sch_mesh._assemblies[0].subch_type = _subch_type;
 
   sch_mesh._duct_mesh_exist = false;
