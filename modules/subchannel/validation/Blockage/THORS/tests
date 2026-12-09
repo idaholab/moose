@@ -7,8 +7,9 @@
     csvdiff  = 'FFM-5B_low_out.csv'
     capabilities = 'method!=dbg'
     # The outer iterations stop at P_tol = T_tol = 3e-5, the tightest the low flow case reaches,
-    # so the result is not converged to round-off and can differ slightly between platforms
-    rel_err = 5e-5
+    # so the result is not converged to round-off and can differ by up to about 7e-5 between
+    # platforms
+    rel_err = 1e-4
     abs_zero = 1e-5
     valgrind = NONE
     recover = false

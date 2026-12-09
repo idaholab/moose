@@ -1,4 +1,101 @@
 [Tests]
+  [MatrixCoefficientFunction]
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    requirement = 'The system shall assemble named matrix coefficients from scalar names and literals'
+    type = RunApp
+    input = matrix_coefficient_function.i
+    capabilities = 'mfem'
+    compute_devices = 'cpu'
+    recover = false
+  []
+  [MatrixCoefficientFunctionWrongProblem]
+    type = RunException
+    input = matrix_coefficient_function.i
+    cli_args = 'Problem/type=FEProblem'
+    expect_err = 'MFEMMatrixCoefficientFunction requires an MFEMProblem'
+    capabilities = 'mfem'
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    requirement = 'The system shall reject an MFEM matrix coefficient function in a libMesh problem.'
+  []
+  [MatrixCoefficientFunctionInvalidInputs]
+    design = 'MFEMMatrixCoefficientFunction.md'
+    issues = '#33986'
+    requirement = 'The system shall reject invalid matrix coefficient definitions'
+    [empty]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix=""'
+      expect_err = 'matrix:.*Must not be empty.*'
+      detail = 'empty matrices,'
+      capabilities = 'mfem'
+    []
+    [empty_interior_row]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="1 0;;0 1"'
+      expect_err = 'matrix:.*All rows must have.*'
+      detail = 'empty interior rows with one-based row indices,'
+      capabilities = 'mfem'
+    []
+    [trailing_separator]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="1 0;0 1;"'
+      expect_err = 'matrix:.*All rows must have.*'
+      detail = 'empty trailing rows,'
+      capabilities = 'mfem'
+    []
+    [unequal_rows]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="1 0;1;3 3 3"'
+      expect_err = 'matrix:.*All rows must have.*'
+      detail = 'inconsistent row lengths,'
+      capabilities = 'mfem'
+    []
+    [rectangular]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="1 0 0;0 1 0"'
+      expect_err = 'matrix:.*All rows must have.*'
+      detail = 'nonsquare matrices,'
+      capabilities = 'mfem'
+    []
+    [unknown]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="missing"'
+      expect_err = "Scalar coefficient with name 'missing' has not been declared"
+      detail = 'undeclared entries,'
+      capabilities = 'mfem'
+    []
+    [vector_entry]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="vector_only"'
+      expect_err = "Scalar coefficient with name 'vector_only' has not been declared"
+      detail = 'vector-only entries,'
+      capabilities = 'mfem'
+    []
+    [matrix_entry]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="matrix_only"'
+      expect_err = "Scalar coefficient with name 'matrix_only' has not been declared"
+      detail = 'matrix-only entries, and'
+      capabilities = 'mfem'
+    []
+    [malformed_number]
+      type = RunException
+      input = matrix_coefficient_function.i
+      cli_args = 'Functions/tensor/matrix="1.2bad"'
+      expect_err = "Scalar coefficient with name '1.2bad' has not been declared"
+      detail = 'malformed numeric entries.'
+      capabilities = 'mfem'
+    []
+  []
   [MFEMParsedFunction]
     type = CSVDiff
     input = parsed_function_source.i

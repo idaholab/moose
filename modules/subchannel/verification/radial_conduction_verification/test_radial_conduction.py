@@ -10,10 +10,12 @@ outlet subchannel temperatures. The network uses the documented radial conductio
 TriSubChannel1PhaseProblem: each gap between channels i and j carries
 k * w_ij * F_ij * dz / d_ij * (T_i - T_j), with F_ij = 0.66 (p / D) (w_ij / D)^-0.3. The gap width
 w_ij is p - D for gaps between pins and the duct-to-pin gap for gaps facing the duct, and d_ij is
-the distance between the centers of channels i and j. The duct adds q'' times the peripheral duct width of each edge or corner channel. The network is
-marched in z with the solver's face mass flow rates, implicitly in the conduction term, which is
-the discrete model the solver assembles. Only the channel positions, flow areas and mass flow
-rates are taken from the solver output; the gap connectivity is rebuilt from the lattice.
+the distance between the centers of channels i and j. The duct adds q'' times the peripheral duct
+width of each edge or corner channel. The network is marched in z with the solver's face mass flow
+rates and conducts with the cell-center enthalpy, the mean of the two faces of each cell, which is
+the discrete model the solver assembles with the default central_difference scheme. Only the
+channel positions, flow areas and mass flow rates are taken from the solver output; the gap
+connectivity is rebuilt from the lattice.
 """
 
 import csv
@@ -155,8 +157,11 @@ class TestRadialConductionVerification(unittest.TestCase):
                     for i in range(n)
                 ]
             )
+            # Conduction acts on the cell-center enthalpy, the mean of the two faces for the
+            # default central_difference scheme
+            C = 0.5 * G * dz / self.cp
             h = np.linalg.solve(
-                np.diag(mdot(zs[iz])) + G * dz / self.cp, mdot(zs[iz - 1]) * h + q
+                np.diag(mdot(zs[iz])) + C, mdot(zs[iz - 1]) * h - C @ h + q
             )
 
         T_solver = np.array([float(nodes[c][zs[-1]]["T"]) for c in positions])
@@ -184,13 +189,16 @@ class TestRadialConductionVerification(unittest.TestCase):
             for (x, y), a, b in sorted(zip(positions, T_solver, T_network)):
                 fh.write(f"{x:.6f},{y:.6f},{a:.6f},{b:.6f}\n")
 
-        # The heated and cooled sides span about 23 K. The network does not model the diversion
-        # crossflow over the hydrodynamic development length, so it differs from the solver by
-        # the enthalpy that crossflow carries, a few 1e-3 K. 0.006 K bounds that difference, so
-        # an error in the implemented conduction term larger than a few 1e-3 K fails
+        # The heated and cooled sides span about 25 K; the solver and the network agree to about
+        # 3e-3 K. The remainder is the small diversion crossflow that the converged solver
+        # develops over the hydrodynamic development length and the network does not model; it
+        # decreases as Kij^-0.5 and is the same for the segregated and monolithic solvers. Kij is
+        # set near the largest value this solve still converges at, to make that remainder as
+        # small as possible. 5e-3 K is a fifth of a percent of the spread, so a doubled or halved
+        # gap conductance (about 4 K) fails
         self.assertGreater(spread, 20.0)
         self.assertLess(
-            error, 0.006, f"Largest difference from the network: {error:.3e} K"
+            error, 5e-3, f"Largest difference from the network: {error:.3e} K"
         )
 
 
