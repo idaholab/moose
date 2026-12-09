@@ -126,9 +126,9 @@ public:
   /**
    * Return the number of axial cells
    */
-  virtual unsigned int getNumOfAxialCells() const
+  virtual unsigned int getNumOfAxialCells(unsigned int assembly = 0) const
   {
-    return processor_id() == 0 ? assemblyData(0).n_cells : 0;
+    return processor_id() == 0 ? assemblyData(assembly).n_cells : 0;
   }
 
   /**
@@ -159,7 +159,7 @@ public:
   /**
    * Return the number of channels per layer
    */
-  virtual unsigned int getNumOfChannels() const = 0;
+  virtual unsigned int getNumOfChannels(unsigned int assembly = 0) const = 0;
 
   /**
    * Return if Pin Mesh exists or not
@@ -174,12 +174,12 @@ public:
   /**
    * Return the number of gaps per layer
    */
-  virtual unsigned int getNumOfGapsPerLayer() const = 0;
+  virtual unsigned int getNumOfGapsPerLayer(unsigned int assembly = 0) const = 0;
 
   /**
    * Return the number of pins
    */
-  virtual unsigned int getNumOfPins() const = 0;
+  virtual unsigned int getNumOfPins(unsigned int assembly = 0) const = 0;
 
   /**
    * Return a pair of subchannel indices for a given gap index

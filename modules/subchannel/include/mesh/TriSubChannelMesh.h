@@ -98,9 +98,9 @@ public:
   Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
   Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
 
-  unsigned int getNumOfPins() const override
+  unsigned int getNumOfPins(unsigned int assembly = 0) const override
   {
-    return processor_id() == 0 ? _assemblies[0].npins : 0;
+    return processor_id() == 0 ? _assemblies[assembly].npins : 0;
   }
 
   Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const override;
@@ -141,14 +141,14 @@ public:
   Node *
   getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
 
-  unsigned int getNumOfChannels() const override
+  unsigned int getNumOfChannels(unsigned int assembly = 0) const override
   {
-    return processor_id() == 0 ? _assemblies[0].n_channels : 0;
+    return processor_id() == 0 ? _assemblies[assembly].n_channels : 0;
   }
 
-  unsigned int getNumOfGapsPerLayer() const override
+  unsigned int getNumOfGapsPerLayer(unsigned int assembly = 0) const override
   {
-    return processor_id() == 0 ? _assemblies[0].n_gaps : 0;
+    return processor_id() == 0 ? _assemblies[assembly].n_gaps : 0;
   }
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
