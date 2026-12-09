@@ -98,11 +98,13 @@ public:
     return computeAddedHeatDuct(i_ch, iz);
   }
 
-  /// Outlet pressure postprocessor value
-  const PostprocessorValue & _P_out;
+  /// Outlet pressure postprocessor values, one for every assembly or one shared by all
+  std::vector<const PostprocessorValue *> _P_outs;
+  /// Outlet pressure postprocessor value of the solved assembly
+  const PostprocessorValue * _P_out;
 
-  /// Get outlet pressure
-  const PostprocessorValue & getOutletPressure() const { return _P_out; }
+  /// Get the outlet pressure of the solved assembly
+  const PostprocessorValue & getOutletPressure() const { return *_P_out; }
 
   /// Non-owning pointer to fluid properties user object
   const SinglePhaseFluidProperties * _fp;

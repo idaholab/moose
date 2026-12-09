@@ -191,10 +191,11 @@ SubChannel1PhaseProblem::validParams()
   params.addRequiredParam<bool>(
       "compute_power",
       "Flag that informs whether we solve the Enthalpy/Temperature equations or not");
-  params.addRequiredParam<PostprocessorName>(
+  params.addRequiredParam<std::vector<PostprocessorName>>(
       "P_out",
-      "The postprocessor (or scalar) that provides the absolute outlet pressure [Pa]. The solved "
-      "pressure variable P is relative to this value.");
+      "The postprocessors (or scalars) that provide the absolute outlet pressure [Pa]: one for all "
+      "assemblies, or one per assembly of a core in assembly order. The solved pressure variable P "
+      "is relative to the outlet pressure of its assembly.");
   params.addRequiredParam<UserObjectName>("fp", "Fluid properties user object name");
   params.addRequiredParam<UserObjectName>("friction_closure",
                                           "Closure computing the friction factor");
@@ -242,7 +243,6 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _friction_args(/*i_ch=*/0, /*Re=*/1.0, /*S=*/0.0, /*w_perim=*/0.0),
     _nusselt_args(
         /*Re=*/1.0, /*Pr=*/1.0, std::numeric_limits<unsigned int>::max(), /*iz=*/0, /*i_ch=*/0),
-    _P_out(getPostprocessorValue("P_out")),
     _fp(nullptr),
     _subchannel_mesh(SCM::getMesh<SubChannelMesh>(_mesh)),
     _scm_assembly(0),
@@ -330,6 +330,14 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                    "The '",
                    damping_param,
                    "' parameter is only used with 'crossflow_pseudo_time_damping = true'.");
+  const auto n_P_out = coupledPostprocessors("P_out");
+  if (n_P_out != 1 && n_P_out != _subchannel_mesh.getNumAssemblies())
+    paramError("P_out",
+               "Give one outlet pressure for all assemblies or one per assembly; the mesh has ",
+               _subchannel_mesh.getNumAssemblies(),
+               " assemblies.");
+  for (const auto k : make_range(n_P_out))
+    _P_outs.push_back(&getPostprocessorValue("P_out", k));
   readAssemblySizes();
   // The solution state of assemblies 1..N-1 of a core; assembly 0 is sized below in the members
   const auto n_others = _subchannel_mesh.getNumAssemblies() - 1;
@@ -439,6 +447,7 @@ SubChannel1PhaseProblem::readAssemblySizes()
   // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid(_scm_assembly);
   _kij = _subchannel_mesh.getKij(_scm_assembly);
+  _P_out = _P_outs[_P_outs.size() == 1 ? 0 : _scm_assembly];
   _block_size = _n_cells / _n_blocks;
 }
 
@@ -943,10 +952,14 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
         if (_TR && _compute_density && _compute_power && iz < last_node)
         {
           Real rho, drho_dp_T, drho_dT;
-          _fp->rho_from_p_T(
-              (*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out), rho, drho_dp_T, drho_dT);
+          _fp->rho_from_p_T((*_P_soln)(node_out) + getOutletPressure(),
+                            (*_T_soln)(node_out),
+                            rho,
+                            drho_dp_T,
+                            drho_dT);
           Real h, dh_dp_T, dh_dT;
-          _fp->h_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out), h, dh_dp_T, dh_dT);
+          _fp->h_from_p_T(
+              (*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out), h, dh_dp_T, dh_dT);
           const Real drho_dp_h = drho_dp_T - drho_dT * dh_dp_T / dh_dT;
           const PetscScalar pressure_coefficient = volume / _dt * drho_dp_h;
           const PetscInt pressure_col = i_ch + _n_channels * (iz_ind + 1);
@@ -1673,7 +1686,8 @@ SubChannel1PhaseProblem::computeT(int iblock)
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
       const Real T = (*_T_soln)(node);
-      const Real T_from_ph = _fp->T_from_p_h((*_P_soln)(node) + _P_out, (*_h_soln)(node));
+      const Real T_from_ph =
+          _fp->T_from_p_h((*_P_soln)(node) + getOutletPressure(), (*_h_soln)(node));
       residual_norm_sq += Utility::pow<2>(T_from_ph - T);
       temperature_norm_sq += Utility::pow<2>(T);
       _T_soln->set(node, T_from_ph);
@@ -1694,7 +1708,8 @@ SubChannel1PhaseProblem::computeRho(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
-      _rho_soln->set(node, _fp->rho_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node)));
+      _rho_soln->set(node,
+                     _fp->rho_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node)));
     }
   }
   for (const auto iz : make_range(first_node, last_node + 1))
@@ -1702,7 +1717,8 @@ SubChannel1PhaseProblem::computeRho(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
-      _rho_soln->set(node, _fp->rho_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node)));
+      _rho_soln->set(node,
+                     _fp->rho_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node)));
     }
   }
 }
@@ -1717,7 +1733,8 @@ SubChannel1PhaseProblem::computeMu(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
-      _mu_soln->set(node, _fp->mu_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node)));
+      _mu_soln->set(node,
+                    _fp->mu_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node)));
     }
   }
   for (const auto iz : make_range(first_node, last_node + 1))
@@ -1725,7 +1742,8 @@ SubChannel1PhaseProblem::computeMu(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
-      _mu_soln->set(node, _fp->mu_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node)));
+      _mu_soln->set(node,
+                    _fp->mu_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node)));
     }
   }
 }
@@ -2865,7 +2883,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   for (const auto i : make_range(pressure_size))
   {
     residual_norm_sq += Utility::pow<2>(residual_array[i]);
-    pressure_norm_sq += Utility::pow<2>(old_pressure_array[i] + _P_out);
+    pressure_norm_sq += Utility::pow<2>(old_pressure_array[i] + getOutletPressure());
   }
   LibmeshPetscCall(VecRestoreArrayRead(pressure_residual, &residual_array));
   LibmeshPetscCall(VecRestoreArrayRead(_prodp, &old_pressure_array));
@@ -3091,7 +3109,7 @@ SubChannel1PhaseProblem::solveAssembly()
                  << std::endl;
       }
     }
-    P_error = _segregated_bool ? relativeChange(*_P_soln, P_old, 0, _n_cells, _P_out)
+    P_error = _segregated_bool ? relativeChange(*_P_soln, P_old, 0, _n_cells, getOutletPressure())
                                : _pressure_fixed_point_error;
     comm().max(P_error);
     _console << "P_error :" << P_error << std::endl;
@@ -3129,8 +3147,8 @@ SubChannel1PhaseProblem::solveAssembly()
         auto w_perim = (*_w_perim_soln)(node);
         auto Dh_i = 4.0 * S / w_perim;
         auto Re = ((std::abs((*_mdot_soln)(node)) / S) * Dh_i / mu);
-        auto k = _fp->k_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
-        auto cp = _fp->cp_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+        auto k = _fp->k_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
+        auto cp = _fp->cp_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
         auto Pr = (*_mu_soln)(node)*cp / k;
         // Create Friction structure
         _friction_args = FrictionStruct(i_ch, Re, S, w_perim);
@@ -3167,8 +3185,8 @@ SubChannel1PhaseProblem::solveAssembly()
           auto w_perim = (*_w_perim_soln)(node);
           auto Dh_i = 4.0 * S / w_perim;
           auto Re = ((std::abs((*_mdot_soln)(node)) / S) * Dh_i / mu);
-          auto k = _fp->k_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
-          auto cp = _fp->cp_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+          auto k = _fp->k_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
+          auto cp = _fp->cp_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
           auto Pr = (*_mu_soln)(node)*cp / k;
           // Create Friction structure
           _friction_args = FrictionStruct(i_ch, Re, S, w_perim);
@@ -3202,8 +3220,9 @@ SubChannel1PhaseProblem::solveAssembly()
       auto w_perim = (*_w_perim_soln)(node_chan);
       auto Dh_i = 4.0 * S / w_perim;
       auto Re = ((std::abs((*_mdot_soln)(node_chan)) / S) * Dh_i / mu);
-      auto k = _fp->k_from_p_T((*_P_soln)(node_chan) + _P_out, (*_T_soln)(node_chan));
-      auto cp = _fp->cp_from_p_T((*_P_soln)(node_chan) + _P_out, (*_T_soln)(node_chan));
+      auto k = _fp->k_from_p_T((*_P_soln)(node_chan) + getOutletPressure(), (*_T_soln)(node_chan));
+      auto cp =
+          _fp->cp_from_p_T((*_P_soln)(node_chan) + getOutletPressure(), (*_T_soln)(node_chan));
       auto Pr = (*_mu_soln)(node_chan)*cp / k;
 
       // Create nusselt number structure (consistent with pin case)
@@ -3248,7 +3267,7 @@ SubChannel1PhaseProblem::solveAssembly()
     mass_flow_out += (*_mdot_soln)(node_out);
   }
   auto h_bulk_out = power_out / mass_flow_out;
-  auto T_bulk_out = _fp->T_from_p_h(_P_out, h_bulk_out);
+  auto T_bulk_out = _fp->T_from_p_h(getOutletPressure(), h_bulk_out);
 
   const Real bulk_Dh = _subchannel_mesh.getAssemblyHydraulicDiameter(_scm_assembly);
   if (_verbose_subchannel)
@@ -3264,7 +3283,7 @@ SubChannel1PhaseProblem::solveAssembly()
     _console << "Power added to coolant is : " << power_out - power_in << " Watt" << std::endl;
     _console << "Mass flow rate in is : " << mass_flow_in << " kg/sec" << std::endl;
     _console << "Mass balance is : " << mass_flow_out - mass_flow_in << " kg/sec" << std::endl;
-    _console << "User defined outlet pressure is : " << _P_out << " Pa" << std::endl;
+    _console << "User defined outlet pressure is : " << getOutletPressure() << " Pa" << std::endl;
     _console << " ======================================= " << std::endl;
   }
 

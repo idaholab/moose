@@ -255,7 +255,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
     for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
-      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       if (h_out < 0)
       {
         mooseError(
@@ -352,11 +352,15 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
           auto w_perim_in = (*_w_perim_soln)(node_in);
           auto w_perim_out = (*_w_perim_soln)(node_out);
           auto w_perim_interp = this->computeInterpolatedValue(w_perim_out, w_perim_in, 0.5);
-          auto K_in = _fp->k_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto K_out = _fp->k_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
+          auto K_in =
+              _fp->k_from_p_T((*_P_soln)(node_in) + getOutletPressure(), (*_T_soln)(node_in));
+          auto K_out =
+              _fp->k_from_p_T((*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out));
           auto K = this->computeInterpolatedValue(K_out, K_in, 0.5);
-          auto cp_in = _fp->cp_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto cp_out = _fp->cp_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
+          auto cp_in =
+              _fp->cp_from_p_T((*_P_soln)(node_in) + getOutletPressure(), (*_T_soln)(node_in));
+          auto cp_out =
+              _fp->cp_from_p_T((*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out));
           auto cp = this->computeInterpolatedValue(cp_out, cp_in, 0.5);
           auto mdot_loc =
               this->computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
