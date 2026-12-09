@@ -120,6 +120,11 @@ SCMCoreMeshGeneratorBase::generate()
   auto mesh = dynamic_pointer_cast<UnstructuredMesh>(buildMeshBaseObject());
   mesh->set_spatial_dimension(3);
 
+  // The duct generators map the nodes of their own meshes, which the core copies; the maps are
+  // rebuilt for the copies
+  if (auto * const sch_mesh = dynamic_cast<SubChannelMesh *>(_mesh))
+    sch_mesh->clearChannelToDuctMaps();
+
   // Every subdomain and boundary of every placed assembly gets a new id and its name gets the
   // assembly index as a suffix, so each assembly can be addressed by block or boundary
   subdomain_id_type next_subdomain_id = 0;

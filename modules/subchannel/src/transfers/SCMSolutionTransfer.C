@@ -235,7 +235,7 @@ SCMSolutionTransfer::getFromNode(const SubChannelMesh & from_mesh, const Point &
 {
   unsigned int sch_idx =
       _pin_transfer ? from_mesh.pinIndex(src_node, 0) : from_mesh.channelIndex(src_node, 0);
-  unsigned iz = from_mesh.getZIndex(src_node);
+  unsigned iz = from_mesh.getZIndex(src_node, 0);
   return _pin_transfer ? from_mesh.getPinNode(sch_idx, iz, 0)
                        : from_mesh.getChannelNode(sch_idx, iz, 0);
 }

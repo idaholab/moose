@@ -3125,7 +3125,7 @@ SubChannel1PhaseProblem::externalSolve()
   if (_duct_mesh_exist && processor_id() == 0)
   {
     _console << "Commencing calculation of duct surface temperature " << std::endl;
-    auto duct_nodes = _subchannel_mesh.getDuctNodes();
+    auto duct_nodes = _subchannel_mesh.getDuctNodes(0);
     for (Node * dn : duct_nodes)
     {
       auto * node_chan = _subchannel_mesh.getChannelNodeFromDuct(dn);
@@ -3140,7 +3140,7 @@ SubChannel1PhaseProblem::externalSolve()
 
       // Create nusselt number structure (consistent with pin case)
       const libMesh::Point & node_point = *_subchannel_mesh.getChannelNodeFromDuct(dn);
-      const unsigned int iz = _subchannel_mesh.getZIndex(node_point);
+      const unsigned int iz = _subchannel_mesh.getZIndex(node_point, 0);
       const unsigned int i_ch = _subchannel_mesh.channelIndex(node_point, 0);
 
       // Create nusselt number structure

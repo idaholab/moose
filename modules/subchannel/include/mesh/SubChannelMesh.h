@@ -61,6 +61,8 @@ struct SCMAssemblyData
   std::vector<Real> gap_center_distance;
   /// center of the assembly in the mesh; the positions above are relative to it
   Point center;
+  /// nodes of the duct mesh that surrounds the assembly; empty without a duct mesh
+  std::vector<Node *> duct_nodes;
 };
 
 /**
@@ -90,7 +92,7 @@ public:
   /**
    * Get axial index of point
    */
-  virtual unsigned int getZIndex(const Point & point) const;
+  virtual unsigned int getZIndex(const Point & point, unsigned int assembly) const;
 
   /**
    * Get the axial cell containing height z and the linear interpolation weight within it.
@@ -182,6 +184,11 @@ public:
    * Return if Duct Mesh exists or not
    */
   bool ductMeshExist() const { return _duct_mesh_exist; }
+
+  /**
+   * Whether an assembly has a duct mesh; a core may mix ducted and unducted assemblies
+   */
+  bool ductMeshExist(unsigned int assembly) const { return !getDuctNodes(assembly).empty(); }
 
   /**
    * Return the number of gaps per layer
@@ -348,21 +355,24 @@ public:
    * Function that returns the vector with the duct nodes
    *
    */
-  const std::vector<Node *> & getDuctNodes() const { return _duct_nodes; }
+  const std::vector<Node *> & getDuctNodes(unsigned int assembly) const
+  {
+    return assemblyData(assembly).duct_nodes;
+  }
 
   /**
-   * Function that sets the channel-to-duct maps
+   * Function that sets the duct nodes of an assembly and adds them to the channel-to-duct maps,
+   * which hold the duct nodes of every assembly
    */
-  void setChannelToDuctMaps(const std::vector<Node *> & duct_nodes);
+  void setChannelToDuctMaps(const std::vector<Node *> & duct_nodes, unsigned int assembly);
+
+  /// Remove the duct nodes of every assembly from the channel-to-duct maps
+  void clearChannelToDuctMaps();
 
   bool _pin_mesh_exist = false;
   bool _duct_mesh_exist = false;
 
 protected:
-  /// A list of all mesh nodes that form the (elements of) the duct
-  /// mesh that surrounds the pins/subchannels.
-  std::vector<Node *> _duct_nodes;
-
   /// Maps between channel nodes and duct nodes
   std::map<Node *, Node *> _chan_to_duct_node_map;
   std::map<Node *, Node *> _duct_node_to_chan_map;
