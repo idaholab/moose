@@ -30,8 +30,6 @@ protected:
   /// Connectivity and geometry of the assembly, computed from the parameters
   QuadAssemblyData _data;
 
-  /// Build subchannel, gap, pin, and cross-flow maps used by QuadSubChannelMesh.
-  void initializeChannelData();
   /// Build the 1D subchannel elements and inlet/outlet boundaries.
   void buildSubchannelMesh(MeshBase & mesh_base, BoundaryInfo & boundary_info);
   /// Build the 1D pin elements for assemblies with pins.
