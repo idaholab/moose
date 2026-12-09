@@ -8,6 +8,9 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "SCMQuadCoreMeshGenerator.h"
+#include "SCMQuadAssemblyMeshGenerator.h"
+#include "SCMQuadDuctMeshGenerator.h"
+#include "QuadSubChannelMesh.h"
 #include "MooseUtils.h"
 
 #include <cmath>
@@ -100,4 +103,15 @@ SCMQuadCoreMeshGenerator::overlap(const unsigned int input_a,
   const Real half_y = 0.5 * (_duct_size[input_a].second + _duct_size[input_b].second);
   return MooseUtils::absoluteFuzzyLessThan(std::abs(offset(0)), half_x, tol) &&
          MooseUtils::absoluteFuzzyLessThan(std::abs(offset(1)), half_y, tol);
+}
+
+void
+SCMQuadCoreMeshGenerator::storeAssembly(const unsigned int k,
+                                        const unsigned int input,
+                                        const Point & center,
+                                        MeshBase & mesh,
+                                        const dof_id_type node_offset)
+{
+  storeAssemblyRecord<QuadSubChannelMesh, SCMQuadAssemblyMeshGenerator, SCMQuadDuctMeshGenerator>(
+      k, input, center, mesh, node_offset);
 }
