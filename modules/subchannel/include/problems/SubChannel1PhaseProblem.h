@@ -52,7 +52,7 @@ public:
   const SCMFrictionClosureBase * getFrictionClosure() const { return _friction_closure; }
   Real getBulkReynoldsNumber() const { return _bulk_Re; }
   /// Index of the assembly being solved
-  unsigned int getAssembly() const { return _assembly; }
+  unsigned int getAssembly() const { return _scm_assembly; }
   Real getBulkVelocity() const { return _bulk_V; }
 
   /// structure with the needed information to compute the friction factor at a specific subchannel cell
@@ -279,9 +279,9 @@ protected:
   /// Rebuild the matrices and vectors of the solve for the solved assembly
   virtual void resizeSolverStorage();
   SubChannelMesh & _subchannel_mesh;
-  /// Index of the assembly being solved; it is declared before the members whose initializers read
-  /// the mesh, so those read the right assembly
-  unsigned int _assembly = 0;
+  /// Index of the SCM assembly being solved, which is not the MOOSE finite-element assembly. It is
+  /// declared before the members whose initializers read the mesh, so those read the right assembly
+  unsigned int _scm_assembly = 0;
   /// number of axial blocks
   unsigned int _n_blocks;
   libMesh::DenseMatrix<Real> _DP;
