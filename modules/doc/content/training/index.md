@@ -3,11 +3,13 @@
 !style! halign=left
 Upcoming MOOSE related training in chronological order:
 
-- MOOSE-based Microreactor and MSR Simulation Training (2027 January 5-6, Washington DC Area)
-
 - [MOOSE Framework User training (2027 January 26-27, Massachusetts Institute of Technology)](https://github.com/idaholab/moose/discussions/34121)
 
 - [BISON](https://mooseframework.inl.gov/bison) [Fuels Performance (2027 January 28-29, Massachusetts Institute of Technology)](https://github.com/idaholab/moose/discussions/34121)
+
+- MOOSE-based Microreactor and MSR Simulation Training (2027 March TBD, Washington DC Area)
+
+- [Reactor module, Subchannel, Stochastic Tools, Optimization, Reinforcement learning, Nonlinear preconditioning etc topical trainings at the MOOSE International Conference](https://inl.gov/moose-international-workshop/) (April 9th 2027, University of Utah, Salt Lake City)
 
 - [MOOSE Introductory Training during M&C 2027](https://www.ans.org/meetings/mc2027/) (2027 April 18, Columbus OH)
 
