@@ -57,9 +57,7 @@ HSBoundaryAmbientConvectionAC::addBCs()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = temperatureName();
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
-  params.set<MooseFunctorName>("T_ambient") = getParam<MooseFunctorName>("T_ambient");
-  params.set<MooseFunctorName>("htc_ambient") = getParam<MooseFunctorName>("htc_ambient");
-  params.set<MooseFunctorName>("scale") = getParam<MooseFunctorName>("scale");
+  params.applySpecificParameters(parameters(), {"T_ambient", "htc_ambient", "scale"});
   getProblem().addBoundaryCondition(class_name, genName(name(), "bc"), params);
 }
 
@@ -75,10 +73,10 @@ HSBoundaryAmbientConvectionAC::addPostprocessors()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
   params.set<std::vector<VariableName>>("T") = {temperatureName()};
-  params.set<MooseFunctorName>("T_ambient") = getParam<MooseFunctorName>("T_ambient");
+  params.applyParameter(parameters(), "T_ambient");
   params.set<MooseFunctorName>("htc") = getParam<MooseFunctorName>("htc_ambient");
   if (getParam<bool>("scale_heat_rate_pp"))
-    params.set<MooseFunctorName>("scale") = getParam<MooseFunctorName>("scale");
+    params.applyParameter(parameters(), "scale");
   params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_TIMESTEP_END};
   getProblem().addPostprocessor(class_name, genSafeName(name(), "integral"), params);
 }

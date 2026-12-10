@@ -71,7 +71,7 @@ HSBoundaryExternalAppConvectionAC::addBCs()
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
   params.set<std::vector<VariableName>>("T_ext") = {getParam<VariableName>("T_ext")};
   params.set<std::vector<VariableName>>("htc_ext") = {getParam<VariableName>("htc_ext")};
-  params.set<FunctionName>("scale") = getParam<FunctionName>("scale");
+  params.applyParameter(parameters(), "scale");
   getProblem().addBoundaryCondition(class_name, genName(name(), "bc"), params);
 }
 
