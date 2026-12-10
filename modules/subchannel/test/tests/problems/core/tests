@@ -368,6 +368,7 @@
     mesh_mode = 'replicated'
     input = core_viz.i
     csvdiff = core_viz_out_viz0.csv
+    issues = '#34649 #34503'
     requirement = 'The system shall transfer the subchannel and pin solutions of every assembly of a '
                   'subchannel core onto the same assembly of a 3D visualization core.'
   []

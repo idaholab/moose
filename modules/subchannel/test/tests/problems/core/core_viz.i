@@ -7,8 +7,6 @@
     type = FullSolveMultiApp
     input_files = viz.i
     execute_on = final
-    # SCMSolutionTransfer sets only the target nodes owned by processor 0 (#34503)
-    max_procs_per_app = 1
   []
 []
 
