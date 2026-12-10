@@ -11,12 +11,13 @@
 
 #include "FileOutput.h"
 #include "QuadSubChannelMesh.h"
+#include "SCMAssemblyInterface.h"
 #include <Eigen/Dense>
 
 /**
- * Prints out a user selected variable value in matrix format at a specific plane
+ * Prints out a user selected variable value in matrix format at a specific plane of one assembly
  */
-class QuadSubChannelNormalSliceValues : public FileOutput
+class QuadSubChannelNormalSliceValues : public FileOutput, public SCMAssemblyInterface
 {
 public:
   QuadSubChannelNormalSliceValues(const InputParameters & params);
