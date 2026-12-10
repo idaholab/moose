@@ -101,7 +101,7 @@ public:
    * @return pair of the cell index iz and the weight w in [0, 1], such that a nodal value at z is
    * (1 - w) * v(iz) + w * v(iz + 1)
    */
-  std::pair<unsigned int, Real> getAxialInterpolation(Real z, unsigned int assembly = 0) const;
+  std::pair<unsigned int, Real> getAxialInterpolation(Real z, unsigned int assembly) const;
 
   /**
    * Get axial cell location and value of loss coefficient
