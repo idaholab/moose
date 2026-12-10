@@ -92,7 +92,7 @@ public:
   /**
    * Get axial index of point
    */
-  virtual unsigned int getZIndex(const Point & point, unsigned int assembly = 0) const;
+  virtual unsigned int getZIndex(const Point & point, unsigned int assembly) const;
 
   /**
    * Get the axial cell of an assembly containing height z and the linear interpolation weight
@@ -101,7 +101,7 @@ public:
    * @return pair of the cell index iz and the weight w in [0, 1], such that a nodal value at z is
    * (1 - w) * v(iz) + w * v(iz + 1)
    */
-  std::pair<unsigned int, Real> getAxialInterpolation(Real z, unsigned int assembly = 0) const;
+  std::pair<unsigned int, Real> getAxialInterpolation(Real z, unsigned int assembly) const;
 
   /**
    * Get axial cell location and value of loss coefficient
@@ -351,7 +351,7 @@ public:
    * Function that returns the vector with the duct nodes
    *
    */
-  const std::vector<Node *> & getDuctNodes(unsigned int assembly = 0) const
+  const std::vector<Node *> & getDuctNodes(unsigned int assembly) const
   {
     return assemblyData(assembly).duct_nodes;
   }
@@ -360,7 +360,7 @@ public:
    * Function that sets the duct nodes of an assembly and adds them to the channel-to-duct maps,
    * which hold the duct nodes of every assembly
    */
-  void setChannelToDuctMaps(const std::vector<Node *> & duct_nodes, unsigned int assembly = 0);
+  void setChannelToDuctMaps(const std::vector<Node *> & duct_nodes, unsigned int assembly);
 
   /// Remove the duct nodes of every assembly from the channel-to-duct maps
   void clearChannelToDuctMaps();

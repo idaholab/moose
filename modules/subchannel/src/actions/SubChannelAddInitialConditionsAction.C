@@ -65,7 +65,7 @@ SubChannelAddInitialConditionsAction::act()
     {
       auto params = _factory.getValidParams("ConstantIC");
       params.set<VariableName>("variable") = SubChannelApp::PIN_DIAMETER;
-      params.set<Real>("value") = subchannel_mesh->getPinDiameter();
+      params.set<Real>("value") = subchannel_mesh->getPinDiameter(0);
       _problem->addInitialCondition("ConstantIC", "subchannel_Dpin_IC", params);
       return;
     }
