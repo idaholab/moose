@@ -16,8 +16,7 @@
 
 /**
  * Base class for 2D heat-conducting solid ActionComponents (see HeatStructureCylindricalAC/
- * HeatStructurePlateAC), with a mesh built through the MeshGenerator system rather than classic
- * THM's hand-built Component2D mesh.
+ * HeatStructurePlateAC).
  *
  * The mesh is divided along the transverse direction into named regions (materials), each
  * built as its own GeneratedMeshGenerator, then combined with StackGenerator (which stitches

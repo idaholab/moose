@@ -18,9 +18,7 @@ HeatStructure2DAC::validParams()
 {
   InputParameters params = HeatStructureInterfaceAC::validParams();
   params += ComponentMeshTransformHelper::validParams();
-  params.addClassDescription(
-      "Base class for 2D heat-conducting solid ActionComponents, with a mesh generated through "
-      "the MeshGenerator system.");
+  params.addClassDescription("Base class for 2D heat-conducting solid ActionComponents.");
 
   params.addRequiredParam<std::vector<std::string>>("names", "Name of each transverse region");
   params.addRequiredParam<std::vector<Real>>("widths", "Width of each transverse region [m]");
@@ -35,7 +33,8 @@ HeatStructure2DAC::validParams()
       "'solid_properties' is provided. The density in each region will be a constant value "
       "computed by evaluating the density function at the reference temperature.");
   params.addParam<Real>("num_rods", 1.0, "Number of rods represented by this heat structure");
-  params.addParam<Real>("n_units", 1.0, "Number of units represented by this heat structure");
+  params.addParam<Real>(
+      "n_units", 1.0, "Number of units (rods, plates, etc.) represented by this heat structure");
   params.deprecateParam("num_rods", "n_units", "06/01/2027");
 
   params.addRequiredRangeCheckedParam<std::vector<Real>>(
