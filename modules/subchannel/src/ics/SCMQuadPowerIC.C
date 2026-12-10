@@ -50,7 +50,7 @@ SCMQuadPowerIC::SCMQuadPowerIC(const InputParameters & params)
   if (!_mesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
-  auto n_pins = _mesh.getNumOfPins();
+  auto n_pins = _mesh.getNumOfPins(0);
 
   _power_dis.resize(n_pins, 1);
   _power_dis.setZero();
@@ -99,11 +99,11 @@ SCMQuadPowerIC::initialSetup()
 
   if (processor_id() > 0)
     return;
-  auto n_pins = _mesh.getNumOfPins();
-  auto nz = _mesh.getNumOfAxialCells();
-  auto z_grid = _mesh.getZGrid();
-  auto heated_length = _mesh.getHeatedLength();
-  auto unheated_length_entry = _mesh.getHeatedLengthEntry();
+  auto n_pins = _mesh.getNumOfPins(0);
+  auto nz = _mesh.getNumOfAxialCells(0);
+  auto z_grid = _mesh.getZGrid(0);
+  auto heated_length = _mesh.getHeatedLength(0);
+  auto unheated_length_entry = _mesh.getHeatedLengthEntry(0);
 
   // The power postprocessor executes on INITIAL before initial conditions are set up, so its
   // value is only available here, not in the constructor
@@ -131,8 +131,8 @@ SCMQuadPowerIC::initialSetup()
         // Evaluate the axial shape at this pin's nodes, where value() assigns q_prime and the
         // solver integrates it, so the correction also holds for shapes that vary between pins
         const Point shift(0, 0, unheated_length_entry);
-        auto heat1 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz - 1) - shift));
-        auto heat2 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz) - shift));
+        auto heat1 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz - 1, 0) - shift));
+        auto heat2 = _axial_heat_rate.value(_t, Point(*_mesh.getPinNode(i_pin, iz, 0) - shift));
 
         // Compute the height of this element.
         auto dz = z2 - z1;
@@ -178,8 +178,8 @@ SCMQuadPowerIC::initialSetup()
 Real
 SCMQuadPowerIC::value(const Point & p)
 {
-  auto heated_length = _mesh.getHeatedLength();
-  auto unheated_length_entry = _mesh.getHeatedLengthEntry();
+  auto heated_length = _mesh.getHeatedLength(0);
+  auto unheated_length_entry = _mesh.getHeatedLengthEntry(0);
   Point p1(0, 0, unheated_length_entry);
   Point P = p - p1;
 
@@ -187,7 +187,7 @@ SCMQuadPowerIC::value(const Point & p)
   if (MooseUtils::absoluteFuzzyGreaterEqual(p(2), unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessEqual(p(2), unheated_length_entry + heated_length))
   {
-    auto i_pin = _mesh.getPinIndexFromPoint(p);
+    auto i_pin = _mesh.getPinIndexFromPoint(p, 0);
     return _ref_qprime(i_pin) * _pin_power_correction(i_pin) * _axial_heat_rate.value(_t, P);
   }
   else

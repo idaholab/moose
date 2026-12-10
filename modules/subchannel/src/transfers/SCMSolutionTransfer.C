@@ -193,7 +193,8 @@ SCMSolutionTransfer::validateVariableLocations(const SubChannelMesh & from_mesh,
   if (processor_id() != 0)
     return;
 
-  Node * from_node = _pin_transfer ? from_mesh.getPinNode(0, 0) : from_mesh.getChannelNode(0, 0);
+  Node * from_node =
+      _pin_transfer ? from_mesh.getPinNode(0, 0, 0) : from_mesh.getChannelNode(0, 0, 0);
   mooseAssert(from_node, "The representative source node must be non-null.");
 
   FEProblemBase & from_problem = *_from_problems[0];
@@ -233,7 +234,8 @@ Node *
 SCMSolutionTransfer::getFromNode(const SubChannelMesh & from_mesh, const Point & src_node)
 {
   unsigned int sch_idx =
-      _pin_transfer ? from_mesh.pinIndex(src_node) : from_mesh.channelIndex(src_node);
+      _pin_transfer ? from_mesh.pinIndex(src_node, 0) : from_mesh.channelIndex(src_node, 0);
   unsigned iz = from_mesh.getZIndex(src_node);
-  return _pin_transfer ? from_mesh.getPinNode(sch_idx, iz) : from_mesh.getChannelNode(sch_idx, iz);
+  return _pin_transfer ? from_mesh.getPinNode(sch_idx, iz, 0)
+                       : from_mesh.getChannelNode(sch_idx, iz, 0);
 }

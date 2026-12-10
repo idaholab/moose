@@ -31,6 +31,6 @@ SCMFlatMassFlowRateAux::SCMFlatMassFlowRateAux(const InputParameters & parameter
 Real
 SCMFlatMassFlowRateAux::computeValue()
 {
-  unsigned int n_ch = _subchannel_mesh.getNumOfChannels();
+  unsigned int n_ch = _subchannel_mesh.getNumOfChannels(0);
   return _mass_flow / n_ch;
 }
