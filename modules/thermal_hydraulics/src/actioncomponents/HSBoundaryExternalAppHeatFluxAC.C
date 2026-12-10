@@ -8,7 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "HSBoundaryExternalAppHeatFluxAC.h"
-#include "HeatStructureBaseAC.h"
+#include "HeatStructure2DAC.h"
 #include "HeatStructureCylindricalAC.h"
 #include "Conversion.h"
 
@@ -91,8 +91,8 @@ HSBoundaryExternalAppHeatFluxAC::boundaryUnitPerimeter() const
       paramError("boundary",
                  "The boundaries supplied in 'boundary' do not have a common external boundary "
                  "type.");
-  if (side != HeatStructureBaseAC::ExternalBoundaryType::INNER &&
-      side != HeatStructureBaseAC::ExternalBoundaryType::OUTER)
+  if (side != HeatStructure2DAC::ExternalBoundaryType::INNER &&
+      side != HeatStructure2DAC::ExternalBoundaryType::OUTER)
     paramError("boundary",
                "The boundaries in 'boundary' must be of an inner/outer type, not of a start/end "
                "type.");

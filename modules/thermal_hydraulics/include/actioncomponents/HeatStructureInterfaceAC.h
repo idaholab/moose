@@ -13,10 +13,10 @@
 #include "HeatStructurePhysics.h"
 
 /**
- * Interface for heat structure ActionComponents (HeatStructureBaseAC, HeatStructureFromFile3DAC),
+ * Interface for heat structure ActionComponents (HeatStructure2DAC, HeatStructureFromFile3DAC),
  * mirroring the classic HeatStructureInterface. Components that apply boundary conditions or heat
  * sources to a heat structure only need what is declared here; the 2D-specific boundary and
- * perimeter queries are on HeatStructureBaseAC.
+ * perimeter queries are on HeatStructure2DAC.
  *
  * This class creates and attaches the HeatStructurePhysics that defines the heat conduction
  * equation, the same way FlowChannel1PhaseAC creates and attaches its own FlowChannel1PhasePhysics
@@ -37,7 +37,7 @@ public:
 
   /// Whether \p region is one of this heat structure's regions
   virtual bool hasRegion(const std::string & region) const = 0;
-  /// Number of units (rods) represented by this heat structure
+  /// Number of units represented by this heat structure
   virtual Real numberOfUnits() const = 0;
   /// Length of the heat structure, used to normalize a uniform axial power shape
   virtual Real length() const = 0;

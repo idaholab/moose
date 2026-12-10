@@ -33,14 +33,14 @@
  *
  * The heat conduction physics is created by HeatStructureInterfaceAC.
  */
-class HeatStructureBaseAC : public virtual ActionComponent,
-                            public HeatStructureInterfaceAC,
-                            public ComponentMeshTransformHelper,
-                            public NamingInterface
+class HeatStructure2DAC : public virtual ActionComponent,
+                          public HeatStructureInterfaceAC,
+                          public ComponentMeshTransformHelper,
+                          public NamingInterface
 {
 public:
   static InputParameters validParams();
-  HeatStructureBaseAC(const InputParameters & params);
+  HeatStructure2DAC(const InputParameters & params);
 
   /// Type of an external boundary, mirroring classic THM's Component2D::ExternalBoundaryType
   enum class ExternalBoundaryType

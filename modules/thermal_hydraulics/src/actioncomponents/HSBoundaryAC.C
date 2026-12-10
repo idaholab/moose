@@ -9,7 +9,7 @@
 
 #include "HSBoundaryAC.h"
 #include "THMUtils.h"
-#include "HeatStructureBaseAC.h"
+#include "HeatStructure2DAC.h"
 #include "HeatStructureInterfaceAC.h"
 #include "HeatStructureCylindricalAC.h"
 #include "PhysicsVariableCoordinator.h"
@@ -41,10 +41,10 @@ HSBoundaryAC::hs() const
   return _awh.getAction<HeatStructureInterfaceAC>(_hs_name);
 }
 
-const HeatStructureBaseAC *
+const HeatStructure2DAC *
 HSBoundaryAC::hs2D() const
 {
-  return dynamic_cast<const HeatStructureBaseAC *>(&hs());
+  return dynamic_cast<const HeatStructure2DAC *>(&hs());
 }
 
 const HeatStructureCylindricalAC *
@@ -98,8 +98,8 @@ HSBoundaryAC::checkIntegrity()
     if (heat_structure.hasExternalBoundary(boundary))
     {
       const auto side = heat_structure.getExternalBoundaryType(boundary);
-      if ((side == HeatStructureBaseAC::ExternalBoundaryType::INNER ||
-           side == HeatStructureBaseAC::ExternalBoundaryType::OUTER) &&
+      if ((side == HeatStructure2DAC::ExternalBoundaryType::INNER ||
+           side == HeatStructure2DAC::ExternalBoundaryType::OUTER) &&
           MooseUtils::absoluteFuzzyEqual(heat_structure.getUnitPerimeter(side), 0))
         paramError("boundary",
                    "The heat structure side of the heat structure '",

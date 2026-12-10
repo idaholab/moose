@@ -7,14 +7,14 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
-#include "HeatStructureBaseAC.h"
+#include "HeatStructure2DAC.h"
 #include "THMUtils.h"
 #include "ActionFactory.h"
 
 #include <numeric>
 
 InputParameters
-HeatStructureBaseAC::validParams()
+HeatStructure2DAC::validParams()
 {
   InputParameters params = HeatStructureInterfaceAC::validParams();
   params += ComponentMeshTransformHelper::validParams();
@@ -56,7 +56,7 @@ HeatStructureBaseAC::validParams()
   return params;
 }
 
-HeatStructureBaseAC::HeatStructureBaseAC(const InputParameters & params)
+HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
   : ActionComponent(params),
     HeatStructureInterfaceAC(params),
     ComponentMeshTransformHelper(params),
@@ -118,7 +118,7 @@ HeatStructureBaseAC::HeatStructureBaseAC(const InputParameters & params)
 }
 
 void
-HeatStructureBaseAC::addMeshGenerators()
+HeatStructure2DAC::addMeshGenerators()
 {
   // StackGenerator (multiple regions) and ParsedGenerateSideset (axial regions) are not implemented
   // for distributed meshes
@@ -337,9 +337,9 @@ HeatStructureBaseAC::addMeshGenerators()
 }
 
 void
-HeatStructureBaseAC::addConstantDensitySolidPropertiesMaterial(const UserObjectName & sp_name,
-                                                               Real T_ref,
-                                                               const SubdomainName & block)
+HeatStructure2DAC::addConstantDensitySolidPropertiesMaterial(const UserObjectName & sp_name,
+                                                             Real T_ref,
+                                                             const SubdomainName & block)
 {
   const std::string class_name = "ADConstantDensityThermalSolidPropertiesMaterial";
   InputParameters params = _factory.getValidParams(class_name);
@@ -351,7 +351,7 @@ HeatStructureBaseAC::addConstantDensitySolidPropertiesMaterial(const UserObjectN
 }
 
 void
-HeatStructureBaseAC::addMaterials()
+HeatStructure2DAC::addMaterials()
 {
   if (!isParamValid("solid_properties"))
     return;
@@ -363,7 +363,7 @@ HeatStructureBaseAC::addMaterials()
 }
 
 void
-HeatStructureBaseAC::checkIntegrity()
+HeatStructure2DAC::checkIntegrity()
 {
   // The TRAP quadrature rule cannot integrate 2nd order elements
   if (_second_order)
@@ -377,13 +377,13 @@ HeatStructureBaseAC::checkIntegrity()
 }
 
 bool
-HeatStructureBaseAC::hasRegion(const std::string & region) const
+HeatStructure2DAC::hasRegion(const std::string & region) const
 {
   return std::find(_region_names.begin(), _region_names.end(), region) != _region_names.end();
 }
 
 bool
-HeatStructureBaseAC::hasExternalBoundary(const BoundaryName & boundary) const
+HeatStructure2DAC::hasExternalBoundary(const BoundaryName & boundary) const
 {
   for (const auto & side : {"inner", "outer", "start", "end"})
     if (boundary == genName(name(), side))
@@ -400,8 +400,8 @@ HeatStructureBaseAC::hasExternalBoundary(const BoundaryName & boundary) const
   return false;
 }
 
-HeatStructureBaseAC::ExternalBoundaryType
-HeatStructureBaseAC::getExternalBoundaryType(const BoundaryName & boundary) const
+HeatStructure2DAC::ExternalBoundaryType
+HeatStructure2DAC::getExternalBoundaryType(const BoundaryName & boundary) const
 {
   if (boundary == genName(name(), "inner"))
     return ExternalBoundaryType::INNER;
