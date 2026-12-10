@@ -93,8 +93,6 @@ class TestCGDGP2P1L2Lagrange(unittest.TestCase):
             "Variables/T/order=SECOND",
             "--error",
             "--error-deprecated",
-            "Mesh/gen/nx=6",
-            "Mesh/gen/ny=6",
             y_pp=labels,
             mpi=4,
         )
@@ -132,8 +130,6 @@ class TestCGDGP2P1L2Hierarchic(unittest.TestCase):
             "Variables/T/order=SECOND",
             "--error",
             "--error-deprecated",
-            "Mesh/gen/nx=6",
-            "Mesh/gen/ny=6",
             y_pp=labels,
             mpi=4,
         )

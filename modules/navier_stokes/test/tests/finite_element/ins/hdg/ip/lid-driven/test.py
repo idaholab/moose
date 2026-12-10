@@ -37,8 +37,6 @@ class TestLidSecond(unittest.TestCase):
         df1 = mms.run_spatial(
             "mms-second-lid-driven.i",
             3,
-            "Mesh/gen/nx=16",
-            "Mesh/gen/ny=16",
             "--error",
             "--error-unused",
             y_pp=["L2u", "L2v", "L2p"],
