@@ -58,9 +58,6 @@ public:
   {
     return _exterior_boundaries;
   }
-  /// Whether \p region is one of this heat structure's transverse regions
-  virtual bool hasRegion(const std::string & region) const override;
-
   /// Type of the exterior boundary \p boundary; errors if it is not an exterior boundary
   ExteriorBoundaryType getExteriorBoundaryType(const BoundaryName & boundary) const;
   /// Perimeter of one unit of the heat structure on the given side (NaN for the start/end sides,
@@ -85,8 +82,6 @@ protected:
                                                  Real T_ref,
                                                  const SubdomainName & block);
 
-  /// Names of the transverse regions
-  std::vector<std::string> _region_names;
   /// Width of each transverse region
   std::vector<Real> _widths;
   /// Number of elements of each transverse region
@@ -108,5 +103,5 @@ protected:
   /// Whether the axial sections are named, so that per-section boundaries exist
   const bool _has_axial_regions;
   /// All exterior boundaries, including those that overlap
-  const std::vector<BoundaryName> _exterior_boundaries;
+  std::vector<BoundaryName> _exterior_boundaries;
 };

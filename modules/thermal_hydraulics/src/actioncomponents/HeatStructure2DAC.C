@@ -59,7 +59,6 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
   : ActionComponent(params),
     HeatStructureInterfaceAC(params),
     ComponentMeshTransformHelper(params),
-    _region_names(getParam<std::vector<std::string>>("names")),
     _widths(getParam<std::vector<Real>>("widths")),
     _n_part_elems(getParam<std::vector<unsigned int>>("n_part_elems")),
     _n_units(getParam<Real>("n_units")),
@@ -68,9 +67,10 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
     _axial_region_names(getParam<std::vector<std::string>>("axial_region_names")),
     _length(std::accumulate(_lengths.begin(), _lengths.end(), 0.0)),
     _second_order(getParam<bool>("2nd_order_mesh")),
-    _has_axial_regions(_lengths.size() > 1 && _axial_region_names.size() == _lengths.size()),
-    _exterior_boundaries(buildExteriorBoundaries())
+    _has_axial_regions(_lengths.size() > 1 && _axial_region_names.size() == _lengths.size())
 {
+  _region_names = getParam<std::vector<std::string>>("names");
+  _exterior_boundaries = buildExteriorBoundaries();
   THM::informExperimental(*this);
   if (_widths.size() != _region_names.size() || _n_part_elems.size() != _region_names.size())
     paramError("names", "'names', 'widths' and 'n_part_elems' must all be the same size.");
@@ -359,12 +359,6 @@ HeatStructure2DAC::checkIntegrity()
         mooseError(name(),
                    ": Cannot use TRAP quadrature rule with 2nd order elements.  Use SIMPSON or "
                    "GAUSS instead.");
-}
-
-bool
-HeatStructure2DAC::hasRegion(const std::string & region) const
-{
-  return std::find(_region_names.begin(), _region_names.end(), region) != _region_names.end();
 }
 
 std::vector<BoundaryName>

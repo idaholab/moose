@@ -37,7 +37,7 @@
       input = sub.i
       cli_args = "ActionComponents/hs/type=HeatStructurePlate ActionComponents/hs/depth=1"
       expect_err = "The heat structure 'hs' must be a cylindrical heat structure"
-      detail = 'the heat structure is not cylindrical, or'
+      detail = 'the heat structure is not cylindrical,'
     []
     [not_inner_outer]
       type = RunException
@@ -46,7 +46,16 @@
       expect_err = "The boundaries in 'boundary' must be of an inner/outer type, not of a "
                    "start/end type"
       detail = 'the heat structure boundary specified for the heat flux is not the inner or outer '
-               'boundary.'
+               'boundary, or'
+    []
+    [not_inner_outer_region]
+      type = RunException
+      input = sub.i
+      cli_args = "ActionComponents/hs_boundary/boundary=hs:body:start"
+      expect_err = "The boundaries in 'boundary' must be of an inner/outer type, not of a "
+                   "start/end type"
+      detail = 'the heat structure boundary specified for the heat flux is the start or end '
+               'boundary of a single region.'
     []
   []
 []

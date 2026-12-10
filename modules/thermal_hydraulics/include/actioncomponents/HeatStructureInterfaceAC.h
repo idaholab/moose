@@ -36,7 +36,7 @@ public:
   }
 
   /// Whether \p region is one of this heat structure's regions
-  virtual bool hasRegion(const std::string & region) const = 0;
+  bool hasRegion(const std::string & region) const;
   /// Number of units represented by this heat structure
   virtual Real numberOfUnits() const = 0;
   /// Length of the heat structure, used to normalize a uniform axial power shape
@@ -47,6 +47,9 @@ protected:
   void createPhysics(const InputParameters & params, bool second_order);
 
   virtual void addPhysics() override;
+
+  /// Names of the regions of the heat structure
+  std::vector<std::string> _region_names;
 
   /// The heat conduction physics this component creates and attaches to itself
   HeatStructurePhysics * _physics;
