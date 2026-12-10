@@ -234,6 +234,15 @@
     requirement = 'The system shall initialize the pin diameter of each assembly of a subchannel core '
                   'to the pin diameter of that assembly when no initial condition is given.'
   []
+  [pin_positions]
+    type = JSONDiff
+    recover = false
+    mesh_mode = 'replicated'
+    input = 'core_mixed.i pin_positions.i'
+    jsondiff = pin_positions_out.json
+    design = 'SCMPinPositions.md'
+    requirement = 'The system shall list the pin positions of every assembly of a subchannel core.'
+  []
   [visualization]
     type = CSVDiff
     recover = false
