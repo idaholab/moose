@@ -15,6 +15,7 @@
 #include "MooseObjectParameterName.h"
 #include "MooseBase.h"
 #include "TransientBase.h"
+#include "MooseMesh.h"
 #include <set>
 #include "libmesh/vector_value.h"
 #include "metaphysicl/parallel_dualnumber.h"
@@ -146,5 +147,41 @@ connectComponentControllableParam(const MooseBase & component,
   component.getMooseApp().getInputParameterWarehouse().addControllableParameterAlias(
       MooseObjectParameterName("component", component.name(), param, "::"),
       MooseObjectParameterName(base_type, object_name, target));
+}
+
+std::vector<ConnectedElement>
+findConnectedElements(MooseMesh & mesh,
+                      const std::vector<BoundaryName> & connections,
+                      const MooseBase & component)
+{
+  const auto & comm = mesh.comm();
+  const auto side_list = mesh.buildSideList();
+
+  std::vector<ConnectedElement> connected_elems;
+  std::vector<processor_id_type> processor_ids;
+  for (const auto & bid : mesh.getBoundaryIDs(connections, true))
+  {
+    dof_id_type elem_id = libMesh::DofObject::invalid_id;
+    for (const auto & side_tuple : side_list)
+      if (std::get<2>(side_tuple) == bid)
+      {
+        elem_id = std::get<0>(side_tuple);
+        break;
+      }
+    // With a distributed mesh, only some ranks see the element; all ranks need the same id
+    comm.min(elem_id);
+    if (elem_id == libMesh::DofObject::invalid_id)
+      mooseError(component.name(), ": could not find an element on one of the 'connections'.");
+
+    // Each rank reports its own id for an element it owns, else 0; the sum gives the owner
+    const Elem * elem = mesh.queryElemPtr(elem_id);
+    processor_ids.push_back(elem && elem->processor_id() == comm.rank() ? comm.rank() : 0);
+    connected_elems.push_back({elem_id, 0});
+  }
+  comm.sum(processor_ids);
+  for (const auto i : index_range(connected_elems))
+    connected_elems[i]._processor_id = processor_ids[i];
+
+  return connected_elems;
 }
 }

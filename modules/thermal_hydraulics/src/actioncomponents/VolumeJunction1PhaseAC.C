@@ -283,28 +283,12 @@ VolumeJunction1PhaseAC::addUserObjects()
     if (junction_elem_id == libMesh::DofObject::invalid_id)
       mooseError(name(), ": could not find the junction's own NodeElem in the mesh.");
 
-    const auto boundary_ids = mesh.getBoundaryIDs(_connections, true);
-    for (const auto & bid : boundary_ids)
+    for (const auto & connected : THM::findConnectedElements(mesh, _connections, *this))
     {
-      dof_id_type found_elem_id = libMesh::DofObject::invalid_id;
-      for (const auto & side_tuple : mesh.buildSideList())
-        if (std::get<2>(side_tuple) == bid)
-        {
-          found_elem_id = std::get<0>(side_tuple);
-          break;
-        }
-      // With a distributed mesh, only some ranks see the element; all ranks need the same id
-      comm().min(found_elem_id);
-      if (found_elem_id == libMesh::DofObject::invalid_id)
-        mooseError(name(), ": could not find an element on one of the 'connections'.");
-      _elem_map[junction_elem_id].push_back(found_elem_id);
-      _elem_map[found_elem_id].push_back(junction_elem_id);
-
-      // Each rank reports its own id for an element it owns, else 0; the sum gives the owner
-      const Elem * elem = mesh.queryElemPtr(found_elem_id);
-      processor_ids.push_back(elem && elem->processor_id() == processor_id() ? processor_id() : 0);
+      _elem_map[junction_elem_id].push_back(connected._elem_id);
+      _elem_map[connected._elem_id].push_back(junction_elem_id);
+      processor_ids.push_back(connected._processor_id);
     }
-    comm().sum(processor_ids);
   }
 
   ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
