@@ -9,11 +9,13 @@
 
 #include "gtest/gtest.h"
 
+#include "BuildMeshTest.h"
 #include "MooseMeshUtils.h"
 
 #include "libmesh/boundary_info.h"
 #include "libmesh/mesh_modification.h"
 #include "libmesh/mesh_generation.h"
+#include "libmesh/distributed_mesh.h"
 #include "libmesh/replicated_mesh.h"
 
 TEST(MooseMeshUtilsTest, getAllSubdomainNamesAndIDs)
@@ -82,4 +84,36 @@ TEST(MooseMeshUtilsTest, stitchMeshesPairwise)
       previous_x = x;
     }
   }
+}
+
+// A serial destination that receives a distributed source becomes distributed, and every copied
+// element keeps a valid owner, so nothing is left unpartitioned
+TEST_F(BuildMeshTest, copyIntoMeshDistributedSource)
+{
+  const auto & comm = _app->comm();
+  DistributedMesh destination(comm);
+  MeshTools::Generation::build_square(destination, 2, 2);
+  destination.prepare_for_use();
+  destination.allgather();
+  ASSERT_TRUE(destination.is_serial());
+
+  DistributedMesh source(comm);
+  MeshTools::Generation::build_square(source, 2, 2);
+  MeshTools::Modification::translate(source, 2, 0, 0);
+  source.prepare_for_use();
+  ASSERT_FALSE(source.is_serial());
+
+  MooseMeshUtils::copyIntoMesh(*_mesh_gen, destination, source, false, false, comm);
+
+  EXPECT_FALSE(destination.is_serial());
+  EXPECT_EQ(destination.n_unpartitioned_elem(), 0u);
+  EXPECT_EQ(destination.n_elem(), 8u);
+  for (const auto * elem : destination.active_element_ptr_range())
+    EXPECT_NE(elem->processor_id(), DofObject::invalid_processor_id);
+
+  // Preparing must neither drop elements nor leave any unpartitioned
+  destination.prepare_for_use();
+  EXPECT_EQ(destination.n_elem(), 8u);
+  EXPECT_EQ(destination.n_unpartitioned_elem(), 0u);
+  EXPECT_TRUE(destination.is_prepared());
 }
