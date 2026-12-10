@@ -41,6 +41,14 @@ ComponentMeshGenerationHelper::ComponentMeshGenerationHelper(const InputParamete
 {
 }
 
+MeshGeneratorName
+ComponentMeshGenerationHelper::getOwnMeshMeshGeneratorName() const
+{
+  if (!hasMesh())
+    mooseError("Component '", name(), "' does not generate a mesh of its own");
+  return _own_mesh_mg_name;
+}
+
 void
 ComponentMeshGenerationHelper::addMeshGenerator(const std::string & type,
                                                 const std::string & suffix,

@@ -24,7 +24,16 @@ public:
 
   ComponentMeshGenerationHelper(const InputParameters & params);
 
+  virtual bool hasMesh() const override { return !_own_mesh_mg_name.empty(); }
+  virtual MeshGeneratorName getOwnMeshMeshGeneratorName() const override;
+
 protected:
+  /// Set the name of the mesh generator that gives the mesh for this component
+  void setOwnMeshMeshGeneratorName(const MeshGeneratorName & mg_name)
+  {
+    _own_mesh_mg_name = mg_name;
+  }
+
   /**
    * Adds a mesh generator to the MeshGeneratorSystem
    * @param type type of the mesh generator to create
@@ -34,6 +43,10 @@ protected:
    */
   void
   addMeshGenerator(const std::string & type, const std::string & suffix, InputParameters & params);
+
+  /// Name of the mesh generator that gives the mesh for just this component. This can differ from
+  /// the top-most mesh generator, because the top-most mesh generator could be stitching to another
+  MeshGeneratorName _own_mesh_mg_name;
 
   // protected and not private in case addMeshGenerator is bypassed
   /// Whether to show the current status of the mesh in the console after each mesh generation step
