@@ -318,7 +318,7 @@
     [real]
       type = RunApp
       input = subdomain_constraint_source.i
-      cli_args = 'Constraints/circle_interior/block=1 Outputs/csv=false'
+      cli_args = 'Constraints/circle_interior/block=air Outputs/csv=false'
       expect_out = "Duplicate essential true degrees of freedom for variable 'temperature'"
       allow_warnings = true
       detail = 'a real variable, and'
@@ -327,7 +327,7 @@
     [complex]
       type = RunApp
       input = complex_subdomain_constraint_source.i
-      cli_args = 'Constraints/circle_interior/block=1 Outputs/csv=false'
+      cli_args = 'Constraints/circle_interior/block=air Outputs/csv=false'
       expect_out = "Duplicate essential true degrees of freedom for variable 'temperature'"
       allow_warnings = true
       detail = 'a complex variable.'
