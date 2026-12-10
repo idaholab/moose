@@ -98,94 +98,88 @@ public:
   /**
    * Compute undeformed bundle-average inlet hydraulic quantities from generated mesh geometry
    */
-  void computeAssemblyHydraulicParameters(unsigned int assembly = 0);
+  void computeAssemblyHydraulicParameters(unsigned int assembly);
 
-  Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const override;
-  Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly = 0) const override;
+  Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly) const override;
+  Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly) const override;
 
-  Node *
-  getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const override;
+  Node * getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const override;
 
-  Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const override;
+  Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const override;
 
-  unsigned int getNumOfChannels(unsigned int assembly = 0) const override
+  unsigned int getNumOfChannels(unsigned int assembly) const override
   {
     return processor_id() == 0 ? _assemblies[assembly].n_channels : 0;
   }
-  unsigned int getNumOfGapsPerLayer(unsigned int assembly = 0) const override
+  unsigned int getNumOfGapsPerLayer(unsigned int assembly) const override
   {
     return processor_id() == 0 ? _assemblies[assembly].n_gaps : 0;
   }
-  unsigned int getNumOfPins(unsigned int assembly = 0) const override
+  unsigned int getNumOfPins(unsigned int assembly) const override
   {
     return processor_id() == 0 ? _assemblies[assembly].n_pins : 0;
   }
 
-  const std::pair<unsigned int, unsigned int> &
-  getGapChannels(unsigned int i_gap, unsigned int assembly = 0) const override
+  const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap,
+                                                               unsigned int assembly) const override
   {
     return _assemblies[assembly].gap_to_chan_map[i_gap];
   }
   const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap,
-                                                           unsigned int assembly = 0) const override
+                                                           unsigned int assembly) const override
   {
     return _assemblies[assembly].gap_to_pin_map[i_gap];
   }
   const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan,
-                                                   unsigned int assembly = 0) const override
+                                                   unsigned int assembly) const override
   {
     return _assemblies[assembly].chan_to_gap_map[i_chan];
   }
   const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,
-                                                   unsigned int assembly = 0) const override
+                                                   unsigned int assembly) const override
   {
     return _assemblies[assembly].pin_to_chan_map[i_pin];
   }
   const std::vector<unsigned int> & getChannelPins(unsigned int i_chan,
-                                                   unsigned int assembly = 0) const override
+                                                   unsigned int assembly) const override
   {
     return _assemblies[assembly].chan_to_pin_map[i_chan];
   }
-  const Real & getPitch(unsigned int assembly = 0) const override
+  const Real & getPitch(unsigned int assembly) const override
   {
     return _assemblies[assembly].pitch;
   }
-  const Real & getCrossflowSign(unsigned int i_chan,
-                                unsigned int i_local,
-                                unsigned int assembly = 0) const override
+  const Real &
+  getCrossflowSign(unsigned int i_chan, unsigned int i_local, unsigned int assembly) const override
   {
     return _assemblies[assembly].sign_id_crossflow_map[i_chan][i_local];
   }
 
   /// Number of subchannels in the -x direction
-  const unsigned int & getNx(unsigned int assembly = 0) const { return _assemblies[assembly].nx; }
+  const unsigned int & getNx(unsigned int assembly) const { return _assemblies[assembly].nx; }
   /// Number of subchannels in the -y direction
-  const unsigned int & getNy(unsigned int assembly = 0) const { return _assemblies[assembly].ny; }
+  const unsigned int & getNy(unsigned int assembly) const { return _assemblies[assembly].ny; }
 
   /**
    * Returns the side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct. Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  const Real & getSideGap(unsigned int assembly = 0) const
-  {
-    return _assemblies[assembly].side_gap;
-  }
+  const Real & getSideGap(unsigned int assembly) const { return _assemblies[assembly].side_gap; }
 
-  unsigned int getSubchannelIndexFromPoint(const Point & p,
-                                           unsigned int assembly = 0) const override;
-  unsigned int channelIndex(const Point & point, unsigned int assembly = 0) const override;
+  unsigned int getSubchannelIndexFromPoint(const Point & p, unsigned int assembly) const override;
+  unsigned int channelIndex(const Point & point, unsigned int assembly) const override;
 
-  unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly = 0) const override;
-  unsigned int pinIndex(const Point & p, unsigned int assembly = 0) const override;
+  unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly) const override;
+  unsigned int pinIndex(const Point & p, unsigned int assembly) const override;
 
-  EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const override
+  EChannelType getSubchannelType(unsigned int index, unsigned int assembly) const override
   {
     return _assemblies[assembly].subch_type[index];
   }
 
   Real getGapWidth(unsigned int axial_index,
                    unsigned int gap_index,
-                   unsigned int assembly = 0) const override
+                   unsigned int assembly) const override
   {
     return _assemblies[assembly].gij_map[axial_index][gap_index];
   }
@@ -196,7 +190,7 @@ public:
   void setGapWidth(unsigned int axial_index,
                    unsigned int gap_index,
                    Real gap_width,
-                   unsigned int assembly = 0)
+                   unsigned int assembly)
   {
     _assemblies[assembly].gij_map[axial_index][gap_index] = gap_width;
   }

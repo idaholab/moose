@@ -35,11 +35,11 @@ QuadSubChannelNormalSliceValues::QuadSubChannelNormalSliceValues(const InputPara
     _variable(getParam<VariableName>("variable")),
     _height(getParam<Real>("height"))
 {
-  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid().front()))
+  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid(0).front()))
     paramError(
-        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid().front(), ".");
+        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid(0).front(), ".");
   std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
-  _exit_value.resize(_mesh.getNy(), _mesh.getNx());
+  _exit_value.resize(_mesh.getNy(0), _mesh.getNx(0));
 }
 
 void
@@ -49,11 +49,11 @@ QuadSubChannelNormalSliceValues::output()
   auto val_soln = SolutionHandle(_problem_ptr->getVariable(0, _variable));
   if (processor_id() > 0)
     return;
-  const auto nx = _mesh.getNx();
-  for (const auto i_ch : make_range(_mesh.getNumOfChannels()))
+  const auto nx = _mesh.getNx(0);
+  for (const auto i_ch : make_range(_mesh.getNumOfChannels(0)))
   {
-    const auto * node_in = _mesh.getChannelNode(i_ch, _iz);
-    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1);
+    const auto * node_in = _mesh.getChannelNode(i_ch, _iz, 0);
+    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1, 0);
     const unsigned int i = i_ch / nx;     // row
     const unsigned int j = i_ch - i * nx; // column
     _exit_value(i, j) = val_soln.interpolate(node_in, node_out, _weight);

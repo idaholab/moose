@@ -43,8 +43,8 @@ SCMPinPositions::initialize()
 {
   clearPositions();
   // Add the pin positions
-  for (const auto i_pin : make_range(_scm_mesh->getNumOfPins()))
-    _positions.push_back(Point(*_scm_mesh->getPinNode(i_pin, 0)));
+  for (const auto i_pin : make_range(_scm_mesh->getNumOfPins(0)))
+    _positions.push_back(Point(*_scm_mesh->getPinNode(i_pin, 0, 0)));
 
   _initialized = true;
 }
