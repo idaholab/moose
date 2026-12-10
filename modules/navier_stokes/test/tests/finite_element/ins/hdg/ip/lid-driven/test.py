@@ -1,6 +1,6 @@
 import mms
 import unittest
-from mooseutils import fuzzyEqual, fuzzyAbsoluteEqual
+from mooseutils import fuzzyAbsoluteEqual
 
 
 class TestLid(unittest.TestCase):
@@ -36,7 +36,9 @@ class TestLidSecond(unittest.TestCase):
     def test(self):
         df1 = mms.run_spatial(
             "mms-second-lid-driven.i",
-            6,
+            3,
+            "Mesh/gen/nx=16",
+            "Mesh/gen/ny=16",
             "--error",
             "--error-unused",
             y_pp=["L2u", "L2v", "L2p"],

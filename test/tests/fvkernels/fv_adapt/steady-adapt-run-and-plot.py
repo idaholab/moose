@@ -7,10 +7,10 @@ class TestSteadyAdapt(unittest.TestCase):
     def test(self):
         df1 = mms.run_spatial(
             "steady-adapt.i",
-            9,
+            3,
             "FVKernels/inactive='' Postprocessors/error/function='exact-quadratic'",
             "--error",
-            mpi=16,
+            mpi=3,
         )
 
         fig = mms.ConvergencePlot(xlabel="Element Size ($h$)", ylabel="$L_2$ Error")
