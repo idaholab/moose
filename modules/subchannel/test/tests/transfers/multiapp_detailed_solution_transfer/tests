@@ -1,6 +1,6 @@
 [Tests]
   design = 'SCMSolutionTransfer.md'
-  issues = '#29251'
+  issues = '#29251 #34503'
   [quad]
     type = Exodiff
     input = 'quad.i'
