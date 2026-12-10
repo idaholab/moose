@@ -90,12 +90,6 @@ HeatStructureFromFile3DAC::HeatStructureFromFile3DAC(const InputParameters & par
   createPhysics(params, /*second_order=*/false);
 }
 
-bool
-HeatStructureFromFile3DAC::hasRegion(const std::string & region) const
-{
-  return std::find(_region_names.begin(), _region_names.end(), region) != _region_names.end();
-}
-
 void
 HeatStructureFromFile3DAC::addMeshGenerators()
 {

@@ -30,7 +30,6 @@ public:
   static InputParameters validParams();
   HeatStructureFromFile3DAC(const InputParameters & params);
 
-  virtual bool hasRegion(const std::string & region) const override;
   /// A mesh from a file represents a single unit
   virtual Real numberOfUnits() const override { return 1.0; }
   /// Without a notion of length, a unit length is used to normalize a uniform power shape
@@ -39,8 +38,6 @@ public:
 protected:
   virtual void addMeshGenerators() override;
 
-  /// Names of the file's blocks (regions)
-  std::vector<std::string> _region_names;
   /// Names of the file's sidesets
   std::vector<std::string> _file_boundary_names;
 };

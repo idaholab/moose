@@ -10,6 +10,8 @@
 #include "HeatStructureInterfaceAC.h"
 #include "ActionFactory.h"
 
+#include <algorithm>
+
 InputParameters
 HeatStructureInterfaceAC::validParams()
 {
@@ -23,6 +25,12 @@ HeatStructureInterfaceAC::validParams()
 HeatStructureInterfaceAC::HeatStructureInterfaceAC(const InputParameters & params)
   : ActionComponent(params), _physics(nullptr)
 {
+}
+
+bool
+HeatStructureInterfaceAC::hasRegion(const std::string & region) const
+{
+  return std::find(_region_names.begin(), _region_names.end(), region) != _region_names.end();
 }
 
 void
