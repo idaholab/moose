@@ -60,8 +60,8 @@ SCMInletConductionHeatRatePostprocessor::execute()
     return;
   }
 
-  const auto n_channels = _mesh.getNumOfChannels();
-  const auto & z_grid = _mesh.getZGrid();
+  const auto n_channels = _mesh.getNumOfChannels(0);
+  const auto & z_grid = _mesh.getZGrid(0);
   const auto * fp = scm_problem->getSinglePhaseFluidProperties();
   auto h_soln = SolutionHandle(_fe_problem.getVariable(0, "h"));
   auto T_soln = SolutionHandle(_fe_problem.getVariable(0, "T"));
@@ -83,8 +83,8 @@ SCMInletConductionHeatRatePostprocessor::execute()
   Real heat_rate = 0.0;
   for (const auto i_ch : make_range(n_channels))
   {
-    const auto * node_in = _mesh.getChannelNode(i_ch, 0);
-    const auto * node_out = _mesh.getChannelNode(i_ch, 1);
+    const auto * node_in = _mesh.getChannelNode(i_ch, 0, 0);
+    const auto * node_out = _mesh.getChannelNode(i_ch, 1, 0);
     const Real dz = z_grid[1] - z_grid[0];
     const Real S_face = scm_problem->interpolateFaceValue(S_soln(node_out), S_soln(node_in));
     const Real diff_face =

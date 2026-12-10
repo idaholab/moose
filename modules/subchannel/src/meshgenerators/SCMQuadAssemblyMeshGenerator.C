@@ -304,8 +304,8 @@ SCMQuadAssemblyMeshGenerator::generate()
 
   auto & sch_mesh = cast_ref<QuadSubChannelMesh &>(*_mesh);
   transferMetadata(sch_mesh);
-  sch_mesh.computeGapCenterDistances();
-  sch_mesh.computeAssemblyHydraulicParameters();
+  sch_mesh.computeGapCenterDistances(0);
+  sch_mesh.computeAssemblyHydraulicParameters(0);
 
   return mesh_base;
 }

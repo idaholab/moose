@@ -156,7 +156,7 @@ SubChannelMesh::setChannelToDuctMaps(const std::vector<Node *> & duct_nodes)
 
     // 2) Find channel node at the same z using getZIndex + virtual accessor
     const unsigned int iz = getZIndex(*dn);
-    Node * chan_node = getChannelNode(min_chan, iz);
+    Node * chan_node = getChannelNode(min_chan, iz, 0);
 
     // 3) Store bidirectional mapping
     _duct_node_to_chan_map[dn] = chan_node;
