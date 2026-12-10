@@ -462,6 +462,7 @@
     design = 'MFEMVectorMassKernel.md MFEMTimeDerivativeVectorMassKernel.md'
     requirement = 'The system shall have the ability to solve a transient elastodynamics problem with '
                   'inertia, written as a first order system in displacement and velocity, using MFEM.'
+    issues = '#34270'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
@@ -474,6 +475,7 @@
     design = 'MFEMVectorFEDomainLFCurlKernel.md'
     requirement = 'The system shall have the ability to apply a forcing term in the weak form of a '
                   'curl, (f, curl(v)), to a definite Maxwell problem using MFEM.'
+    issues = '#34270'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false

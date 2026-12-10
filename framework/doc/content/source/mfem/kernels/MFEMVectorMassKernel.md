@@ -10,7 +10,9 @@ Adds the domain integrator for integrating the bilinear form
 (k \vec u, \vec v)_\Omega \,\,\, \forall \vec v \in V
 
 where $\vec u$ and $\vec v$ belong to vector-valued $H^1$ or $L^2$ spaces, whose components are
-each discretized with a scalar basis, and $k$ is a scalar coefficient. If `trial_variable` is set
+each discretized with a scalar basis, and $k$ is a scalar, diagonal, or matrix coefficient. A
+diagonal or matrix coefficient must have one component per vector component of the variables, which
+may differ from the mesh dimension. If `trial_variable` is set
 to a variable other than the test variable, the term is added as a mixed bilinear form coupling the
 two. For $H(\mathrm{curl})$ or $H(\mathrm{div})$ variables, use
 [MFEMVectorFEMassKernel.md] or [MFEMMixedVectorMassKernel.md] instead.

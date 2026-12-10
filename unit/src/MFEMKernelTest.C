@@ -368,9 +368,14 @@ TEST_F(MFEMKernelTest, DiagonalCoefficients)
                             "MFEMMixedVectorGradientKernel",
                             "MFEMMixedVectorMassKernel",
                             "MFEMTimeDerivativeVectorFEMassKernel",
-                            "MFEMVectorFEMassKernel"})
+                            "MFEMTimeDerivativeVectorMassKernel",
+                            "MFEMVectorFEMassKernel",
+                            "MFEMVectorMassKernel"})
   {
     InputParameters kernel_params = _factory.getValidParams(type);
+    // set() would silently add an undeclared parameter that the kernel then ignores
+    ASSERT_TRUE(kernel_params.have_parameter<MFEMVectorCoefficientName>("diagonal_coefficient"))
+        << type;
     kernel_params.set<VariableName>("variable") = "test_variable_name";
     kernel_params.set<MFEMVectorCoefficientName>("diagonal_coefficient") = "1. 2. 3.";
     auto & kernel = addObject<MFEMKernel>(type, type, kernel_params);
@@ -392,9 +397,14 @@ TEST_F(MFEMKernelTest, MatrixCoefficients)
                             "MFEMMixedVectorGradientKernel",
                             "MFEMMixedVectorMassKernel",
                             "MFEMTimeDerivativeVectorFEMassKernel",
-                            "MFEMVectorFEMassKernel"})
+                            "MFEMTimeDerivativeVectorMassKernel",
+                            "MFEMVectorFEMassKernel",
+                            "MFEMVectorMassKernel"})
   {
     InputParameters kernel_params = _factory.getValidParams(type);
+    // set() would silently add an undeclared parameter that the kernel then ignores
+    ASSERT_TRUE(kernel_params.have_parameter<MFEMMatrixCoefficientName>("matrix_coefficient"))
+        << type;
     kernel_params.set<VariableName>("variable") = "test_variable_name";
     kernel_params.set<MFEMMatrixCoefficientName>("matrix_coefficient") = "1 2 3; 2 5 0; 3 0 10";
     auto & kernel = addObject<MFEMKernel>(type, type, kernel_params);

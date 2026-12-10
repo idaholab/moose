@@ -22,19 +22,31 @@ MFEMVectorMassKernel::validParams()
       "Adds the domain integrator to an MFEM problem for the bilinear form "
       "$(k \\vec u, \\vec v)_\\Omega$, where $\\vec u$ and $\\vec v$ are in vector "
       "$H^1$ or $L^2$ spaces.");
-  params.addParam<MFEMScalarCoefficientName>("coefficient", "1.", "Name of property k to use.");
+  params.addParam<MFEMScalarCoefficientName>(
+      "coefficient", "1.", "Name of scalar coefficient k to multiply the integrator by.");
+  params.addParam<MFEMVectorCoefficientName>(
+      "diagonal_coefficient",
+      "Name of diagonal coefficient for property k. Mutually exclusive with parameters "
+      "'coefficient' and 'matrix_coefficient'.");
+  params.addParam<MFEMMatrixCoefficientName>(
+      "matrix_coefficient",
+      "Name of matrix coefficient for property k. Mutually exclusive with parameters 'coefficient' "
+      "and 'diagonal_coefficient'.");
   return params;
 }
 
 MFEMVectorMassKernel::MFEMVectorMassKernel(const InputParameters & parameters)
-  : MFEMMixedBilinearFormKernel(parameters), _coef(getScalarCoefficient("coefficient"))
+  : MFEMMixedBilinearFormKernel(parameters),
+    _variant_coef(
+        getVariantCoefficient("coefficient", "diagonal_coefficient", "matrix_coefficient"))
 {
 }
 
 mfem::BilinearFormIntegrator *
 MFEMVectorMassKernel::createMBFIntegrator()
 {
-  auto integ = new mfem::VectorMassIntegrator(_coef);
+  auto integ =
+      std::visit([](auto & c) { return new mfem::VectorMassIntegrator(c); }, _variant_coef);
   // VectorMassIntegrator otherwise assumes the number of vector components equals the spatial
   // dimension, which does not hold for vector spaces with range_dim set differently.
   integ->SetVDim(getMFEMProblem().getGridFunction(_test_var_name)->ParFESpace()->GetVDim());

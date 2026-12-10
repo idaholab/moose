@@ -9,8 +9,8 @@ Adds the domain integrator for integrating the bilinear form
 !equation
 (k \dot{\vec u}, \vec v)_\Omega \,\,\, \forall \vec v \in V
 
-where $\vec u$ and $\vec v$ belong to vector-valued $H^1$ or $L^2$ spaces and $k$ is a scalar
-coefficient. If `trial_variable` is set to a variable other than the test variable, the time
+where $\vec u$ and $\vec v$ belong to vector-valued $H^1$ or $L^2$ spaces and $k$ is a scalar,
+diagonal, or matrix coefficient. If `trial_variable` is set to a variable other than the test variable, the time
 derivative of that variable is coupled into the equation for the test variable. This allows second
 order in time problems, such as elastodynamics, to be written as a first order system: the example
 below solves for a displacement $\vec u$ and velocity $\vec w$ with
