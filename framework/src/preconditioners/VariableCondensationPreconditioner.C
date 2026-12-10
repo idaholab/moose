@@ -822,7 +822,6 @@ VariableCondensationPreconditioner::computeDInverse(Mat & dinv)
 void
 VariableCondensationPreconditioner::computeDInverseDiag(Mat & dinv)
 {
-  auto diag_D = NumericVector<Number>::build(MoosePreconditioner::_communicator);
   // Initialize dinv
   LibmeshPetscCallA(this->MoosePreconditioner::comm().get(),
                     MatCreateAIJ(PETSC_COMM_WORLD,
@@ -835,26 +834,18 @@ VariableCondensationPreconditioner::computeDInverseDiag(Mat & dinv)
                                  0,
                                  NULL,
                                  &dinv));
-  // Allocate storage
-  diag_D->init(_D->m(), _D->local_m(), false, PARALLEL);
-  // Fill entries
+  // Fill entries: row i of D (primary dof) has its only nonzero in the column j of the paired LM
+  // dof, so the inverse has 1 / D(i, j) at (j, i)
   for (const auto & i : make_range(_D->row_start(), _D->row_stop()))
   {
     auto it = _map_global_primary_order.find(_global_primary_dofs[i]);
     mooseAssert(it != _map_global_primary_order.end(), "Index does not exist in the map.");
-    diag_D->set(it->second, (*_D)(i, it->second));
-  }
-
-  for (const auto & i : make_range(_D->row_start(), _D->row_stop()))
-  {
-    if (MooseUtils::absoluteFuzzyEqual((*diag_D)(i), 0.0))
+    const auto j = it->second;
+    const auto d = (*_D)(i, j);
+    if (MooseUtils::absoluteFuzzyEqual(d, 0.0))
       mooseError("Trying to compute reciprocal of 0.");
     LibmeshPetscCallA(this->MoosePreconditioner::comm().get(),
-                      MatSetValue(dinv,
-                                  i,
-                                  _map_global_primary_order.at(_global_primary_dofs[i]),
-                                  1.0 / (*diag_D)(i),
-                                  INSERT_VALUES));
+                      MatSetValue(dinv, j, i, 1.0 / d, INSERT_VALUES));
   }
 
   LibmeshPetscCallA(this->MoosePreconditioner::comm().get(),

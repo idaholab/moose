@@ -18,6 +18,17 @@
                   "matrix."
     mesh_mode = 'replicated'
   []
+  [permuted_lm_order]
+    type = 'CSVDiff'
+    input = 'permuted_lm_order.i'
+    csvdiff = 'permuted_lm_order_out.csv'
+    requirement = "The system shall condense Lagrange multipliers exactly with a diagonal coupling "
+                  "matrix when the multipliers are not numbered in the order of their primary "
+                  "variables."
+    issues = '#34674'
+    # VCP errors on a distributed mesh
+    mesh_mode = 'replicated'
+  []
   [no-condense_amg_test]
     type = 'CSVDiff'
     input = 'no_condense_test.i'
