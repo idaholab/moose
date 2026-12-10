@@ -2080,3 +2080,37 @@ c2b839ea0c891a2869dfce73d09bd66070122e01: # 33466
     full_version: 2026.10.22_4eb02a2_1
     hash: cc26aff
 
+a313197dd9de31f7b66fb314f0039615480d0e82: # 34645
+  build:
+    full_version: 2026.12.01
+    hash: 1316b35
+  libmesh:
+    full_version: 2026.12.07_6c9c3f9_0
+    hash: fa7d702
+  libmesh-vtk:
+    full_version: 9.7.2_0
+    hash: 60e18c0
+  moose-dev:
+    full_version: 2026.12.08
+    hash: 6d1a37a
+  mpi:
+    full_version: 2026.12.01
+    hash: 396bdfc
+  petsc:
+    full_version: 3.26.2_0
+    hash: c6eb40e
+  pprof:
+    full_version: 2026.07.09_b9395ee_2
+    hash: 6a088ca
+  pyhit:
+    full_version: 2026.12.09
+    hash: 60000c9
+  seacas:
+    full_version: 2025.10.14_7
+    hash: 9ed795d
+  tools:
+    full_version: 2026.12.01
+    hash: ae43a9d
+  wasp:
+    full_version: 2026.11.03_462fc90_0
+    hash: 492909d
