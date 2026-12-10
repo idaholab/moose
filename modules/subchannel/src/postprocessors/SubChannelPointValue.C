@@ -57,7 +57,7 @@ SubChannelPointValue::SubChannelPointValue(const InputParameters & parameters)
                " to ",
                z_grid.back(),
                ".");
-  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
+  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height, _scm_assembly);
 }
 
 void
