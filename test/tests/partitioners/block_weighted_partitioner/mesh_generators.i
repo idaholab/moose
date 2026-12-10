@@ -9,7 +9,7 @@
   [heavy]
     type = SubdomainBoundingBoxGenerator
     input = gmg
-    bottom_left = '0.75 0 0'
+    bottom_left = '0.75 0.75 0'
     top_right = '1 1 0'
     block_id = 1
     show_info = true
@@ -48,7 +48,7 @@
 []
 
 [Postprocessors]
-  # Balanced when close to the total weight 1216 divided by the number of processes
+  # Balanced when close to the total weight 496 divided by the number of processes
   [max_weight]
     type = StatVector
     stat = max

@@ -49,8 +49,9 @@
     # The largest weight per process depends on the number of processes
     min_parallel = 2
     max_parallel = 2
-    # A balanced partition puts about half of the total weight 1216 on each process, and the
-    # partitioner is not exact; an unweighted partition gives a largest weight of about 128
+    # A balanced partition puts about half of the total weight 496 on each process, and the
+    # partitioner is not exact; a partition that ignores the weights puts the heavy corner on one
+    # process, which gives a largest weight of about 368
     rel_err = '1e-1'
     requirement = 'The system shall balance the block weights of the block-weighted partitioner on a mesh from mesh generators whose blocks are created and named after the first partition.'
     issues = '#34673'
