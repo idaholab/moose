@@ -71,9 +71,9 @@ SubChannelMesh::getZIndex(const Point & point, const unsigned int assembly) cons
 }
 
 std::pair<unsigned int, Real>
-SubChannelMesh::getAxialInterpolation(Real z) const
+SubChannelMesh::getAxialInterpolation(Real z, unsigned int assembly) const
 {
-  const auto & z_grid = assemblyData(0).z_grid;
+  const auto & z_grid = assemblyData(assembly).z_grid;
   mooseAssert(z_grid.size() > 1, "The axial grid needs at least one cell.");
   const auto n_cells = z_grid.size() - 1;
   if (z <= z_grid.front())

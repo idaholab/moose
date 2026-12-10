@@ -95,12 +95,13 @@ public:
   virtual unsigned int getZIndex(const Point & point, unsigned int assembly = 0) const;
 
   /**
-   * Get the axial cell containing height z and the linear interpolation weight within it.
+   * Get the axial cell of an assembly containing height z and the linear interpolation weight
+   * within it.
    * Heights outside the mesh are clamped to the inlet or outlet. Valid on every processor.
    * @return pair of the cell index iz and the weight w in [0, 1], such that a nodal value at z is
    * (1 - w) * v(iz) + w * v(iz + 1)
    */
-  std::pair<unsigned int, Real> getAxialInterpolation(Real z) const;
+  std::pair<unsigned int, Real> getAxialInterpolation(Real z, unsigned int assembly = 0) const;
 
   /**
    * Get axial cell location and value of loss coefficient
