@@ -147,24 +147,41 @@ void
 LibmeshPartitioner::prepareBlocksForSubdomainPartitioner(
     const MeshBase & mesh, libMesh::SubdomainPartitioner & subdomain_partitioner)
 {
-  // For making sure all of the blocks exist
-  std::set<subdomain_id_type> mesh_subdomain_ids;
-  mesh.subdomain_ids(mesh_subdomain_ids);
-
   // Clear chunks before filling
   subdomain_partitioner.chunks.clear();
 
-  // Insert each chunk
+  // Insert each chunk. Blocks missing from an intermediate mesh of the mesh generators contribute
+  // no elements to their chunk.
   for (const auto & group : _subdomain_blocks)
   {
     const auto subdomain_ids = MooseMeshUtils::getSubdomainIDs(mesh, group);
-    for (const auto id : subdomain_ids)
-      if (!mesh_subdomain_ids.count(id))
-        paramError("blocks", "The block ", id, " was not found on the mesh");
-
     std::set<subdomain_id_type> subdomain_ids_set(subdomain_ids.begin(), subdomain_ids.end());
 
     subdomain_partitioner.chunks.push_back(subdomain_ids_set);
+  }
+}
+
+bool
+LibmeshPartitioner::dependsOnSubdomains() const
+{
+  return _partitioner_name == "subdomain_partitioner";
+}
+
+void
+LibmeshPartitioner::meshPrepared(MeshBase & mesh)
+{
+  if (_partitioner_name != "subdomain_partitioner")
+    return;
+
+  // Make sure all of the blocks exist
+  std::set<subdomain_id_type> mesh_subdomain_ids;
+  mesh.subdomain_ids(mesh_subdomain_ids);
+  for (const auto & group : _subdomain_blocks)
+  {
+    const auto subdomain_ids = MooseMeshUtils::getSubdomainIDs(mesh, group);
+    for (const auto i : index_range(subdomain_ids))
+      if (!mesh_subdomain_ids.count(subdomain_ids[i]))
+        paramError("blocks", "The block ", group[i], " was not found on the mesh");
   }
 }
 

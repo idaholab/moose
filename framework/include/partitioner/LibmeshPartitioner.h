@@ -32,6 +32,8 @@ public:
   virtual void
   prepareBlocksForSubdomainPartitioner(const MeshBase & mesh,
                                        libMesh::SubdomainPartitioner & subdomain_partitioner);
+  virtual bool dependsOnSubdomains() const;
+  virtual void meshPrepared(MeshBase & mesh);
 
 protected:
   virtual void _do_partition(MeshBase & mesh, const unsigned int n);

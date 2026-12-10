@@ -13,6 +13,7 @@
 #include "Adaptivity.h"
 #include "MooseApp.h"
 #include "FEProblemBase.h"
+#include "MoosePartitioner.h"
 
 registerMooseAction("MooseApp", SetupMeshCompleteAction, "prepare_mesh");
 
@@ -153,5 +154,10 @@ SetupMeshCompleteAction::act()
   {
     TIME_SECTION("completeSetupUndisplaced", 2, "Setting Up Undisplaced Mesh");
     _mesh->prepare();
+
+    if (_current_task == "setup_mesh_complete")
+      if (const auto partitioner =
+              dynamic_cast<MoosePartitioner *>(_mesh->getMesh().partitioner().get()))
+        partitioner->meshPrepared(_mesh->getMesh());
   }
 }

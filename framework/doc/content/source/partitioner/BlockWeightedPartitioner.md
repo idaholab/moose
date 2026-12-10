@@ -9,7 +9,7 @@ is spread out based on partitioners that assign equal number of elements to each
 BlockWeightedPartitioner allow users to specify different weights for different blocks, e.g., low weights for light blocks
 and high weights for heavy blocks. Weights should be proportional to the relative numbers of DOFs per element in each mesh block.
 The weights do not need to be pre-normalized to any particular number.  Small numbers are better large numbers, e.g., 1 vs 2
-is better than 1000 vs 2000.   Usage:
+is better than 1000 vs 2000. Blocks that are not listed have a weight of 1.   Usage:
 
 !listing block_weighted_partitioner.i block=Mesh
 
