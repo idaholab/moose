@@ -21,8 +21,8 @@ SCMPinPositions::validParams()
 
   // Use user-provided ordering
   params.set<bool>("auto_sort") = false;
-  // SCM mesh only defined on process 0
-  params.set<bool>("auto_broadcast") = true;
+  // The SCM mesh is replicated, so every rank lists the same positions
+  params.set<bool>("auto_broadcast") = false;
 
   return params;
 }

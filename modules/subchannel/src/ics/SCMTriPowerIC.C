@@ -56,9 +56,6 @@ SCMTriPowerIC::SCMTriPowerIC(const InputParameters & params)
         n_assemblies,
         " assemblies.");
 
-  if (processor_id() > 0)
-    return;
-
   if (!_mesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
@@ -118,9 +115,6 @@ SCMTriPowerIC::initialSetup()
         paramError("power",
                    "The 'execute_on' parameter of the power postprocessor must include 'initial'");
     }
-
-  if (processor_id() > 0)
-    return;
 
   const auto n_assemblies = _mesh.getNumAssemblies();
   _ref_qprime.resize(n_assemblies);

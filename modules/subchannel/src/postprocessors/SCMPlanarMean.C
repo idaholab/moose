@@ -54,8 +54,8 @@ SCMPlanarMean::execute()
   // Creating a solution handle is collective, so it must happen on every processor
   const auto Soln = SolutionHandle(_fe_problem.getVariable(0, _variable));
   const auto mdot_soln = SolutionHandle(_fe_problem.getVariable(0, "mdot"));
-  // The subchannel solution is only available on processor 0
-  if (processor_id() != 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
 
   Real mass_flow = 0.0;
@@ -75,8 +75,8 @@ SCMPlanarMean::execute()
 void
 SCMPlanarMean::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_mean_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_mean_value, scmAssemblyProcessorId());
 }
 
 Real
