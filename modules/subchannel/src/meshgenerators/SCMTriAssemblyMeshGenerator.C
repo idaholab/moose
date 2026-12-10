@@ -317,8 +317,8 @@ SCMTriAssemblyMeshGenerator::generate()
   auto & sch_mesh = cast_ref<TriSubChannelMesh &>(*_mesh);
   sch_mesh._assemblies[0] = _data;
   sch_mesh._pin_mesh_exist = (_data.npins > 0);
-  sch_mesh.computeGapCenterDistances();
-  sch_mesh.computeAssemblyHydraulicParameters();
+  sch_mesh.computeGapCenterDistances(0);
+  sch_mesh.computeAssemblyHydraulicParameters(0);
 
   return mesh_base;
 }

@@ -79,7 +79,7 @@ public:
   /**
    * Get axial location of layers
    */
-  virtual const std::vector<Real> & getZGrid(unsigned int assembly = 0) const
+  virtual const std::vector<Real> & getZGrid(unsigned int assembly) const
   {
     return assemblyData(assembly).z_grid;
   }
@@ -100,7 +100,7 @@ public:
   /**
    * Get axial cell location and value of loss coefficient
    */
-  virtual const std::vector<std::vector<Real>> & getKGrid(unsigned int assembly = 0) const
+  virtual const std::vector<std::vector<Real>> & getKGrid(unsigned int assembly) const
   {
     return assemblyData(assembly).k_grid;
   }
@@ -108,7 +108,7 @@ public:
   /**
    * Get axial location of blockage (in,out) [m]
    */
-  virtual const std::vector<Real> & getZBlockage(unsigned int assembly = 0) const
+  virtual const std::vector<Real> & getZBlockage(unsigned int assembly) const
   {
     return assemblyData(assembly).z_blockage;
   }
@@ -116,7 +116,7 @@ public:
   /**
    * Get index of blocked subchannels
    */
-  virtual const std::vector<unsigned int> & getIndexBlockage(unsigned int assembly = 0) const
+  virtual const std::vector<unsigned int> & getIndexBlockage(unsigned int assembly) const
   {
     return assemblyData(assembly).index_blockage;
   }
@@ -124,7 +124,7 @@ public:
   /**
    * Get area reduction of blocked subchannels
    */
-  virtual const std::vector<Real> & getReductionBlockage(unsigned int assembly = 0) const
+  virtual const std::vector<Real> & getReductionBlockage(unsigned int assembly) const
   {
     return assemblyData(assembly).reduction_blockage;
   }
@@ -132,33 +132,28 @@ public:
   /**
    * Return lateral loss coefficient
    */
-  virtual const Real & getKij(unsigned int assembly = 0) const
-  {
-    return assemblyData(assembly).kij;
-  }
+  virtual const Real & getKij(unsigned int assembly) const { return assemblyData(assembly).kij; }
 
   /**
    * Return the number of axial cells
    */
-  virtual unsigned int getNumOfAxialCells(unsigned int assembly = 0) const
+  virtual unsigned int getNumOfAxialCells(unsigned int assembly) const
   {
     return processor_id() == 0 ? assemblyData(assembly).n_cells : 0;
   }
 
   /**
    * Get the subchannel mesh node for a given channel index, elevation index, and assembly index.
-   * A single assembly is assembly 0. Overrides must keep the default of 0, since a default
-   * argument is taken from the static type of the caller.
+   * A single assembly is assembly 0.
    */
   virtual Node *
-  getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly = 0) const = 0;
+  getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const = 0;
 
   /**
    * Get the pin mesh node for a given pin index, elevation index, and assembly index. A single
-   * assembly is assembly 0. Overrides must keep the default of 0.
+   * assembly is assembly 0.
    */
-  virtual Node *
-  getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly = 0) const = 0;
+  virtual Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const = 0;
 
   /**
    * Function that gets the channel node from the duct node
@@ -173,7 +168,7 @@ public:
   /**
    * Return the number of channels per layer
    */
-  virtual unsigned int getNumOfChannels(unsigned int assembly = 0) const = 0;
+  virtual unsigned int getNumOfChannels(unsigned int assembly) const = 0;
 
   /**
    * Return if Pin Mesh exists or not
@@ -188,47 +183,47 @@ public:
   /**
    * Return the number of gaps per layer
    */
-  virtual unsigned int getNumOfGapsPerLayer(unsigned int assembly = 0) const = 0;
+  virtual unsigned int getNumOfGapsPerLayer(unsigned int assembly) const = 0;
 
   /**
    * Return the number of pins
    */
-  virtual unsigned int getNumOfPins(unsigned int assembly = 0) const = 0;
+  virtual unsigned int getNumOfPins(unsigned int assembly) const = 0;
 
   /**
    * Return a pair of subchannel indices for a given gap index
    */
   virtual const std::pair<unsigned int, unsigned int> &
-  getGapChannels(unsigned int i_gap, unsigned int assembly = 0) const = 0;
+  getGapChannels(unsigned int i_gap, unsigned int assembly) const = 0;
 
   /**
    * Return a pair of pin indices for a given gap index
    */
-  virtual const std::pair<unsigned int, unsigned int> &
-  getGapPins(unsigned int i_gap, unsigned int assembly = 0) const = 0;
+  virtual const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap,
+                                                                   unsigned int assembly) const = 0;
 
   /**
    * Return a vector of gap indices for a given channel index
    */
   virtual const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan,
-                                                           unsigned int assembly = 0) const = 0;
+                                                           unsigned int assembly) const = 0;
 
   /**
    * Return a vector of channel indices for a given Pin index
    */
   virtual const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,
-                                                           unsigned int assembly = 0) const = 0;
+                                                           unsigned int assembly) const = 0;
 
   /**
    * Return a vector of pin indices for a given channel index
    */
   virtual const std::vector<unsigned int> & getChannelPins(unsigned int i_chan,
-                                                           unsigned int assembly = 0) const = 0;
+                                                           unsigned int assembly) const = 0;
 
   /**
    * Return the undeformed distance between the centers of the two subchannels of a gap
    */
-  Real getGapCenterDistance(unsigned int i_gap, unsigned int assembly = 0) const
+  Real getGapCenterDistance(unsigned int i_gap, unsigned int assembly) const
   {
     return assemblyData(assembly).gap_center_distance[i_gap];
   }
@@ -237,12 +232,12 @@ public:
    * Compute the distance between the centers of the two subchannels of each gap from the
    * subchannel positions
    */
-  void computeGapCenterDistances(unsigned int assembly = 0);
+  void computeGapCenterDistances(unsigned int assembly);
 
   /**
    * Return the undeformed pitch between 2 subchannels
    */
-  virtual const Real & getPitch(unsigned int assembly = 0) const
+  virtual const Real & getPitch(unsigned int assembly) const
   {
     return assemblyData(assembly).pitch;
   }
@@ -250,7 +245,7 @@ public:
   /**
    * Return undeformed Pin diameter
    */
-  virtual const Real & getPinDiameter(unsigned int assembly = 0) const
+  virtual const Real & getPinDiameter(unsigned int assembly) const
   {
     return assemblyData(assembly).pin_diameter;
   }
@@ -258,7 +253,7 @@ public:
   /**
    * Return undeformed bundle inlet flow area
    */
-  Real getAssemblyFlowArea(unsigned int assembly = 0) const
+  Real getAssemblyFlowArea(unsigned int assembly) const
   {
     return assemblyData(assembly).assembly_flow_area;
   }
@@ -266,7 +261,7 @@ public:
   /**
    * Return undeformed bundle inlet wetted perimeter
    */
-  Real getAssemblyWettedPerimeter(unsigned int assembly = 0) const
+  Real getAssemblyWettedPerimeter(unsigned int assembly) const
   {
     return assemblyData(assembly).assembly_wetted_perimeter;
   }
@@ -274,7 +269,7 @@ public:
   /**
    * Return undeformed bundle-average hydraulic diameter
    */
-  Real getAssemblyHydraulicDiameter(unsigned int assembly = 0) const
+  Real getAssemblyHydraulicDiameter(unsigned int assembly) const
   {
     return assemblyData(assembly).assembly_hydraulic_diameter;
   }
@@ -283,25 +278,23 @@ public:
    * Return undeformed flow area for a subchannel at an axial location, including any blockage
    * reduction
    */
-  virtual Real
-  getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly = 0) const = 0;
+  virtual Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly) const = 0;
 
   /**
    * Return undeformed wetted perimeter for a subchannel
    */
-  virtual Real getSubchannelWettedPerimeter(unsigned int i_chan,
-                                            unsigned int assembly = 0) const = 0;
+  virtual Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly) const = 0;
 
   /**
    * Return a sign for the crossflow given a subchannel index and local neighbor index
    */
   virtual const Real &
-  getCrossflowSign(unsigned int i_chan, unsigned int i_local, unsigned int assembly = 0) const = 0;
+  getCrossflowSign(unsigned int i_chan, unsigned int i_local, unsigned int assembly) const = 0;
 
   /**
    * Return unheated length at entry
    */
-  virtual const Real & getHeatedLengthEntry(unsigned int assembly = 0) const
+  virtual const Real & getHeatedLengthEntry(unsigned int assembly) const
   {
     return assemblyData(assembly).unheated_length_entry;
   }
@@ -309,7 +302,7 @@ public:
   /**
    * Return heated length
    */
-  virtual const Real & getHeatedLength(unsigned int assembly = 0) const
+  virtual const Real & getHeatedLength(unsigned int assembly) const
   {
     return assemblyData(assembly).heated_length;
   }
@@ -317,7 +310,7 @@ public:
   /**
    * Return unheated length at exit
    */
-  virtual const Real & getHeatedLengthExit(unsigned int assembly = 0) const
+  virtual const Real & getHeatedLengthExit(unsigned int assembly) const
   {
     return assemblyData(assembly).unheated_length_exit;
   }
@@ -326,28 +319,27 @@ public:
    * Return a subchannel index for a given physical point `p`
    */
   virtual unsigned int getSubchannelIndexFromPoint(const Point & p,
-                                                   unsigned int assembly = 0) const = 0;
+                                                   unsigned int assembly) const = 0;
 
-  virtual unsigned int channelIndex(const Point & point, unsigned int assembly = 0) const = 0;
+  virtual unsigned int channelIndex(const Point & point, unsigned int assembly) const = 0;
 
   /**
    * Return a pin index for a given physical point `p`
    */
-  virtual unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly = 0) const = 0;
+  virtual unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly) const = 0;
 
-  virtual unsigned int pinIndex(const Point & p, unsigned int assembly = 0) const = 0;
+  virtual unsigned int pinIndex(const Point & p, unsigned int assembly) const = 0;
 
   /**
    * Return the type of the subchannel for given subchannel index
    */
-  virtual EChannelType getSubchannelType(unsigned int index, unsigned int assembly = 0) const = 0;
+  virtual EChannelType getSubchannelType(unsigned int index, unsigned int assembly) const = 0;
 
   /**
    * Return gap width for a given gap index
    */
-  virtual Real getGapWidth(unsigned int axial_index,
-                           unsigned int gap_index,
-                           unsigned int assembly = 0) const = 0;
+  virtual Real
+  getGapWidth(unsigned int axial_index, unsigned int gap_index, unsigned int assembly) const = 0;
 
   /**
    * Function that returns the vector with the duct nodes

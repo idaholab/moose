@@ -36,8 +36,8 @@ SCMPinPowerPostprocessor::SCMPinPowerPostprocessor(const InputParameters & param
 void
 SCMPinPowerPostprocessor::execute()
 {
-  const auto nz = _mesh.getNumOfAxialCells();
-  const auto n_channels = _mesh.getNumOfChannels();
+  const auto nz = _mesh.getNumOfAxialCells(0);
+  const auto n_channels = _mesh.getNumOfChannels(0);
   auto power = 0.0;
   for (const auto iz : make_range(1u, nz + 1))
     for (const auto i_ch : make_range(n_channels))
