@@ -64,9 +64,6 @@ SCMQuadPowerAux::SCMQuadPowerAux(const InputParameters & parameters)
         n_assemblies,
         " assemblies.");
 
-  if (processor_id() > 0)
-    return;
-
   if (!_quadMesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
@@ -147,9 +144,6 @@ SCMQuadPowerAux::timestepSetup()
 void
 SCMQuadPowerAux::computeShapeIntegral(const unsigned int k)
 {
-  if (processor_id() > 0)
-    return;
-
   auto n_pins = _quadMesh.getNumOfPins(k);
   auto nz = _quadMesh.getNumOfAxialCells(k);
   auto z_grid = _quadMesh.getZGrid(k);

@@ -439,12 +439,10 @@ SubChannel1PhaseProblem::initialSetup()
 void
 SubChannel1PhaseProblem::readAssemblySizes()
 {
-  // NOTE: The four quantities below are 0 for processor_id != 0
   _n_cells = _subchannel_mesh.getNumOfAxialCells(_scm_assembly);
   _n_gaps = _subchannel_mesh.getNumOfGapsPerLayer(_scm_assembly);
   _n_pins = _subchannel_mesh.getNumOfPins(_scm_assembly);
   _n_channels = _subchannel_mesh.getNumOfChannels(_scm_assembly);
-  // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid(_scm_assembly);
   _kij = _subchannel_mesh.getKij(_scm_assembly);
   _P_out = _P_outs[_P_outs.size() == 1 ? 0 : _scm_assembly];
@@ -498,7 +496,6 @@ SubChannel1PhaseProblem::setSolvedAssembly(const unsigned int assembly)
 void
 SubChannel1PhaseProblem::computeBulkReynoldsNumber()
 {
-  if (processor_id() == 0)
   {
     Real viscosity_in = 0.0;
     Real volumetric_flow_in = 0.0;
@@ -518,9 +515,6 @@ SubChannel1PhaseProblem::computeBulkReynoldsNumber()
     _bulk_Re = mass_flow_in * bulk_Dh / (inlet_mu * flow_area);
     _bulk_V = volumetric_flow_in / flow_area;
   }
-  // Only rank 0 owns the subchannel DOFs (SingleRankPartitioner), so share the result
-  _communicator.broadcast(_bulk_Re);
-  _communicator.broadcast(_bulk_V);
 
   if (MooseUtils::absoluteFuzzyEqual(_bulk_Re, 0.0))
     mooseError("The computed bulk Reynolds number is zero.");
@@ -2947,15 +2941,21 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
 void
 SubChannel1PhaseProblem::externalSolve()
 {
-  // The assemblies of a core are not coupled, so each is solved on its own in turn
+  // The assemblies of a core are not coupled, so each rank solves the assemblies it owns in turn,
+  // with no communication until all are solved
   bool converged = true;
   for (const auto assembly : make_range(_subchannel_mesh.getNumAssemblies()))
-  {
-    loadAssembly(assembly);
-    solveAssembly();
-    converged &= _converged;
-    saveAssembly();
-  }
+    if (_subchannel_mesh.ownsAssembly(assembly))
+    {
+      loadAssembly(assembly);
+      solveAssembly();
+      converged &= _converged;
+      saveAssembly();
+    }
+  // Each rank set only the degrees of freedom of its own assemblies
+  _aux->solution().close();
+  _aux->update();
+  comm().min(converged);
   _converged = converged;
 }
 
@@ -3046,16 +3046,13 @@ SubChannel1PhaseProblem::solveAssembly()
 
       while (T_block_error > _T_tol && T_it < _T_maxit)
       {
-        if (processor_id() == 0)
+        if (_segregated_bool)
+          computeWijFromSolve(iblock);
+        else
         {
-          if (_segregated_bool)
-            computeWijFromSolve(iblock);
-          else
-          {
-            LibmeshPetscCall(implicitPetscSolve(iblock));
-            computeWijPrime(iblock);
-            V("Done with main solve.");
-          }
+          LibmeshPetscCall(implicitPetscSolve(iblock));
+          computeWijPrime(iblock);
+          V("Done with main solve.");
         }
 
         // A value of one preserves the original ordering by refreshing the flow solution before
@@ -3068,13 +3065,6 @@ SubChannel1PhaseProblem::solveAssembly()
           V("Enthalpy subcycle: " + std::to_string(enthalpy_subcycle + 1));
           T_it += 1;
           const auto T_old = saveValues(*_T_soln, first_level, last_level);
-          // We are only computing quantities on rank 0
-          if (processor_id() > 0)
-          {
-            // Rank zero supplies the error through the maximum reduction below.
-            T_block_error = 0.0;
-            goto aux_close;
-          }
 
           if (_compute_power)
           {
@@ -3090,18 +3080,10 @@ SubChannel1PhaseProblem::solveAssembly()
             computeMu(iblock);
           V("Done updating thermophysical properties.");
 
-          // We must do a global assembly to make sure data is parallel consistent before we do
-          // things like compute L2 norms
-        aux_close:
-          _aux->solution().close();
-
           if (!_compute_power)
             T_block_error =
                 relativeChange(*_T_soln, T_old, first_level, last_level, /*reference_offset=*/0.0);
           _console << "T_block_error: " << T_block_error << std::endl;
-
-          // All processes must have the same iteration count
-          comm().max(T_block_error);
         }
       }
       const bool block_converged = T_block_error <= _T_tol;
@@ -3114,7 +3096,6 @@ SubChannel1PhaseProblem::solveAssembly()
     }
     P_error = _segregated_bool ? relativeChange(*_P_soln, P_old, 0, _n_cells, getOutletPressure())
                                : _pressure_fixed_point_error;
-    comm().max(P_error);
     _console << "P_error :" << P_error << std::endl;
     V("Iteration:  " + std::to_string(P_it));
     V("Maximum iterations: " + std::to_string(P_it_max));
@@ -3170,7 +3151,6 @@ SubChannel1PhaseProblem::solveAssembly()
         _HTC_soln->set(node, sumhw / _subchannel_mesh.getChannelPins(i_ch, _scm_assembly).size());
       }
     }
-    _HTC_soln->close();
 
     _console << "Commencing calculation of Pin surface temperature \n";
     for (const auto i_pin : make_range(_n_pins))
@@ -3211,7 +3191,7 @@ SubChannel1PhaseProblem::solveAssembly()
   }
 
   /// Assigning temperatures to duct
-  if (_duct_mesh_exist && processor_id() == 0)
+  if (_duct_mesh_exist)
   {
     _console << "Commencing calculation of duct surface temperature " << std::endl;
     auto duct_nodes = _subchannel_mesh.getDuctNodes(_scm_assembly);
@@ -3247,14 +3227,8 @@ SubChannel1PhaseProblem::solveAssembly()
       _Tduct_soln->set(dn, T_chan);
     }
   }
-  _aux->solution().close();
-  _aux->update();
-
-  // Called before the rank-0 early return since it broadcasts to all ranks
   computeBulkReynoldsNumber();
 
-  if (processor_id() != 0)
-    return;
   Real power_in = 0.0;
   Real power_out = 0.0;
   Real mass_flow_in = 0.0;

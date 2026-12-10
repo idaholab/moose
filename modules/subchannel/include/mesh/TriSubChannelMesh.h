@@ -114,7 +114,7 @@ public:
 
   unsigned int getNumOfPins(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].npins : 0;
+    return _assemblies[assembly].npins;
   }
 
   Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const override;
@@ -168,12 +168,12 @@ public:
 
   unsigned int getNumOfChannels(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].n_channels : 0;
+    return _assemblies[assembly].n_channels;
   }
 
   unsigned int getNumOfGapsPerLayer(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].n_gaps : 0;
+    return _assemblies[assembly].n_gaps;
   }
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap,

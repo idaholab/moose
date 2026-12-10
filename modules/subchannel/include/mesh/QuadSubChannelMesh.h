@@ -111,15 +111,15 @@ public:
 
   unsigned int getNumOfChannels(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].n_channels : 0;
+    return _assemblies[assembly].n_channels;
   }
   unsigned int getNumOfGapsPerLayer(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].n_gaps : 0;
+    return _assemblies[assembly].n_gaps;
   }
   unsigned int getNumOfPins(unsigned int assembly) const override
   {
-    return processor_id() == 0 ? _assemblies[assembly].n_pins : 0;
+    return _assemblies[assembly].n_pins;
   }
 
   const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap,

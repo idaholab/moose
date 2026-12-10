@@ -48,8 +48,8 @@ SubChannelDelta::execute()
   // Creating a solution handle is collective, so it must happen on every processor
   auto Soln = SolutionHandle(_fe_problem.getVariable(/*tid*/ 0, _variable));
   auto mdot_soln = SolutionHandle(_fe_problem.getVariable(/*tid*/ 0, "mdot"));
-  // The subchannel solution is only available on processor 0
-  if (processor_id() != 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
 
   auto mass_flow_in = 0.0;
@@ -69,8 +69,8 @@ SubChannelDelta::execute()
 void
 SubChannelDelta::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

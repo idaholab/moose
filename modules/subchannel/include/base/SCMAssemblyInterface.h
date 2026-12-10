@@ -12,6 +12,7 @@
 #include "InputParameters.h"
 
 class MooseObject;
+class SubChannelMesh;
 
 /**
  * Interface for SCM objects that act on one assembly of a core. It adds the "assembly"
@@ -25,6 +26,16 @@ public:
   SCMAssemblyInterface(const MooseObject * moose_object);
 
 protected:
+  /// Whether this rank owns the assembly and so holds its solution
+  bool ownsSCMAssembly() const;
+
+  /// The rank that owns the assembly, from which its values are broadcast
+  processor_id_type scmAssemblyProcessorId() const;
+
   /// The assembly of a core that this object acts on; 0 for a single assembly
   const unsigned int _scm_assembly;
+
+private:
+  /// The subchannel mesh of the assembly
+  const SubChannelMesh & _scm_assembly_mesh;
 };
