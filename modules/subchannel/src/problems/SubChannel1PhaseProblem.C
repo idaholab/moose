@@ -2383,22 +2383,25 @@ SubChannel1PhaseProblem::solveAndPopulateEnthalpy(
 }
 
 Real
-SubChannel1PhaseProblem::computeAddedHeatDuct(unsigned int i_ch, unsigned int iz) const
+SubChannel1PhaseProblem::computeAddedHeatDuct(unsigned int i_ch,
+                                              unsigned int iz,
+                                              unsigned int assembly) const
 {
+  const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   mooseAssert(iz > 0, "Trapezoidal rule requires starting at index 1 at least");
   if (_duct_mesh_exist)
   {
-    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
     if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
     {
-      auto dz = _z_grid[iz] - _z_grid[iz - 1];
-      auto * node_in_chan = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
-      auto * node_out_chan = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
+      auto dz = z_grid[iz] - z_grid[iz - 1];
+      auto * node_in_chan = _subchannel_mesh.getChannelNode(i_ch, iz - 1, assembly);
+      auto * node_out_chan = _subchannel_mesh.getChannelNode(i_ch, iz, assembly);
       auto * node_in_duct = _subchannel_mesh.getDuctNodeFromChannel(node_in_chan);
       auto * node_out_duct = _subchannel_mesh.getDuctNodeFromChannel(node_out_chan);
       auto heat_rate_in = (*_duct_heat_flux_soln)(node_in_duct);
       auto heat_rate_out = (*_duct_heat_flux_soln)(node_out_duct);
-      auto width = getSubChannelPeripheralDuctWidth(i_ch);
+      auto width = getSubChannelPeripheralDuctWidth(i_ch, assembly);
       return 0.5 * (heat_rate_in + heat_rate_out) * dz * width;
     }
     else

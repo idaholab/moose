@@ -86,16 +86,16 @@ public:
     }
   } _nusselt_args;
 
-  /// Return the added heat coming from the fuel pins
-  Real getAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+  /// Return the added heat coming from the fuel pins into channel i_ch of an assembly
+  Real getAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const
   {
-    return computeAddedHeatPin(i_ch, iz);
+    return computeAddedHeatPin(i_ch, iz, assembly);
   }
 
-  /// Return the added heat coming from the duct
-  Real getAddedHeatDuct(unsigned int i_ch, unsigned int iz) const
+  /// Return the added heat coming from the duct into channel i_ch of an assembly
+  Real getAddedHeatDuct(unsigned int i_ch, unsigned int iz, unsigned int assembly) const
   {
-    return computeAddedHeatDuct(i_ch, iz);
+    return computeAddedHeatDuct(i_ch, iz, assembly);
   }
 
   /// Outlet pressure postprocessor values, one for every assembly or one shared by all
@@ -124,10 +124,12 @@ public:
 
 protected:
   /// Pure virtual: daughters provide different implementations
-  virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const = 0;
+  virtual Real
+  computeAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const = 0;
 
   /// Non-pure: implemented in the base (or override in a child if needed)
-  virtual Real computeAddedHeatDuct(unsigned int i_ch, unsigned int iz) const;
+  virtual Real
+  computeAddedHeatDuct(unsigned int i_ch, unsigned int iz, unsigned int assembly) const;
 
   /// Computes diversion crossflow per gap for block iblock
   void computeWijFromSolve(int iblock);
@@ -167,8 +169,9 @@ protected:
   void computeMu(int iblock);
   /// Computes Residual Matrix based on the lateral momentum conservation equation for block iblock
   void computeWijResidual(int iblock);
-  /// Function that computes the width of the duct cell that the peripheral subchannel i_ch sees
-  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch) const = 0;
+  /// Function that computes the width of the duct cell that the peripheral subchannel i_ch of an
+  /// assembly sees
+  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch, unsigned int assembly) const = 0;
   /// Computes Residual Vector based on the lateral momentum conservation equation for block iblock & updates flow variables based on current crossflow solution
   libMesh::DenseVector<Real> residualFunction(int iblock, libMesh::DenseVector<Real> solution);
   /// Computes solution of nonlinear equation using snes and provided a residual in a formFunction

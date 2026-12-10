@@ -225,6 +225,49 @@
     requirement = 'The system shall report an error if the number of outlet pressures is neither '
                   'one nor the number of assemblies of a subchannel core.'
   []
+  [heat_rates]
+    requirement = 'The system shall report the heat rates from the pins and the duct of one assembly '
+                  'of a subchannel core, matching the same assembly solved alone,'
+    design = 'SCMPinPowerPostprocessor.md SCMDuctHeatRatePostprocessor.md'
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i heat_rates.i'
+      cli_args = 'Outputs/file_base=heat_rates_small_out'
+      csvdiff = heat_rates_small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i heat_rates.i'
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=heat_rates_large_out'
+      csvdiff = heat_rates_large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i heat_rates.i'
+      cli_args = 'assembly=5 Outputs/file_base=heat_rates_small_out'
+      csvdiff = heat_rates_small_out.csv
+      prereq = heat_rates/small
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i heat_rates.i'
+      cli_args = 'assembly=1 Outputs/file_base=heat_rates_large_out'
+      csvdiff = heat_rates_large_out.csv
+      prereq = heat_rates/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
   [default_dpin]
     type = CSVDiff
     recover = false

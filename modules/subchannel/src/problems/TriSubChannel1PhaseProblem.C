@@ -278,23 +278,26 @@ TriSubChannel1PhaseProblem::initializeSolution()
 }
 
 Real
-TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch,
+                                                unsigned int iz,
+                                                unsigned int assembly) const
 {
+  const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   if (!_pin_mesh_exist)
     return 0.0;
 
   // Compute axial location of nodes.
-  auto z2 = _z_grid[iz];
-  auto z1 = _z_grid[iz - 1];
-  auto heated_length = _subchannel_mesh.getHeatedLength(_scm_assembly);
-  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(_scm_assembly);
+  auto z2 = z_grid[iz];
+  auto z1 = z_grid[iz - 1];
+  auto heated_length = _subchannel_mesh.getHeatedLength(assembly);
+  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(assembly);
   if (MooseUtils::absoluteFuzzyGreaterThan(z2, unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
   {
     // Compute the height of this element.
     auto dz = z2 - z1;
     Real factor;
-    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
     switch (subch_type)
     {
       case EChannelType::CENTER:
@@ -311,10 +314,10 @@ TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int 
     }
     double heat_rate_in = 0.0;
     double heat_rate_out = 0.0;
-    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, _scm_assembly))
+    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, assembly))
     {
-      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, _scm_assembly);
-      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, _scm_assembly);
+      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, assembly);
+      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, assembly);
       heat_rate_out += factor * (*_q_prime_soln)(node_out);
       heat_rate_in += factor * (*_q_prime_soln)(node_in);
     }
@@ -325,16 +328,17 @@ TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int 
 }
 
 Real
-TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) const
+TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                             unsigned int assembly) const
 {
-  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
   if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
   {
-    auto width = _subchannel_mesh.getPitch(_scm_assembly);
+    auto width = _subchannel_mesh.getPitch(assembly);
     if (subch_type == EChannelType::CORNER)
       width = 2.0 / std::sqrt(3.0) *
-              (_subchannel_mesh.getPinDiameter(_scm_assembly) / 2.0 +
-               _tri_sch_mesh.getDuctToPinGap(_scm_assembly));
+              (_subchannel_mesh.getPinDiameter(assembly) / 2.0 +
+               _tri_sch_mesh.getDuctToPinGap(assembly));
     return width;
   }
   else
@@ -413,8 +417,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         Real e_cond = 0.0;
 
         // Calculate added enthalpy from heatflux (Pin, Duct)
-        Real added_enthalpy = computeAddedHeatPin(i_ch, iz);
-        added_enthalpy += computeAddedHeatDuct(i_ch, iz);
+        Real added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
+        added_enthalpy += computeAddedHeatDuct(i_ch, iz, _scm_assembly);
 
         // Calculate net sum of enthalpy into/out-of channel i from channels j around i
         // (Turbulent diffusion, Diversion Crossflow, Sweep flow Enthalpy, Radial heat conduction)
@@ -1050,8 +1054,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         }
 
         // Add heat enthalpy from pin and/or duct
-        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz);
-        added_enthalpy += computeAddedHeatDuct(i_ch, iz);
+        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
+        added_enthalpy += computeAddedHeatDuct(i_ch, iz, _scm_assembly);
         PetscInt row_vec_ht = i_ch + _n_channels * iz_ind;
         LibmeshPetscCall(
             VecSetValues(_hc_added_heat_rhs, 1, &row_vec_ht, &added_enthalpy, ADD_VALUES));
