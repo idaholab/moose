@@ -161,7 +161,7 @@ HeatStructure2DAC::addMeshGenerators()
     InputParameters params = _factory.getValidParams("StackGenerator");
     params.set<MooseEnum>("dim") = "2";
     params.set<std::vector<MeshGeneratorName>>("inputs") = region_mg_names;
-    params.set<Real>("bottom_height") = yOffset();
+    params.set<Real>("bottom_height") = transverseOffset();
     _app.getMeshGeneratorSystem().addMeshGenerator("StackGenerator", stack_name, params);
   }
   else
@@ -170,7 +170,7 @@ HeatStructure2DAC::addMeshGenerators()
     InputParameters params = _factory.getValidParams("TransformGenerator");
     params.set<MeshGeneratorName>("input") = region_mg_names[0];
     params.set<MooseEnum>("transform") = "TRANSLATE";
-    params.set<RealVectorValue>("vector_value") = RealVectorValue(0, yOffset(), 0);
+    params.set<RealVectorValue>("vector_value") = RealVectorValue(0, transverseOffset(), 0);
     _app.getMeshGeneratorSystem().addMeshGenerator("TransformGenerator", stack_name, params);
   }
   _mg_names.push_back(stack_name);

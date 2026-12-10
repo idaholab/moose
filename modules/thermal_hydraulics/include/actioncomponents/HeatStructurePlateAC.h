@@ -26,7 +26,7 @@ public:
   Real depth() const { return _depth; }
 
 protected:
-  virtual Real yOffset() const override { return 0; }
+  virtual Real transverseOffset() const override { return 0; }
 
   /// Dimension of the plate in the third (depth) direction, which is the unit perimeter of its
   /// inner/outer sides (see getUnitPerimeter())

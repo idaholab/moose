@@ -29,7 +29,7 @@ public:
   virtual Real getUnitPerimeter(ExternalBoundaryType side) const override;
 
 protected:
-  virtual Real yOffset() const override { return _inner_radius; }
+  virtual Real transverseOffset() const override { return _inner_radius; }
   virtual void setupComponent() override;
 
   /// Inner radius of the heat structure
