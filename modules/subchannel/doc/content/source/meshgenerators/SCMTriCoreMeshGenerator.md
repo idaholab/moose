@@ -44,6 +44,9 @@ Variables restricted to subdomains must list the renamed subdomains.
 
 The subchannel mesh stores the connectivity of every placed assembly, so the subchannel solvers
 solve a core assembly by assembly; the assemblies are not coupled.
+In parallel, [SCMAssemblyPartitioner.md] places each assembly on one MPI rank, and each rank solves
+its own assemblies with no communication during the solve. A core therefore runs on up to as many
+ranks as it has assemblies; additional ranks receive no assembly. The core mesh must be replicated.
 
 ## Example Input File Syntax
 
