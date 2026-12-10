@@ -566,7 +566,7 @@ SubChannel1PhaseProblem::populateVectorFromHandle(Vec & x,
     unsigned int iz_ind = iz - first_axial_level;
     for (const auto i_l : make_range(cross_dimension))
     {
-      auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
+      auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz, 0);
       xx[iz_ind * cross_dimension + i_l] = loc_solution(loc_node);
     }
   }
@@ -615,7 +615,7 @@ SubChannel1PhaseProblem::populateSolutionChan(const Vec & x,
     unsigned int iz_ind = iz - first_axial_level;
     for (const auto i_l : make_range(cross_dimension))
     {
-      loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
+      loc_node = _subchannel_mesh.getChannelNode(i_l, iz, 0);
       loc_solution.set(loc_node, xx[iz_ind * cross_dimension + i_l]);
     }
   }

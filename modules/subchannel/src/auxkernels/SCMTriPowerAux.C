@@ -51,7 +51,7 @@ SCMTriPowerAux::SCMTriPowerAux(const InputParameters & parameters)
   if (!_triMesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
-  auto n_pins = _triMesh.getNumOfPins();
+  auto n_pins = _triMesh.getNumOfPins(0);
   // Matrix sizing
   _power_dis.resize(n_pins, 1);
   _power_dis.setZero();
@@ -119,11 +119,11 @@ SCMTriPowerAux::computeShapeIntegral()
   if (processor_id() > 0)
     return;
 
-  auto n_pins = _triMesh.getNumOfPins();
-  auto nz = _triMesh.getNumOfAxialCells();
-  auto z_grid = _triMesh.getZGrid();
-  auto heated_length = _triMesh.getHeatedLength();
-  auto unheated_length_entry = _triMesh.getHeatedLengthEntry();
+  auto n_pins = _triMesh.getNumOfPins(0);
+  auto nz = _triMesh.getNumOfAxialCells(0);
+  auto z_grid = _triMesh.getZGrid(0);
+  auto heated_length = _triMesh.getHeatedLength(0);
+  auto unheated_length_entry = _triMesh.getHeatedLengthEntry(0);
 
   _shape_integral.resize(n_pins, 1);
   _shape_integral.setZero();
@@ -141,8 +141,9 @@ SCMTriPowerAux::computeShapeIntegral()
         // Evaluate the axial shape at this pin's nodes, where computeValue() assigns q_prime and
         // the solver integrates it, so the correction also holds for shapes that vary between pins
         const Point shift(0, 0, unheated_length_entry);
-        auto heat1 = _axial_heat_rate.value(_t, Point(*_triMesh.getPinNode(i_pin, iz - 1) - shift));
-        auto heat2 = _axial_heat_rate.value(_t, Point(*_triMesh.getPinNode(i_pin, iz) - shift));
+        auto heat1 =
+            _axial_heat_rate.value(_t, Point(*_triMesh.getPinNode(i_pin, iz - 1, 0) - shift));
+        auto heat2 = _axial_heat_rate.value(_t, Point(*_triMesh.getPinNode(i_pin, iz, 0) - shift));
 
         // Compute the height of this element.
         auto dz = z2 - z1;
@@ -182,8 +183,8 @@ Real
 SCMTriPowerAux::computeValue()
 {
   Point p = *_current_node;
-  auto heated_length = _triMesh.getHeatedLength();
-  auto unheated_length_entry = _triMesh.getHeatedLengthEntry();
+  auto heated_length = _triMesh.getHeatedLength(0);
+  auto unheated_length_entry = _triMesh.getHeatedLengthEntry(0);
   Point p1(0, 0, unheated_length_entry);
   Point P = p - p1;
 
@@ -191,7 +192,7 @@ SCMTriPowerAux::computeValue()
   if (MooseUtils::absoluteFuzzyGreaterEqual(p(2), unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessEqual(p(2), unheated_length_entry + heated_length))
   {
-    auto i_pin = _triMesh.getPinIndexFromPoint(p);
+    auto i_pin = _triMesh.getPinIndexFromPoint(p, 0);
     // A pin with a zero axial shape receives no power
     if (_shape_integral(i_pin) == 0.0)
       return 0.0;

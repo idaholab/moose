@@ -37,8 +37,8 @@ SCMTHPowerPostprocessor::SCMTHPowerPostprocessor(const InputParameters & paramet
 void
 SCMTHPowerPostprocessor::execute()
 {
-  const auto n_channels = _mesh.getNumOfChannels();
-  auto n_cells = _mesh.getNumOfAxialCells();
+  const auto n_channels = _mesh.getNumOfChannels(0);
+  auto n_cells = _mesh.getNumOfAxialCells(0);
   auto mdot_soln = SolutionHandle(_fe_problem.getVariable(0, "mdot"));
   auto h_soln = SolutionHandle(_fe_problem.getVariable(0, "h"));
 
@@ -47,8 +47,8 @@ SCMTHPowerPostprocessor::execute()
 
   for (const auto i_ch : make_range(n_channels))
   {
-    auto * node_in = _mesh.getChannelNode(i_ch, 0);
-    auto * node_out = _mesh.getChannelNode(i_ch, n_cells);
+    auto * node_in = _mesh.getChannelNode(i_ch, 0, 0);
+    auto * node_out = _mesh.getChannelNode(i_ch, n_cells, 0);
 
     const Real mdot_in = mdot_soln(node_in);
     const Real h_in = h_soln(node_in);

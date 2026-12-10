@@ -14,6 +14,7 @@
 #include "FEProblemBase.h"
 #include "SubChannelApp.h"
 #include "AddMeshGeneratorAction.h"
+#include "MooseUtils.h"
 
 registerMooseAction("SubChannelApp", SubChannelAddVariablesAction, "add_aux_variable");
 
@@ -49,6 +50,33 @@ SubChannelAddVariablesAction::addAuxVariable(const std::string & var_name,
   params.set<std::vector<SubdomainName>>("block") = blocks;
 
   _problem->addAuxVariable("MooseVariable", var_name, params);
+}
+
+bool
+SubChannelAddVariablesAction::isAssemblyBlock(const SubdomainName & name,
+                                              const SubdomainName & block)
+{
+  if (name == block)
+    return true;
+  // An SCM core mesh generator names the blocks of assembly k <block>_k
+  const auto prefix = block + "_";
+  if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
+    return false;
+  return MooseUtils::isDigits(name.substr(prefix.size()));
+}
+
+std::vector<SubdomainName>
+SubChannelAddVariablesAction::meshBlocks(const std::vector<SubdomainName> & blocks) const
+{
+  std::vector<SubdomainName> mesh_blocks;
+  for (const auto id : _mesh->meshSubdomains())
+  {
+    const auto & name = _mesh->getSubdomainName(id);
+    for (const auto & block : blocks)
+      if (isAssemblyBlock(name, block))
+        mesh_blocks.push_back(name);
+  }
+  return mesh_blocks;
 }
 
 void
@@ -113,6 +141,10 @@ SubChannelAddVariablesAction::act()
   // Backward-compatible fallback if no explicit subchannel mesh generator name was found
   if (fluid_blocks.empty())
     fluid_blocks = {"subchannel"};
+
+  fluid_blocks = meshBlocks(fluid_blocks);
+  pin_blocks = meshBlocks(pin_blocks);
+  duct_blocks = meshBlocks(duct_blocks);
 
   std::vector<std::pair<std::string, std::vector<SubdomainName>>> vars_to_add;
 

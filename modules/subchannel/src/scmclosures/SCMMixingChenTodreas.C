@@ -44,14 +44,14 @@ SCMMixingChenTodreas::SCMMixingChenTodreas(const InputParameters & parameters)
   if (!_is_tri_lattice)
     mooseError("This correlation applies only for triangular assemblies");
 
-  if (_tri_sch_mesh->getWireLeadLength() == 0 || _tri_sch_mesh->getWireDiameter() == 0)
+  if (_tri_sch_mesh->getWireLeadLength(0) == 0 || _tri_sch_mesh->getWireDiameter(0) == 0)
     mooseError("This correlation applies only for wire-wrapped assemblies");
 
-  const auto pitch = _subchannel_mesh.getPitch();
-  const auto pin_diameter = _subchannel_mesh.getPinDiameter();
+  const auto pitch = _subchannel_mesh.getPitch(0);
+  const auto pin_diameter = _subchannel_mesh.getPinDiameter(0);
   const auto p_over_d = pitch / pin_diameter;
-  const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength() / pin_diameter;
-  const unsigned int Nr = _tri_sch_mesh->getNumOfRings();
+  const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(0) / pin_diameter;
+  const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
   const unsigned int num_pins = 1 + 3 * Nr * (Nr - 1);
 
   // Cheng and Todreas (1986), Table 3, reports the mixing parameter data range as
@@ -88,13 +88,13 @@ SCMMixingChenTodreas::SCMMixingChenTodreas(const InputParameters & parameters)
 void
 SCMMixingChenTodreas::computeBulkMixingParameters() const
 {
-  const Real pitch = _subchannel_mesh.getPitch();
-  const Real pin_diameter = _subchannel_mesh.getPinDiameter();
+  const Real pitch = _subchannel_mesh.getPitch(0);
+  const Real pin_diameter = _subchannel_mesh.getPinDiameter(0);
   const Real p_over_d = pitch / pin_diameter;
 
-  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength();
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter();
-  const unsigned int Nr = _tri_sch_mesh->getNumOfRings();
+  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength(0);
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(0);
+  const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
 
   const Real bulk_Re = _scm_problem.getBulkReynoldsNumber();
 
@@ -175,7 +175,7 @@ SCMMixingChenTodreas::computeBulkMixingParameters() const
   // Sweep flow always uses the original Cheng-Todreas (1986) correlation.
   {
     // distance from pin surface to duct
-    const Real dpgap = _tri_sch_mesh->getDuctToPinGap();
+    const Real dpgap = _tri_sch_mesh->getDuctToPinGap(0);
 
     // Edge pitch parameter defined as pin diameter plus distance to duct wall
     const Real w = pin_diameter + dpgap;
@@ -236,10 +236,10 @@ SCMMixingChenTodreas::computeBlockMixingParameters(const unsigned int first_node
     _beta_pacio_edge_corner.resize(last_node + 1);
   }
 
-  const Real pitch = _subchannel_mesh.getPitch();
-  const Real pin_diameter = _subchannel_mesh.getPinDiameter();
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter();
-  const Real dpgap = _tri_sch_mesh->getDuctToPinGap();
+  const Real pitch = _subchannel_mesh.getPitch(0);
+  const Real pin_diameter = _subchannel_mesh.getPinDiameter(0);
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(0);
+  const Real dpgap = _tri_sch_mesh->getDuctToPinGap(0);
   const Real bulk_V = _scm_problem.getBulkVelocity();
 
   // Pacio et al. (2022) Eq. (30) multiplies beta by the contact perimeter between all subchannels
@@ -265,11 +265,11 @@ SCMMixingChenTodreas::computeBlockMixingParameters(const unsigned int first_node
     Real mdot_sum[3] = {0.0, 0.0, 0.0};
     Real rhoS_sum[3] = {0.0, 0.0, 0.0};
     Real S_sum[3] = {0.0, 0.0, 0.0};
-    for (const auto i_ch : make_range(_subchannel_mesh.getNumOfChannels()))
+    for (const auto i_ch : make_range(_subchannel_mesh.getNumOfChannels(0)))
     {
-      const Node * const node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-      const Node * const node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-      const auto type = _subchannel_mesh.getSubchannelType(i_ch);
+      const Node * const node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, 0);
+      const Node * const node_out = _subchannel_mesh.getChannelNode(i_ch, iz, 0);
+      const auto type = _subchannel_mesh.getSubchannelType(i_ch, 0);
       const unsigned int i_type =
           type == EChannelType::CENTER ? 0 : (type == EChannelType::EDGE ? 1 : 2);
       mdot_sum[i_type] += 0.5 * (_mdot_soln(node_in) + _mdot_soln(node_out));
@@ -303,10 +303,10 @@ SCMMixingChenTodreas::computePacioMixingParameter(const Real Xi,
 {
   mooseAssert(_mixing_model == "Pacio", "The Pacio mixing parameter requires mixing_model = Pacio");
 
-  const Real pitch = _subchannel_mesh.getPitch();
-  const Real pin_diameter = _subchannel_mesh.getPinDiameter();
-  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength();
-  const Real wire_diameter = _tri_sch_mesh->getWireDiameter();
+  const Real pitch = _subchannel_mesh.getPitch(0);
+  const Real pin_diameter = _subchannel_mesh.getPinDiameter(0);
+  const Real wire_lead_length = _tri_sch_mesh->getWireLeadLength(0);
+  const Real wire_diameter = _tri_sch_mesh->getWireDiameter(0);
   const Real bulk_Re = _scm_problem.getBulkReynoldsNumber();
 
   const Real theta = std::acos(
@@ -375,7 +375,7 @@ SCMMixingChenTodreas::computePacioMixingParameter(const Real Xi,
   }
 
   // Pacio uses the edge-subchannel projected wire area and bare flow area.
-  const Real dpgap = _tri_sch_mesh->getDuctToPinGap();
+  const Real dpgap = _tri_sch_mesh->getDuctToPinGap(0);
   const Real w = pin_diameter + dpgap;
 
   const Real Ar2 = libMesh::pi * (pin_diameter + wire_diameter) * wire_diameter / 4.0;
@@ -389,9 +389,9 @@ SCMMixingChenTodreas::computePacioMixingParameter(const Real Xi,
 Real
 SCMMixingChenTodreas::computeMixingParameter(const unsigned int i_gap, const unsigned int iz) const
 {
-  const auto chans = _subchannel_mesh.getGapChannels(i_gap);
-  const auto subch_type_i = _subchannel_mesh.getSubchannelType(chans.first);
-  const auto subch_type_j = _subchannel_mesh.getSubchannelType(chans.second);
+  const auto chans = _subchannel_mesh.getGapChannels(i_gap, 0);
+  const auto subch_type_i = _subchannel_mesh.getSubchannelType(chans.first, 0);
+  const auto subch_type_j = _subchannel_mesh.getSubchannelType(chans.second, 0);
 
   // Pacio applicability
   const bool center_edge =
@@ -418,9 +418,9 @@ Real
 SCMMixingChenTodreas::computeSweepFlowMixingParameter(const unsigned int i_gap,
                                                       const unsigned int /* iz */) const
 {
-  const auto chans = _subchannel_mesh.getGapChannels(i_gap);
-  const auto subch_type_i = _subchannel_mesh.getSubchannelType(chans.first);
-  const auto subch_type_j = _subchannel_mesh.getSubchannelType(chans.second);
+  const auto chans = _subchannel_mesh.getGapChannels(i_gap, 0);
+  const auto subch_type_i = _subchannel_mesh.getSubchannelType(chans.first, 0);
+  const auto subch_type_j = _subchannel_mesh.getSubchannelType(chans.second, 0);
 
   if ((subch_type_i == EChannelType::CORNER || subch_type_i == EChannelType::EDGE) &&
       (subch_type_j == EChannelType::CORNER || subch_type_j == EChannelType::EDGE))

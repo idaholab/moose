@@ -37,9 +37,9 @@ SCMPlanarMean::SCMPlanarMean(const InputParameters & parameters)
     _height(getParam<Real>("height")),
     _mean_value(0)
 {
-  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid().front()))
+  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid(0).front()))
     paramError(
-        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid().front(), ".");
+        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid(0).front(), ".");
   std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
 }
 
@@ -55,10 +55,10 @@ SCMPlanarMean::execute()
 
   Real mass_flow = 0.0;
   Real sum_sol_mass_flow = 0.0;
-  for (const auto i_ch : make_range(_mesh.getNumOfChannels()))
+  for (const auto i_ch : make_range(_mesh.getNumOfChannels(0)))
   {
-    const auto * node_in = _mesh.getChannelNode(i_ch, _iz);
-    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1);
+    const auto * node_in = _mesh.getChannelNode(i_ch, _iz, 0);
+    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1, 0);
     const auto solution = Soln.interpolate(node_in, node_out, _weight);
     const auto mdot = mdot_soln.interpolate(node_in, node_out, _weight);
     mass_flow += mdot;
