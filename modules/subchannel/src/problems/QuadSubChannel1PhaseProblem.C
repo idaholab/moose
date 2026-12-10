@@ -200,16 +200,19 @@ QuadSubChannel1PhaseProblem::initializeSolution()
 }
 
 Real
-QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch,
+                                                 unsigned int iz,
+                                                 unsigned int assembly) const
 {
+  const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   if (!_pin_mesh_exist)
     return 0.0;
 
   // Compute axial location of nodes.
-  auto z2 = _z_grid[iz];
-  auto z1 = _z_grid[iz - 1];
-  auto heated_length = _subchannel_mesh.getHeatedLength(_scm_assembly);
-  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(_scm_assembly);
+  auto z2 = z_grid[iz];
+  auto z1 = z_grid[iz - 1];
+  auto heated_length = _subchannel_mesh.getHeatedLength(assembly);
+  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(assembly);
   if (MooseUtils::absoluteFuzzyGreaterThan(z2, unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
   {
@@ -217,10 +220,10 @@ QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int
     auto dz = z2 - z1;
     auto heat_rate_in = 0.0;
     auto heat_rate_out = 0.0;
-    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, _scm_assembly))
+    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, assembly))
     {
-      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, _scm_assembly);
-      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, _scm_assembly);
+      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, assembly);
+      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, assembly);
       heat_rate_out += 0.25 * (*_q_prime_soln)(node_out);
       heat_rate_in += 0.25 * (*_q_prime_soln)(node_in);
     }
@@ -231,14 +234,15 @@ QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int
 }
 
 Real
-QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) const
+QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                              unsigned int assembly) const
 {
-  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
   if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
   {
-    auto width = _subchannel_mesh.getPitch(_scm_assembly);
+    auto width = _subchannel_mesh.getPitch(assembly);
     if (subch_type == EChannelType::CORNER)
-      width += 2.0 * _subchannel_mesh.getSideGap(_scm_assembly);
+      width += 2.0 * _subchannel_mesh.getSideGap(assembly);
     return width;
   }
   else
@@ -293,7 +297,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         // the level, converged by the outer iterations; with upwind (alpha = 1) the outlet-node
         // enthalpies of the other channels drop out and the level is marched exactly
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
-        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
+        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz, _scm_assembly) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
         // Adds coef times the cell-center enthalpy of channel ch, alpha h_in + (1 - alpha) h_out
         // with alpha the interpolation weight of the inlet enthalpy of channel ch, to the left-hand
@@ -542,7 +546,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         }
 
         /// Added heat enthalpy
-        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz);
+        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
         PetscInt row_vec_ht = i_ch + _n_channels * iz_ind;
         LibmeshPetscCall(
             VecSetValues(_hc_added_heat_rhs, 1, &row_vec_ht, &added_enthalpy, ADD_VALUES));

@@ -25,8 +25,10 @@ public:
 
 protected:
   virtual void initializeSolution() override;
-  virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const override;
-  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch) const override;
+  virtual Real
+  computeAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const override;
+  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                unsigned int assembly) const override;
   /// Conduction diffusivity k / cp at a node, which turns the conductive heat flux into an
   /// enthalpy gradient
   Real computeConductionDiffusivity(const Node * node) const;

@@ -43,7 +43,7 @@ SCMPinPowerPostprocessor::execute()
   auto power = 0.0;
   for (const auto iz : make_range(1u, nz + 1))
     for (const auto i_ch : make_range(n_channels))
-      power += _scm_problem.getAddedHeatPin(i_ch, iz);
+      power += _scm_problem.getAddedHeatPin(i_ch, iz, _scm_assembly);
   _value = power;
 }
 
