@@ -113,11 +113,24 @@ protected:
   const VariableValue & _gap_temp_value;
   MaterialProperty<Real> & _gap_conductance;
   MaterialProperty<Real> & _gap_conductance_dT;
+  /**
+   * Derivatives of the gap conductance with respect to the paired temperature, the signed gap
+   * distance, and the quadrature point position. They are computed only during Jacobian
+   * evaluation, from the conduction and radiation models of this class. A derived class that
+   * changes the conductance must also compute these properties.
+   */
+  MaterialProperty<Real> & _gap_conductance_dTgap;
+  MaterialProperty<Real> & _gap_conductance_ddistance;
+  MaterialProperty<RealGradient> & _gap_conductance_dpoint;
   MaterialProperty<Real> & _gap_thermal_conductivity;
 
   const Real _gap_conductivity;
   const Function * const _gap_conductivity_function;
   const VariableValue * const _gap_conductivity_function_variable;
+  /// Derivative of the gap conductance with respect to the gap conductivity function argument
+  MaterialProperty<Real> & _gap_conductance_dfunction_variable;
+  /// Whether the gap conductivity function provides its spatial and argument derivatives
+  bool _gap_conductivity_function_has_derivatives;
 
   const Real _stefan_boltzmann;
   const Real _emissivity_primary;

@@ -12,6 +12,9 @@
 #include "IntegratedBC.h"
 #include "GapConductance.h"
 
+#include "libmesh/dense_matrix.h"
+#include "libmesh/dense_vector.h"
+
 class PenetrationInfo;
 
 /**
@@ -43,6 +46,24 @@ protected:
    */
   Real computeSecondaryQpOffDiagJacobian(unsigned int jvar);
 
+  /**
+   * Compute the quadrature point data shared by all displacement Jacobian entries: the derivative
+   * direction of the signed gap distance and, on the interior of the paired face, the factored
+   * closest-point projection Jacobian and the reference gradient of the paired temperature
+   */
+  void computeProjectionDerivativeData();
+
+  /// Derivative of the paired temperature caused by motion of either surface
+  Real gapTemperatureDisplacementDerivative(unsigned int component,
+                                            Real phi,
+                                            const Point & dphi_reference,
+                                            bool displacing_secondary);
+
+  /// Relative derivative of the quadrature-point coordinate and surface measure factors
+  Real integrationMeasureDerivative(unsigned int component,
+                                    Real phi,
+                                    const RealGradient & grad_phi) const;
+
   virtual Real computeQpOffDiagJacobian(unsigned jvar) override;
 
   virtual Real gapLength() const;
@@ -58,6 +79,16 @@ protected:
 
   const MaterialProperty<Real> & _gap_conductance;
   const MaterialProperty<Real> & _gap_conductance_dT;
+  /// Derivative of the gap conductance with respect to the paired temperature
+  const OptionalMaterialProperty<Real> & _gap_conductance_dTgap;
+  /// Derivative of the gap conductance with respect to the signed gap distance
+  const OptionalMaterialProperty<Real> & _gap_conductance_ddistance;
+  /// Derivative of the gap conductance with respect to the quadrature point position
+  const OptionalMaterialProperty<RealGradient> & _gap_conductance_dpoint;
+  /// Derivative of the gap conductance with respect to the gap conductivity function argument
+  const OptionalMaterialProperty<Real> & _gap_conductance_dfunction_variable;
+  /// Variable number of the gap conductivity function argument, if it is coupled
+  const unsigned int _gap_conductivity_function_variable_number;
 
   const Real _min_gap;
   const unsigned int _min_gap_order;
@@ -78,6 +109,12 @@ protected:
   bool _has_info;
 
   std::vector<unsigned int> _disp_vars;
+
+  /// Shape functions for the variable in the current off-diagonal block
+  const VariablePhiValue * _jvar_phi;
+
+  /// Gradients of the shape functions for the variable in the current off-diagonal block
+  const VariablePhiGradient * _jvar_grad_phi;
 
   const VariableValue & _gap_distance_value;
   const VariableValue & _gap_temp_value;
@@ -100,4 +137,23 @@ protected:
 
   /// The secondary side shape index
   unsigned int _secondary_j;
+
+  /// Derivative of the signed gap distance with respect to the quadrature point position
+  Point _distance_direction;
+
+  /// Whether the paired temperature depends on the closest-point reference coordinates
+  bool _has_projection_derivative;
+
+  /// Factored Jacobian of the closest-point projection with respect to the reference coordinates
+  DenseMatrix<Real> _projection_jacobian;
+
+  /// Tangent vectors of the paired face at the closest point
+  std::vector<RealGradient> _projection_tangents;
+
+  /// Gradient of the paired temperature with respect to the reference coordinates
+  RealGradient _reference_temperature_gradient;
+
+  /// Work vectors for the closest-point projection derivative
+  DenseVector<Real> _projection_rhs;
+  DenseVector<Real> _projection_solution;
 };
