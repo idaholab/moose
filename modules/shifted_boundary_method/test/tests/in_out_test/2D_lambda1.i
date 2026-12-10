@@ -35,6 +35,9 @@ n_seg = 48
   []
 
   add_subdomain_ids = 2 # outside block
+  # Use the same interface ID on every rank because automatic IDs depend on local sidesets.
+  # The four exterior sidesets use IDs 0 through 3.
+  add_sideset_ids = 4
   add_sideset_names = 'SBMinterface'
   final_generator = 'gen'
 []
