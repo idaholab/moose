@@ -54,7 +54,7 @@ public:
   /// Returns the subdomains for the component mesh, if any
   const std::vector<SubdomainName> & blocks() const { return _blocks; }
 
-  /// Return the boundaries that full exterior surface without overlap
+  /// Return all exterior boundaries of the component, even if some overlap
   virtual const std::vector<BoundaryName> & outerSurfaceBoundaries() const
   {
     mooseError("Not implemented");

@@ -55,10 +55,9 @@ public:
   virtual Real numberOfUnits() const override { return _n_units; }
   /// Total length of the heat structure (summed over its axial sections)
   virtual Real length() const override { return _length; }
-  /// The aggregate inner, outer, start, and end boundaries
   virtual const std::vector<BoundaryName> & outerSurfaceBoundaries() const override
   {
-    return _outer_surface_boundaries;
+    return _exterior_boundaries;
   }
   /// Whether \p region is one of this heat structure's transverse regions
   virtual bool hasRegion(const std::string & region) const override;
@@ -81,6 +80,9 @@ protected:
   /// Returns the transverse offset of the innermost region's inner face from the component's
   /// own axis - the inner radius for a cylindrical heat structure, or 0 for a plate
   virtual Real transverseOffset() const = 0;
+
+  /// Returns the names of all exterior boundaries
+  std::vector<BoundaryName> buildExteriorBoundaries() const;
 
   /// Adds a single region's material properties from the 'solid_properties'/'solid_properties_T_ref'
   /// convenience parameters
@@ -110,6 +112,6 @@ protected:
   const bool _second_order;
   /// Whether the axial sections are named, so that per-section boundaries exist
   const bool _has_axial_regions;
-  /// The aggregate inner, outer, start, and end boundaries
-  const std::vector<BoundaryName> _outer_surface_boundaries;
+  /// All exterior boundaries, including those that overlap
+  const std::vector<BoundaryName> _exterior_boundaries;
 };

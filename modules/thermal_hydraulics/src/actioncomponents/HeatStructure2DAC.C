@@ -70,10 +70,7 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
     _length(std::accumulate(_lengths.begin(), _lengths.end(), 0.0)),
     _second_order(getParam<bool>("2nd_order_mesh")),
     _has_axial_regions(_lengths.size() > 1 && _axial_region_names.size() == _lengths.size()),
-    _outer_surface_boundaries({genName(name(), "inner"),
-                               genName(name(), "outer"),
-                               genName(name(), "start"),
-                               genName(name(), "end")})
+    _exterior_boundaries(buildExteriorBoundaries())
 {
   THM::informExperimental(*this);
   if (_widths.size() != _region_names.size() || _n_part_elems.size() != _region_names.size())
@@ -386,22 +383,27 @@ HeatStructure2DAC::hasRegion(const std::string & region) const
   return std::find(_region_names.begin(), _region_names.end(), region) != _region_names.end();
 }
 
-bool
-HeatStructure2DAC::hasExteriorBoundary(const BoundaryName & boundary) const
+std::vector<BoundaryName>
+HeatStructure2DAC::buildExteriorBoundaries() const
 {
+  std::vector<BoundaryName> boundaries;
   for (const auto & side : {"inner", "outer", "start", "end"})
-    if (boundary == genName(name(), side))
-      return true;
+    boundaries.push_back(genName(name(), side));
   for (const auto & region_name : _region_names)
     for (const auto & side : {"start", "end"})
-      if (boundary == genName(name(), region_name, side))
-        return true;
+      boundaries.push_back(genName(name(), region_name, side));
   if (_has_axial_regions)
     for (const auto & axial_region_name : _axial_region_names)
       for (const auto & side : {"inner", "outer"})
-        if (boundary == genName(name(), axial_region_name, side))
-          return true;
-  return false;
+        boundaries.push_back(genName(name(), axial_region_name, side));
+  return boundaries;
+}
+
+bool
+HeatStructure2DAC::hasExteriorBoundary(const BoundaryName & boundary) const
+{
+  return std::find(_exterior_boundaries.begin(), _exterior_boundaries.end(), boundary) !=
+         _exterior_boundaries.end();
 }
 
 HeatStructure2DAC::ExteriorBoundaryType
