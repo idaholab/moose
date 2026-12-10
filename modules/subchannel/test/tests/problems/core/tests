@@ -225,6 +225,15 @@
     requirement = 'The system shall report an error if the number of outlet pressures is neither '
                   'one nor the number of assemblies of a subchannel core.'
   []
+  [default_dpin]
+    type = CSVDiff
+    recover = false
+    mesh_mode = 'replicated'
+    input = 'core_mixed.i default_dpin.i'
+    csvdiff = default_dpin_out.csv
+    requirement = 'The system shall initialize the pin diameter of each assembly of a subchannel core '
+                  'to the pin diameter of that assembly when no initial condition is given.'
+  []
   [visualization]
     type = CSVDiff
     recover = false
