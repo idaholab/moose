@@ -172,6 +172,13 @@ HeatStructure2DAC::addMeshGenerators()
     params.set<MooseEnum>("dim") = "2";
     params.set<std::vector<MeshGeneratorName>>("inputs") = region_mg_names;
     params.set<Real>("bottom_height") = transverseOffset();
+    // Keep the interfaces between adjacent regions, and name the ends of the stack
+    std::vector<BoundaryName> interfaces;
+    for (const auto i : make_range(_region_names.size() - 1))
+      interfaces.push_back(genName(name(), _region_names[i], _region_names[i + 1]));
+    params.set<std::vector<BoundaryName>>("interface_boundaries") = interfaces;
+    params.set<BoundaryName>("new_top_boundary") = genName(name(), "outer");
+    params.set<BoundaryName>("new_bottom_boundary") = genName(name(), "inner");
     _app.getMeshGeneratorSystem().addMeshGenerator("StackGenerator", stack_name, params);
   }
   else
@@ -185,9 +192,12 @@ HeatStructure2DAC::addMeshGenerators()
   }
   _mg_names.push_back(stack_name);
 
-  // Rename the surviving 'top'/'bottom' boundaries to the aggregate inner/outer names.
-  const std::string renamed_name = genSafeName(name(), "outer_inner");
+  // With a single region, the surviving 'top'/'bottom' boundaries still carry their default names;
+  // StackGenerator has already named them in the multiple region case.
+  std::string renamed_name = stack_name;
+  if (region_mg_names.size() == 1)
   {
+    renamed_name = genSafeName(name(), "outer_inner");
     InputParameters params = _factory.getValidParams("RenameBoundaryGenerator");
     params.set<MeshGeneratorName>("input") = stack_name;
     params.set<std::vector<BoundaryName>>("old_boundary") = {"top", "bottom"};
@@ -226,22 +236,6 @@ HeatStructure2DAC::addMeshGenerators()
       _mg_names.push_back(step_name);
       current = step_name;
     }
-
-  // Tag the interior interfaces between adjacent regions.
-  for (unsigned int i = 0; i + 1 < _region_names.size(); i++)
-  {
-    const std::string step_name = genSafeName(name(), "interface", std::to_string(i));
-    InputParameters params = _factory.getValidParams("SideSetsBetweenSubdomainsGenerator");
-    params.set<MeshGeneratorName>("input") = current;
-    params.set<std::vector<SubdomainName>>("primary_block") = {_blocks[i]};
-    params.set<std::vector<SubdomainName>>("paired_block") = {_blocks[i + 1]};
-    params.set<std::vector<BoundaryName>>("new_boundary") = {
-        genName(name(), _region_names[i], _region_names[i + 1])};
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "SideSetsBetweenSubdomainsGenerator", step_name, params);
-    _mg_names.push_back(step_name);
-    current = step_name;
-  }
 
   if (_has_axial_regions)
   {
