@@ -82,17 +82,17 @@ HSBoundaryExternalAppHeatFluxAC::boundaryUnitPerimeter() const
 
   const auto & heat_structure = *cylindricalHS();
   for (const auto & boundary : _boundary)
-    if (!heat_structure.hasExternalBoundary(boundary))
+    if (!heat_structure.hasExteriorBoundary(boundary))
       paramError("boundary", "The boundaries given in 'boundary' must all be external.");
 
-  const auto side = heat_structure.getExternalBoundaryType(_boundary[0]);
+  const auto side = heat_structure.getExteriorBoundaryType(_boundary[0]);
   for (const auto & boundary : _boundary)
-    if (heat_structure.getExternalBoundaryType(boundary) != side)
+    if (heat_structure.getExteriorBoundaryType(boundary) != side)
       paramError("boundary",
-                 "The boundaries supplied in 'boundary' do not have a common external boundary "
+                 "The boundaries supplied in 'boundary' do not have a common exterior boundary "
                  "type.");
-  if (side != HeatStructure2DAC::ExternalBoundaryType::INNER &&
-      side != HeatStructure2DAC::ExternalBoundaryType::OUTER)
+  if (side != HeatStructure2DAC::ExteriorBoundaryType::INNER &&
+      side != HeatStructure2DAC::ExteriorBoundaryType::OUTER)
     paramError("boundary",
                "The boundaries in 'boundary' must be of an inner/outer type, not of a start/end "
                "type.");

@@ -95,11 +95,11 @@ HSBoundaryAC::checkIntegrity()
     return;
   const auto & heat_structure = *heat_structure_ptr;
   for (const auto & boundary : _boundary)
-    if (heat_structure.hasExternalBoundary(boundary))
+    if (heat_structure.hasExteriorBoundary(boundary))
     {
-      const auto side = heat_structure.getExternalBoundaryType(boundary);
-      if ((side == HeatStructure2DAC::ExternalBoundaryType::INNER ||
-           side == HeatStructure2DAC::ExternalBoundaryType::OUTER) &&
+      const auto side = heat_structure.getExteriorBoundaryType(boundary);
+      if ((side == HeatStructure2DAC::ExteriorBoundaryType::INNER ||
+           side == HeatStructure2DAC::ExteriorBoundaryType::OUTER) &&
           MooseUtils::absoluteFuzzyEqual(heat_structure.getUnitPerimeter(side), 0))
         paramError("boundary",
                    "The heat structure side of the heat structure '",

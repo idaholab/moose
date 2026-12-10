@@ -44,16 +44,16 @@ HeatStructurePlateAC::HeatStructurePlateAC(const InputParameters & params)
 }
 
 Real
-HeatStructurePlateAC::getUnitPerimeter(ExternalBoundaryType side) const
+HeatStructurePlateAC::getUnitPerimeter(ExteriorBoundaryType side) const
 {
   switch (side)
   {
-    case ExternalBoundaryType::INNER:
-    case ExternalBoundaryType::OUTER:
+    case ExteriorBoundaryType::INNER:
+    case ExteriorBoundaryType::OUTER:
       return _depth;
-    case ExternalBoundaryType::START:
-    case ExternalBoundaryType::END:
+    case ExteriorBoundaryType::START:
+    case ExteriorBoundaryType::END:
       return std::numeric_limits<Real>::quiet_NaN();
   }
-  mooseError(name(), ": Unknown external boundary type.");
+  mooseError(name(), ": Unknown exterior boundary type.");
 }
