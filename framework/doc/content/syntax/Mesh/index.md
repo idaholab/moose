@@ -434,6 +434,9 @@ more limited
 To specify coordinate systems within code, `MooseMesh::setCoordSystem(blocks, coord_sys)` is used,
 where `blocks` and `coord_sys` have the same behavior as the [!param](/Mesh/GeneratedMesh/coord_block)
 and [!param](/Mesh/GeneratedMesh/coord_type) parameters, respectively.
+This method and `setGeneralAxisymmetricCoordAxes` (below) may be called multiple times, for
+example once per component, each for its own blocks. Every `RZ` block must have been given an axis
+by the time the simulation is set up.
 
 If the `RZ` coordinate system is used, there are two options for how to specify
 the coordinate axis(es) within the code, just like in the input file:

@@ -76,34 +76,7 @@ HeatStructureCylindricalAC::getUnitPerimeter(ExternalBoundaryType side) const
 void
 HeatStructureCylindricalAC::setupComponent()
 {
-  // MooseMesh::setCoordSystem()/setGeneralAxisymmetricCoordAxes() must each be called exactly once
-  // per simulation, covering every RZ block at once (see class documentation) - so only the first
-  // HeatStructureCylindricalAC instance (in action-warehouse order) does anything here, making one
-  // combined call on behalf of every instance; the rest are no-ops.
-  const auto instances = _awh.getActions<HeatStructureCylindricalAC>();
-  if (instances.empty() || instances[0] != this)
-    return;
-
-  std::vector<SubdomainName> all_blocks;
-  std::vector<std::pair<Point, RealVectorValue>> all_axes;
-  for (const auto * instance : instances)
-  {
-    for (const auto & block : instance->_blocks)
-      all_blocks.push_back(block);
-    all_axes.insert(all_axes.end(),
-                    instance->_blocks.size(),
-                    std::make_pair(instance->translation(), instance->direction()));
-  }
-
-  // Note: MultiMooseEnum's single-string constructor sets the *valid options* list, not the
-  // selected value - the two-argument form is required to actually select a value, and the valid
-  // Moose::CoordinateSystemType strings are "XYZ"/"RZ"/"RSPHERICAL" (see Conversion.C), not the
-  // C++ enumerator names themselves. One "RZ" per block selects the precise, per-block code path
-  // in setCoordSystem() rather than the single-value one, which would (harmlessly, here, since
-  // covering every block at once, but worth avoiding regardless) mark every mesh subdomain RZ.
-  std::string rz_per_block;
-  for (unsigned int i = 0; i < all_blocks.size(); i++)
-    rz_per_block += (i == 0 ? "" : " ") + std::string("RZ");
-  _awh.getMesh()->setCoordSystem(all_blocks, MultiMooseEnum("RZ", rz_per_block));
-  _awh.getMesh()->setGeneralAxisymmetricCoordAxes(all_blocks, all_axes);
+  _awh.getMesh()->setCoordSystem(_blocks, MultiMooseEnum("XYZ RZ", "RZ"));
+  _awh.getMesh()->setGeneralAxisymmetricCoordAxes(
+      _blocks, std::vector(_blocks.size(), std::make_pair(translation(), direction())));
 }

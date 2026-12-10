@@ -19,15 +19,6 @@
  * COORD_RZ coordinate system with an arbitrarily-positioned/oriented axis, the same mechanism
  * framework/src/actioncomponents/CylinderComponent.C already demonstrates for a 2D RZ
  * ActionComponent - so the inherited HeatStructurePhysics needs no RZ-specific kernels at all.
- *
- * MooseMesh::setCoordSystem()/setGeneralAxisymmetricCoordAxes() must each be called exactly once
- * per simulation, covering every RZ block at once: setCoordSystem() with a single value (even for
- * one block) marks *every* subdomain currently in the mesh as RZ, not just this component's own
- * blocks, and setGeneralAxisymmetricCoordAxes() then requires every RZ-marked block to already
- * have an axis - so calling both once per component (as CylinderComponent does) races whichever
- * heat structure is processed first against the others' blocks being marked RZ before their own
- * axis is set. setupComponent() therefore has whichever instance is constructed first make one
- * combined call covering every HeatStructureCylindricalAC in the simulation; the others do nothing.
  */
 class HeatStructureCylindricalAC : public HeatStructure2DAC
 {
