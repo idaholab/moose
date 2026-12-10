@@ -19,7 +19,7 @@
  * HeatStructurePlateAC), with a mesh built through the MeshGenerator system rather than classic
  * THM's hand-built Component2D mesh.
  *
- * The mesh is divided along the transverse ('y') direction into named regions (materials), each
+ * The mesh is divided along the transverse direction into named regions (materials), each
  * built as its own GeneratedMeshGenerator, then combined with StackGenerator (which stitches
  * consecutive regions' shared top/bottom boundaries). Boundaries are named to match classic THM's
  * convention: '<name>:inner'/'<name>:outer' (aggregate transverse faces), '<name>:start'/
@@ -73,9 +73,9 @@ protected:
   virtual void addMaterials() override;
   virtual void checkIntegrity() override;
 
-  /// Returns the transverse ('y') offset of the innermost region's inner face from the component's
+  /// Returns the transverse offset of the innermost region's inner face from the component's
   /// own axis - the inner radius for a cylindrical heat structure, or 0 for a plate
-  virtual Real yOffset() const = 0;
+  virtual Real transverseOffset() const = 0;
 
   /// Adds a single region's material properties from the 'solid_properties'/'solid_properties_T_ref'
   /// convenience parameters
