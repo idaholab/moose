@@ -3305,6 +3305,8 @@ SubChannel1PhaseProblem::advanceState()
   // discards, so a retried timestep sees the same Wij_old a fresh attempt would, rather than the
   // discarded attempt's own converged crossflow.
   _Wij_old = _Wij;
+  for (const auto k : index_range(_Wij_others))
+    _Wij_old_others[k] = _Wij_others[k];
 }
 
 void
