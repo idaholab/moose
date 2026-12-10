@@ -10,6 +10,7 @@ This kernel is used to save the solution variables in a file, for the square sub
 Imagine a plane perpendicular to the flow direction at a specific [!param](/Outputs/QuadSubChannelNormalSliceValues/height) defined by the user.
 The solution [!param](/Outputs/QuadSubChannelNormalSliceValues/variable) defined by the user is interpolated at the intersection of that plane
 and the subchannel mesh and printed on that [!param](/Outputs/QuadSubChannelNormalSliceValues/file_base) as a matrix.
+For an SCM core, [!param](/Outputs/QuadSubChannelNormalSliceValues/assembly) selects the assembly whose plane is printed.
 
 ## Example Input File Syntax
 

@@ -243,6 +243,30 @@
     design = 'SCMPinPositions.md'
     requirement = 'The system shall list the pin positions of every assembly of a subchannel core.'
   []
+  [slice]
+    requirement = 'The system shall print a variable on a plane of one assembly of a square subchannel '
+                  'core, matching the same assembly solved alone,'
+    design = 'QuadSubChannelNormalSliceValues.md'
+    [reference]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'quad_assembly.i slice.i'
+      cli_args = 'n=4 center=5 power=24000 profile=power_9_pins.txt Outputs/file_base=slice_main'
+      csvdiff = slice_out.csv
+      detail = 'for a single 4x4 assembly, and'
+    []
+    [core]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'quad_core.i slice.i'
+      cli_args = 'assembly=2 center=5 Outputs/file_base=slice_main'
+      csvdiff = slice_out.csv
+      prereq = slice/reference
+      detail = 'for a 4x4 assembly of a core that alternates 3x3 and 4x4 assemblies.'
+    []
+  []
   [visualization]
     type = CSVDiff
     recover = false

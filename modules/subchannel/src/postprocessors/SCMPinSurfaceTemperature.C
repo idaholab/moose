@@ -56,7 +56,7 @@ SCMPinSurfaceTemperature::SCMPinSurfaceTemperature(const InputParameters & param
                " is below the inlet of the mesh at ",
                _mesh.getZGrid(_scm_assembly).front(),
                ".");
-  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
+  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height, _scm_assembly);
 }
 
 void
