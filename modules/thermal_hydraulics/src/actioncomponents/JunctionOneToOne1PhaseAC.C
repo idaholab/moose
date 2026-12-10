@@ -77,31 +77,11 @@ JunctionOneToOne1PhaseAC::addUserObjects()
   std::vector<processor_id_type> processor_ids;
   {
     auto & mesh = getProblem().mesh();
-    const auto boundary_ids = mesh.getBoundaryIDs(_connections, true);
-    std::vector<dof_id_type> connected_elem_ids;
-    for (const auto & bid : boundary_ids)
-    {
-      dof_id_type found_elem_id = libMesh::DofObject::invalid_id;
-      for (const auto & side_tuple : mesh.buildSideList())
-        if (std::get<2>(side_tuple) == bid)
-        {
-          found_elem_id = std::get<0>(side_tuple);
-          break;
-        }
-      // With a distributed mesh, only some ranks see the element; all ranks need the same id
-      comm().min(found_elem_id);
-      if (found_elem_id == libMesh::DofObject::invalid_id)
-        mooseError(
-            "Junction '", name(), "': could not find an element on one of the 'connections'.");
-      connected_elem_ids.push_back(found_elem_id);
-
-      // Each rank reports its own id for an element it owns, else 0; the sum gives the owner
-      const Elem * elem = mesh.queryElemPtr(found_elem_id);
-      processor_ids.push_back(elem && elem->processor_id() == processor_id() ? processor_id() : 0);
-    }
-    comm().sum(processor_ids);
-    _elem_map[connected_elem_ids[0]].push_back(connected_elem_ids[1]);
-    _elem_map[connected_elem_ids[1]].push_back(connected_elem_ids[0]);
+    const auto connected = THM::findConnectedElements(mesh, _connections, *this);
+    for (const auto & elem : connected)
+      processor_ids.push_back(elem._processor_id);
+    _elem_map[connected[0]._elem_id].push_back(connected[1]._elem_id);
+    _elem_map[connected[1]._elem_id].push_back(connected[0]._elem_id);
   }
 
   ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
