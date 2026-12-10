@@ -59,6 +59,9 @@ protected:
                                             const Point & dphi_reference,
                                             bool displacing_secondary);
 
+  /// Derivative of the gap flux with respect to the paired-surface temperature
+  Real gapTemperatureFluxDerivative() const;
+
   /// Relative derivative of the quadrature-point coordinate and surface measure factors
   Real integrationMeasureDerivative(unsigned int component,
                                     Real phi,

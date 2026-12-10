@@ -368,12 +368,16 @@ GapHeatTransfer::computeQpJacobian()
 Real
 GapHeatTransfer::computeSecondaryQpJacobian()
 {
+  return _test[_i][_qp] * gapTemperatureFluxDerivative() * (*_secondary_side_phi)[_secondary_j][0];
+}
+
+Real
+GapHeatTransfer::gapTemperatureFluxDerivative() const
+{
   const Real conductance_dTgap =
       _gap_conductance_dTgap ? _gap_conductance_dTgap[_qp] : _gap_conductance_dT[_qp];
-  return _test[_i][_qp] *
-         ((_u[_qp] - _gap_temp) * _edge_multiplier * conductance_dTgap -
-          _edge_multiplier * _gap_conductance[_qp]) *
-         (*_secondary_side_phi)[_secondary_j][0];
+  return (_u[_qp] - _gap_temp) * _edge_multiplier * conductance_dTgap -
+         _edge_multiplier * _gap_conductance[_qp];
 }
 
 Real
@@ -419,7 +423,7 @@ GapHeatTransfer::computeQpOffDiagJacobian(unsigned jvar)
       gapTemperatureDisplacementDerivative(component, phi, Point(), true);
   const Real temperature_difference = _u[_qp] - _gap_temp;
   const Real flux_derivative =
-      -gap_temperature_derivative * _edge_multiplier * _gap_conductance[_qp] +
+      gap_temperature_derivative * gapTemperatureFluxDerivative() +
       temperature_difference * _edge_multiplier *
           (conductance_ddistance * distance_derivative + conductance_dpoint(component) * phi);
   const Real flux = temperature_difference * _edge_multiplier * _gap_conductance[_qp];
@@ -454,7 +458,7 @@ GapHeatTransfer::computeSecondaryQpOffDiagJacobian(unsigned jvar)
       gapTemperatureDisplacementDerivative(component, phi, dphi_reference, false);
   const Real temperature_difference = _u[_qp] - _gap_temp;
   const Real flux_derivative =
-      -gap_temperature_derivative * _edge_multiplier * _gap_conductance[_qp] +
+      gap_temperature_derivative * gapTemperatureFluxDerivative() +
       temperature_difference * _edge_multiplier * conductance_ddistance * distance_derivative;
 
   return _test[_i][_qp] * flux_derivative;

@@ -49,7 +49,7 @@
   [temperature]
     type = FunctionIC
     variable = temperature
-    function = '400 + 50*x + 0.003*y'
+    function = '400 + 50*x + 50*y'
   []
 []
 
