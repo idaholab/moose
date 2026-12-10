@@ -285,8 +285,12 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
         Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
-        // Moves coef times the cell-center enthalpy of channel ch to the left-hand side
-        const auto add_lhs = [&](Real coef, unsigned int ch)
+        // Adds coef times the cell-center enthalpy of channel ch, alpha h_in + (1 - alpha) h_out
+        // with alpha the interpolation weight of the inlet enthalpy, to the left-hand side of this
+        // row. Only the outlet enthalpy of this channel is an unknown of the row, so its
+        // coefficient goes to the diagonal; the inlet enthalpies and the outlet enthalpies of the
+        // other channels are known values and go to the right-hand side
+        const auto add_term = [&](Real coef, unsigned int ch)
         {
           rhs -= coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1));
           if (ch == i_ch)
@@ -305,13 +309,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
           // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
           if (_Wij(i_gap, iz) > 0.0)
-            add_lhs(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), ii_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), ii_ch);
           else if (_Wij(i_gap, iz) < 0.0)
-            add_lhs(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), jj_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), jj_ch);
           // Turbulent mixing
-          add_lhs(2.0 * _WijPrime(i_gap, iz), i_ch);
-          add_lhs(-_WijPrime(i_gap, iz), jj_ch);
-          add_lhs(-_WijPrime(i_gap, iz), ii_ch);
+          add_term(2.0 * _WijPrime(i_gap, iz), i_ch);
+          add_term(-_WijPrime(i_gap, iz), jj_ch);
+          add_term(-_WijPrime(i_gap, iz), ii_ch);
           counter++;
         }
         const auto h_out = rhs / diagonal;

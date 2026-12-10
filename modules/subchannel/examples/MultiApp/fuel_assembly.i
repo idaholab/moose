@@ -225,7 +225,7 @@ duct_inside = '${fparse duct_outside - 2 * duct_thickness}'
   [subchannel_transfer]
     type = SCMSolutionTransfer
     to_multi_app = viz
-    variable = 'mdot SumWij P DP h T rho mu S'
+    variable = 'mdot SumWij P h T rho mu S'
   []
   [pin_transfer]
     type = SCMSolutionTransfer

@@ -413,9 +413,12 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         // Calculate added enthalpy from heatflux (Pin, Duct)
         Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) + computeAddedHeatDuct(i_ch, iz) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
-        // Moves coef times the cell-center enthalpy of channel ch, interpolated with weight a, to
-        // the left-hand side
-        const auto add_lhs = [&](Real coef, unsigned int ch, PetscScalar a)
+        // Adds coef times the cell-center enthalpy of channel ch, a h_in + (1 - a) h_out with a the
+        // interpolation weight of the inlet enthalpy, to the left-hand side of this row. Only the
+        // outlet enthalpy of this channel is an unknown of the row, so its coefficient goes to the
+        // diagonal; the inlet enthalpies and the outlet enthalpies of the other channels are known
+        // values and go to the right-hand side
+        const auto add_term = [&](Real coef, unsigned int ch, PetscScalar a)
         {
           rhs -= coef * a * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1));
           if (ch == i_ch)
@@ -439,10 +442,10 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
           if (_Wij(i_gap, iz) > 0.0)
-            add_lhs(
+            add_term(
                 _subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), ii_ch, alpha);
           else if (_Wij(i_gap, iz) < 0.0)
-            add_lhs(
+            add_term(
                 _subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), jj_ch, alpha);
           counter++;
           // SWEEP FLOW is calculated if i_gap is located in the periphery
@@ -459,16 +462,16 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             // if one of the neighbor subchannels of the periphery gap is the donor subchannel
             //(the other would be the i_ch) sweep enthalpy flows into i_ch
             if ((ii_ch == sweep_donor) || (jj_ch == sweep_donor))
-              add_lhs(-wsweep, sweep_donor, alpha);
+              add_term(-wsweep, sweep_donor, alpha);
             // else sweep enthalpy flows out of i_ch
             else
-              add_lhs(wsweep, i_ch, alpha);
+              add_term(wsweep, i_ch, alpha);
           }
           // Turbulent Diffusion, in every gap as in the implicit branch. The mixing closure sets
           // beta, and so W', to zero in gaps without turbulent exchange
-          add_lhs(2.0 * _WijPrime(i_gap, iz), i_ch, alpha);
-          add_lhs(-_WijPrime(i_gap, iz), jj_ch, alpha);
-          add_lhs(-_WijPrime(i_gap, iz), ii_ch, alpha);
+          add_term(2.0 * _WijPrime(i_gap, iz), i_ch, alpha);
+          add_term(-_WijPrime(i_gap, iz), jj_ch, alpha);
+          add_term(-_WijPrime(i_gap, iz), ii_ch, alpha);
 
           // compute the radial heat conduction through the gaps
           // Distance between the subchannel centers
@@ -485,8 +488,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
               0.66 * (pitch / pin_diameter) *
               std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
           const auto conductance = harm_A * Sij * shape_factor / dist_ij;
-          add_lhs(conductance, i_ch, alpha);
-          add_lhs(-conductance, other_ch, alpha_ch[other_ch]);
+          add_term(conductance, i_ch, alpha);
+          add_term(-conductance, other_ch, alpha_ch[other_ch]);
         }
 
         // Axial heat conduction, with the stencil of the implicit solve: the diffusivity is
