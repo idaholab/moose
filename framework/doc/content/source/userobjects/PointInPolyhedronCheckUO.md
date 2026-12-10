@@ -56,8 +56,7 @@ closed surface to a composite geometry.
 The following complete input creates a closed surface, configures a
 `PointInPolyhedronCheckUO`, stores mesh-wide classifications in the `inside`
 auxiliary variable, and evaluates one interior and one exterior point with a
-vector postprocessor. The example uses a replicated mesh because
-[BlockToMeshConverterGenerator.md] requires one.
+vector postprocessor.
 
 !listing test/tests/userobjects/point_in_polyhedron/fixed_x_ray.i
 

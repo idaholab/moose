@@ -7,7 +7,6 @@
     type = 'Exodiff'
     input = 'fixed_x_ray.i'
     exodiff = 'fixed_x_ray_out.e'
-    mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
     recover = false
     requirement = 'The system shall classify points as inside or outside a closed 3D linear triangular surface '
                   'mesh using the fixed ray direction point-in-polyhedron method.'
@@ -18,7 +17,6 @@
     input = 'fixed_x_ray.i'
     cli_args = 'Outputs/file_base=spatial_point_sampling'
     csvdiff = 'spatial_point_sampling_point_containment_0000.csv'
-    mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
     recover = false
     requirement = 'The system shall report one for points inside or on a closed surface and zero '
                   'for points outside it when a point-containment user object is sampled at '
@@ -33,7 +31,6 @@
                'Outputs/file_base=fixed_x_ray_dbg'
     expect_out = 'fixed_x_ray does not produce OBB/ray debug files'
     check_not_exists = 'should_not_be_written_obb.e should_not_be_written_ray.e'
-    mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
     recover = false
     requirement = 'The system shall report via an informational message that requested OBB and ray '
                   'debug files are ignored, and shall write no such files, when they are requested '
