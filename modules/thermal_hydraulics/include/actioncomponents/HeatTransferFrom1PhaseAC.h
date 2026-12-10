@@ -83,6 +83,9 @@ protected:
   /// FlowBoundary1PhaseAC::connectedPhysics()).
   const FlowChannel1PhasePhysics & connectedPhysics() const;
 
+  /// Blocks of the connected flow channel component
+  const std::vector<SubdomainName> & connectedBlocks() const;
+
   // Source-specific hooks for leaves (all no-ops by default) ----
   /// Add source-specific variables (e.g. the wall temperature variable)
   virtual void addHeatTransferVariables() {}

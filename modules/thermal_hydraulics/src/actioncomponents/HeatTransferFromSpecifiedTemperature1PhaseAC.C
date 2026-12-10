@@ -44,7 +44,7 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferVariables()
 
   const std::string class_name = "MooseVariable";
   InputParameters params = getFactory().getValidParams(class_name);
-  params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+  params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
   params.set<MooseEnum>("family") = nodal ? "LAGRANGE" : "MONOMIAL";
   params.set<MooseEnum>("order") = nodal ? "FIRST" : "CONSTANT";
   getProblem().addAuxVariable(class_name, THM::TEMPERATURE_WALL, params);
@@ -56,7 +56,7 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferICs()
   const std::string class_name = "FunctionIC";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<VariableName>("variable") = THM::TEMPERATURE_WALL;
-  params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+  params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
   params.set<FunctionName>("function") = getParam<FunctionName>("T_wall");
   getProblem().addInitialCondition(class_name, genName(name(), "T_wall_ic"), params);
 }
@@ -67,7 +67,7 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferAuxKernels()
   const std::string class_name = "FunctionAux";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<AuxVariableName>("variable") = THM::TEMPERATURE_WALL;
-  params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+  params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
   params.set<FunctionName>("function") = getParam<FunctionName>("T_wall");
   ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
   execute_on = {EXEC_INITIAL, EXEC_LINEAR};
@@ -81,7 +81,7 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferKernels()
   const std::string class_name = "ADOneDEnergyWallHeating";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = THM::RHOEA;
-  params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+  params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
   params.set<std::vector<VariableName>>("T_wall") = {THM::TEMPERATURE_WALL};
   params.set<MaterialPropertyName>("Hw") = THM::HEAT_TRANSFER_COEFFICIENT_WALL;
   params.set<std::vector<VariableName>>("P_hf") = {THM::HEAT_FLUX_PERIMETER};
