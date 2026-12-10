@@ -1,0 +1,10 @@
+[Tests]
+  design = 'syntax/Kokkos/index.md'
+  issues = '#34685'
+
+  [different_targets]
+    type = GoogleTest
+    unit_test = KokkosMatrix.DifferentTargets
+    requirement = 'The system shall assemble the Kokkos Jacobian into the requested target matrix when reusing a target, switching to a different target, and switching back.'
+  []
+[]
