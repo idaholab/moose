@@ -25,6 +25,17 @@
       detail = "three dimensions and"
     []
 
+    [block_names]
+      type = 'Exodiff'
+      input = 'stack_generator_block_names.i'
+      cli_args = '--mesh-only'
+      exodiff = 'stack_generator_block_names_in.e'
+      mesh_mode = 'REPLICATED'
+      recover = false
+
+      detail = "preserve the subdomain names of the meshes being stacked, and"
+    []
+
     [error_dims]
       type = 'RunException'
       input = 'mismatched_dims.i'

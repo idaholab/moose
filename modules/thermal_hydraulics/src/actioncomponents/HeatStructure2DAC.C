@@ -146,7 +146,17 @@ HeatStructure2DAC::addMeshGenerators()
         std::vector<unsigned int>(_lengths.size(), i);
     _app.getMeshGeneratorSystem().addMeshGenerator("CartesianMeshGenerator", base_name, params);
     _mg_names.push_back(base_name);
-    region_mg_names.push_back(base_name);
+
+    // Name the region's subdomain; StackGenerator preserves it
+    const std::string block_name = genSafeName(name(), _region_names[i], "block_name");
+    InputParameters rename_params = _factory.getValidParams("RenameBlockGenerator");
+    rename_params.set<MeshGeneratorName>("input") = base_name;
+    rename_params.set<std::vector<SubdomainName>>("old_block") = {std::to_string(i)};
+    rename_params.set<std::vector<SubdomainName>>("new_block") = {_blocks[i]};
+    _app.getMeshGeneratorSystem().addMeshGenerator(
+        "RenameBlockGenerator", block_name, rename_params);
+    _mg_names.push_back(block_name);
+    region_mg_names.push_back(block_name);
   }
 
   // Stack the regions along the transverse ('y') direction. All regions were left with their
@@ -175,30 +185,11 @@ HeatStructure2DAC::addMeshGenerators()
   }
   _mg_names.push_back(stack_name);
 
-  // stitch_meshes (used by StackGenerator) preserves each region's numeric subdomain id (made
-  // unique above) but does not carry over their subdomain *names* from the meshes it consumes -
-  // only the primary (first) region's name survives. Re-establish every region's name by its
-  // now-guaranteed-unique numeric id.
-  const std::string block_renamed_name = genSafeName(name(), "block_names");
-  {
-    std::vector<SubdomainName> old_block;
-    for (unsigned int i = 0; i < _region_names.size(); i++)
-      old_block.push_back(std::to_string(i));
-
-    InputParameters params = _factory.getValidParams("RenameBlockGenerator");
-    params.set<MeshGeneratorName>("input") = stack_name;
-    params.set<std::vector<SubdomainName>>("old_block") = old_block;
-    params.set<std::vector<SubdomainName>>("new_block") = _blocks;
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "RenameBlockGenerator", block_renamed_name, params);
-    _mg_names.push_back(block_renamed_name);
-  }
-
   // Rename the surviving 'top'/'bottom' boundaries to the aggregate inner/outer names.
   const std::string renamed_name = genSafeName(name(), "outer_inner");
   {
     InputParameters params = _factory.getValidParams("RenameBoundaryGenerator");
-    params.set<MeshGeneratorName>("input") = block_renamed_name;
+    params.set<MeshGeneratorName>("input") = stack_name;
     params.set<std::vector<BoundaryName>>("old_boundary") = {"top", "bottom"};
     params.set<std::vector<BoundaryName>>("new_boundary") = {genName(name(), "outer"),
                                                              genName(name(), "inner")};

@@ -139,7 +139,15 @@ StackGenerator::generate()
         MeshTools::Modification::translate(*meshes[i], 0, 0, heights[i]);
         break;
     }
+    // stitch_meshes() keeps the subdomain ids of the stitched mesh but not their names
+    const auto stitched_subdomain_names = meshes[i]->get_subdomain_name_map();
     mesh->stitch_meshes(*meshes[i], first, second, TOLERANCE, /*clear_stitched_boundary_ids=*/true);
+
+    // Keep the names of the stitched mesh's subdomains, except where the stack already names that
+    // subdomain id
+    auto & subdomain_names = mesh->set_subdomain_name_map();
+    for (const auto & [id, subdomain_name] : stitched_subdomain_names)
+      subdomain_names.emplace(id, subdomain_name);
   }
 
   return dynamic_pointer_cast<MeshBase>(mesh);
