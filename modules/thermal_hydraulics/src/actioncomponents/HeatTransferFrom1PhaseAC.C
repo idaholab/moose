@@ -52,6 +52,12 @@ HeatTransferFrom1PhaseAC::connectedPhysics() const
   return _awh.getAction<FlowChannel1PhaseAC>(getParam<std::string>("flow_channel")).getPhysics();
 }
 
+const std::vector<SubdomainName> &
+HeatTransferFrom1PhaseAC::connectedBlocks() const
+{
+  return _awh.getAction<FlowChannel1PhaseAC>(getParam<std::string>("flow_channel")).blocks();
+}
+
 void
 HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
 {
@@ -73,7 +79,7 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
   {
     const std::string class_name = "MooseVariable";
     InputParameters params = getFactory().getValidParams(class_name);
-    params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+    params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
     params.set<MooseEnum>("family") = "MONOMIAL";
     params.set<MooseEnum>("order") = "CONSTANT";
     getProblem().addAuxVariable(class_name, THM::HEAT_FLUX_PERIMETER, params);
@@ -85,7 +91,7 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
     const std::string class_name = "FunctionIC";
     InputParameters params = getFactory().getValidParams(class_name);
     params.set<VariableName>("variable") = THM::HEAT_FLUX_PERIMETER;
-    params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+    params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
     params.set<FunctionName>("function") = _P_hf_fn_name;
     getProblem().addInitialCondition(class_name, genName(name(), "P_hf_ic"), params);
 
@@ -98,7 +104,7 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
     const std::string class_name = "FunctionAux";
     InputParameters params = getFactory().getValidParams(class_name);
     params.set<AuxVariableName>("variable") = THM::HEAT_FLUX_PERIMETER;
-    params.set<std::vector<SubdomainName>>("block") = connectedPhysics().getClosuresBlocks();
+    params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
     params.set<FunctionName>("function") = _P_hf_fn_name;
     ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
     execute_on = {EXEC_TIMESTEP_BEGIN, EXEC_INITIAL};
