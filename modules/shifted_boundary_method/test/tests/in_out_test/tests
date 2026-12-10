@@ -9,7 +9,6 @@
       type = 'Exodiff'
       input = '2D_lambda1.i'
       exodiff = '2D_lambda1_out.e'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'in 2D with lambda = 1.'
     []
