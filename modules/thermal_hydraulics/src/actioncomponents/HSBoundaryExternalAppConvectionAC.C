@@ -65,13 +65,14 @@ HSBoundaryExternalAppConvectionAC::addAuxVariables()
 void
 HSBoundaryExternalAppConvectionAC::addBCs()
 {
-  const std::string class_name = "ADExternalAppConvectionHeatTransferBC";
+  // The transferred variables are used as functors
+  const std::string class_name = "ADConvectionHeatTransferBC";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = temperatureName();
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
-  params.set<std::vector<VariableName>>("T_ext") = {getParam<VariableName>("T_ext")};
-  params.set<std::vector<VariableName>>("htc_ext") = {getParam<VariableName>("htc_ext")};
-  params.applyParameter(parameters(), "scale");
+  params.set<MooseFunctorName>("T_ambient") = getParam<VariableName>("T_ext");
+  params.set<MooseFunctorName>("htc_ambient") = getParam<VariableName>("htc_ext");
+  params.set<MooseFunctorName>("scale") = getParam<FunctionName>("scale");
   getProblem().addBoundaryCondition(class_name, genName(name(), "bc"), params);
 }
 
