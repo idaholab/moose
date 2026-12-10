@@ -57,20 +57,20 @@ HeatStructureCylindricalAC::HeatStructureCylindricalAC(const InputParameters & p
 }
 
 Real
-HeatStructureCylindricalAC::getUnitPerimeter(ExternalBoundaryType side) const
+HeatStructureCylindricalAC::getUnitPerimeter(ExteriorBoundaryType side) const
 {
   switch (side)
   {
-    case ExternalBoundaryType::INNER:
+    case ExteriorBoundaryType::INNER:
       return 2 * libMesh::pi * _inner_radius;
-    case ExternalBoundaryType::OUTER:
+    case ExteriorBoundaryType::OUTER:
       return 2 * libMesh::pi *
              (_inner_radius + std::accumulate(_widths.begin(), _widths.end(), 0.0));
-    case ExternalBoundaryType::START:
-    case ExternalBoundaryType::END:
+    case ExteriorBoundaryType::START:
+    case ExteriorBoundaryType::END:
       return std::numeric_limits<Real>::quiet_NaN();
   }
-  mooseError(name(), ": Unknown external boundary type.");
+  mooseError(name(), ": Unknown exterior boundary type.");
 }
 
 void

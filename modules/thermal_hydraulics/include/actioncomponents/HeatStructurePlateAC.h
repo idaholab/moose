@@ -20,7 +20,7 @@ public:
   static InputParameters validParams();
   HeatStructurePlateAC(const InputParameters & params);
 
-  virtual Real getUnitPerimeter(ExternalBoundaryType side) const override;
+  virtual Real getUnitPerimeter(ExteriorBoundaryType side) const override;
 
   /// Dimension of the plate in the third (depth) direction
   Real depth() const { return _depth; }

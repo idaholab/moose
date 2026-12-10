@@ -26,7 +26,7 @@ public:
   static InputParameters validParams();
   HeatStructureCylindricalAC(const InputParameters & params);
 
-  virtual Real getUnitPerimeter(ExternalBoundaryType side) const override;
+  virtual Real getUnitPerimeter(ExteriorBoundaryType side) const override;
 
 protected:
   virtual Real transverseOffset() const override { return _inner_radius; }

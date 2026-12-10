@@ -387,7 +387,7 @@ HeatStructure2DAC::hasRegion(const std::string & region) const
 }
 
 bool
-HeatStructure2DAC::hasExternalBoundary(const BoundaryName & boundary) const
+HeatStructure2DAC::hasExteriorBoundary(const BoundaryName & boundary) const
 {
   for (const auto & side : {"inner", "outer", "start", "end"})
     if (boundary == genName(name(), side))
@@ -404,31 +404,31 @@ HeatStructure2DAC::hasExternalBoundary(const BoundaryName & boundary) const
   return false;
 }
 
-HeatStructure2DAC::ExternalBoundaryType
-HeatStructure2DAC::getExternalBoundaryType(const BoundaryName & boundary) const
+HeatStructure2DAC::ExteriorBoundaryType
+HeatStructure2DAC::getExteriorBoundaryType(const BoundaryName & boundary) const
 {
   if (boundary == genName(name(), "inner"))
-    return ExternalBoundaryType::INNER;
+    return ExteriorBoundaryType::INNER;
   if (boundary == genName(name(), "outer"))
-    return ExternalBoundaryType::OUTER;
+    return ExteriorBoundaryType::OUTER;
   if (boundary == genName(name(), "start"))
-    return ExternalBoundaryType::START;
+    return ExteriorBoundaryType::START;
   if (boundary == genName(name(), "end"))
-    return ExternalBoundaryType::END;
+    return ExteriorBoundaryType::END;
   for (const auto & region_name : _region_names)
   {
     if (boundary == genName(name(), region_name, "start"))
-      return ExternalBoundaryType::START;
+      return ExteriorBoundaryType::START;
     if (boundary == genName(name(), region_name, "end"))
-      return ExternalBoundaryType::END;
+      return ExteriorBoundaryType::END;
   }
   if (_has_axial_regions)
     for (const auto & axial_region_name : _axial_region_names)
     {
       if (boundary == genName(name(), axial_region_name, "inner"))
-        return ExternalBoundaryType::INNER;
+        return ExteriorBoundaryType::INNER;
       if (boundary == genName(name(), axial_region_name, "outer"))
-        return ExternalBoundaryType::OUTER;
+        return ExteriorBoundaryType::OUTER;
     }
-  mooseError(name(), ": '", boundary, "' is not an external boundary of this heat structure.");
+  mooseError(name(), ": '", boundary, "' is not an exterior boundary of this heat structure.");
 }

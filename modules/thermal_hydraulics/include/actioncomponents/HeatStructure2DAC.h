@@ -42,8 +42,8 @@ public:
   static InputParameters validParams();
   HeatStructure2DAC(const InputParameters & params);
 
-  /// Type of an external boundary, mirroring classic THM's Component2D::ExternalBoundaryType
-  enum class ExternalBoundaryType
+  /// Type of an exterior boundary, mirroring classic THM's Component2D::ExternalBoundaryType
+  enum class ExteriorBoundaryType
   {
     INNER,
     OUTER,
@@ -63,15 +63,15 @@ public:
   /// Whether \p region is one of this heat structure's transverse regions
   virtual bool hasRegion(const std::string & region) const override;
 
-  /// Whether \p boundary is an external boundary of this heat structure: the aggregate
+  /// Whether \p boundary is an exterior boundary of this heat structure: the aggregate
   /// inner/outer/start/end boundaries, a per-region start/end boundary, or a per-axial-region
   /// inner/outer boundary
-  bool hasExternalBoundary(const BoundaryName & boundary) const;
-  /// Type of the external boundary \p boundary; errors if it is not an external boundary
-  ExternalBoundaryType getExternalBoundaryType(const BoundaryName & boundary) const;
+  bool hasExteriorBoundary(const BoundaryName & boundary) const;
+  /// Type of the exterior boundary \p boundary; errors if it is not an exterior boundary
+  ExteriorBoundaryType getExteriorBoundaryType(const BoundaryName & boundary) const;
   /// Perimeter of one unit of the heat structure on the given side (NaN for the start/end sides,
   /// which have no well-defined perimeter), mirroring HeatStructureBase::getUnitPerimeter()
-  virtual Real getUnitPerimeter(ExternalBoundaryType side) const = 0;
+  virtual Real getUnitPerimeter(ExteriorBoundaryType side) const = 0;
 
 protected:
   virtual void addMeshGenerators() override;
