@@ -13,7 +13,7 @@
 #include "NamingInterface.h"
 
 class HeatStructureInterfaceAC;
-class HeatStructureBaseAC;
+class HeatStructure2DAC;
 class HeatStructureCylindricalAC;
 
 /**
@@ -51,7 +51,7 @@ protected:
   /// declared before or after this one
   const HeatStructureInterfaceAC & hs() const;
   /// The heat structure as a 2D heat structure, or nullptr if it is not (e.g. loaded from a file)
-  const HeatStructureBaseAC * hs2D() const;
+  const HeatStructure2DAC * hs2D() const;
   /// The heat structure as a cylindrical heat structure, or nullptr if it is not cylindrical
   const HeatStructureCylindricalAC * cylindricalHS() const;
   /// Name of the heat structure's temperature variable

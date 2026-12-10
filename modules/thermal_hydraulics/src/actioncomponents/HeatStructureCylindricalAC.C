@@ -42,7 +42,7 @@ registerActionComponentAliased("ThermalHydraulicsApp",
 InputParameters
 HeatStructureCylindricalAC::validParams()
 {
-  InputParameters params = HeatStructureBaseAC::validParams();
+  InputParameters params = HeatStructure2DAC::validParams();
   params.addParam<Real>("inner_radius", 0., "Inner radius of the heat structure [m]");
   params.addClassDescription("Cylindrical heat structure.");
   return params;
@@ -50,7 +50,7 @@ HeatStructureCylindricalAC::validParams()
 
 HeatStructureCylindricalAC::HeatStructureCylindricalAC(const InputParameters & params)
   : ActionComponent(params),
-    HeatStructureBaseAC(params),
+    HeatStructure2DAC(params),
     _inner_radius(getParam<Real>("inner_radius"))
 {
   addRequiredTask("setup_component");

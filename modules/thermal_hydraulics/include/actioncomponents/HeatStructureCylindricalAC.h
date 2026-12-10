@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "HeatStructureBaseAC.h"
+#include "HeatStructure2DAC.h"
 
 /**
  * Cylindrical heat-conducting solid, as a native ActionComponent.
@@ -29,7 +29,7 @@
  * axis is set. setupComponent() therefore has whichever instance is constructed first make one
  * combined call covering every HeatStructureCylindricalAC in the simulation; the others do nothing.
  */
-class HeatStructureCylindricalAC : public HeatStructureBaseAC
+class HeatStructureCylindricalAC : public HeatStructure2DAC
 {
 public:
   static InputParameters validParams();

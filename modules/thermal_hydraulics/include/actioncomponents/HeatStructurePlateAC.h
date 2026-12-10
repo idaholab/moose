@@ -9,12 +9,12 @@
 
 #pragma once
 
-#include "HeatStructureBaseAC.h"
+#include "HeatStructure2DAC.h"
 
 /**
  * Plate (Cartesian) heat-conducting solid, as a native ActionComponent.
  */
-class HeatStructurePlateAC : public HeatStructureBaseAC
+class HeatStructurePlateAC : public HeatStructure2DAC
 {
 public:
   static InputParameters validParams();

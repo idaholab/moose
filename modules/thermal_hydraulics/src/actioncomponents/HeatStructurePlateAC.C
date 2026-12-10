@@ -32,14 +32,14 @@ registerActionComponentAliased("ThermalHydraulicsApp", HeatStructurePlateAC, "He
 InputParameters
 HeatStructurePlateAC::validParams()
 {
-  InputParameters params = HeatStructureBaseAC::validParams();
+  InputParameters params = HeatStructure2DAC::validParams();
   params.addRequiredParam<Real>("depth", "Dimension of the plate in the third direction [m]");
   params.addClassDescription("Plate heat structure.");
   return params;
 }
 
 HeatStructurePlateAC::HeatStructurePlateAC(const InputParameters & params)
-  : ActionComponent(params), HeatStructureBaseAC(params), _depth(getParam<Real>("depth"))
+  : ActionComponent(params), HeatStructure2DAC(params), _depth(getParam<Real>("depth"))
 {
 }
 
