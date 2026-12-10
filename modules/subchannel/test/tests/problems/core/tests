@@ -1,11 +1,15 @@
 [Tests]
   design = 'TriSubChannel1PhaseProblem.md SCMTriCoreMeshGenerator.md'
   issues = '#34649'
+  # Every test is a steady solve, so none writes a checkpoint to recover from (recover = false), and
+  # SCM core meshes require a replicated mesh (mesh_mode = 'replicated')
   [core]
     requirement = 'The system shall solve every assembly of a subchannel core independently, so that '
                   'each assembly reproduces the solution of the same assembly solved alone,'
     [small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = assembly.i
       cli_args = 'Outputs/file_base=small_out'
       csvdiff = small_out.csv
@@ -13,6 +17,8 @@
     []
     [large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = assembly.i
       cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=large_out'
       csvdiff = large_out.csv
@@ -20,6 +26,8 @@
     []
     [identical]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = core.i
       cli_args = 'Outputs/file_base=small_out'
       csvdiff = small_out.csv
@@ -28,6 +36,8 @@
     []
     [mixed_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = core_mixed.i
       cli_args = 'assembly=5 Outputs/file_base=small_out'
       csvdiff = small_out.csv
@@ -36,6 +46,8 @@
     []
     [mixed_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = core_mixed.i
       cli_args = 'Outputs/file_base=large_out'
       csvdiff = large_out.csv
@@ -49,6 +61,8 @@
                   'same assembly solved alone,'
     [ic_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'assembly.i power_ic.i'
       cli_args = 'ICs/inactive=q_prime_ic power=30000 profile=power_7_pins.txt '
                  'Outputs/file_base=power_small_out'
@@ -57,6 +71,8 @@
     []
     [ic_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'assembly.i power_ic.i'
       cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 ICs/inactive=q_prime_ic power=90000 '
                  'profile=power_19_pins.txt Outputs/file_base=power_large_out'
@@ -65,6 +81,8 @@
     []
     [ic_core_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_ic.i'
       cli_args = 'assembly=5 ICs/inactive=q_prime_ic Outputs/file_base=power_small_out'
       csvdiff = power_small_out.csv
@@ -73,6 +91,8 @@
     []
     [ic_core_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_ic.i'
       cli_args = 'ICs/inactive=q_prime_ic Outputs/file_base=power_large_out'
       csvdiff = power_large_out.csv
@@ -81,6 +101,8 @@
     []
     [aux_core_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_aux.i'
       cli_args = 'assembly=5 ICs/inactive=q_prime_ic Outputs/file_base=power_small_out'
       csvdiff = power_small_out.csv
@@ -89,6 +111,8 @@
     []
     [aux_core_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_aux.i'
       cli_args = 'ICs/inactive=q_prime_ic Outputs/file_base=power_large_out'
       csvdiff = power_large_out.csv
@@ -97,6 +121,8 @@
     []
     [quad_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = quad_assembly.i
       cli_args = 'Outputs/file_base=quad_small_out'
       csvdiff = quad_small_out.csv
@@ -104,6 +130,8 @@
     []
     [quad_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = quad_assembly.i
       cli_args = 'n=4 center=5 power=24000 profile=power_9_pins.txt Outputs/file_base=quad_large_out'
       csvdiff = quad_large_out.csv
@@ -111,6 +139,8 @@
     []
     [quad_core_small]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = quad_core.i
       cli_args = 'Outputs/file_base=quad_small_out'
       csvdiff = quad_small_out.csv
@@ -119,6 +149,8 @@
     []
     [quad_core_large]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = quad_core.i
       cli_args = 'assembly=2 center=5 Outputs/file_base=quad_large_out'
       csvdiff = quad_large_out.csv
@@ -130,6 +162,8 @@
     requirement = 'The system shall report an error when assigning the pin power of a subchannel core'
     [power_count]
       type = RunException
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_ic.i'
       cli_args = "ICs/inactive=q_prime_ic power='30000 90000'"
       expect_err = 'Give one power per assembly; the mesh has 7 assemblies.'
@@ -137,6 +171,8 @@
     []
     [profile_count]
       type = RunException
+      recover = false
+      mesh_mode = 'replicated'
       input = 'core_mixed.i core_power.i power_ic.i'
       cli_args = "ICs/inactive=q_prime_ic profile='power_7_pins.txt power_19_pins.txt'"
       expect_err = 'Give one radial power profile for all assemblies or one per assembly; the mesh '
@@ -151,6 +187,8 @@
                   'its outlet pressure,'
     [reference]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = assembly.i
       # The sodium properties do not depend on pressure, so a fluid whose density does is used
       cli_args = 'outlet_pressure=2.0e5 FluidProperties/sodium/type=SimpleFluidProperties '
@@ -162,6 +200,8 @@
     []
     [core]
       type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
       input = core_mixed.i
       cli_args = 'assembly=5 FluidProperties/sodium/type=SimpleFluidProperties '
                  'FluidProperties/sodium/bulk_modulus=1e8 Postprocessors/rho_out/type=SCMPlanarMean '
@@ -176,6 +216,8 @@
   []
   [p_out_error]
     type = RunException
+    recover = false
+    mesh_mode = 'replicated'
     input = core_mixed.i
     cli_args = 'SubChannel/P_out="1.01325e5 2.0e5"'
     expect_err = 'Give one outlet pressure for all assemblies or one per assembly; the mesh has 7 '
@@ -185,6 +227,8 @@
   []
   [visualization]
     type = CSVDiff
+    recover = false
+    mesh_mode = 'replicated'
     input = core_viz.i
     csvdiff = core_viz_out_viz0.csv
     requirement = 'The system shall transfer the subchannel and pin solutions of every assembly of a '
