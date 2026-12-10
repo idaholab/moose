@@ -399,13 +399,6 @@ HeatStructure2DAC::buildExteriorBoundaries() const
   return boundaries;
 }
 
-bool
-HeatStructure2DAC::hasExteriorBoundary(const BoundaryName & boundary) const
-{
-  return std::find(_exterior_boundaries.begin(), _exterior_boundaries.end(), boundary) !=
-         _exterior_boundaries.end();
-}
-
 HeatStructure2DAC::ExteriorBoundaryType
 HeatStructure2DAC::getExteriorBoundaryType(const BoundaryName & boundary) const
 {

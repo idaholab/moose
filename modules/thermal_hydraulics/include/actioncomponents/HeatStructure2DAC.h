@@ -62,10 +62,6 @@ public:
   /// Whether \p region is one of this heat structure's transverse regions
   virtual bool hasRegion(const std::string & region) const override;
 
-  /// Whether \p boundary is an exterior boundary of this heat structure: the aggregate
-  /// inner/outer/start/end boundaries, a per-region start/end boundary, or a per-axial-region
-  /// inner/outer boundary
-  bool hasExteriorBoundary(const BoundaryName & boundary) const;
   /// Type of the exterior boundary \p boundary; errors if it is not an exterior boundary
   ExteriorBoundaryType getExteriorBoundaryType(const BoundaryName & boundary) const;
   /// Perimeter of one unit of the heat structure on the given side (NaN for the start/end sides,

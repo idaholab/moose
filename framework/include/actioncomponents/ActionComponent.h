@@ -14,6 +14,8 @@
 #include "ActionWarehouse.h"
 #include "InputParametersChecksUtils.h"
 
+#include <algorithm>
+
 class PhysicsBase;
 class FEProblemBase;
 
@@ -59,6 +61,13 @@ public:
   {
     mooseError("Not implemented");
   };
+
+  /// Whether \p boundary is one of the component's exterior boundaries
+  bool hasExteriorBoundary(const BoundaryName & boundary) const
+  {
+    const auto & boundaries = outerSurfaceBoundaries();
+    return std::find(boundaries.begin(), boundaries.end(), boundary) != boundaries.end();
+  }
 
   /// Return the component volume
   virtual Real volume() const { mooseError("Volume routine is not implemented"); }
