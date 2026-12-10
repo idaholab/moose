@@ -45,14 +45,6 @@
   []
 []
 
-[BCs]
-  [tangential_E_bdr]
-    type = MFEMVectorTangentialDirichletBC
-    variable = e_field
-    vector_coefficient = exact_e_field
-  []
-[]
-
 [Kernels]
   [curlcurl]
     type = MFEMCurlCurlKernel
