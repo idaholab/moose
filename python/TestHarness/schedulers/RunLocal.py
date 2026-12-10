@@ -48,7 +48,6 @@ class RunLocal(Scheduler):
         # Start the memory monitor if enabled
         if self.scheduler_options.monitor_job_memory:
             self._memory_monitor = MemoryMonitor(
-                os.getpid(),
                 interval=self.scheduler_options.memory_tracking_interval,
                 track_gpu=self.scheduler_options.monitor_job_gpu_memory,
             )
@@ -67,6 +66,7 @@ class RunLocal(Scheduler):
 
         # Get the PIDs of the current running jobs so that they can be sampled
         pid_to_job = self.getActiveJobPIDMap()
+        self._memory_monitor.set_active_pids(set(pid_to_job))
 
         # Get latest samples from the monitor
         last_memory_samples = self._memory_monitor.get_samples()

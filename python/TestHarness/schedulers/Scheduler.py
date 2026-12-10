@@ -480,7 +480,6 @@ class Scheduler(MooseObject):
             while True:
                 if not self.isRunning():
                     break
-                sleep(0.1)
                 self.monitorJobProcesses()
 
             error_state = self.getErrorState()
