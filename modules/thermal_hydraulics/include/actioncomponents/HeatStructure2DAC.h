@@ -55,6 +55,11 @@ public:
   virtual Real numberOfUnits() const override { return _n_units; }
   /// Total length of the heat structure (summed over its axial sections)
   virtual Real length() const override { return _length; }
+  /// The aggregate inner, outer, start, and end boundaries
+  virtual const std::vector<BoundaryName> & outerSurfaceBoundaries() const override
+  {
+    return _outer_surface_boundaries;
+  }
   /// Whether \p region is one of this heat structure's transverse regions
   virtual bool hasRegion(const std::string & region) const override;
 
@@ -105,4 +110,6 @@ protected:
   const bool _second_order;
   /// Whether the axial sections are named, so that per-section boundaries exist
   const bool _has_axial_regions;
+  /// The aggregate inner, outer, start, and end boundaries
+  const std::vector<BoundaryName> _outer_surface_boundaries;
 };

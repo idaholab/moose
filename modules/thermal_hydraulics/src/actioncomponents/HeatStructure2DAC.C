@@ -69,7 +69,11 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
     _axial_region_names(getParam<std::vector<std::string>>("axial_region_names")),
     _length(std::accumulate(_lengths.begin(), _lengths.end(), 0.0)),
     _second_order(getParam<bool>("2nd_order_mesh")),
-    _has_axial_regions(_lengths.size() > 1 && _axial_region_names.size() == _lengths.size())
+    _has_axial_regions(_lengths.size() > 1 && _axial_region_names.size() == _lengths.size()),
+    _outer_surface_boundaries({genName(name(), "inner"),
+                               genName(name(), "outer"),
+                               genName(name(), "start"),
+                               genName(name(), "end")})
 {
   THM::informExperimental(*this);
   if (_widths.size() != _region_names.size() || _n_part_elems.size() != _region_names.size())
