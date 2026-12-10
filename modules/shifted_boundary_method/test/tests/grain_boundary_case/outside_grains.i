@@ -24,6 +24,7 @@
     boundary_mesh = boundary_mesh
   []
   final_generator = grains
+  allow_renumbering = false
 []
 
 [AuxVariables]

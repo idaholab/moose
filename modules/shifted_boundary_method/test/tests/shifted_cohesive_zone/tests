@@ -5,7 +5,6 @@
     type = Exodiff
     input = 'sczm_triangle_mms.i'
     exodiff = 'sczm_triangle_mms_out.e'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall reproduce a manufactured displacement solution for a '
                   'small-strain shifted cohesive zone problem across a non-interface-fitted '
@@ -15,7 +14,6 @@
     type = CSVDiff
     input = 'angled_sczm_ad_elastic.i'
     csvdiff = 'angled_sczm_ad_elastic_csv.csv'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall solve a small-strain shifted cohesive zone problem on an '
                   'angled, non-interface-fitted interface with an elastic traction-separation law.'
@@ -25,7 +23,6 @@
     input = 'angled_sczm_ad_elastic.i'
     cli_args = "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall compute an automatic-differentiation Jacobian consistent with '
                   'its residual for a small-strain shifted cohesive zone problem.'
   []
@@ -35,7 +32,6 @@
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm/directional_correction=false "
                "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall compute an automatic-differentiation Jacobian consistent with '
                   'its residual when the shifted cohesive zone directional correction is disabled.'
   []
@@ -45,7 +41,6 @@
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm/no_shifted=true "
                "UserObjects/active='' Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall compute an automatic-differentiation Jacobian consistent with '
                   'its residual when shifted cohesive zone evaluation is disabled.'
   []
@@ -53,7 +48,6 @@
     type = CSVDiff
     input = 'angled_sczm_nonad_salehani.i'
     csvdiff = 'angled_sczm_nonad_salehani_csv.csv'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall solve a small-strain shifted cohesive zone problem on an angled, '
                   'non-interface-fitted interface using the Salehani-Irani traction law.'
@@ -63,7 +57,6 @@
     input = 'rectangle_sczm_tri_material.i'
     csvdiff = 'rectangle_sczm_tri_material_csv.csv'
     cli_args = 'Outputs/active=csv'
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     recover = false
     requirement = 'The system shall solve a shifted cohesive zone problem on a '
                   'non-interface-fitted triangular mesh using the Salehani-Irani traction law.'
@@ -76,7 +69,6 @@
       input = 'rectangle_sczm_tri_material.i'
       cli_args = 'Outputs/file_base=rectangle_sczm_comparison Outputs/exodus=false'
       check_files = 'rectangle_sczm_comparison.csv'
-      mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
       recover = false
       detail = 'computing the reaction-force history for a shifted cohesive zone problem on a '
                'non-interface-fitted mesh,'
@@ -110,7 +102,6 @@
       input = 'rectangle_sczm_tri_material_bilinear.i'
       cli_args = 'Outputs/file_base=sczm_bilinear_native Outputs/exodus=false'
       csvdiff = 'sczm_bilinear_native.csv'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'using the native MOOSE bilinear mixed-mode traction law,'
     []
@@ -123,7 +114,6 @@
       csvdiff = 'sczm_bilinear_neml2.csv'
       comparison_file = 'react_x.cmp'
       capabilities = 'libtorch & neml2'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'using the NEML2 bilinear mixed-mode traction law within one percent of the native result,'
     []
@@ -132,7 +122,6 @@
       input = 'rectangle_sczm_tri_material_linear.i'
       cli_args = 'Outputs/file_base=sczm_linear_native Outputs/exodus=false'
       csvdiff = 'sczm_linear_native.csv'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'using the native MOOSE linear-elastic traction law,'
     []
@@ -145,7 +134,6 @@
       csvdiff = 'sczm_linear_neml2.csv'
       comparison_file = 'react_x.cmp'
       capabilities = 'libtorch & neml2'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'using the NEML2 linear-elastic traction law within one percent of the native result.'
     []
@@ -155,7 +143,6 @@
     input = 'rectangle_sczm_tri_material.i'
     cli_args = "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     requirement = 'The system shall compute a Jacobian consistent with its residual for a '
                   'small-strain shifted cohesive zone problem with directional correction enabled '
                   'when automatic differentiation is disabled.'
@@ -166,7 +153,6 @@
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm_ik/directional_correction=false "
                "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     requirement = 'The system shall compute a Jacobian consistent with its residual for a '
                   'small-strain shifted cohesive zone problem with directional correction disabled '
                   'when automatic differentiation is disabled.'
@@ -177,7 +163,6 @@
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm_ik/no_shifted=true "
                "UserObjects/active='' Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall compute a Jacobian consistent with its residual for a cohesive '
                   'zone problem with shifted evaluation disabled when automatic differentiation is '
                   'disabled.'
@@ -188,7 +173,6 @@
     cli_args = "Physics/SolidMechanics/QuasiStatic/all/volumetric_locking_correction=true "
                "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     requirement = 'The system shall compute a Jacobian consistent with its residual for a '
                   'small-strain shifted cohesive zone problem when volumetric locking correction is '
                   'inherited and automatic differentiation is disabled.'
@@ -200,7 +184,6 @@
                "Physics/SolidMechanics/ShiftedCohesiveZone/czm_ik/volumetric_locking_correction=true "
                "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     requirement = 'The system shall compute a Jacobian consistent with its residual when matching '
                   'volumetric locking correction settings are explicitly provided to the shifted '
                   'cohesive zone and solid mechanics Physics blocks.'
@@ -211,7 +194,6 @@
     exodiff = 'no_shifted.e'
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm_ik/no_shifted=true "
                "UserObjects/active='' Executioner/num_steps=1 Outputs/file_base=no_shifted"
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall solve a cohesive zone problem without distance data when '
                   'shifted evaluation is disabled.'
@@ -221,7 +203,6 @@
     input = 'named_properties.i'
     exodiff = 'named_properties_out.e'
     cli_args = 'Executioner/num_steps=1'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall use user-selected stress and constitutive-tangent properties '
                   'with a common base-name prefix.'
@@ -231,7 +212,6 @@
     input = 'pk1_tangent.i'
     exodiff = 'pk1_tangent_out.e'
     cli_args = 'Executioner/num_steps=1'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall use the derivative of first Piola-Kirchhoff stress with respect '
                   'to deformation gradient as the default constitutive tangent.'
@@ -241,7 +221,6 @@
     input = 'pk1_tangent.i'
     cli_args = "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall contract the derivative of first Piola-Kirchhoff stress with '
                   'respect to deformation gradient into a Jacobian consistent with its residual.'
   []
@@ -251,7 +230,6 @@
     cli_args = "Physics/SolidMechanics/ShiftedCohesiveZone/czm_ik/tangent_definition=pk1_wrt_deformation_gradient "
                "Executioner/num_steps=1 Outputs/active=''"
     run_sim = true
-    mesh_mode = REPLICATED
     requirement = 'The system shall compute a Jacobian consistent with its residual when the '
                   'first Piola-Kirchhoff tangent definition is specified explicitly.'
   []
@@ -290,7 +268,6 @@
                "Materials/elasticity_tensor_in/type=ADComputeIsotropicElasticityTensor "
                "Materials/elasticity_tensor_out/type=ADComputeIsotropicElasticityTensor "
                "Executioner/num_steps=1"
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall use a stress property with a user-selected base-name prefix '
                   'when automatic differentiation is enabled.'
@@ -436,7 +413,6 @@
                  "UserObjects/sbm_distance_uo/suppress_distance_warning=false "
                  "Executioner/num_steps=1 Outputs/active=''"
       expect_err = 'Distance exceeds the estimated element scale.'
-      mesh_mode = REPLICATED
       detail = 'if a computed boundary distance exceeds the estimated element scale.'
     []
   []
@@ -450,7 +426,6 @@
     max_parallel = 2
     min_threads = 2
     max_threads = 2
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall orient true-interface normals so their integrated area '
                   'correction factor is positive across processes and threads.'
@@ -461,7 +436,6 @@
     input = 'rectangle_sczm_tri_material.i'
     exodiff = 'rectangle_sczm_tri_material_out.e'
     cli_args = 'Outputs/active=exodus'
-    mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh
     recover = false
     requirement = 'The system shall solve a shifted cohesive zone problem and output the results in Exodus format.'
   []

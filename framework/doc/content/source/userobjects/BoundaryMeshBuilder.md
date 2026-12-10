@@ -9,13 +9,10 @@ non-owning reference to this builder rather than retrieving the saved mesh again
 
 ## Description
 
-The builder retrieves the saved boundary mesh named by the `boundary_mesh`
-parameter during `initialSetup`, prepares it for use, and validates that:
-
-- the mesh is replicated (serialized); a distributed boundary mesh is rejected,
-  because point-containment queries require the whole surface on every rank;
-- the background (embedding) mesh dimension equals the boundary mesh dimension
-  plus one (e.g. a 2-D surface inside a 3-D domain).
+The builder prepares the saved mesh named by `boundary_mesh`. The boundary mesh
+may be replicated or distributed. Each MPI rank holds the complete boundary mesh
+in memory for point-containment and distance queries. The background mesh must
+have one more dimension than the boundary mesh, such as a 2-D surface in a 3-D domain.
 
 The surface-element wrappers (the `SurfaceElementSet`) are built lazily on first
 use, so backends that classify from the mesh directly (such as the `fixed_x_ray`

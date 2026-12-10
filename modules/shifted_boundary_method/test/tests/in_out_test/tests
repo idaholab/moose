@@ -9,7 +9,7 @@
       type = 'Exodiff'
       input = '2D_lambda1.i'
       exodiff = '2D_lambda1_out.e'
-      mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh for its In-Out test
+      mesh_mode = REPLICATED # SidesetAroundSubdomainUpdater / BlockToMeshConverterGenerator require replicated mode
       recover = false
       detail = 'in 2D with lambda = 1.'
     []
