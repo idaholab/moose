@@ -1,8 +1,9 @@
 [Tests]
   design = 'TriSubChannel1PhaseProblem.md SCMTriCoreMeshGenerator.md'
   issues = '#34649'
-  # Every test is a steady solve, so none writes a checkpoint to recover from (recover = false), and
-  # SCM core meshes require a replicated mesh (mesh_mode = 'replicated')
+  # The steady tests write no checkpoint to recover from, the transient tests use mesh generators,
+  # which SCM cannot recover (recover = false), and SCM core meshes require a replicated mesh
+  # (mesh_mode = 'replicated')
   [core]
     requirement = 'The system shall solve every assembly of a subchannel core independently, so that '
                   'each assembly reproduces the solution of the same assembly solved alone,'
@@ -265,6 +266,57 @@
       cli_args = 'assembly=1 Outputs/file_base=heat_rates_large_out'
       csvdiff = heat_rates_large_out.csv
       prereq = heat_rates/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
+  [transient]
+    requirement = 'The system shall advance the crossflow of every assembly of a subchannel core in '
+                  'time, so that each assembly reproduces the transient of the same assembly solved '
+                  'alone,'
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i transient.i'
+      cli_args = 'Outputs/file_base=transient_small_out'
+      csvdiff = transient_small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i transient.i'
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=transient_large_out'
+      csvdiff = transient_large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      # A stale crossflow of the previous time step changes the outlet mass flow rate by about
+      # 3e-6, below the default tolerance. The core and the single assembly match exactly, and a
+      # repeated time step (--restep) changes the solution by about 1e-10
+      rel_err = 1e-8
+      input = 'core_mixed.i transient.i'
+      cli_args = 'assembly=5 Outputs/file_base=transient_small_out'
+      csvdiff = transient_small_out.csv
+      prereq = transient/small
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      # A stale crossflow of the previous time step changes the outlet mass flow rate by about
+      # 3e-6, below the default tolerance. The core and the single assembly match exactly, and a
+      # repeated time step (--restep) changes the solution by about 1e-10
+      rel_err = 1e-8
+      input = 'core_mixed.i transient.i'
+      cli_args = 'Outputs/file_base=transient_large_out'
+      csvdiff = transient_large_out.csv
+      prereq = transient/large
       detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
     []
   []
