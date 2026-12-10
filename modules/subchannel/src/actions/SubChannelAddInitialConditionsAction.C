@@ -60,10 +60,38 @@ SubChannelAddInitialConditionsAction::act()
 
   if (subchannel_mesh->pinMeshExist() && !hasInitialCondition(SubChannelApp::PIN_DIAMETER))
   {
-    auto params = _factory.getValidParams("ConstantIC");
-    params.set<VariableName>("variable") = SubChannelApp::PIN_DIAMETER;
-    params.set<Real>("value") = subchannel_mesh->getPinDiameter(0);
-    _problem->addInitialCondition("ConstantIC", "subchannel_Dpin_IC", params);
+    const auto n_assemblies = subchannel_mesh->getNumAssemblies();
+    if (n_assemblies == 1)
+    {
+      auto params = _factory.getValidParams("ConstantIC");
+      params.set<VariableName>("variable") = SubChannelApp::PIN_DIAMETER;
+      params.set<Real>("value") = subchannel_mesh->getPinDiameter();
+      _problem->addInitialCondition("ConstantIC", "subchannel_Dpin_IC", params);
+      return;
+    }
+
+    // An SCM core names the blocks of assembly k <block>_k, so each assembly's pin blocks get the
+    // pin diameter of that assembly
+    const auto & pin_subdomains =
+        _problem->getVariable(0, SubChannelApp::PIN_DIAMETER).activeSubdomains();
+    for (const auto k : make_range(n_assemblies))
+    {
+      const std::string suffix = "_" + std::to_string(k);
+      std::vector<SubdomainName> blocks;
+      for (const auto id : pin_subdomains)
+      {
+        const auto & block = _mesh->getSubdomainName(id);
+        if (block.size() > suffix.size() &&
+            block.compare(block.size() - suffix.size(), suffix.size(), suffix) == 0)
+          blocks.push_back(block);
+      }
+
+      auto params = _factory.getValidParams("ConstantIC");
+      params.set<VariableName>("variable") = SubChannelApp::PIN_DIAMETER;
+      params.set<Real>("value") = subchannel_mesh->getPinDiameter(k);
+      params.set<std::vector<SubdomainName>>("block") = blocks;
+      _problem->addInitialCondition("ConstantIC", "subchannel_Dpin_IC" + suffix, params);
+    }
   }
 }
 
