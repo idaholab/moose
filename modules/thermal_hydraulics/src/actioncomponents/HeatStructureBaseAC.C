@@ -35,6 +35,8 @@ HeatStructureBaseAC::validParams()
       "'solid_properties' is provided. The density in each region will be a constant value "
       "computed by evaluating the density function at the reference temperature.");
   params.addParam<Real>("num_rods", 1.0, "Number of rods represented by this heat structure");
+  params.addParam<Real>("n_units", 1.0, "Number of units represented by this heat structure");
+  params.deprecateParam("num_rods", "n_units", "06/01/2027");
 
   params.addRequiredRangeCheckedParam<std::vector<Real>>(
       "length", "length > 0", "Length of each axial section of the heat structure [m]");
@@ -61,7 +63,7 @@ HeatStructureBaseAC::HeatStructureBaseAC(const InputParameters & params)
     _region_names(getParam<std::vector<std::string>>("names")),
     _widths(getParam<std::vector<Real>>("widths")),
     _n_part_elems(getParam<std::vector<unsigned int>>("n_part_elems")),
-    _num_rods(getParam<Real>("num_rods")),
+    _n_units(getParam<Real>("n_units")),
     _lengths(getParam<std::vector<Real>>("length")),
     _n_elems(getParam<std::vector<unsigned int>>("n_elems")),
     _axial_region_names(getParam<std::vector<std::string>>("axial_region_names")),

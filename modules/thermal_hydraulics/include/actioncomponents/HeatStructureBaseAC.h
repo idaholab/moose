@@ -51,8 +51,8 @@ public:
     END
   };
 
-  /// Number of rods (units) represented by this heat structure
-  virtual Real numberOfUnits() const override { return _num_rods; }
+  /// Number of units represented by this heat structure
+  virtual Real numberOfUnits() const override { return _n_units; }
   /// Total length of the heat structure (summed over its axial sections)
   virtual Real length() const override { return _length; }
   /// Whether \p region is one of this heat structure's transverse regions
@@ -90,8 +90,8 @@ protected:
   /// Number of elements of each transverse region
   std::vector<unsigned int> _n_part_elems;
 
-  /// Number of rods (units) represented by this heat structure
-  const Real _num_rods;
+  /// Number of units represented by this heat structure
+  const Real _n_units;
 
   /// Length of each axial section
   const std::vector<Real> _lengths;
