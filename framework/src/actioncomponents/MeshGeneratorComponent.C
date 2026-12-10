@@ -63,6 +63,14 @@ MeshGeneratorComponent::addMeshGenerators()
   _mg_names.push_back(getParam<MeshGeneratorName>("mesh_generator"));
 }
 
+MeshGeneratorName
+MeshGeneratorComponent::getOwnMeshMeshGeneratorName() const
+{
+  if (!hasMesh())
+    mooseError("The mesh generator for component '", name(), "' has not been added yet");
+  return _mg_names.back();
+}
+
 void
 MeshGeneratorComponent::setupComponent()
 {

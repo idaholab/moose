@@ -44,9 +44,12 @@ public:
   {
     _top_mg_name = mg_name;
   }
-  /// Whether this component generates a mesh of its own. Only a component generating its mesh
-  /// with ComponentMeshGenerationHelper can, so this is false unless that helper says otherwise
-  virtual bool hasMesh() const { return false; }
+  /// Whether this component has a mesh of its own, which getOwnMeshMeshGeneratorName() names.
+  /// We do not make this pure virtual because it would make ActionComponent an abstract class,
+  /// making all the helper classes virtually inheriting from ActionComponent also abstract classes
+  /// which confuses GCC -Wuninitialized, and we don't want to sprinkle the code
+  /// with #pragma GCC diagnostic ignored "-Wuninitialized".
+  virtual bool hasMesh() const { mooseError("hasMesh() must be implemented"); }
   /// Return the name of the mesh generator that gives the mesh for this component
   /// This will likely be one of the mesh generators of the component.
   virtual MeshGeneratorName getOwnMeshMeshGeneratorName() const
