@@ -45,9 +45,7 @@ SCMPinSurfaceTemperature::SCMPinSurfaceTemperature(const InputParameters & param
         name(),
         " : The SCMPinSurfaceTemperature post processor calculates temperature on pins. A Pin "
         "Mesh should be defined.");
-  // getNumOfPins() is zero off rank 0, so every rank checks against the rank 0 count
-  auto n_pins = _mesh.getNumOfPins(_scm_assembly);
-  _communicator.broadcast(n_pins);
+  const auto n_pins = _mesh.getNumOfPins(_scm_assembly);
   if (_i_pin >= n_pins)
     paramError("index", "is out of range; valid pin indices are 0 to ", n_pins - 1, ".");
   if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid(_scm_assembly).front()))
@@ -65,7 +63,8 @@ SCMPinSurfaceTemperature::execute()
   // Creating a solution handle is collective, so it must happen on every processor
   const auto Tpin_soln = SolutionHandle(_fe_problem.getVariable(0, "Tpin"));
   // No data on other ranks
-  if (processor_id() != 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
   _value = Tpin_soln.interpolate(_mesh.getPinNode(_i_pin, _iz, _scm_assembly),
                                  _mesh.getPinNode(_i_pin, _iz + 1, _scm_assembly),
@@ -75,8 +74,8 @@ SCMPinSurfaceTemperature::execute()
 void
 SCMPinSurfaceTemperature::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

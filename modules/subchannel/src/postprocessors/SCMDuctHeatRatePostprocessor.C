@@ -37,6 +37,9 @@ SCMDuctHeatRatePostprocessor::SCMDuctHeatRatePostprocessor(const InputParameters
 void
 SCMDuctHeatRatePostprocessor::execute()
 {
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
+    return;
   const auto nz = _mesh.getNumOfAxialCells(_scm_assembly);
   const auto n_channels = _mesh.getNumOfChannels(_scm_assembly);
   auto power = 0.0;
@@ -49,8 +52,8 @@ SCMDuctHeatRatePostprocessor::execute()
 void
 SCMDuctHeatRatePostprocessor::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

@@ -69,6 +69,10 @@ SCMInletConductionHeatRatePostprocessor::execute()
   auto T_soln = SolutionHandle(_fe_problem.getVariable(0, "T"));
   auto P_soln = SolutionHandle(_fe_problem.getVariable(0, "P"));
   auto S_soln = SolutionHandle(_fe_problem.getVariable(0, "S"));
+  // Creating a solution handle is collective, so it must happen on every processor
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
+    return;
   const Real P_out = scm_problem->getOutletPressure();
 
   // The thermal diffusivity k / cp of the enthalpy equation, evaluated as the solver does
@@ -100,8 +104,8 @@ SCMInletConductionHeatRatePostprocessor::execute()
 void
 SCMInletConductionHeatRatePostprocessor::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

@@ -64,8 +64,6 @@ SCMTriPowerAux::SCMTriPowerAux(const InputParameters & parameters)
         n_assemblies,
         " assemblies.");
 
-  if (processor_id() > 0)
-    return;
   if (!_triMesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
@@ -145,9 +143,6 @@ SCMTriPowerAux::timestepSetup()
 void
 SCMTriPowerAux::computeShapeIntegral(const unsigned int k)
 {
-  if (processor_id() > 0)
-    return;
-
   auto n_pins = _triMesh.getNumOfPins(k);
   auto nz = _triMesh.getNumOfAxialCells(k);
   auto z_grid = _triMesh.getZGrid(k);

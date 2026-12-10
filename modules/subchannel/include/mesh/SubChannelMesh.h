@@ -82,6 +82,22 @@ public:
   virtual SCMAssemblyData & assemblyData(unsigned int assembly) = 0;
 
   /**
+   * The rank that owns an assembly: the owner of its first channel inlet node. An SCM
+   * partitioner keeps all elements of an assembly on one rank, so this rank holds every degree of
+   * freedom of the assembly.
+   */
+  processor_id_type assemblyProcessorId(unsigned int assembly) const
+  {
+    return getChannelNode(0, 0, assembly)->processor_id();
+  }
+
+  /// Whether this rank owns an assembly and so holds its solution
+  bool ownsAssembly(unsigned int assembly) const
+  {
+    return assemblyProcessorId(assembly) == processor_id();
+  }
+
+  /**
    * Get axial location of layers
    */
   virtual const std::vector<Real> & getZGrid(unsigned int assembly) const
@@ -145,7 +161,7 @@ public:
    */
   virtual unsigned int getNumOfAxialCells(unsigned int assembly) const
   {
-    return processor_id() == 0 ? assemblyData(assembly).n_cells : 0;
+    return assemblyData(assembly).n_cells;
   }
 
   /**

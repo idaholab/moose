@@ -49,7 +49,8 @@ QuadSubChannelNormalSliceValues::output()
 {
   // Accessing new solution handles should be done in parallel
   auto val_soln = SolutionHandle(_problem_ptr->getVariable(0, _variable));
-  if (processor_id() > 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
   const auto nx = _mesh.getNx(_scm_assembly);
   for (const auto i_ch : make_range(_mesh.getNumOfChannels(_scm_assembly)))
