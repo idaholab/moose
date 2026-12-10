@@ -1,0 +1,10 @@
+[Tests]
+  design = 'SCMAuxVariables.md'
+  issues = '#34649'
+
+  [is_assembly_block]
+    type = GoogleTest
+    unit_test = SubChannelAddVariablesActionTest.isAssemblyBlock
+    requirement = 'The system shall recognize the subdomains of every assembly of an SCM core as copies of an assembly subdomain.'
+  []
+[]
