@@ -1,0 +1,10 @@
+[Tests]
+  issues = '#33877'
+  design = 'MooseMesh.md'
+
+  [coord_system_multiple_calls]
+    type = GoogleTest
+    unit_test = MooseCoordTest.testCoordSystemMultipleCalls
+    requirement = 'The system shall allow the coordinate system and the general axisymmetric coordinate axes of a mesh to be set by multiple calls, each for different subdomains, with each call affecting only the subdomains it is given.'
+  []
+[]

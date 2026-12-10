@@ -1403,7 +1403,9 @@ public:
   const std::map<SubdomainID, Moose::CoordinateSystemType> & getCoordSystem() const;
 
   /**
-   * Set the coordinate system for the provided blocks to \p coord_sys
+   * Set the coordinate system for the provided blocks to \p coord_sys. This may be called several
+   * times for different blocks; blocks that have not been given a coordinate system are XYZ.
+   * An empty \p blocks sets the single coordinate system for every subdomain.
    */
   void setCoordSystem(const std::vector<SubdomainName> & blocks, const MultiMooseEnum & coord_sys);
 
