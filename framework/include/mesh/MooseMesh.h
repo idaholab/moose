@@ -828,14 +828,14 @@ public:
    */
   void buildPeriodicNodeMap(std::multimap<dof_id_type, dof_id_type> & periodic_node_map,
                             unsigned int var_number,
-                            libMesh::PeriodicBoundaries * pbs) const;
+                            const libMesh::PeriodicBoundaries * pbs) const;
 
   /**
    * This routine builds a datastructure of node ids organized by periodic boundary ids
    */
   void buildPeriodicNodeSets(std::map<BoundaryID, std::set<dof_id_type>> & periodic_node_sets,
                              unsigned int var_number,
-                             libMesh::PeriodicBoundaries * pbs) const;
+                             const libMesh::PeriodicBoundaries * pbs) const;
 
   /**
    * Returns the width of the requested dimension
