@@ -57,10 +57,7 @@ HSBoundaryRadiationAC::addBCs()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = temperatureName();
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
-  params.set<MooseFunctorName>("emissivity") = getParam<MooseFunctorName>("emissivity");
-  params.set<MooseFunctorName>("T_ambient") = getParam<MooseFunctorName>("T_ambient");
-  params.set<MooseFunctorName>("view_factor") = getParam<MooseFunctorName>("view_factor");
-  params.set<MooseFunctorName>("scale") = getParam<MooseFunctorName>("scale");
+  params.applySpecificParameters(parameters(), {"emissivity", "T_ambient", "view_factor", "scale"});
   getProblem().addBoundaryCondition(class_name, genName(name(), "bc"), params);
 }
 
@@ -76,11 +73,9 @@ HSBoundaryRadiationAC::addPostprocessors()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
   params.set<std::vector<VariableName>>("T") = {temperatureName()};
-  params.set<MooseFunctorName>("T_ambient") = getParam<MooseFunctorName>("T_ambient");
-  params.set<MooseFunctorName>("emissivity") = getParam<MooseFunctorName>("emissivity");
-  params.set<MooseFunctorName>("view_factor") = getParam<MooseFunctorName>("view_factor");
+  params.applySpecificParameters(parameters(), {"T_ambient", "emissivity", "view_factor"});
   if (getParam<bool>("scale_heat_rate_pp"))
-    params.set<MooseFunctorName>("scale") = getParam<MooseFunctorName>("scale");
+    params.applyParameter(parameters(), "scale");
   params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_TIMESTEP_END};
   getProblem().addPostprocessor(class_name, genSafeName(name(), "integral"), params);
 }

@@ -53,7 +53,7 @@ HSBoundaryHeatFluxAC::addBCs()
   params.set<NonlinearVariableName>("variable") = temperatureName();
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
   params.set<FunctionName>("function") = getParam<FunctionName>("q");
-  params.set<FunctionName>("scale") = getParam<FunctionName>("scale");
+  params.applyParameter(parameters(), "scale");
   getProblem().addBoundaryCondition(class_name, genName(name(), "bc"), params);
 }
 
@@ -70,7 +70,7 @@ HSBoundaryHeatFluxAC::addPostprocessors()
   params.set<std::vector<BoundaryName>>("boundary") = _boundary;
   params.set<FunctionName>("function") = getParam<FunctionName>("q");
   if (getParam<bool>("scale_heat_rate_pp"))
-    params.set<FunctionName>("scale") = getParam<FunctionName>("scale");
+    params.applyParameter(parameters(), "scale");
   params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_TIMESTEP_END};
   getProblem().addPostprocessor(class_name, genSafeName(name(), "integral"), params);
 }
