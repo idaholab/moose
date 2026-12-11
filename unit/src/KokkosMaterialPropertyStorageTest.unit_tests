@@ -1,0 +1,9 @@
+[Tests]
+  [property_name]
+    type = GoogleTest
+    unit_test = KokkosMaterialPropertyStorageTest.PropertyName
+    requirement = 'The Kokkos material system shall report the name under which a material property was registered.'
+    design = 'KokkosMaterials/index.md'
+    issues = '#34632'
+  []
+[]
