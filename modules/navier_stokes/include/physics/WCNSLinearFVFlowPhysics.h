@@ -27,12 +27,22 @@ public:
 
   virtual std::vector<UserObjectName> getSuppliedUserObjects() const override;
 
+  /// Whether the density is stored in an auxiliary variable for the time derivatives
+  bool storesDensity() const;
+  /**
+   * Name of the density used by the time derivatives. In weakly-compressible transients this is
+   * the stored density, so that every storage term uses the same density states.
+   */
+  MooseFunctorName timeDerivativeDensityName() const;
+
 protected:
   virtual void initializePhysicsAdditional() override;
 
 private:
   virtual void actOnAdditionalTasks() override;
   virtual void addSolverVariables() override;
+  virtual void addAuxiliaryVariables() override;
+  virtual void addAuxiliaryKernels() override;
   virtual void addFVInterpolationMethods() override;
   /// Add the jump-aware and reconstructed gradient methods required by pressure baffles
   void addFVGradientMethods();

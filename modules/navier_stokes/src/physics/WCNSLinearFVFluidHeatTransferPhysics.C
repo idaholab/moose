@@ -9,6 +9,7 @@
 
 #include "WCNSLinearFVFluidHeatTransferPhysics.h"
 #include "WCNSFVFlowPhysics.h"
+#include "WCNSLinearFVFlowPhysics.h"
 #include "PINSFVEnergyAnisotropicDiffusion.h"
 #include "NSFVBase.h"
 
@@ -84,7 +85,17 @@ WCNSLinearFVFluidHeatTransferPhysics::addEnergyTimeKernels()
   params.set<LinearVariableName>("variable") =
       _solve_for_enthalpy ? _fluid_enthalpy_name : _fluid_temperature_name;
   assignBlocks(params, _blocks);
-  const MooseFunctorName factor = _solve_for_enthalpy ? _density_name : "rho_cp";
+  // In weakly-compressible transients the flow Physics stores the density, so that the mass and
+  // energy storage terms use the same density states. The temperature form has a constant
+  // specific heat, as its advection kernel requires.
+  const auto * const flow_physics =
+      dynamic_cast<const WCNSLinearFVFlowPhysics *>(_flow_equations_physics);
+  if (!flow_physics)
+    paramError("coupled_flow_physics", "The coupled flow Physics must be a linear FV flow Physics");
+  const auto rho = flow_physics->timeDerivativeDensityName();
+  MooseFunctorName factor = _solve_for_enthalpy ? rho : "rho_cp";
+  if (!_solve_for_enthalpy && flow_physics->storesDensity())
+    factor = addPorosityScaledFunctor(rho, _specific_heat_name);
   // Only the fluid fraction of the volume stores energy
   params.set<MooseFunctorName>("factor") =
       _porous_medium_treatment
