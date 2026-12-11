@@ -157,6 +157,71 @@
     design = 'InterfaceReaction.md'
   []
 
+  [array_reaction]
+    requirement = "The system shall impose a first-order interface reaction between array variables"
+    design = 'ArrayInterfaceReaction.md'
+    issues = '#26268'
+    [steady]
+      type = CSVDiff
+      input = 'array_reaction_1D_steady.i'
+      csvdiff = 'array_reaction_1D_steady_out.csv'
+      detail = 'and reproduce the analytic solution with component-wise reaction rate coefficients,'
+    []
+    [jacobian_array]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = 'Outputs/csv=false'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for vector reaction rate coefficients,'
+    []
+    [jacobian_scalar]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_scalar kb_scalar' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for scalar reaction rate coefficients, and'
+    []
+    [jacobian_matrix]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_matrix kb_matrix' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for matrix reaction rate coefficients coupling the components.'
+    []
+  []
+
+  [array_different_components_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling array "
+                  "variables with different numbers of components on the primary and secondary "
+                  "sides, with"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [more_primary_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the primary side and'
+    []
+    [more_neighbor_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      cli_args = "InterfaceKernels/interface/variable=c InterfaceKernels/interface/neighbor_var=d "
+                 "InterfaceKernels/interface/coupling_matrix='1 -0.2 0.3; 0.5 2 -1'"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the secondary side.'
+    []
+  []
+
   [sort_interface_materials]
     type = Exodiff
     input = 'sorted-interface-materials.i'

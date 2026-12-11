@@ -231,6 +231,7 @@ addActionTypes(Syntax & syntax)
   registerMooseObjectTask("add_fv_ik",                        FVInterfaceKernel,         false);
   registerMooseObjectTask("add_interface_kernel",             InterfaceKernel,           false);
   appendMooseObjectTask  ("add_interface_kernel",             VectorInterfaceKernel);
+  appendMooseObjectTask  ("add_interface_kernel",             ArrayInterfaceKernel);
   registerMooseObjectTask("add_constraint",                   Constraint,                false);
   registerMooseObjectTask("add_hybridized_kernel",            HDGKernel,                 false);
   registerMooseObjectTask("add_hybridized_integrated_bc",     HDGIntegratedBC,           false);

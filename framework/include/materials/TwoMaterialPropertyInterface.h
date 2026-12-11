@@ -88,6 +88,19 @@ public:
   }
   ///@}
 
+  /**
+   * Check if the neighbor material property deduced from the name \p name exists
+   */
+  template <typename T>
+  bool hasNeighborMaterialProperty(const std::string & name) const
+  {
+    const auto prop_name = getMaterialPropertyName(name);
+    return _neighbor_material_data.haveProperty<T>(
+        _get_suffix.empty()
+            ? std::string(prop_name)
+            : MooseUtils::join(std::vector<std::string>({prop_name, _get_suffix}), "_"));
+  }
+
 protected:
   MaterialData & _neighbor_material_data;
 };
