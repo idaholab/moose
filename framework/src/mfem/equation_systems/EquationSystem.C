@@ -177,7 +177,10 @@ EquationSystem::AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> ke
 void
 EquationSystem::AddGlobalScalarCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
 {
-  _global_scalar_equations.AddCoupling(std::move(coupling));
+  // The field variable is coupled, as the trial variable of the term or, when it is the test
+  // variable, as a linear form kernel couples its test variable. It is then solved for whenever it
+  // has an equation, even one whose only other terms are time derivatives, which do not couple it.
+  AddCoupledVariableNameIfMissing(_global_scalar_equations.AddCoupling(std::move(coupling)));
 }
 
 void

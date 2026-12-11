@@ -54,7 +54,8 @@ public:
   void AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
   /// Add kernel or boundary condition coupling a field variable and a global scalar variable,
   /// erroring if it does not hold the linear form that couples them.
-  void AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
+  /// @returns Name of the field variable, or of the variable it is the time derivative of
+  std::string AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
 
   /**
    * Find the global scalar variables solved for, erroring unless each both has an equation and is

@@ -105,7 +105,7 @@ GlobalScalarEquations::AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
   _kernels.push_back({std::move(kernel), std::move(trial_var_name), is_time_derivative});
 }
 
-void
+std::string
 GlobalScalarEquations::AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
 {
   coupling->checkLinearFormIsSet();
@@ -113,10 +113,9 @@ GlobalScalarEquations::AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> cou
   std::string global_scalar_var_name = coupling->getGlobalScalarVariableName();
   const bool is_time_derivative = ReplaceTimeDerivative(
       coupling->isTestVariableGlobalScalar() ? field_var_name : global_scalar_var_name);
-  _couplings.push_back({std::move(coupling),
-                        std::move(field_var_name),
-                        std::move(global_scalar_var_name),
-                        is_time_derivative});
+  _couplings.push_back(
+      {std::move(coupling), field_var_name, std::move(global_scalar_var_name), is_time_derivative});
+  return field_var_name;
 }
 
 void

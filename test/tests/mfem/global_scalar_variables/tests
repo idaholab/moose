@@ -126,6 +126,33 @@
       compute_devices = 'cpu cuda'
       restep = false
     []
+    [field_with_time_derivative_and_couplings]
+      type = CSVDiff
+      input = transient_circuit.i
+      # A is uniform, so its curl-curl term vanishes and removing it leaves the solution unchanged
+      cli_args = 'Kernels/inactive=curl_curl'
+      csvdiff = 'transient_circuit_out.csv'
+      detail = 'a field whose equation has no terms other than its time derivative and couplings to global scalar variables,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+      prereq = 'solve/transient_circuit'
+    []
+    [field_with_time_derivative_only]
+      type = CSVDiff
+      input = transient_circuit.i
+      # Without its other terms, A keeps its initial value j0, which couples it to the circuit only
+      # through m (j0, A)
+      cli_args = "Kernels/inactive='curl_curl coil_current coil_current_rate' "
+                 "ICs/A_ic/type=MFEMVectorIC ICs/A_ic/variable=A "
+                 "ICs/A_ic/vector_coefficient='1 0' "
+                 "Outputs/file_base=field_with_time_derivative_only_out"
+      csvdiff = 'field_with_time_derivative_only_out.csv'
+      detail = 'a field whose equation has no terms other than its time derivative, coupled to the equation of a global scalar variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+    []
     [mutual_inductance]
       type = CSVDiff
       input = mutual_inductance.i
@@ -155,7 +182,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
-      prereq = 'solve/transient_circuit'
+      prereq = 'solve/field_with_time_derivative_and_couplings'
     []
   []
   [aliases]
