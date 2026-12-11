@@ -51,6 +51,17 @@
     requirement = 'A simulation executed using the "--recover" flag with a file argument using the placeholder "LATEST" successfully runs a simulation using most recent checkpoint/recover file from the specified directory.'
     issues = '#10494 #12403'
   []
+  [latest_missing_error]
+    type = 'RunException'
+    input = 'recover2.i'
+    cli_args = '--recover LATEST'
+    expect_err = "Unable to find a suitable recovery file: no complete checkpoint \('\*\.rd' with "
+                 "header and data\) exists in directory '\.' \(searched because of the 'LATEST' "
+                 "setting in 'LATEST'\)\.\s+Files found in that directory: .*recover2\.i"
+    recover = false
+    requirement = 'The system shall report the searched directory and the files it contains when the placeholder "LATEST" is given for recovery and no checkpoint file is found.'
+    issues = '#23910'
+  []
   [nemesis_part1]
     type = 'CheckFiles'
     input = 'recover_nemesis.i'
