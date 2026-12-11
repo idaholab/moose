@@ -34,6 +34,27 @@ The kernels created for free flow for the pressure correction equation:
 - [LinearFVPressureCorrectionDiffusion.md] for the pressure diffusion term
 - [LinearFVDivergence.md] for the divergence of $A^{-1}H$. For more information, see [SIMPLE.md].
 
+## Weakly-compressible transients
+
+With [!param](/Physics/NavierStokes/FlowSegregated/WCNSLinearFVFlowPhysics/compressibility) set
+to `weakly-compressible` in a transient, the continuity equation gains the mass storage term,
+$\epsilon \partial \rho / \partial t + \nabla \cdot \rho \mathbf{U} = 0$, added by
+[LinearWCNSFVMassTimeDerivative.md]. The density is stored in the auxiliary variable
+`<Physics name>_rho_stored`, updated before every linear system assembly, and the time
+derivatives of the momentum and fluid energy equations use it, so that every storage term sees the
+same density states and mass and energy are conserved to the solver tolerance.
+
+The density may depend on the solved pressure. Its pressure derivative,
+[!param](/Physics/NavierStokes/FlowSegregated/WCNSLinearFVFlowPhysics/density_pressure_derivative),
+makes the mass storage term implicit in the pressure and defaults to the `d<density>/dpressure`
+functor of the fluid properties material. It only affects the convergence of the outer
+iterations. It may be set to 0 when the density does not depend on the solved pressure, except in
+a domain without a pressure boundary, where the pressure level then follows from the conservation
+of the total mass. The pressure must not be pinned in that case.
+
+The new density is only seen from the second outer iteration of each time step on, so
+weakly-compressible transients need at least two outer iterations per time step.
+
 ## Porous medium flow
 
 With [!param](/Physics/NavierStokes/FlowSegregated/WCNSLinearFVFlowPhysics/porous_medium_treatment)
