@@ -11,12 +11,13 @@
 
 #pragma once
 
-#include "MFEMBoundaryCondition.h"
+#include "MFEMIntegratedBC.h"
 #include "MFEMGlobalScalarCoupling.h"
 
 /**
- * Base class for boundary conditions coupling an MFEM field variable and an MFEM global scalar
- * variable through an integral over the boundary. See MFEMGlobalScalarCoupling for the terms added.
+ * Boundary condition coupling an MFEM field variable and an MFEM global scalar variable through the
+ * linear form of an integrated boundary condition. See MFEMGlobalScalarCoupling for the terms
+ * added.
  *
  * MFEMGlobalScalarCoupling is the first base class, as it must be constructed first to find the
  * field variable, whose mesh the boundary restriction of MFEMBoundaryCondition refers to.
@@ -28,7 +29,14 @@ public:
 
   MFEMGlobalScalarCouplingBC(const InputParameters & parameters);
 
+  /// Set the integrated boundary condition whose linear form couples the variables, acting on the
+  /// field variable. Its boundary restriction is not used, as that of this object applies.
+  void setLinearForm(std::shared_ptr<MFEMIntegratedBC> linear_form);
+
   virtual void addCouplingIntegrator(mfem::ParLinearForm & lf) override;
+
+private:
+  std::shared_ptr<MFEMIntegratedBC> _linear_form;
 };
 
 #endif

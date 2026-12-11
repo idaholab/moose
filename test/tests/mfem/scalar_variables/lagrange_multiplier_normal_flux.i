@@ -52,16 +52,22 @@
     vector_coefficient = exact
   []
   [multiplier]
-    type = MFEMVectorFEBoundaryFluxGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
+    [LinearForm]
+      type = MFEMVectorFEBoundaryFluxIntegratedBC
+    []
   []
   [constraint]
-    type = MFEMVectorFEBoundaryFluxGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
+    [LinearForm]
+      type = MFEMVectorFEBoundaryFluxIntegratedBC
+    []
   []
 []
 

@@ -12,12 +12,11 @@ terminal voltages, and Lagrange multipliers for integral constraints.
 Each global scalar variable has one equation. Terms involving only global scalar variables are added
 with `[ScalarKernels]`, such as [MFEMGlobalScalarMassKernel.md],
 [MFEMGlobalScalarTimeDerivativeMassKernel.md] and [MFEMGlobalScalarSourceKernel.md]. Terms coupling
-a global scalar variable to a finite element variable are added with kernels, such as
-[MFEMDomainGlobalScalarCouplingKernel.md] and [MFEMVectorFEDomainGlobalScalarCouplingKernel.md], for
-integrals over the domain, and with boundary conditions, such as
-[MFEMBoundaryGlobalScalarCouplingBC.md], [MFEMVectorFEBoundaryFluxGlobalScalarCouplingBC.md] and
-[MFEMVectorFEBoundaryTangentGlobalScalarCouplingBC.md], for integrals over boundaries. Their test or
-trial variable is the global scalar variable.
+a global scalar variable to a finite element variable are added with an
+[MFEMGlobalScalarCouplingKernel.md] for integrals over the domain, and with an
+[MFEMGlobalScalarCouplingBC.md] for integrals over boundaries. Their test or trial variable is the
+global scalar variable, and they hold the kernel or integrated boundary condition whose linear form
+couples the two variables.
 
 The value of a global scalar variable is replicated on every rank, and in the solve it occupies one
 block, owned by rank 0, of the monolithic system matrix. Global scalar variables require legacy

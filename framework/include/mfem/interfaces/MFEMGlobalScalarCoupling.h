@@ -17,10 +17,13 @@
 #include "mfem.hpp"
 #include "libmesh/restore_warnings.h"
 
+#include <memory>
+
 /**
  * Interface for objects coupling an MFEM field variable and an MFEM global scalar variable through
- * a linear form \f$l\f$ on the finite element space of the field variable. Exactly one of the test
- * and trial variables is a global scalar variable.
+ * a linear form \f$l\f$ on the finite element space of the field variable, which is that of a
+ * kernel or integrated boundary condition held by the object. Exactly one of the test and trial
+ * variables is a global scalar variable.
  *
  * With a global scalar trial variable \f$s\f$, the object adds \f$s\,l(v)\f$ to the left hand side
  * of the equation of the field test variable. With a global scalar test variable, it adds
@@ -35,8 +38,8 @@ public:
   MFEMGlobalScalarCoupling(const InputParameters & parameters);
   virtual ~MFEMGlobalScalarCoupling() = default;
 
-  /// Add the integrator created by createCouplingLFIntegrator() to @p lf, over the part of the mesh
-  /// the object is restricted to.
+  /// Add the integrator of the linear form coupling the field variable and the global scalar
+  /// variable to @p lf, over the part of the mesh the object is restricted to.
   virtual void addCouplingIntegrator(mfem::ParLinearForm & lf) = 0;
 
   /// Whether the test variable is the global scalar variable, so that the object contributes to the
@@ -51,9 +54,10 @@ public:
   const VariableName & getGlobalScalarVariableName() const { return _global_scalar_var_name; }
 
 protected:
-  /// Create the integrator of the linear form coupling the field variable and the global scalar
-  /// variable. Ownership managed by the caller.
-  virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() = 0;
+  /// Error unless @p object, a kernel or integrated boundary condition, contributes a linear form
+  /// and no bilinear or nonlinear form, which the coupling would otherwise silently omit.
+  template <typename T>
+  static void checkLinearForm(T & object);
 
 private:
   /// Whether the test variable is the global scalar variable.
@@ -63,5 +67,18 @@ private:
   /// Name of whichever of the test and trial variables is the global scalar variable.
   const VariableName _global_scalar_var_name;
 };
+
+template <typename T>
+void
+MFEMGlobalScalarCoupling::checkLinearForm(T & object)
+{
+  const std::unique_ptr<mfem::LinearFormIntegrator> lf_integ(object.createLFIntegrator());
+  const std::unique_ptr<mfem::BilinearFormIntegrator> blf_integ(object.createBFIntegrator());
+  const std::unique_ptr<mfem::NonlinearFormIntegrator> nlf_integ(object.createNLIntegrator());
+  if (!lf_integ || blf_integ || nlf_integ)
+    object.mooseError(
+        "An MFEM field variable and an MFEM global scalar variable can only be coupled through an "
+        "object that contributes a linear form, and no bilinear or nonlinear form.");
+}
 
 #endif

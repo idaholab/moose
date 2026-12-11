@@ -55,18 +55,24 @@
     vector_coefficient = exact
   []
   [multiplier]
-    type = MFEMVectorFEBoundaryTangentGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
-    vector_coefficient = '0 -1 0'
+    [LinearForm]
+      type = MFEMVectorFEBoundaryTangentIntegratedBC
+      vector_coefficient = '0 -1 0'
+    []
   []
   [constraint]
-    type = MFEMVectorFEBoundaryTangentGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
-    vector_coefficient = '0 -1 0'
+    [LinearForm]
+      type = MFEMVectorFEBoundaryTangentIntegratedBC
+      vector_coefficient = '0 -1 0'
+    []
   []
 []
 

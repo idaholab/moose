@@ -55,16 +55,22 @@
     coefficient = exact
   []
   [multiplier]
-    type = MFEMBoundaryGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
+    [LinearForm]
+      type = MFEMBoundaryIntegratedBC
+    []
   []
   [constraint]
-    type = MFEMBoundaryGlobalScalarCouplingBC
+    type = MFEMGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
+    [LinearForm]
+      type = MFEMBoundaryIntegratedBC
+    []
   []
 []
 

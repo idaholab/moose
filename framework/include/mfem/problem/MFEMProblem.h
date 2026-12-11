@@ -198,6 +198,22 @@ public:
                             InputParameters & parameters);
 
   /**
+   * Adds the kernel whose linear form couples the variables of the MFEMGlobalScalarCouplingKernel
+   * named @p coupling_name.
+   */
+  void addLinearFormToCouplingKernel(const std::string & kernel_name,
+                                     const std::string & coupling_name,
+                                     InputParameters & parameters);
+
+  /**
+   * Adds the integrated BC whose linear form couples the variables of the
+   * MFEMGlobalScalarCouplingBC named @p coupling_name.
+   */
+  void addLinearFormToCouplingBC(const std::string & bc_name,
+                                 const std::string & coupling_name,
+                                 InputParameters & parameters);
+
+  /**
    * Add an MFEM WeakForm to the problem.
    */
   void addWeakForm(const std::string & weak_form_name,

@@ -74,16 +74,22 @@
     block = 2
   []
   [multiplier]
-    type = MFEMDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = u
     trial_variable = lambda
     block = 2
+    [LinearForm]
+      type = MFEMDomainLFKernel
+    []
   []
   [constraint]
-    type = MFEMDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = lambda
     trial_variable = u
     block = 2
+    [LinearForm]
+      type = MFEMDomainLFKernel
+    []
   []
 []
 

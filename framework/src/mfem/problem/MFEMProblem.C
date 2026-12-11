@@ -13,6 +13,8 @@
 #include "MFEMVariable.h"
 #include "MFEMGlobalScalarVariable.h"
 #include "MFEMGlobalScalarKernel.h"
+#include "MFEMGlobalScalarCouplingKernel.h"
+#include "MFEMGlobalScalarCouplingBC.h"
 #include "MFEMIndicator.h"
 #include "MFEMSubMesh.h"
 #include "MFEMFunctorMaterial.h"
@@ -521,6 +523,40 @@ MFEMProblem::addImagComponentToBC(const std::string & kernel_name,
   auto bc_ptr = std::dynamic_pointer_cast<MFEMIntegratedBC>(
       addObject<MFEMBoundaryCondition>(kernel_name, name + "_imag", parameters).front());
   parent_ptr->setImagBC(bc_ptr);
+}
+
+void
+MFEMProblem::addLinearFormToCouplingKernel(const std::string & kernel_name,
+                                           const std::string & coupling_name,
+                                           InputParameters & parameters)
+{
+  auto * const coupling =
+      dynamic_cast<MFEMGlobalScalarCouplingKernel *>(_problem_data.kernels.Get(coupling_name));
+  if (!coupling)
+    mooseError("Kernel '",
+               coupling_name,
+               "' has a 'LinearForm' sub-block, so must be an MFEMGlobalScalarCouplingKernel.");
+  // The linear form is on the space of the field variable, whichever equation it contributes to
+  parameters.set<VariableName>("variable") = coupling->getFieldVariableName();
+  coupling->setLinearForm(
+      addObject<MFEMKernel>(kernel_name, coupling_name + "_linear_form", parameters).front());
+}
+
+void
+MFEMProblem::addLinearFormToCouplingBC(const std::string & bc_name,
+                                       const std::string & coupling_name,
+                                       InputParameters & parameters)
+{
+  auto * const coupling =
+      dynamic_cast<MFEMGlobalScalarCouplingBC *>(_problem_data.bcs.Get(coupling_name));
+  if (!coupling)
+    mooseError("Boundary condition '",
+               coupling_name,
+               "' has a 'LinearForm' sub-block, so must be an MFEMGlobalScalarCouplingBC.");
+  // The linear form is on the space of the field variable, whichever equation it contributes to
+  parameters.set<VariableName>("variable") = coupling->getFieldVariableName();
+  coupling->setLinearForm(
+      addObject<MFEMIntegratedBC>(bc_name, coupling_name + "_linear_form", parameters).front());
 }
 
 void

@@ -71,14 +71,20 @@
     coefficient = forcing
   []
   [multiplier]
-    type = MFEMDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = u
     trial_variable = lambda
+    [LinearForm]
+      type = MFEMDomainLFKernel
+    []
   []
   [constraint]
-    type = MFEMDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = lambda
     trial_variable = u
+    [LinearForm]
+      type = MFEMDomainLFKernel
+    []
   []
 []
 

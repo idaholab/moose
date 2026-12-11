@@ -74,28 +74,40 @@ m = 0.5
     variable = A
   []
   [coil_current]
-    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = A
     trial_variable = I
-    vector_coefficient = '-1 0'
+    [LinearForm]
+      type = MFEMVectorFEDomainLFKernel
+      vector_coefficient = '-1 0'
+    []
   []
   [coil_current_rate]
-    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = A
     trial_variable = I_dot
-    vector_coefficient = '${fparse -j} 0'
+    [LinearForm]
+      type = MFEMVectorFEDomainLFKernel
+      vector_coefficient = '${fparse -j} 0'
+    []
   []
   [emf]
-    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = I
     trial_variable = dA_dt
-    vector_coefficient = '${k} 0'
+    [LinearForm]
+      type = MFEMVectorFEDomainLFKernel
+      vector_coefficient = '${k} 0'
+    []
   []
   [flux]
-    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
+    type = MFEMGlobalScalarCouplingKernel
     variable = I
     trial_variable = A
-    vector_coefficient = '${m} 0'
+    [LinearForm]
+      type = MFEMVectorFEDomainLFKernel
+      vector_coefficient = '${m} 0'
+    []
   []
 []
 
