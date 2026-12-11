@@ -88,7 +88,7 @@ ArrayInterfaceReaction::ArrayInterfaceReaction(const InputParameters & parameter
 {
   if (_count != _neighbor_count)
     paramError("neighbor_var",
-               "The number of components of the neighbor variable (",
+               "The number of neighbor components (",
                _neighbor_count,
                ") must be equal to that of the primary variable (",
                _count,
@@ -154,7 +154,7 @@ ArrayInterfaceReaction::computeQpArrayOffDiagJacobian(Moose::DGJacobianType type
                                                       const MooseVariableFEBase & jvar)
 {
   const bool primary_jvar = jvar.number() == _var.number();
-  const bool secondary_jvar = jvar.number() == _neighbor_var.number();
+  const bool secondary_jvar = isNeighborVariable(jvar.number());
   switch (type)
   {
     case Moose::ElementElement:

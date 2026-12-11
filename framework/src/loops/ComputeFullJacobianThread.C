@@ -276,8 +276,8 @@ ComputeFullJacobianThread::computeOnInterface(BoundaryID bnd_id)
         if (interface_kernel->variable().number() == ivar)
           interface_kernel->computeElementOffDiagJacobian(jvar);
 
-        if (interface_kernel->neighborVariable().number() == ivar)
-          interface_kernel->computeNeighborOffDiagJacobian(jvar);
+        if (interface_kernel->isNeighborVariable(ivar))
+          interface_kernel->computeNeighborRowOffDiagJacobian(ivar, jvar);
       }
     }
   }

@@ -20,8 +20,9 @@ ArrayPenaltyInterface::validParams()
       "coupling_matrix",
       "Matrix C mapping the neighbor components onto the primary components, with one row per "
       "primary component and one column per neighbor component. Defaults to the identity.");
-  params.addClassDescription("Penalizes the jump u - C v between array variables u and v across "
-                             "an interface.");
+  params.addClassDescription("Penalizes the jump u - C v between an array variable u and the "
+                             "neighbor components v of an array variable or several standard "
+                             "variables across an interface.");
   return params;
 }
 
@@ -63,7 +64,7 @@ ArrayPenaltyInterface::computeQpArrayOffDiagJacobian(Moose::DGJacobianType type,
                                                      const MooseVariableFEBase & jvar)
 {
   const bool primary_jvar = jvar.number() == _var.number();
-  const bool neighbor_jvar = jvar.number() == _neighbor_var.number();
+  const bool neighbor_jvar = isNeighborVariable(jvar.number());
   switch (type)
   {
     case Moose::ElementElement:

@@ -12,10 +12,11 @@
 #include "ArrayInterfaceKernel.h"
 
 /**
- * Penalizes the jump r = u - C v between an array variable u on the primary side and an array
- * variable v on the secondary side. C is a coupling matrix with one row per primary component and
- * one column per neighbor component, so the two sides can have different numbers of components. The
- * residual is p*r on the primary side and -p*C^T r on the secondary side.
+ * Penalizes the jump r = u - C v between an array variable u on the primary side and the neighbor
+ * components v on the secondary side, which are an array variable or several standard variables.
+ * C is a coupling matrix with one row per primary component and one column per neighbor
+ * component, so the two sides can have different numbers of components. The residual is p*r on
+ * the primary side and -p*C^T r on the secondary side.
  */
 class ArrayPenaltyInterface : public ArrayInterfaceKernel
 {

@@ -222,6 +222,31 @@
     []
   []
 
+  [array_neighbor_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling an "
+                  "array variable on the primary side to"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [standard_neighbors]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'several standard variables on the secondary side, and'
+    []
+    [standard_neighbors_reaction]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      cli_args = "InterfaceKernels/active=reaction"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'several standard variables on the secondary side with a reaction coupling the '
+               'neighbor components.'
+    []
+  []
+
   [sort_interface_materials]
     type = Exodiff
     input = 'sorted-interface-materials.i'

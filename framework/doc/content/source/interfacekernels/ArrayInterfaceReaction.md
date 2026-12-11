@@ -9,9 +9,12 @@ the first-order reaction
 R = k_f u - k_b v
 \end{equation}
 
-at an interface, where $u$ is the array variable on the primary side and $v$ is the array variable
-on the secondary side. Both variables must have the same number of components. The weak form is
-$(\psi_i, R)$ for the primary side and $-(\psi_i, R)$ for the secondary side.
+at an interface, where $u$ is the array variable on the primary side and $v$ is given by
+[!param](/InterfaceKernels/ArrayInterfaceReaction/neighbor_var) on the secondary side. $v$ is
+either a single array variable or several standard variables, whose values are treated as the
+components of $v$ in the order they are listed. The number of components of $u$ and $v$ must be
+equal. The weak form is $(\psi_i, R)$ for the primary side and $-(\psi_i, R)$ for the secondary
+side.
 
 The forward reaction rate coefficient $k_f$ is evaluated on the primary side and the backward
 reaction rate coefficient $k_b$ on the secondary side. Each can be a scalar, vector, or matrix
