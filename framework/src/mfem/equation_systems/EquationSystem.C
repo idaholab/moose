@@ -255,7 +255,7 @@ EquationSystem::ApplyEssentialConstraint(const std::string & var_name,
     for (auto & constraint : _essential_constraint_map.GetRef(var_name))
       constraint->ApplyConstraint(trial_gf, global_ess_tdofs);
 
-  // We do not allow users to constrain the same DoFs more than once.
+  // Warn if users constrain the same DoFs more than once.
   // mfem::Array::Unique only drops *consecutive* duplicates, so the list must be sorted first.
   const int num_ess_tdofs = global_ess_tdofs.Size();
   global_ess_tdofs.Sort();
