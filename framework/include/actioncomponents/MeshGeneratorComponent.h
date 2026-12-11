@@ -33,6 +33,10 @@ public:
 
   MeshGeneratorComponent(const InputParameters & params);
 
+  /// The component's mesh is the mesh generator it is given in the [Mesh] block
+  virtual bool hasMesh() const override { return _mg_names.size(); }
+  virtual MeshGeneratorName getOwnMeshMeshGeneratorName() const override;
+
 protected:
   virtual void addMeshGenerators() override;
   virtual void setupComponent() override;

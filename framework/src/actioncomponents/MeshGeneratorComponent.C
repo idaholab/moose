@@ -13,11 +13,11 @@
 
 registerActionComponent("MooseApp", MeshGeneratorComponent);
 registerMooseAction("MooseApp", MeshGeneratorComponent, "add_mesh_generator");
-// MeshGeneratorComponent is an exmaple of ComponentPhysicsInterface
+// Required by ComponentPhysicsInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "init_component_physics");
-// MeshGeneratorComponent is an example of ComponentMaterialPropertyInterface
+// Required by ComponentMaterialPropertyInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "add_material");
-// MeshGeneratorComponent  is an example of ComponentInitialConditionInterface
+// Required by ComponentInitialConditionInterface
 registerMooseAction("MooseApp", MeshGeneratorComponent, "check_integrity");
 
 InputParameters
@@ -61,6 +61,14 @@ MeshGeneratorComponent::addMeshGenerators()
 {
   // The mesh generator will end up as an input to the final combiner generator
   _mg_names.push_back(getParam<MeshGeneratorName>("mesh_generator"));
+}
+
+MeshGeneratorName
+MeshGeneratorComponent::getOwnMeshMeshGeneratorName() const
+{
+  if (!hasMesh())
+    mooseError("The mesh generator for component '", name(), "' has not been added yet");
+  return _mg_names.back();
 }
 
 void

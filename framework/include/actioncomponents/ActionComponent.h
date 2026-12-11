@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "Action.h"
 #include "ActionWarehouse.h"
 #include "InputParametersChecksUtils.h"
@@ -49,6 +48,18 @@ public:
   void setCurrentTopLevelMeshGeneratorName(const MeshGeneratorName & mg_name)
   {
     _top_mg_name = mg_name;
+  }
+  /// Whether this component has a mesh of its own, which getOwnMeshMeshGeneratorName() names.
+  /// We do not make this pure virtual because it would make ActionComponent an abstract class,
+  /// making all the helper classes virtually inheriting from ActionComponent also abstract classes
+  /// which confuses GCC -Wuninitialized, and we don't want to sprinkle the code
+  /// with #pragma GCC diagnostic ignored "-Wuninitialized".
+  virtual bool hasMesh() const { mooseError("hasMesh() must be implemented"); }
+  /// Return the name of the mesh generator that gives the mesh for this component
+  /// This will likely be one of the mesh generators of the component.
+  virtual MeshGeneratorName getOwnMeshMeshGeneratorName() const
+  {
+    mooseError("Component '", name(), "' does not generate a mesh of its own");
   }
 
   /// Returns the subdomains for the component mesh, if any
