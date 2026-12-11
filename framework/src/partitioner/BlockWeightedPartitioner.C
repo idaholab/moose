@@ -13,6 +13,8 @@
 
 #include "libmesh/elem.h"
 
+#include <map>
+
 registerMooseObject("MooseApp", BlockWeightedPartitioner);
 
 InputParameters
@@ -58,23 +60,41 @@ BlockWeightedPartitioner::initialize(MeshBase & mesh)
   // Get the IDs from the supplied names
   const auto block_ids = MooseMeshUtils::getSubdomainIDs(mesh, _blocks);
 
-  // Make sure all of the blocks exist
-  std::set<subdomain_id_type> mesh_block_ids;
-  mesh.subdomain_ids(mesh_block_ids);
-  for (const auto block_id : block_ids)
-    if (!mesh_block_ids.count(block_id))
-      paramError("block", "The block ", block_id, " was not found on the mesh");
-
-  // Setup the block -> weight map for use in computeElementWeight
+  // Setup the block -> weight map for use in computeElementWeight. This partitioner is also
+  // applied to intermediate meshes of mesh generators, on which a block name may map to another
+  // id or not exist yet, so the map is rebuilt for every mesh.
+  _blocks_to_weights.clear();
   _blocks_to_weights.reserve(_weights.size());
   for (const auto i : index_range(block_ids))
     _blocks_to_weights[block_ids[i]] = _weights[i];
 }
 
+void
+BlockWeightedPartitioner::meshPrepared(MeshBase & mesh)
+{
+  // Make sure all of the blocks exist and each one is listed once, as a block given by both name
+  // and id would get only one of its weights
+  const auto block_ids = MooseMeshUtils::getSubdomainIDs(mesh, _blocks);
+  std::set<subdomain_id_type> mesh_block_ids;
+  mesh.subdomain_ids(mesh_block_ids);
+  std::map<subdomain_id_type, SubdomainName> listed_blocks;
+  for (const auto i : index_range(block_ids))
+  {
+    if (!mesh_block_ids.count(block_ids[i]))
+      paramError("block", "The block ", _blocks[i], " was not found on the mesh");
+    const auto [it, inserted] = listed_blocks.emplace(block_ids[i], _blocks[i]);
+    if (!inserted)
+      paramError("block", "The blocks ", it->second, " and ", _blocks[i], " are the same block");
+  }
+
+  // The weights are also queried (e.g. by WorkBalance) when the final mesh was not partitioned
+  initialize(mesh);
+}
+
 dof_id_type
 BlockWeightedPartitioner::computeElementWeight(Elem & elem) const
 {
-  auto it = _blocks_to_weights.find(elem.subdomain_id());
-  mooseAssert(it != _blocks_to_weights.end(), "Missing weight for block");
-  return it->second;
+  // Blocks that are not listed keep the default weight
+  const auto it = _blocks_to_weights.find(elem.subdomain_id());
+  return it != _blocks_to_weights.end() ? it->second : 1;
 }

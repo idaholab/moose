@@ -40,8 +40,26 @@
     []
   []
 
+  [mesh_generators]
+    type = 'CSVDiff'
+    input = 'mesh_generators.i'
+    csvdiff = 'mesh_generators_out.csv'
+    # Parmetis generates different results when using 32 bit or 64 bit integers
+    capabilities = 'petsc>=3.18.0 & parmetis & dof_id_bytes=8'
+    # The largest weight per process depends on the number of processes
+    min_parallel = 2
+    max_parallel = 2
+    # A balanced partition puts about half of the total weight 496 on each process, and the
+    # partitioner is not exact; a partition that ignores the weights puts the heavy corner on one
+    # process, which gives a largest weight of about 368
+    rel_err = '1e-1'
+    requirement = 'The system shall balance the block weights of the block-weighted partitioner on a mesh from mesh generators whose blocks are created and named after the first partition.'
+    issues = '#34673'
+  []
+
   [errors]
     requirement = 'The system shall report, in the block-weighted partitioner, a reasonable error when'
+    issues = '#13675 #34691'
 
     [size_mismatch]
       type = RunException
@@ -60,6 +78,14 @@
       min_parallel = 2
       max_parallel = 2
       detail = 'an input block is not found in the mesh'
+    []
+    [duplicate_block]
+      type = RunException
+      input = 'block_weighted_partitioner.i'
+      cli_args = 'Mesh/Partitioner/block="1 2 3 1" Mesh/Partitioner/weight="3 1 10 3"'
+      capabilities = 'petsc>=3.10.0'
+      expect_err = 'The blocks 1 and 1 are the same block'
+      detail = 'an input block is listed more than once.'
     []
   []
 []
