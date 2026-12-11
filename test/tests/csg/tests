@@ -205,7 +205,7 @@
       type = 'RunApp'
       input = 'csg_material_map.i'
       cli_args = "ConstructiveSolidGeometry/material_ids='1 2 3' ConstructiveSolidGeometry/material_names='UO2 water water' ConstructiveSolidGeometry/verbose=true ConstructiveSolidGeometry/output_file=csg_material_verbose_out_csg.json"
-      expect_out = "CSG material names:\n  ID 1 -> UO2\n  ID 2 -> water \(unused in this geometry\)\n  ID 3 -> water \(unused in this geometry\)\nMaterial name 'water' is assigned to material IDs 2, 3\n"
+      expect_out = "CSG material names:\n  ID 1 -> UO2\n  ID 2 -> water \(unused in this geometry\)\n  ID 3 -> water \(unused in this geometry\)\nMaterial name 'water' is assigned to multiple material IDs: 2, 3\n"
       recover = false
       mesh_mode = REPLICATED
       detail = 'with the provided material names, marking the material IDs that are unused in the geometry and noting material names assigned to more than one material ID, printed when verbose output is requested.'

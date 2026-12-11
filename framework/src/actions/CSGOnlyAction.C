@@ -92,8 +92,9 @@ CSGOnlyAction::act()
         // Several IDs may intentionally share a material, so this is noted rather than warned about
         for (const auto & [name, ids] : ids_by_name)
           if (ids.size() > 1)
-            Moose::out << "Material name '" << name << "' is assigned to material IDs "
-                       << Moose::stringify(ids) << "\n";
+            Moose::out << "Material name '" << name
+                       << "' is assigned to multiple material IDs: " << Moose::stringify(ids)
+                       << "\n";
       }
       if (!unmapped_ids.empty())
         csg_block->paramWarning("material_ids",
