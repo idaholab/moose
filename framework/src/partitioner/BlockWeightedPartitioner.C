@@ -13,6 +13,8 @@
 
 #include "libmesh/elem.h"
 
+#include <map>
+
 registerMooseObject("MooseApp", BlockWeightedPartitioner);
 
 InputParameters
@@ -70,13 +72,20 @@ BlockWeightedPartitioner::initialize(MeshBase & mesh)
 void
 BlockWeightedPartitioner::meshPrepared(MeshBase & mesh)
 {
-  // Make sure all of the blocks exist
+  // Make sure all of the blocks exist and each one is listed once, as a block given by both name
+  // and id would get only one of its weights
   const auto block_ids = MooseMeshUtils::getSubdomainIDs(mesh, _blocks);
   std::set<subdomain_id_type> mesh_block_ids;
   mesh.subdomain_ids(mesh_block_ids);
+  std::map<subdomain_id_type, SubdomainName> listed_blocks;
   for (const auto i : index_range(block_ids))
+  {
     if (!mesh_block_ids.count(block_ids[i]))
       paramError("block", "The block ", _blocks[i], " was not found on the mesh");
+    const auto [it, inserted] = listed_blocks.emplace(block_ids[i], _blocks[i]);
+    if (!inserted)
+      paramError("block", "The blocks ", it->second, " and ", _blocks[i], " are the same block");
+  }
 
   // The weights are also queried (e.g. by WorkBalance) when the final mesh was not partitioned
   initialize(mesh);
