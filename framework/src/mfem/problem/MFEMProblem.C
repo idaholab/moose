@@ -13,8 +13,7 @@
 #include "MFEMVariable.h"
 #include "MFEMGlobalScalarVariable.h"
 #include "MFEMGlobalScalarKernel.h"
-#include "MFEMGlobalScalarCouplingKernel.h"
-#include "MFEMGlobalScalarCouplingBC.h"
+#include "MFEMGlobalScalarCoupling.h"
 #include "MFEMIndicator.h"
 #include "MFEMSubMesh.h"
 #include "MFEMFunctorMaterial.h"
@@ -525,38 +524,37 @@ MFEMProblem::addImagComponentToBC(const std::string & kernel_name,
   parent_ptr->setImagBC(bc_ptr);
 }
 
+template <typename T, typename Parent>
 void
-MFEMProblem::addLinearFormToCouplingKernel(const std::string & kernel_name,
-                                           const std::string & coupling_name,
-                                           InputParameters & parameters)
+MFEMProblem::addLinearFormToGlobalScalarCoupling(const std::string & type,
+                                                 Parent & parent,
+                                                 InputParameters & parameters)
 {
-  auto * const coupling =
-      dynamic_cast<MFEMGlobalScalarCouplingKernel *>(_problem_data.kernels.Get(coupling_name));
+  auto * const coupling = dynamic_cast<MFEMGlobalScalarCoupling *>(&parent);
   if (!coupling)
-    mooseError("Kernel '",
-               coupling_name,
-               "' has a 'LinearForm' sub-block, so must be an MFEMGlobalScalarCouplingKernel.");
+    parent.mooseError("Only an MFEMGlobalScalarCouplingKernel or MFEMGlobalScalarCouplingBC can "
+                      "have a 'LinearForm' sub-block.");
   // The linear form is on the space of the field variable, whichever equation it contributes to
   parameters.set<VariableName>("variable") = coupling->getFieldVariableName();
-  coupling->setLinearForm(
-      addObject<MFEMKernel>(kernel_name, coupling_name + "_linear_form", parameters).front());
+  coupling->setLinearForm(addObject<T>(type, parent.name() + "_linear_form", parameters).front());
 }
 
 void
-MFEMProblem::addLinearFormToCouplingBC(const std::string & bc_name,
-                                       const std::string & coupling_name,
-                                       InputParameters & parameters)
+MFEMProblem::addLinearFormToGlobalScalarCouplingKernel(const std::string & kernel_name,
+                                                       const std::string & coupling_name,
+                                                       InputParameters & parameters)
 {
-  auto * const coupling =
-      dynamic_cast<MFEMGlobalScalarCouplingBC *>(_problem_data.bcs.Get(coupling_name));
-  if (!coupling)
-    mooseError("Boundary condition '",
-               coupling_name,
-               "' has a 'LinearForm' sub-block, so must be an MFEMGlobalScalarCouplingBC.");
-  // The linear form is on the space of the field variable, whichever equation it contributes to
-  parameters.set<VariableName>("variable") = coupling->getFieldVariableName();
-  coupling->setLinearForm(
-      addObject<MFEMIntegratedBC>(bc_name, coupling_name + "_linear_form", parameters).front());
+  addLinearFormToGlobalScalarCoupling<MFEMKernel>(
+      kernel_name, _problem_data.kernels.GetRef(coupling_name), parameters);
+}
+
+void
+MFEMProblem::addLinearFormToGlobalScalarCouplingBC(const std::string & bc_name,
+                                                   const std::string & coupling_name,
+                                                   InputParameters & parameters)
+{
+  addLinearFormToGlobalScalarCoupling<MFEMIntegratedBC>(
+      bc_name, _problem_data.bcs.GetRef(coupling_name), parameters);
 }
 
 void

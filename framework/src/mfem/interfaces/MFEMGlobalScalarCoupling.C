@@ -22,6 +22,20 @@ problemData(const InputParameters & parameters)
              *parameters.getCheckedPointerParam<SubProblem *>("_subproblem"))
       .getProblemData();
 }
+
+/// Whether the test variable is the global scalar variable, erroring unless exactly one of the test
+/// and trial variables is.
+bool
+globalScalarVariableIsTest(const InputParameters & parameters)
+{
+  const auto & global_scalar_variables = problemData(parameters).global_scalar_variables;
+  const bool is_test = global_scalar_variables.Has(parameters.get<VariableName>("variable"));
+  if (is_test == global_scalar_variables.Has(parameters.get<VariableName>("trial_variable")))
+    parameters.paramError(
+        "trial_variable",
+        "Exactly one of 'variable' and 'trial_variable' must be an MFEM global scalar variable.");
+  return is_test;
+}
 }
 
 InputParameters
@@ -36,21 +50,38 @@ MFEMGlobalScalarCoupling::validParams()
 }
 
 MFEMGlobalScalarCoupling::MFEMGlobalScalarCoupling(const InputParameters & parameters)
-  : _global_scalar_test(problemData(parameters)
-                            .global_scalar_variables.Has(parameters.get<VariableName>("variable"))),
-    _field_var_name(
-        parameters.get<VariableName>(_global_scalar_test ? "trial_variable" : "variable")),
+  : _coupling_parameters(parameters),
+    _global_scalar_test(globalScalarVariableIsTest(parameters)),
+    _field_var_name(fieldVariableName(parameters)),
     _global_scalar_var_name(
         parameters.get<VariableName>(_global_scalar_test ? "variable" : "trial_variable"))
 {
-  const auto & problem_data = problemData(parameters);
-  if (problem_data.global_scalar_variables.Has(_field_var_name) ||
-      !problem_data.global_scalar_variables.Has(_global_scalar_var_name))
-    parameters.paramError(
-        "trial_variable",
-        "Exactly one of 'variable' and 'trial_variable' must be an MFEM global scalar variable.");
   if (_global_scalar_test)
-    Moose::MFEM::checkGlobalScalarTestVariable(parameters, problem_data.time_derivative_map);
+    Moose::MFEM::CheckGlobalScalarTestVariable(parameters,
+                                               problemData(parameters).time_derivative_map);
+}
+
+const VariableName &
+MFEMGlobalScalarCoupling::fieldVariableName(const InputParameters & parameters)
+{
+  return parameters.get<VariableName>(globalScalarVariableIsTest(parameters) ? "trial_variable"
+                                                                             : "variable");
+}
+
+void
+MFEMGlobalScalarCoupling::checkLinearFormIsSet() const
+{
+  if (!_create_coupling_integrator)
+    _coupling_parameters.mooseError(
+        "A 'LinearForm' sub-block is required, holding the object whose "
+        "linear form couples the variables.");
+}
+
+mfem::LinearFormIntegrator *
+MFEMGlobalScalarCoupling::createCouplingIntegrator() const
+{
+  mooseAssert(_create_coupling_integrator, "The linear form coupling the variables is not set.");
+  return _create_coupling_integrator();
 }
 
 #endif

@@ -275,8 +275,8 @@
       type = RunException
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'Kernels/other/type=MFEMGlobalScalarCouplingKernel Kernels/other/variable=u '
-                 'Kernels/other/trial_variable=lambda'
-      expect_err = 'A \'LinearForm\' sub-block is required, holding the kernel whose linear form couples the variables.'
+                 'Kernels/other/trial_variable=lambda Problem/solve=false'
+      expect_err = 'A \'LinearForm\' sub-block is required, holding the object whose linear form couples the variables.'
       detail = 'a kernel coupling field and global scalar variables does not hold a kernel providing the linear form that couples them,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
@@ -285,8 +285,8 @@
       type = RunException
       input = lagrange_multiplier_boundary.i
       cli_args = 'BCs/other/type=MFEMGlobalScalarCouplingBC BCs/other/variable=u '
-                 'BCs/other/trial_variable=lambda'
-      expect_err = 'A \'LinearForm\' sub-block is required, holding the integrated boundary condition whose linear form couples the variables.'
+                 'BCs/other/trial_variable=lambda Problem/solve=false'
+      expect_err = 'A \'LinearForm\' sub-block is required, holding the object whose linear form couples the variables.'
       detail = 'a boundary condition coupling field and global scalar variables does not hold a boundary condition providing the linear form that couples them,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
@@ -322,7 +322,7 @@
       type = RunException
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'Kernels/diffusion/LinearForm/type=MFEMDomainLFKernel'
-      expect_err = 'Kernel \'diffusion\' has a \'LinearForm\' sub-block, so must be an MFEMGlobalScalarCouplingKernel.'
+      expect_err = 'Kernel \'diffusion\'.*Only an MFEMGlobalScalarCouplingKernel or MFEMGlobalScalarCouplingBC can have a \'LinearForm\' sub-block.'
       detail = 'a kernel that does not couple field and global scalar variables is given a linear form to couple them,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
@@ -331,7 +331,7 @@
       type = RunException
       input = lagrange_multiplier_boundary.i
       cli_args = 'BCs/dirichlet/LinearForm/type=MFEMBoundaryIntegratedBC'
-      expect_err = 'Boundary condition \'dirichlet\' has a \'LinearForm\' sub-block, so must be an MFEMGlobalScalarCouplingBC.'
+      expect_err = 'BoundaryCondition \'dirichlet\'.*Only an MFEMGlobalScalarCouplingKernel or MFEMGlobalScalarCouplingBC can have a \'LinearForm\' sub-block.'
       detail = 'a boundary condition that does not couple field and global scalar variables is given a linear form to couple them,'
       capabilities = 'mfem'
       compute_devices = 'cpu'

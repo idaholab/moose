@@ -201,17 +201,17 @@ public:
    * Adds the kernel whose linear form couples the variables of the MFEMGlobalScalarCouplingKernel
    * named @p coupling_name.
    */
-  void addLinearFormToCouplingKernel(const std::string & kernel_name,
-                                     const std::string & coupling_name,
-                                     InputParameters & parameters);
+  void addLinearFormToGlobalScalarCouplingKernel(const std::string & kernel_name,
+                                                 const std::string & coupling_name,
+                                                 InputParameters & parameters);
 
   /**
    * Adds the integrated BC whose linear form couples the variables of the
    * MFEMGlobalScalarCouplingBC named @p coupling_name.
    */
-  void addLinearFormToCouplingBC(const std::string & bc_name,
-                                 const std::string & coupling_name,
-                                 InputParameters & parameters);
+  void addLinearFormToGlobalScalarCouplingBC(const std::string & bc_name,
+                                             const std::string & coupling_name,
+                                             InputParameters & parameters);
 
   /**
    * Add an MFEM WeakForm to the problem.
@@ -493,6 +493,15 @@ protected:
    * MOOSE variable types alike declare through the SCALAR family.
    */
   static bool isGlobalScalarVariable(const InputParameters & parameters);
+
+  /**
+   * Adds the object, of base type T and registered type @p type, whose linear form couples the
+   * variables of @p parent. Errors unless @p parent is an MFEMGlobalScalarCoupling.
+   */
+  template <typename T, typename Parent>
+  void addLinearFormToGlobalScalarCoupling(const std::string & type,
+                                           Parent & parent,
+                                           InputParameters & parameters);
 
   struct MFEMSolverDefinition
   {

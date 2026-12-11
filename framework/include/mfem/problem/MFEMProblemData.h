@@ -14,6 +14,7 @@
 #include "EquationSystem.h"
 #include "ComplexEquationSystem.h"
 #include "MFEMContainers.h"
+#include "GlobalScalarVariables.h"
 #include "CoefficientManager.h"
 #include "MFEMLinearSolverBase.h"
 #include "MFEMNonlinearSolverBase.h"

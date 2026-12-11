@@ -14,7 +14,7 @@
 #include "libmesh/ignore_warnings.h"
 #include "mfem.hpp"
 #include "libmesh/restore_warnings.h"
-#include "MFEMContainers.h"
+#include "GlobalScalarVariables.h"
 
 #include <map>
 #include <memory>
@@ -52,7 +52,8 @@ public:
 
   /// Add kernel acting only on global scalar variables.
   void AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
-  /// Add kernel or boundary condition coupling a field variable and a global scalar variable.
+  /// Add kernel or boundary condition coupling a field variable and a global scalar variable,
+  /// erroring if it does not hold the linear form that couples them.
   void AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
 
   /**

@@ -14,10 +14,10 @@
 
 registerMooseAction("MooseApp",
                     AddMFEMGlobalScalarCouplingLinearFormAction,
-                    "add_mfem_coupling_kernel_linear_forms");
+                    "add_mfem_global_scalar_coupling_kernel_linear_forms");
 registerMooseAction("MooseApp",
                     AddMFEMGlobalScalarCouplingLinearFormAction,
-                    "add_mfem_coupling_bc_linear_forms");
+                    "add_mfem_global_scalar_coupling_bc_linear_forms");
 
 InputParameters
 AddMFEMGlobalScalarCouplingLinearFormAction::validParams()
@@ -54,10 +54,11 @@ AddMFEMGlobalScalarCouplingLinearFormAction::act()
   const auto & coupling_name = elements[elements.size() - 2];
 
   auto & mfem_problem = cast_ref<MFEMProblem &>(*_problem);
-  if (_current_task == "add_mfem_coupling_kernel_linear_forms")
-    mfem_problem.addLinearFormToCouplingKernel(_type, coupling_name, _moose_object_pars);
+  if (_current_task == "add_mfem_global_scalar_coupling_kernel_linear_forms")
+    mfem_problem.addLinearFormToGlobalScalarCouplingKernel(
+        _type, coupling_name, _moose_object_pars);
   else
-    mfem_problem.addLinearFormToCouplingBC(_type, coupling_name, _moose_object_pars);
+    mfem_problem.addLinearFormToGlobalScalarCouplingBC(_type, coupling_name, _moose_object_pars);
 }
 
 #endif

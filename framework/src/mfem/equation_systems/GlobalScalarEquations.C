@@ -12,7 +12,6 @@
 #include "GlobalScalarEquations.h"
 #include "MFEMGlobalScalarCoupling.h"
 #include "MFEMGlobalScalarKernel.h"
-#include "MFEMGlobalScalarVariableUtils.h"
 #include "libmesh/int_range.h"
 #include "libmesh/utility.h"
 
@@ -31,6 +30,58 @@ addVarNameIfMissing(std::vector<std::string> & names, const std::string & name)
 {
   if (!containsVarName(names, name))
     names.push_back(name);
+}
+
+/// Build the matrix with a single column, that of a global scalar variable, whose entries are the
+/// true-DoF vector @p column on @p fespace. Only the nonzero entries of @p column are stored.
+std::unique_ptr<mfem::HypreParMatrix>
+globalScalarColumnMatrix(const Moose::MFEM::GlobalScalarVariables & global_scalar_variables,
+                         const mfem::ParFiniteElementSpace & fespace,
+                         const mfem::Vector & column)
+{
+  const auto * const column_data = column.HostRead();
+  std::vector<int> I(column.Size() + 1, 0);
+  std::vector<HYPRE_BigInt> J;
+  std::vector<mfem::real_t> data;
+  for (const auto i : make_range(column.Size()))
+  {
+    if (column_data[i] != 0.0)
+    {
+      J.push_back(0);
+      data.push_back(column_data[i]);
+    }
+    I[i + 1] = J.size();
+  }
+  const auto col_offsets = global_scalar_variables.GetTrueDofOffsets();
+  return std::make_unique<mfem::HypreParMatrix>(fespace.GetComm(),
+                                                column.Size(),
+                                                fespace.GlobalTrueVSize(),
+                                                1,
+                                                I.data(),
+                                                J.data(),
+                                                data.data(),
+                                                fespace.GetTrueDofOffsets(),
+                                                col_offsets.data());
+}
+
+/// Build the 1x1 matrix with entry @p value, coupling two global scalar variables.
+std::unique_ptr<mfem::HypreParMatrix>
+globalScalarMatrix(const Moose::MFEM::GlobalScalarVariables & global_scalar_variables,
+                   const mfem::real_t value)
+{
+  const auto num_rows = global_scalar_variables.TrueVSize();
+  const int I[2] = {0, num_rows};
+  const HYPRE_BigInt J[1] = {0};
+  const auto offsets = global_scalar_variables.GetTrueDofOffsets();
+  return std::make_unique<mfem::HypreParMatrix>(global_scalar_variables.GetComm(),
+                                                num_rows,
+                                                1,
+                                                1,
+                                                I,
+                                                J,
+                                                &value,
+                                                offsets.data(),
+                                                offsets.data());
 }
 }
 
@@ -57,6 +108,7 @@ GlobalScalarEquations::AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
 void
 GlobalScalarEquations::AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
 {
+  coupling->checkLinearFormIsSet();
   std::string field_var_name = coupling->getFieldVariableName();
   std::string global_scalar_var_name = coupling->getGlobalScalarVariableName();
   const bool is_time_derivative = ReplaceTimeDerivative(
@@ -88,7 +140,7 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
   for (const auto & [kernel, trial_var_name, _] : _kernels)
   {
     addVarNameIfMissing(_var_names, kernel->getTestVariableName());
-    if (kernel->isBilinear())
+    if (kernel->getBilinearCoefficient())
       addVarNameIfMissing(acted_on_var_names, trial_var_name);
   }
 
@@ -134,10 +186,11 @@ GlobalScalarEquations::Build(NamedFieldsMap<mfem::ParLinearForm> & field_lfs, co
   {
     const auto & test_var_name = kernel->getTestVariableName();
     auto & rhs = _rhs[test_var_name];
-    rhs += dt * kernel->computeLinearValue();
-    if (kernel->isBilinear())
+    if (auto * const coefficient = kernel->getLinearCoefficient())
+      rhs += dt * MFEMGlobalScalarKernel::coefficientValue(*coefficient);
+    if (auto * const coefficient = kernel->getBilinearCoefficient())
     {
-      const auto value = kernel->computeBilinearValue();
+      const auto value = MFEMGlobalScalarKernel::coefficientValue(*coefficient);
       _coefficients[{test_var_name, trial_var_name}] += is_time_derivative ? value : dt * value;
       if (is_time_derivative)
         rhs += value * _global_scalar_variables->GetRef(trial_var_name)(0);
@@ -181,14 +234,13 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
                                   mfem::BlockVector & trueRHS) const
 {
   const auto num_fields = _field_var_names.size();
-  const auto comm = _global_scalar_variables->GetComm();
-  globalScalarValuesToTrueVector(*_global_scalar_variables, _var_names, trueX, num_fields);
+  _global_scalar_variables->GetTrueDofs(_var_names, trueX, num_fields);
 
   for (const auto i : index_range(_var_names))
   {
     const auto & var_name = _var_names[i];
     auto & rhs = trueRHS.GetBlock(num_fields + i);
-    if (globalScalarTrueVSize(comm))
+    if (_global_scalar_variables->TrueVSize())
       rhs.HostWrite()[0] = libmesh_map_find(_rhs, var_name);
 
     // Blocks coupling global scalar variables, present where kernels couple them. Presence depends
@@ -197,7 +249,8 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
     // row and column are defined.
     for (const auto j : index_range(_var_names))
       if (const auto it = _coefficients.find({var_name, _var_names[j]}); it != _coefficients.end())
-        h_blocks(num_fields + i, num_fields + j) = globalScalarMatrix(comm, it->second).release();
+        h_blocks(num_fields + i, num_fields + j) =
+            globalScalarMatrix(*_global_scalar_variables, it->second).release();
 
     // Blocks coupling the global scalar variable and field variables
     for (const auto j : index_range(_field_var_names))
@@ -211,7 +264,7 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
       if (const auto it = _rows.find({var_name, field_var_name}); it != _rows.end())
       {
         std::unique_ptr<mfem::HypreParMatrix> row_block(
-            globalScalarColumnMatrix(fespace, it->second)->Transpose());
+            globalScalarColumnMatrix(*_global_scalar_variables, fespace, it->second)->Transpose());
         const std::unique_ptr<mfem::HypreParMatrix> eliminated(
             row_block->EliminateCols(ess_tdof_lists[j]));
         eliminated->Mult(-1.0, trueX.GetBlock(j), 1.0, rhs);
@@ -222,7 +275,8 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
       // constrained true DoFs of the field are zeroed, as those rows are identities.
       if (const auto it = _columns.find({var_name, field_var_name}); it != _columns.end())
       {
-        auto column_block = globalScalarColumnMatrix(fespace, it->second);
+        auto column_block =
+            globalScalarColumnMatrix(*_global_scalar_variables, fespace, it->second);
         column_block->EliminateRows(ess_tdof_lists[j]);
         h_blocks(j, num_fields + i) = column_block.release();
       }
@@ -233,8 +287,7 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
 void
 GlobalScalarEquations::SetVariablesFromTrueVector(const mfem::BlockVector & trueX) const
 {
-  globalScalarValuesFromTrueVector(
-      trueX, _field_var_names.size(), _var_names, *_global_scalar_variables);
+  _global_scalar_variables->SetFromTrueDofs(_var_names, trueX, _field_var_names.size());
 }
 
 } // namespace Moose::MFEM

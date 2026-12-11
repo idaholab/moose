@@ -30,27 +30,17 @@ MFEMGlobalScalarCouplingKernel::validParams()
 }
 
 MFEMGlobalScalarCouplingKernel::MFEMGlobalScalarCouplingKernel(const InputParameters & parameters)
-  : MFEMGlobalScalarCoupling(parameters), MFEMKernel(parameters, getFieldVariableName())
+  : MFEMKernel(parameters, fieldVariableName(parameters)), MFEMGlobalScalarCoupling(parameters)
 {
-}
-
-void
-MFEMGlobalScalarCouplingKernel::setLinearForm(std::shared_ptr<MFEMKernel> linear_form)
-{
-  checkLinearForm(*linear_form);
-  _linear_form = std::move(linear_form);
 }
 
 void
 MFEMGlobalScalarCouplingKernel::addCouplingIntegrator(mfem::ParLinearForm & lf)
 {
-  if (!_linear_form)
-    mooseError("A 'LinearForm' sub-block is required, holding the kernel whose linear form couples "
-               "the variables.");
   if (isSubdomainRestricted())
-    lf.AddDomainIntegrator(_linear_form->createLFIntegrator(), getSubdomainMarkers());
+    lf.AddDomainIntegrator(createCouplingIntegrator(), getSubdomainMarkers());
   else
-    lf.AddDomainIntegrator(_linear_form->createLFIntegrator());
+    lf.AddDomainIntegrator(createCouplingIntegrator());
 }
 
 const VariableName &

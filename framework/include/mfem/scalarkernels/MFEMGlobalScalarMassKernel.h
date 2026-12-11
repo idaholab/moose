@@ -29,9 +29,7 @@ public:
 
   virtual const VariableName & getTrialVariableName() const override { return _trial_var_name; }
 
-  virtual bool isBilinear() const override { return true; }
-
-  virtual mfem::real_t computeBilinearValue() const override { return coefficientValue(_coef); }
+  virtual mfem::Coefficient * getBilinearCoefficient() const override { return &_coef; }
 
 protected:
   /// Name of the global scalar variable multiplied by the coefficient.

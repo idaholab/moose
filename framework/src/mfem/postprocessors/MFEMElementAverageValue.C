@@ -42,6 +42,8 @@ MFEMElementAverageValue::MFEMElementAverageValue(const InputParameters & paramet
 void
 MFEMElementAverageValue::execute()
 {
+  // The finite element space may have changed size since the last execution, if refined
+  _lf.Update();
   _lf.Assemble();
 
   const mfem::real_t integral = _lf(_var);

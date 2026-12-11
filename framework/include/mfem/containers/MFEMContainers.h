@@ -12,7 +12,6 @@
 #pragma once
 
 #include "MooseError.h"
-#include "libmesh/communicator.h"
 
 #include <map>
 #include <string>
@@ -26,7 +25,6 @@ class ParSubMesh;
 class ParGridFunction;
 class ParComplexGridFunction;
 class ParFiniteElementSpaceHierarchy;
-class Vector;
 }
 
 class MFEMKernel;
@@ -179,26 +177,6 @@ protected:
 
 private:
   MapType _field_map{};
-};
-
-/// Values of global scalar variables, each a vector of size one, and the communicator over which
-/// they are replicated
-class GlobalScalarVariables : public NamedFieldsMap<mfem::Vector>
-{
-public:
-  /// Set the communicator over which the values are replicated
-  void SetComm(MPI_Comm comm) { _comm = comm; }
-
-  /// Returns the communicator over which the values are replicated
-  [[nodiscard]] MPI_Comm GetComm() const
-  {
-    mooseAssert(_comm != MPI_COMM_NULL,
-                "The communicator of the MFEM global scalar variables has not been set.");
-    return _comm;
-  }
-
-private:
-  MPI_Comm _comm = MPI_COMM_NULL;
 };
 
 /// Lightweight adaptor over a std::map relating names of GridFunctions and global scalar variables

@@ -11,111 +11,14 @@
 
 #include "MFEMGlobalScalarVariableUtils.h"
 #include "InputParameters.h"
+#include "MFEMContainers.h"
 #include "MooseTypes.h"
-#include "libmesh/int_range.h"
-using libMesh::index_range;
-using libMesh::make_range;
-
-namespace
-{
-/// Partitioning, in the format hypre is configured to use, of a single row or column of a
-/// HypreParMatrix owned by rank 0
-std::vector<HYPRE_BigInt>
-globalScalarPartitioning(MPI_Comm comm)
-{
-  int rank, num_procs;
-  MPI_Comm_rank(comm, &rank);
-  MPI_Comm_size(comm, &num_procs);
-  if (HYPRE_AssumedPartitionCheck())
-    return {rank == 0 ? 0 : 1, 1};
-  std::vector<HYPRE_BigInt> partitioning(num_procs + 1, 1);
-  partitioning[0] = 0;
-  return partitioning;
-}
-}
 
 namespace Moose::MFEM
 {
 
-int
-globalScalarTrueVSize(MPI_Comm comm)
-{
-  int rank;
-  MPI_Comm_rank(comm, &rank);
-  return rank == 0 ? 1 : 0;
-}
-
 void
-globalScalarValuesToTrueVector(const GlobalScalarVariables & global_scalar_variables,
-                               const std::vector<std::string> & names,
-                               mfem::BlockVector & true_vector,
-                               int first_block)
-{
-  for (const auto i : index_range(names))
-    if (globalScalarTrueVSize(global_scalar_variables.GetComm()))
-      true_vector.GetBlock(first_block + i).HostWrite()[0] =
-          global_scalar_variables.GetRef(names[i]).HostRead()[0];
-}
-
-void
-globalScalarValuesFromTrueVector(const mfem::BlockVector & true_vector,
-                                 int first_block,
-                                 const std::vector<std::string> & names,
-                                 GlobalScalarVariables & global_scalar_variables)
-{
-  const auto comm = global_scalar_variables.GetComm();
-  for (const auto i : index_range(names))
-  {
-    const auto & true_block = true_vector.GetBlock(first_block + i);
-    true_block.SyncMemory(true_vector);
-    auto * const value_data = global_scalar_variables.GetRef(names[i]).HostReadWrite();
-    if (globalScalarTrueVSize(comm))
-      value_data[0] = true_block.HostRead()[0];
-    MPI_Bcast(value_data, 1, mfem::MPITypeMap<mfem::real_t>::mpi_type, 0, comm);
-  }
-}
-
-std::unique_ptr<mfem::HypreParMatrix>
-globalScalarColumnMatrix(const mfem::ParFiniteElementSpace & fespace, const mfem::Vector & column)
-{
-  const auto * const column_data = column.HostRead();
-  std::vector<int> I(column.Size() + 1, 0);
-  std::vector<HYPRE_BigInt> J;
-  std::vector<mfem::real_t> data;
-  for (const auto i : make_range(column.Size()))
-  {
-    if (column_data[i] != 0.0)
-    {
-      J.push_back(0);
-      data.push_back(column_data[i]);
-    }
-    I[i + 1] = J.size();
-  }
-  const auto partitioning = globalScalarPartitioning(fespace.GetComm());
-  return std::make_unique<mfem::HypreParMatrix>(fespace.GetComm(),
-                                                column.Size(),
-                                                fespace.GlobalTrueVSize(),
-                                                1,
-                                                I.data(),
-                                                J.data(),
-                                                data.data(),
-                                                fespace.GetTrueDofOffsets(),
-                                                partitioning.data());
-}
-
-std::unique_ptr<mfem::HypreParMatrix>
-globalScalarMatrix(MPI_Comm comm, mfem::real_t value)
-{
-  const auto num_rows = globalScalarTrueVSize(comm);
-  const int I[2] = {0, num_rows};
-  const HYPRE_BigInt J[1] = {0};
-  const auto partitioning = globalScalarPartitioning(comm);
-  return std::make_unique<mfem::HypreParMatrix>(
-      comm, num_rows, 1, 1, I, J, &value, partitioning.data(), partitioning.data());
-}
-
-void
-checkGlobalScalarTestVariable(const InputParameters & parameters,
+CheckGlobalScalarTestVariable(const InputParameters & parameters,
                               const TimeDerivativeMap & time_derivative_map)
 {
   const auto & var_name = parameters.get<VariableName>("variable");

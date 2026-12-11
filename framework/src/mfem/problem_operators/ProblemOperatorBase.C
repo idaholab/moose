@@ -11,7 +11,6 @@
 
 #include "ProblemOperatorBase.h"
 #include "MFEMProblem.h"
-#include "MFEMGlobalScalarVariableUtils.h"
 
 namespace Moose::MFEM
 {
@@ -29,8 +28,7 @@ ProblemOperatorBase::SetGridFunctions()
   _trial_variables = _problem_data.gridfunctions.Get(_trial_var_names);
   _test_variables = _problem_data.gridfunctions.Get(_test_var_names);
 
-  const auto global_scalar_true_vsize =
-      globalScalarTrueVSize(_problem_data.global_scalar_variables.GetComm());
+  const auto global_scalar_true_vsize = _problem_data.global_scalar_variables.TrueVSize();
 
   // Set operator size and block structure for trial spaces
   _block_true_offsets_trial.SetSize(_trial_variables.size() + _global_scalar_var_names.size() + 1);
@@ -61,10 +59,8 @@ ProblemOperatorBase::Init()
   _true_solution.Update(_block_true_offsets_trial);
   for (const auto i : index_range(_trial_variables))
     _true_solution.GetBlock(i) = _trial_variables[i]->GetTrueVector();
-  globalScalarValuesToTrueVector(_problem_data.global_scalar_variables,
-                                 _global_scalar_var_names,
-                                 _true_solution,
-                                 _trial_variables.size());
+  _problem_data.global_scalar_variables.GetTrueDofs(
+      _global_scalar_var_names, _true_solution, _trial_variables.size());
   // Sync the flags from the global vector with the sub-vectors (copies to global vector location)
   _true_solution.SyncFromBlocks();
 
@@ -86,11 +82,10 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
     trial_var->GetTrueVector().SyncMemory(*_trial_true_vector);
     trial_var->SetFromTrueVector();
   }
-  globalScalarValuesFromTrueVector(
-      mfem::BlockVector(*_trial_true_vector, _block_true_offsets_trial),
-      _trial_variables.size(),
+  _problem_data.global_scalar_variables.SetFromTrueDofs(
       _global_scalar_var_names,
-      _problem_data.global_scalar_variables);
+      mfem::BlockVector(*_trial_true_vector, _block_true_offsets_trial),
+      _trial_variables.size());
 }
 
 void

@@ -30,27 +30,18 @@ MFEMGlobalScalarCouplingBC::validParams()
 }
 
 MFEMGlobalScalarCouplingBC::MFEMGlobalScalarCouplingBC(const InputParameters & parameters)
-  : MFEMGlobalScalarCoupling(parameters), MFEMBoundaryCondition(parameters, getFieldVariableName())
+  : MFEMBoundaryCondition(parameters, fieldVariableName(parameters)),
+    MFEMGlobalScalarCoupling(parameters)
 {
-}
-
-void
-MFEMGlobalScalarCouplingBC::setLinearForm(std::shared_ptr<MFEMIntegratedBC> linear_form)
-{
-  checkLinearForm(*linear_form);
-  _linear_form = std::move(linear_form);
 }
 
 void
 MFEMGlobalScalarCouplingBC::addCouplingIntegrator(mfem::ParLinearForm & lf)
 {
-  if (!_linear_form)
-    mooseError("A 'LinearForm' sub-block is required, holding the integrated boundary condition "
-               "whose linear form couples the variables.");
   if (isBoundaryRestricted())
-    lf.AddBoundaryIntegrator(_linear_form->createLFIntegrator(), getBoundaryMarkers());
+    lf.AddBoundaryIntegrator(createCouplingIntegrator(), getBoundaryMarkers());
   else
-    lf.AddBoundaryIntegrator(_linear_form->createLFIntegrator());
+    lf.AddBoundaryIntegrator(createCouplingIntegrator());
 }
 
 #endif

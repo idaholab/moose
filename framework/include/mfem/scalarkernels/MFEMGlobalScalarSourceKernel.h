@@ -27,7 +27,7 @@ public:
 
   MFEMGlobalScalarSourceKernel(const InputParameters & parameters);
 
-  virtual mfem::real_t computeLinearValue() const override { return coefficientValue(_coef); }
+  virtual mfem::Coefficient * getLinearCoefficient() const override { return &_coef; }
 
 protected:
   /// Scalar coefficient providing the source.

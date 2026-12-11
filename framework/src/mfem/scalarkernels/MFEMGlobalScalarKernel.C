@@ -30,7 +30,7 @@ MFEMGlobalScalarKernel::MFEMGlobalScalarKernel(const InputParameters & parameter
   const auto & problem_data = getMFEMProblem().getProblemData();
   if (!problem_data.global_scalar_variables.Has(_test_var_name))
     paramError("variable", "'", _test_var_name, "' is not an MFEM global scalar variable.");
-  Moose::MFEM::checkGlobalScalarTestVariable(parameters, problem_data.time_derivative_map);
+  Moose::MFEM::CheckGlobalScalarTestVariable(parameters, problem_data.time_derivative_map);
 }
 
 mfem::Coefficient &
