@@ -76,7 +76,7 @@ SCMTriDuctMeshGenerator::generate()
   mesh_base->prepare_for_use();
 
   auto & sch_mesh = cast_ref<TriSubChannelMesh &>(*_mesh);
-  sch_mesh.setChannelToDuctMaps(duct_nodes);
+  sch_mesh.setChannelToDuctMaps(duct_nodes, 0);
   sch_mesh._duct_mesh_exist = true;
 
   return mesh_base;

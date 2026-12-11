@@ -10,13 +10,14 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Calculates the total power of the subchannel assembly $[W]$ considering the
  * thermal-hydraulic balance between inlet and outlet.
  */
-class SCMTHPowerPostprocessor : public GeneralPostprocessor
+class SCMTHPowerPostprocessor : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();

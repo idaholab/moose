@@ -29,6 +29,6 @@ SCMQuadWettedPerimIC::SCMQuadWettedPerimIC(const InputParameters & params)
 Real
 SCMQuadWettedPerimIC::value(const Point & p)
 {
-  auto i = _mesh.getSubchannelIndexFromPoint(p);
-  return _mesh.getSubchannelWettedPerimeter(i);
+  auto i = _mesh.getSubchannelIndexFromPoint(p, assembly());
+  return _mesh.getSubchannelWettedPerimeter(i, assembly());
 }

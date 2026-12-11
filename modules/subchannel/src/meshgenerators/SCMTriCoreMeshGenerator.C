@@ -8,6 +8,9 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "SCMTriCoreMeshGenerator.h"
+#include "SCMTriAssemblyMeshGenerator.h"
+#include "SCMTriDuctMeshGenerator.h"
+#include "TriSubChannelMesh.h"
 #include "MooseUtils.h"
 
 #include <array>
@@ -111,4 +114,15 @@ SCMTriCoreMeshGenerator::overlap(const unsigned int input_a,
     if (!MooseUtils::absoluteFuzzyLessThan(std::abs(offset * normal), sum_apothems, tol))
       return false;
   return true;
+}
+
+void
+SCMTriCoreMeshGenerator::storeAssembly(const unsigned int k,
+                                       const unsigned int input,
+                                       const Point & center,
+                                       MeshBase & mesh,
+                                       const dof_id_type node_offset)
+{
+  storeAssemblyRecord<TriSubChannelMesh, SCMTriAssemblyMeshGenerator, SCMTriDuctMeshGenerator>(
+      k, input, center, mesh, node_offset);
 }

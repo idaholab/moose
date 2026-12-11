@@ -33,6 +33,19 @@ TriSubChannel1PhaseProblem::TriSubChannel1PhaseProblem(const InputParameters & p
   : SubChannel1PhaseProblem(params),
     _tri_sch_mesh(SCM::getMesh<TriSubChannelMesh>(_subchannel_mesh))
 {
+  createTriSolverStorage();
+}
+
+TriSubChannel1PhaseProblem::~TriSubChannel1PhaseProblem()
+{
+  PetscErrorCode ierr = cleanUp();
+  if (ierr)
+    mooseError(name(), ": Error in memory cleanup");
+}
+
+void
+TriSubChannel1PhaseProblem::createTriSolverStorage()
+{
   // Initializing heat conduction system
   LibmeshPetscCall(createPetscMatrix(
       _hc_axial_heat_conduction_mat, _block_size * _n_channels, _block_size * _n_channels));
@@ -45,11 +58,12 @@ TriSubChannel1PhaseProblem::TriSubChannel1PhaseProblem(const InputParameters & p
   LibmeshPetscCall(createPetscVector(_hc_sweep_enthalpy_rhs, _block_size * _n_channels));
 }
 
-TriSubChannel1PhaseProblem::~TriSubChannel1PhaseProblem()
+void
+TriSubChannel1PhaseProblem::resizeSolverStorage()
 {
-  PetscErrorCode ierr = cleanUp();
-  if (ierr)
-    mooseError(name(), ": Error in memory cleanup");
+  SubChannel1PhaseProblem::resizeSolverStorage();
+  LibmeshPetscCall(cleanUp());
+  createTriSolverStorage();
 }
 
 PetscErrorCode
@@ -75,16 +89,16 @@ TriSubChannel1PhaseProblem::initializeSolution()
   {
     // update surface area, wetted perimeter based on: Dpin, displacement
     Real standard_area, wire_area, additional_area, wetted_perimeter, displaced_area;
-    auto flat_to_flat = _tri_sch_mesh.getFlatToFlat();
-    auto n_rings = _tri_sch_mesh.getNumOfRings();
-    auto pitch = _subchannel_mesh.getPitch();
-    auto pin_diameter = _subchannel_mesh.getPinDiameter();
-    auto wire_diameter = _tri_sch_mesh.getWireDiameter();
-    auto wire_lead_length = _tri_sch_mesh.getWireLeadLength();
-    auto gap = _tri_sch_mesh.getDuctToPinGap();
-    auto z_blockage = _subchannel_mesh.getZBlockage();
-    auto index_blockage = _subchannel_mesh.getIndexBlockage();
-    auto reduction_blockage = _subchannel_mesh.getReductionBlockage();
+    auto flat_to_flat = _tri_sch_mesh.getFlatToFlat(_scm_assembly);
+    auto n_rings = _tri_sch_mesh.getNumOfRings(_scm_assembly);
+    auto pitch = _subchannel_mesh.getPitch(_scm_assembly);
+    auto pin_diameter = _subchannel_mesh.getPinDiameter(_scm_assembly);
+    auto wire_diameter = _tri_sch_mesh.getWireDiameter(_scm_assembly);
+    auto wire_lead_length = _tri_sch_mesh.getWireLeadLength(_scm_assembly);
+    auto gap = _tri_sch_mesh.getDuctToPinGap(_scm_assembly);
+    auto z_blockage = _subchannel_mesh.getZBlockage(_scm_assembly);
+    auto index_blockage = _subchannel_mesh.getIndexBlockage(_scm_assembly);
+    auto reduction_blockage = _subchannel_mesh.getReductionBlockage(_scm_assembly);
     auto theta =
         std::acos(wire_lead_length /
                   std::sqrt(Utility::pow<2>(wire_lead_length) +
@@ -93,14 +107,14 @@ TriSubChannel1PhaseProblem::initializeSolution()
     {
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
-        auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+        auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto Z = _z_grid[iz];
         Real rod_area = 0.0;
         Real rod_perimeter = 0.0;
-        for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch))
+        for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, _scm_assembly))
         {
-          auto * pin_node = _subchannel_mesh.getPinNode(i_pin, iz);
+          auto * pin_node = _subchannel_mesh.getPinNode(i_pin, iz, _scm_assembly);
           if (subch_type == EChannelType::CENTER || subch_type == EChannelType::CORNER)
           {
             rod_area +=
@@ -152,18 +166,18 @@ TriSubChannel1PhaseProblem::initializeSolution()
         // Correct subchannel area and wetted perimeter in case of overlapping pins
         auto overlapping_pin_area = 0.0;
         auto overlapping_wetted_perimeter = 0.0;
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
+          auto gap_pins = _subchannel_mesh.getGapPins(i_gap, _scm_assembly);
           auto pin_1 = gap_pins.first;
           auto pin_2 = gap_pins.second;
-          auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz);
-          auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz);
+          auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz, _scm_assembly);
+          auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz, _scm_assembly);
           auto Diameter1 = (*_Dpin_soln)(pin_node_1);
           auto Radius1 = Diameter1 / 2.0;
           auto Diameter2 = (*_Dpin_soln)(pin_node_2);
           auto Radius2 = Diameter2 / 2.0;
-          auto pitch = _subchannel_mesh.getPitch();
+          auto pitch = _subchannel_mesh.getPitch(_scm_assembly);
 
           if (pitch < (Radius1 + Radius2)) // overlapping pins
           {
@@ -205,20 +219,20 @@ TriSubChannel1PhaseProblem::initializeSolution()
     {
       for (const auto i_gap : make_range(_n_gaps))
       {
-        auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
+        auto gap_pins = _subchannel_mesh.getGapPins(i_gap, _scm_assembly);
         auto pin_1 = gap_pins.first;
         auto pin_2 = gap_pins.second;
-        auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz);
-        auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz);
+        auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz, _scm_assembly);
+        auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz, _scm_assembly);
 
         if (pin_1 == pin_2) // Corner or edge gap
         {
           auto displacement = 0.0;
           auto counter = 0.0;
-          for (auto i_ch : _subchannel_mesh.getPinChannels(pin_1))
+          for (auto i_ch : _subchannel_mesh.getPinChannels(pin_1, _scm_assembly))
           {
-            auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
-            auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
+            auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+            auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
             if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
             {
               displacement += (*_displacement_soln)(node);
@@ -230,16 +244,20 @@ TriSubChannel1PhaseProblem::initializeSolution()
                                     i_gap,
                                     0.5 * (flat_to_flat - (n_rings - 1) * pitch * std::sqrt(3.0) -
                                            (*_Dpin_soln)(pin_node_1)) +
-                                        displacement);
+                                        displacement,
+                                    _scm_assembly);
         }
         else // center gap
         {
-          _tri_sch_mesh.setGapWidth(
-              iz, i_gap, pitch - (*_Dpin_soln)(pin_node_1) / 2.0 - (*_Dpin_soln)(pin_node_2) / 2.0);
+          _tri_sch_mesh.setGapWidth(iz,
+                                    i_gap,
+                                    pitch - (*_Dpin_soln)(pin_node_1) / 2.0 -
+                                        (*_Dpin_soln)(pin_node_2) / 2.0,
+                                    _scm_assembly);
         }
         // if pins come in contact, the gap is zero
-        if (_tri_sch_mesh.getGapWidth(iz, i_gap) <= 0.0)
-          _tri_sch_mesh.setGapWidth(iz, i_gap, 0.0);
+        if (_tri_sch_mesh.getGapWidth(iz, i_gap, _scm_assembly) <= 0.0)
+          _tri_sch_mesh.setGapWidth(iz, i_gap, 0.0, _scm_assembly);
       }
     }
   }
@@ -248,8 +266,8 @@ TriSubChannel1PhaseProblem::initializeSolution()
   {
     for (const auto i_ch : make_range(_n_channels))
     {
-      auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-      auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+      auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
+      auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
       _mdot_soln->set(node_out, (*_mdot_soln)(node_in));
     }
   }
@@ -260,23 +278,26 @@ TriSubChannel1PhaseProblem::initializeSolution()
 }
 
 Real
-TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch,
+                                                unsigned int iz,
+                                                unsigned int assembly) const
 {
+  const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   if (!_pin_mesh_exist)
     return 0.0;
 
   // Compute axial location of nodes.
-  auto z2 = _z_grid[iz];
-  auto z1 = _z_grid[iz - 1];
-  auto heated_length = _subchannel_mesh.getHeatedLength();
-  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry();
+  auto z2 = z_grid[iz];
+  auto z1 = z_grid[iz - 1];
+  auto heated_length = _subchannel_mesh.getHeatedLength(assembly);
+  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(assembly);
   if (MooseUtils::absoluteFuzzyGreaterThan(z2, unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
   {
     // Compute the height of this element.
     auto dz = z2 - z1;
     Real factor;
-    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+    auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
     switch (subch_type)
     {
       case EChannelType::CENTER:
@@ -293,10 +314,10 @@ TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int 
     }
     double heat_rate_in = 0.0;
     double heat_rate_out = 0.0;
-    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch))
+    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, assembly))
     {
-      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1);
-      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz);
+      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, assembly);
+      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, assembly);
       heat_rate_out += factor * (*_q_prime_soln)(node_out);
       heat_rate_in += factor * (*_q_prime_soln)(node_in);
     }
@@ -307,15 +328,17 @@ TriSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int 
 }
 
 Real
-TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) const
+TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                             unsigned int assembly) const
 {
-  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
   if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
   {
-    auto width = _subchannel_mesh.getPitch();
+    auto width = _subchannel_mesh.getPitch(assembly);
     if (subch_type == EChannelType::CORNER)
       width = 2.0 / std::sqrt(3.0) *
-              (_subchannel_mesh.getPinDiameter() / 2.0 + _tri_sch_mesh.getDuctToPinGap());
+              (_subchannel_mesh.getPinDiameter(assembly) / 2.0 +
+               _tri_sch_mesh.getDuctToPinGap(assembly));
     return width;
   }
   else
@@ -325,7 +348,7 @@ TriSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) 
 Real
 TriSubChannel1PhaseProblem::computeConductionDiffusivity(const Node * node) const
 {
-  const auto P = (*_P_soln)(node) + _P_out;
+  const auto P = (*_P_soln)(node) + getOutletPressure();
   const auto T = (*_T_soln)(node);
   return _fp->k_from_p_T(P, T) / _fp->cp_from_p_T(P, T);
 }
@@ -335,17 +358,17 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
-  const Real & wire_lead_length = _tri_sch_mesh.getWireLeadLength();
-  const Real & wire_diameter = _tri_sch_mesh.getWireDiameter();
-  const Real & pitch = _subchannel_mesh.getPitch();
-  const Real & pin_diameter = _subchannel_mesh.getPinDiameter();
+  const Real & wire_lead_length = _tri_sch_mesh.getWireLeadLength(_scm_assembly);
+  const Real & wire_diameter = _tri_sch_mesh.getWireDiameter(_scm_assembly);
+  const Real & pitch = _subchannel_mesh.getPitch(_scm_assembly);
+  const Real & pin_diameter = _subchannel_mesh.getPinDiameter(_scm_assembly);
 
   if (iblock == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
-      auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
-      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
+      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       if (h_out < 0)
       {
         mooseError(
@@ -359,7 +382,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
   {
     for (const auto iz : make_range(first_node, last_node + 1))
     {
-      auto z_grid = _subchannel_mesh.getZGrid();
+      auto z_grid = _subchannel_mesh.getZGrid(_scm_assembly);
       auto dz = z_grid[iz] - z_grid[iz - 1];
       // Calculation of average mass flux of all periphery subchannels
       Real edge_flux_ave = 0.0;
@@ -367,10 +390,10 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
       Real si_sum = 0.0;
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
         {
-          auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
           auto Si = (*_S_flow_soln)(node_in);
           auto mdot_in = (*_mdot_soln)(node_in);
           mdot_sum = mdot_sum + mdot_in;
@@ -381,8 +404,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto mdot_in = (*_mdot_soln)(node_in);
         auto h_in = (*_h_soln)(node_in); // J/kg
         auto volume = dz * (*_S_flow_soln)(node_in);
@@ -394,23 +417,23 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         Real e_cond = 0.0;
 
         // Calculate added enthalpy from heatflux (Pin, Duct)
-        Real added_enthalpy = computeAddedHeatPin(i_ch, iz);
-        added_enthalpy += computeAddedHeatDuct(i_ch, iz);
+        Real added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
+        added_enthalpy += computeAddedHeatDuct(i_ch, iz, _scm_assembly);
 
         // Calculate net sum of enthalpy into/out-of channel i from channels j around i
         // (Turbulent diffusion, Diversion Crossflow, Sweep flow Enthalpy, Radial heat conduction)
         unsigned int counter = 0;
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto chans = _subchannel_mesh.getGapChannels(i_gap);
-          auto gap = _subchannel_mesh.getGapWidth(iz, i_gap);
+          auto chans = _subchannel_mesh.getGapChannels(i_gap, _scm_assembly);
+          auto gap = _subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly);
           auto Sij = dz * gap;
           unsigned int ii_ch = chans.first;  // the first subchannel next to gap i_gap
           unsigned int jj_ch = chans.second; // the second subchannel next to gap i_gap
-          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1);
-          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1);
-          auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch);
-          auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch);
+          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1, _scm_assembly);
+          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1, _scm_assembly);
+          auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch, _scm_assembly);
+          auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch, _scm_assembly);
           // Define donor enthalpy
           auto h_star = 0.0;
           if (_Wij(i_gap, iz) > 0.0)
@@ -419,7 +442,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             h_star = (*_h_soln)(node_in_j);
           // Diversion crossflow
           // take care of the sign by applying the map, use donor cell
-          sumWijh += _subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz) * h_star;
+          sumWijh += _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                     _Wij(i_gap, iz) * h_star;
           counter++;
           // SWEEP FLOW is calculated if i_gap is located in the periphery
           // and we have a wire-wrap (if i_gap is in the periphery then i_ch is in the periphery)
@@ -430,8 +454,9 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           {
             // donor subchannel and node of sweep flow. The donor subchannel is the subchannel next
             // to i_ch that sweep flow, flows from and into i_ch
-            auto sweep_donor = _tri_sch_mesh.getSweepFlowChans(i_ch).first;
-            auto * node_sweep_donor = _subchannel_mesh.getChannelNode(sweep_donor, iz - 1);
+            auto sweep_donor = _tri_sch_mesh.getSweepFlowChans(i_ch, _scm_assembly).first;
+            auto * node_sweep_donor =
+                _subchannel_mesh.getChannelNode(sweep_donor, iz - 1, _scm_assembly);
             // if one of the neighbor subchannels of the periphery gap is the donor subchannel
             //(the other would be the i_ch) sweep enthalpy flows into i_ch
             if ((ii_ch == sweep_donor) || (jj_ch == sweep_donor))
@@ -456,7 +481,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
           // compute the radial heat conduction through the gaps
           // Distance between the subchannel centers
-          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap, _scm_assembly);
 
           // Radial conduction acts over the cell. The explicit solve marches upward with the
           // upwind weight, so the cell-center values are those of the inlet node
@@ -465,9 +490,10 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           const auto harm_A = 2.0 * A_i * A_j / (A_i + A_j);
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
-              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
+              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly) / pin_diameter),
+                       -0.3);
           const auto other_ch = (i_ch == ii_ch) ? jj_ch : ii_ch;
-          auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1);
+          auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1, _scm_assembly);
           e_cond += harm_A * Sij * shape_factor * ((*_h_soln)(node_in_other)-h_in) / dist_ij;
         }
 
@@ -478,11 +504,11 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         e_cond += computeConductionDiffusivity(node_in) * (*_S_flow_soln)(node_in) *
                   (h_in - h_out_iter) / dz;
 
-        unsigned int nz = _subchannel_mesh.getNumOfAxialCells();
+        unsigned int nz = _subchannel_mesh.getNumOfAxialCells(_scm_assembly);
         // compute the axial heat conduction between current and upper axial node
         if (iz < nz)
         {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
+          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1, _scm_assembly);
           auto dz_up = z_grid[iz + 1] - z_grid[iz];
           e_cond += computeConductionDiffusivity(node_out) * (*_S_flow_soln)(node_out) *
                     ((*_h_soln)(node_top)-h_out_iter) / dz_up;
@@ -532,14 +558,14 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
     {
       const auto [it, inserted] = k_cache.try_emplace(node->id());
       if (inserted)
-        it->second = _fp->k_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+        it->second = _fp->k_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       return it->second;
     };
     auto specificHeat = [&](const Node * node)
     {
       const auto [it, inserted] = cp_cache.try_emplace(node->id());
       if (inserted)
-        it->second = _fp->cp_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+        it->second = _fp->cp_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       return it->second;
     };
 
@@ -549,8 +575,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
     for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
-      auto pitch = _subchannel_mesh.getPitch();
-      auto pin_diameter = _subchannel_mesh.getPinDiameter();
+      auto pitch = _subchannel_mesh.getPitch(_scm_assembly);
+      auto pin_diameter = _subchannel_mesh.getPinDiameter(_scm_assembly);
       auto iz_ind = iz - first_node;
 
       // Calculation of average mass flux of all periphery subchannels, used by the sweep flow
@@ -558,10 +584,10 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
       Real si_sum = 0.0;
       for (const auto i_ch : make_range(_n_channels))
       {
-        const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+        const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
         if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
         {
-          const auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          const auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
           mdot_sum += (*_mdot_soln)(node_in);
           si_sum += (*_S_flow_soln)(node_in);
         }
@@ -574,8 +600,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
       std::vector<Real> diff_c(_n_channels);
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto S_interp =
             computeInterpolatedValue((*_S_flow_soln)(node_out), (*_S_flow_soln)(node_in), 0.5);
 
@@ -606,8 +632,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
         auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
@@ -654,15 +680,15 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             _hc_advective_derivative_mat, 1, &row_at, 1, &col_at, &value_at, ADD_VALUES));
 
         // Axial heat conduction
-        auto * node_center = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_center = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto K_center = thermalConductivity(node_center);
         auto cp_center = specificHeat(node_center);
         auto diff_center = K_center / (cp_center + 1e-15);
 
         if (iz == first_node)
         {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1, _scm_assembly);
+          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
           auto K_bottom = thermalConductivity(node_bottom);
           auto K_top = thermalConductivity(node_top);
           auto cp_bottom = specificHeat(node_bottom);
@@ -699,7 +725,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         }
         else if (iz == last_node)
         {
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
           auto K_bottom = thermalConductivity(node_bottom);
           auto cp_bottom = specificHeat(node_bottom);
           auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
@@ -732,8 +758,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         }
         else
         {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1, _scm_assembly);
+          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
           auto K_bottom = thermalConductivity(node_bottom);
           auto K_top = thermalConductivity(node_top);
           auto cp_bottom = specificHeat(node_bottom);
@@ -774,13 +800,13 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         unsigned int counter = 0;
         unsigned int cross_index = iz;
         // Real radial_heat_conduction(0.0);
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto chans = _subchannel_mesh.getGapChannels(i_gap);
+          auto chans = _subchannel_mesh.getGapChannels(i_gap, _scm_assembly);
           unsigned int ii_ch = chans.first;
           unsigned int jj_ch = chans.second;
-          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1);
-          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1);
+          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1, _scm_assembly);
+          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1, _scm_assembly);
           PetscScalar h_star;
           // figure out donor axial velocity
           if (_Wij(i_gap, cross_index) > 0.0)
@@ -788,24 +814,25 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
             PetscScalar value_ct = (1.0 - alpha) *
-                                   _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+                                   _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
             PetscInt col_ct = ii_ch + _n_channels * iz_ind;
@@ -817,24 +844,25 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
             PetscScalar value_ct = (1.0 - alpha) *
-                                   _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+                                   _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
             PetscInt col_ct = jj_ch + _n_channels * iz_ind;
@@ -893,20 +921,21 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
           // Radial heat conduction
           // Distance between the subchannel centers
-          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap);
+          const auto dist_ij = _subchannel_mesh.getGapCenterDistance(i_gap, _scm_assembly);
 
           // Radial conduction acts over the cell: the harmonic mean of the cell-center
           // diffusivities of the two channels, times the difference of their cell-center
           // enthalpies. Each channel is interpolated with its own weight, so the flux leaving one
           // channel enters the other
-          auto Sij = dz * _subchannel_mesh.getGapWidth(iz, i_gap);
+          auto Sij = dz * _subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly);
           const auto other_ch = (i_ch == ii_ch) ? jj_ch : ii_ch;
           const auto A_i = diff_c[i_ch];
           const auto A_j = diff_c[other_ch];
           auto harm_A = 2.0 * A_i * A_j / (A_i + A_j);
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
-              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap) / pin_diameter), -0.3);
+              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly) / pin_diameter),
+                       -0.3);
           // Conductance of the gap in kg/s: multiplied by the difference of the cell-center
           // enthalpies of the two channels, it gives the conducted heat rate
           const auto conductance = harm_A * shape_factor * Sij / dist_ij;
@@ -918,7 +947,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           row_ct = i_ch + _n_channels * iz_ind;
           if (iz == first_node)
           {
-            auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1);
+            auto * node_in_other = _subchannel_mesh.getChannelNode(other_ch, iz - 1, _scm_assembly);
             PetscScalar value_vec_rc = -conductance * (alpha * (*_h_soln)(node_in)-alpha_other *
                                                        (*_h_soln)(node_in_other));
             LibmeshPetscCall(VecSetValues(
@@ -947,7 +976,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         }
 
         // Compute the sweep flow enthalpy change
-        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
         PetscScalar sweep_enthalpy = 0.0;
         if ((subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER) &&
             (wire_diameter != 0.0) && (wire_lead_length != 0.0))
@@ -955,16 +984,17 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           auto beta_in = std::numeric_limits<double>::quiet_NaN();
           auto beta_out = std::numeric_limits<double>::quiet_NaN();
           // donor sweep channel for i_ch
-          auto sweep_donor = _tri_sch_mesh.getSweepFlowChans(i_ch).first;
-          auto * node_sweep_donor = _subchannel_mesh.getChannelNode(sweep_donor, iz - 1);
+          auto sweep_donor = _tri_sch_mesh.getSweepFlowChans(i_ch, _scm_assembly).first;
+          auto * node_sweep_donor =
+              _subchannel_mesh.getChannelNode(sweep_donor, iz - 1, _scm_assembly);
           // Calculation of turbulent mixing parameter
-          for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+          for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
           {
-            auto chans = _subchannel_mesh.getGapChannels(i_gap);
+            auto chans = _subchannel_mesh.getGapChannels(i_gap, _scm_assembly);
             unsigned int ii_ch = chans.first;
             unsigned int jj_ch = chans.second;
-            auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch);
-            auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch);
+            auto subch_type_i = _subchannel_mesh.getSubchannelType(ii_ch, _scm_assembly);
+            auto subch_type_j = _subchannel_mesh.getSubchannelType(jj_ch, _scm_assembly);
             if ((subch_type_i == EChannelType::CORNER || subch_type_i == EChannelType::EDGE) &&
                 (subch_type_j == EChannelType::CORNER || subch_type_j == EChannelType::EDGE))
             {
@@ -986,7 +1016,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
                       "beta_out was not set. Check gap logic for i_ch = " + std::to_string(i_ch) +
                           ", iz = " + std::to_string(iz));
 
-          auto gap = _tri_sch_mesh.getDuctToPinGap();
+          auto gap = _tri_sch_mesh.getDuctToPinGap(_scm_assembly);
           auto Sij = dz * gap;
           auto wsweep_in = edge_flux_ave * beta_in * Sij;
           auto wsweep_out = edge_flux_ave * beta_out * Sij;
@@ -1024,8 +1054,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         }
 
         // Add heat enthalpy from pin and/or duct
-        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz);
-        added_enthalpy += computeAddedHeatDuct(i_ch, iz);
+        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
+        added_enthalpy += computeAddedHeatDuct(i_ch, iz, _scm_assembly);
         PetscInt row_vec_ht = i_ch + _n_channels * iz_ind;
         LibmeshPetscCall(
             VecSetValues(_hc_added_heat_rhs, 1, &row_vec_ht, &added_enthalpy, ADD_VALUES));

@@ -15,6 +15,16 @@ The [!param](/AuxKernels/SCMTriPowerAux/power) postprocessor executes before thi
 
 The axial power profile function [!param](/AuxKernels/SCMTriPowerAux/axial_heat_rate) may depend on time: both the integral and `q_prime` are evaluated at the current time, so its amplitude and its shape can change between time steps while each pin keeps its assigned power. It must not depend on values that change during a time step, such as postprocessors, because the integral is computed at the start of the time step, before they execute, while `q_prime` uses their updated values. The pin powers then no longer match [!param](/AuxKernels/SCMTriPowerAux/power).
 
+## SCM cores
+
+!! Intentional comment to provide extra spacing
+
+On a core built with [SCMTriCoreMeshGenerator.md], [!param](/AuxKernels/SCMTriPowerAux/power) takes one total power per assembly,
+in the assembly numbering of the core mesh generator, and [!param](/AuxKernels/SCMTriPowerAux/filename) takes
+one radial power distribution shared by all assemblies, or one per assembly. Each assembly
+distributes its own power over its own pins as described above. A single assembly takes one power
+and one file.
+
 ## Caveat
 
 !! Intentional comment to provide extra spacing
