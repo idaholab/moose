@@ -162,8 +162,8 @@ SubChannel1PhaseProblem::validParams()
       monolithic_preconditioners,
       "Preconditioner of the monolithic flow system: 'lu' factors the monolithic matrix "
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
-      "with one split per field, factored exactly or with ILU(0). 'fieldsplit_ilu' is the "
-      "cheapest per iteration and scales best to large assemblies.");
+      "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
+      "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -941,6 +941,7 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_mc_axial_convection_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_mdot_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _mc_axial_convection_mat, _mc_axial_convection_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -1528,6 +1529,7 @@ SubChannel1PhaseProblem::computeP(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_amc_pressure_force_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_pressure_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _amc_pressure_force_mat, _amc_pressure_force_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -2159,13 +2161,14 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
 
   PetscFunctionBegin;
   LibmeshPetscCall(SNESCreate(PETSC_COMM_SELF, &snes));
+  LibmeshPetscCall(SNESSetOptionsPrefix(snes, "scm_crossflow_"));
   LibmeshPetscCall(VecCreate(PETSC_COMM_SELF, &x));
   LibmeshPetscCall(VecSetSizes(x, PETSC_DECIDE, _block_size * _n_gaps));
   LibmeshPetscCall(VecSetFromOptions(x));
   LibmeshPetscCall(VecDuplicate(x, &r));
 
 #if PETSC_VERSION_LESS_THAN(3, 13, 0)
-  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-snes_mf", PETSC_NULL));
+  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-scm_crossflow_snes_mf", PETSC_NULL));
 #else
   LibmeshPetscCall(SNESSetUseMatrixFree(snes, PETSC_FALSE, PETSC_TRUE));
 #endif
@@ -2649,7 +2652,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   LibmeshPetscCall(KSPSetFromOptions(ksp));
   if (_monolithic_preconditioner == "fieldsplit_lu")
   {
-    // Each split is factored exactly; the default of each split is ILU(0)
+    // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
+    // The multiplicative split omits the blocks above the diagonal, so it is a block
+    // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
     LibmeshPetscCall(KSPSetUp(ksp));
     PetscInt n_splits;
     KSP * sub_ksp;
@@ -2659,6 +2664,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       PC sub_pc;
       LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
       LibmeshPetscCall(PCSetType(sub_pc, PCLU));
+      // The split solvers exist only after the setup above, so their options, under the
+      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
+      LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
     }
     LibmeshPetscCall(PetscFree(sub_ksp));
   }
