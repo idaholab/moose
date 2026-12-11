@@ -22,6 +22,25 @@
     mesh_mode = 'REPLICATED'
     requirement = 'The contact module shall be able to solve a three-dimensional frictionless problem with Cartesian Lagrange multipliers.'
   []
+  [frictionless-mortar-3d-remote-segments]
+    type = 'CSVDiff'
+    input = 'frictionless-mortar-3d.i'
+    csvdiff = 'frictionless-mortar-3d-remote-segments_contact-pressure_0002.csv'
+    # The large bottom face is the secondary surface, and four slabs along x put the slab boundary
+    # at the edge of the area the top block covers, so the secondary elements with mortar segments
+    # around some contact nodes belong to processes other than the node owner
+    cli_args = 'Mesh/secondary/sidesets=bottom_top Mesh/primary/sidesets=top_bottom Constraints/weighted_gap_lm/primary_boundary=top_bottom Constraints/weighted_gap_lm/secondary_boundary=bottom_top Constraints/normal_x/primary_boundary=top_bottom Constraints/normal_x/secondary_boundary=bottom_top Constraints/normal_y/primary_boundary=top_bottom Constraints/normal_y/secondary_boundary=bottom_top Constraints/normal_z/primary_boundary=top_bottom Constraints/normal_z/secondary_boundary=bottom_top Mesh/Partitioner/type=GridPartitioner Mesh/Partitioner/nx=4 Outputs/exodus=false Outputs/file_base=frictionless-mortar-3d-remote-segments'
+    # The secondary elements outside the top block find no primary element, which warns
+    allow_warnings = true
+    # GridPartitioner needs one process per grid cell
+    min_parallel = 4
+    max_parallel = 4
+    capabilities = 'ad_size>=150'
+    # The input uses the VariableCondensationPreconditioner, which does not support DistributedMesh
+    mesh_mode = 'REPLICATED'
+    requirement = 'The contact module shall solve a three-dimensional frictionless problem with Cartesian Lagrange multipliers when the secondary elements with mortar segments around a contact node are owned by processes other than the node owner.'
+    issues = '#21641 #34670'
+  []
   [friction-mortar-3d]
     type = 'Exodiff'
     exodiff = 'frictionless-mortar-3d-friction_out.e'

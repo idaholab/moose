@@ -261,17 +261,33 @@ ComputeWeightedGapCartesianLMMechanicalContact::computeResidual(const Moose::Mor
   }
 }
 
+const std::pair<const Node *, Point> &
+ComputeWeightedGapCartesianLMMechanicalContact::dofFrameNode(const DofObject * const dof)
+{
+  if (const auto it = _dof_to_frame_node.find(dof); it != _dof_to_frame_node.end())
+    return it->second;
+
+  // communicateGaps() gives this process the weighted gap of every LM node it owns, including
+  // nodes whose secondary elements with mortar segments all belong to other processes. Such a node
+  // lies on no local segment, so take its frame from the stored nodal normal. An elemental LM
+  // belongs to its secondary element, whose segments are all local.
+  mooseAssert(_lm_vars[0]->isNodal(), "Only a nodal LM can lack a local mortar segment");
+  const auto * const node = static_cast<const Node *>(dof);
+  return _dof_to_frame_node.emplace(dof, std::make_pair(node, amg().getNodalNormal(*node)))
+      .first->second;
+}
+
 const ADRealVectorValue &
 ComputeWeightedGapCartesianLMMechanicalContact::dofNormal(const DofObject * const dof)
 {
-  const auto & [node, stored_normal] = libmesh_map_find(_dof_to_frame_node, dof);
+  const auto & [node, stored_normal] = dofFrameNode(dof);
   return _nodal_frames.normal(amg(), *node, stored_normal, Moose::doDerivatives(_subproblem, _sys));
 }
 
 const std::array<ADRealVectorValue, 2> &
 ComputeWeightedGapCartesianLMMechanicalContact::dofTangents(const DofObject * const dof)
 {
-  const auto & [node, stored_normal] = libmesh_map_find(_dof_to_frame_node, dof);
+  const auto & [node, stored_normal] = dofFrameNode(dof);
   return _nodal_frames.tangents(
       amg(), *node, stored_normal, Moose::doDerivatives(_subproblem, _sys));
 }
