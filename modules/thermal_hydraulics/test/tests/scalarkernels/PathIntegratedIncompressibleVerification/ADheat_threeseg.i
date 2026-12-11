@@ -272,13 +272,13 @@ area2 = '${fparse 3.14159* ${R2}^2}'
   []
   [h1]
     type = ParsedPostprocessor
-    expression = '0.023 * Re1^0.8 * Pr^0.4'
+    expression = '0.023 * Re1^0.8 * Pr^0.4 * ${k} / (2 * ${R1})'
     pp_names = 'Re1 Pr'
     execute_on = 'TIMESTEP_END'
   []
   [h2]
     type = ParsedPostprocessor
-    expression = '0.023 * Re2^0.8 * Pr^0.4'
+    expression = '0.023 * Re2^0.8 * Pr^0.4 * ${k} / (2 * ${R2})'
     pp_names = 'Re2 Pr'
     execute_on = 'TIMESTEP_END'
   []
