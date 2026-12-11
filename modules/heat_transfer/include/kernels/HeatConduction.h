@@ -29,11 +29,21 @@ public:
   HeatConductionKernel(const InputParameters & parameters);
 
 protected:
-  virtual Real computeQpResidual();
+  virtual Real computeQpResidual() override;
 
-  virtual Real computeQpJacobian();
+  virtual Real computeQpJacobian() override;
+
+  /**
+   * Derivative with respect to the displacements that move the displaced mesh, through the
+   * current gradients, volume element and coordinate transformation factor
+   */
+  virtual Real computeQpOffDiagJacobian(unsigned int jvar) override;
 
 private:
   const MaterialProperty<Real> & _thermal_conductivity;
   const MaterialProperty<Real> * const _thermal_conductivity_dT;
+
+  /// Numbers of the displacement variables that move the mesh, indexed by direction
+  /// (libMesh::invalid_uint for a displacement that is not in this kernel's system)
+  std::vector<unsigned int> _disp_num;
 };
