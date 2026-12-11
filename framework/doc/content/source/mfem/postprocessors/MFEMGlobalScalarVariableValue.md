@@ -8,7 +8,7 @@ Reports the value of an [MFEMGlobalScalarVariable.md].
 
 ## Example Input File Syntax
 
-!listing test/tests/mfem/scalar_variables/transient_circuit.i block=Postprocessors
+!listing test/tests/mfem/global_scalar_variables/transient_circuit.i block=Postprocessors
 
 !syntax parameters /Postprocessors/MFEMGlobalScalarVariableValue
 

@@ -109,7 +109,7 @@ public:
   /// blocks follow those of the field variables.
   const std::vector<std::string> & GetGlobalScalarVarNames() const
   {
-    return _global_scalar_equations.GetVariableNames();
+    return _global_scalar_equations.GetGlobalScalarVarNames();
   }
   /// @returns Whether this EquationSystem solves for any global scalar variables
   bool HasGlobalScalarVariables() const { return !GetGlobalScalarVarNames().empty(); }

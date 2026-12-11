@@ -22,20 +22,6 @@ problemData(const InputParameters & parameters)
              *parameters.getCheckedPointerParam<SubProblem *>("_subproblem"))
       .getProblemData();
 }
-
-/// Whether the test variable is the global scalar variable, erroring unless exactly one of the test
-/// and trial variables is.
-bool
-globalScalarVariableIsTest(const InputParameters & parameters)
-{
-  const auto & global_scalar_variables = problemData(parameters).global_scalar_variables;
-  const bool is_test = global_scalar_variables.Has(parameters.get<VariableName>("variable"));
-  if (is_test == global_scalar_variables.Has(parameters.get<VariableName>("trial_variable")))
-    parameters.paramError(
-        "trial_variable",
-        "Exactly one of 'variable' and 'trial_variable' must be an MFEM global scalar variable.");
-  return is_test;
-}
 }
 
 InputParameters
@@ -51,20 +37,32 @@ MFEMGlobalScalarCoupling::validParams()
 
 MFEMGlobalScalarCoupling::MFEMGlobalScalarCoupling(const InputParameters & parameters)
   : _coupling_parameters(parameters),
-    _global_scalar_test(globalScalarVariableIsTest(parameters)),
-    _field_var_name(fieldVariableName(parameters)),
-    _global_scalar_var_name(
-        parameters.get<VariableName>(_global_scalar_test ? "variable" : "trial_variable"))
+    _is_test_variable_global_scalar(isTestVariableGlobalScalar(parameters)),
+    _field_var_name(getFieldVariableName(parameters)),
+    _global_scalar_var_name(parameters.get<VariableName>(
+        _is_test_variable_global_scalar ? "variable" : "trial_variable"))
 {
-  if (_global_scalar_test)
-    Moose::MFEM::CheckGlobalScalarTestVariable(parameters,
-                                               problemData(parameters).time_derivative_map);
+  if (_is_test_variable_global_scalar)
+    Moose::MFEM::CheckTestVariableIsNotTimeDerivative(parameters,
+                                                      problemData(parameters).time_derivative_map);
+}
+
+bool
+MFEMGlobalScalarCoupling::isTestVariableGlobalScalar(const InputParameters & parameters)
+{
+  const auto & global_scalar_variables = problemData(parameters).global_scalar_variables;
+  const bool is_test = global_scalar_variables.Has(parameters.get<VariableName>("variable"));
+  if (is_test == global_scalar_variables.Has(parameters.get<VariableName>("trial_variable")))
+    parameters.paramError(
+        "trial_variable",
+        "Exactly one of 'variable' and 'trial_variable' must be an MFEM global scalar variable.");
+  return is_test;
 }
 
 const VariableName &
-MFEMGlobalScalarCoupling::fieldVariableName(const InputParameters & parameters)
+MFEMGlobalScalarCoupling::getFieldVariableName(const InputParameters & parameters)
 {
-  return parameters.get<VariableName>(globalScalarVariableIsTest(parameters) ? "trial_variable"
+  return parameters.get<VariableName>(isTestVariableGlobalScalar(parameters) ? "trial_variable"
                                                                              : "variable");
 }
 

@@ -21,10 +21,15 @@ MFEMGlobalScalarSourceKernel::validParams()
   InputParameters params = MFEMGlobalScalarKernel::validParams();
   params.addClassDescription("Adds the source $f$, a scalar coefficient, to the right hand side of "
                              "the equation of an MFEM global scalar variable.");
-  params.addRequiredParam<MFEMScalarCoefficientName>(
+  params.addRequiredParam<MFEMScalarCoefficientName>("coefficient",
+                                                     "Name of scalar coefficient $f$.");
+  // Set separately, as adding the parameter appends a list of functor types that includes those
+  // that are not accepted
+  params.setDocString(
       "coefficient",
-      "Name of scalar coefficient $f$: a number, function or postprocessor, evaluated at the "
-      "origin at the time of the solve.");
+      "Name of scalar coefficient $f$: a number, function or postprocessor, or a material "
+      "property defined by one of these without block restriction. Functions are evaluated at the "
+      "origin and, in transient problems, at the end of the timestep.");
   return params;
 }
 

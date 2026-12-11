@@ -112,7 +112,7 @@ GlobalScalarEquations::AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> cou
   std::string field_var_name = coupling->getFieldVariableName();
   std::string global_scalar_var_name = coupling->getGlobalScalarVariableName();
   const bool is_time_derivative = ReplaceTimeDerivative(
-      coupling->isGlobalScalarTest() ? field_var_name : global_scalar_var_name);
+      coupling->isTestVariableGlobalScalar() ? field_var_name : global_scalar_var_name);
   _couplings.push_back({std::move(coupling),
                         std::move(field_var_name),
                         std::move(global_scalar_var_name),
@@ -133,35 +133,37 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
   std::vector<std::string> acted_on_var_names, coupled_field_var_names;
   for (const auto & [coupling, field_var_name, global_scalar_var_name, _] : _couplings)
   {
-    addVarNameIfMissing(coupling->isGlobalScalarTest() ? _var_names : acted_on_var_names,
+    addVarNameIfMissing(coupling->isTestVariableGlobalScalar() ? _global_scalar_var_names
+                                                               : acted_on_var_names,
                         global_scalar_var_name);
     addVarNameIfMissing(coupled_field_var_names, field_var_name);
   }
   for (const auto & [kernel, trial_var_name, _] : _kernels)
   {
-    addVarNameIfMissing(_var_names, kernel->getTestVariableName());
+    addVarNameIfMissing(_global_scalar_var_names, kernel->getTestVariableName());
     if (kernel->getBilinearCoefficient())
       addVarNameIfMissing(acted_on_var_names, trial_var_name);
   }
 
   for (const auto & var_name : acted_on_var_names)
-    if (!containsVarName(_var_names, var_name))
-      mooseError("Kernels act on MFEM global scalar variable '",
+    if (!containsVarName(_global_scalar_var_names, var_name))
+      mooseError("Kernels or boundary conditions act on MFEM global scalar variable '",
                  var_name,
-                 "', but it has no equation in the equation system. Add a kernel with '",
+                 "', but it has no equation in the equation system. Add a kernel or boundary "
+                 "condition with '",
                  var_name,
                  "' as its test variable.");
-  for (const auto & var_name : _var_names)
+  for (const auto & var_name : _global_scalar_var_names)
     if (!containsVarName(acted_on_var_names, var_name))
       mooseError("MFEM global scalar variable '",
                  var_name,
-                 "' has an equation, but no kernel acts on it, so the system would be singular. "
-                 "Add a kernel with '",
+                 "' has an equation, but no kernel or boundary condition acts on it, so the system "
+                 "would be singular. Add a kernel or boundary condition with '",
                  var_name,
                  "' (or its time derivative) as its trial variable.");
   for (const auto & var_name : coupled_field_var_names)
     if (!containsVarName(_field_var_names, var_name))
-      mooseError("Kernels couple MFEM variable '",
+      mooseError("Kernels or boundary conditions couple MFEM field variable '",
                  var_name,
                  "' to a global scalar variable, but it is not a trial variable of the equation "
                  "system. Add a kernel acting on '",
@@ -174,7 +176,7 @@ GlobalScalarEquations::Build(NamedFieldsMap<mfem::ParLinearForm> & field_lfs, co
 {
   _coefficients.clear();
   _rhs.clear();
-  for (const auto & var_name : _var_names)
+  for (const auto & var_name : _global_scalar_var_names)
   {
     _coefficients[{var_name, var_name}] = 0.0;
     _rhs[var_name] = 0.0;
@@ -207,7 +209,7 @@ GlobalScalarEquations::Build(NamedFieldsMap<mfem::ParLinearForm> & field_lfs, co
     coupling->addCouplingIntegrator(lf);
     lf.Assemble();
 
-    const bool is_row = coupling->isGlobalScalarTest();
+    const bool is_row = coupling->isTestVariableGlobalScalar();
     if (!is_time_derivative)
       lf *= dt;
     else if (is_row)
@@ -234,11 +236,11 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
                                   mfem::BlockVector & trueRHS) const
 {
   const auto num_fields = _field_var_names.size();
-  _global_scalar_variables->GetTrueDofs(_var_names, trueX, num_fields);
+  _global_scalar_variables->GetTrueDofs(_global_scalar_var_names, trueX, num_fields);
 
-  for (const auto i : index_range(_var_names))
+  for (const auto i : index_range(_global_scalar_var_names))
   {
-    const auto & var_name = _var_names[i];
+    const auto & var_name = _global_scalar_var_names[i];
     auto & rhs = trueRHS.GetBlock(num_fields + i);
     if (_global_scalar_variables->TrueVSize())
       rhs.HostWrite()[0] = libmesh_map_find(_rhs, var_name);
@@ -247,8 +249,9 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
     // only on the kernels, never on coefficient values, as building a block is collective. The
     // diagonal block is always present, if only as an explicit zero, so that the sizes of the block
     // row and column are defined.
-    for (const auto j : index_range(_var_names))
-      if (const auto it = _coefficients.find({var_name, _var_names[j]}); it != _coefficients.end())
+    for (const auto j : index_range(_global_scalar_var_names))
+      if (const auto it = _coefficients.find({var_name, _global_scalar_var_names[j]});
+          it != _coefficients.end())
         h_blocks(num_fields + i, num_fields + j) =
             globalScalarMatrix(*_global_scalar_variables, it->second).release();
 
@@ -287,7 +290,8 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
 void
 GlobalScalarEquations::SetVariablesFromTrueVector(const mfem::BlockVector & trueX) const
 {
-  _global_scalar_variables->SetFromTrueDofs(_var_names, trueX, _field_var_names.size());
+  _global_scalar_variables->SetFromTrueDofs(
+      _global_scalar_var_names, trueX, _field_var_names.size());
 }
 
 } // namespace Moose::MFEM

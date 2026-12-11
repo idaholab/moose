@@ -113,8 +113,8 @@ public:
                    const std::string & name,
                    InputParameters & parameters) override;
   /**
-   * Override of ExternalProblem::addVariable. Sets a MFEM grid function or global scalar variable
-   * (and time derivative, for transient problems) to be used in the MFEM solve.
+   * Override of ExternalProblem::addVariable. Sets an MFEM grid function or global scalar
+   * variable (and time derivative, for transient problems) to be used in the MFEM solve.
    */
   virtual void addVariable(const std::string & var_type,
                            const std::string & var_name,

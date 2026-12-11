@@ -1,12 +1,12 @@
 # A magnetic vector potential A on the unit square, with natural boundary conditions, driven by a
 # coil whose current density per unit current is j0 = (1, 0). The coil current I obeys a circuit
 # equation with inductance L, resistance R, a capacitor of capacitance C holding the charge Q,
-# source voltage V(t), and terms coupling it to the field:
-#   (dA/dt, w) + (curl A, curl w) - I (j0, w) - j dI/dt (j0, w) = 0,
+# source voltage V(t), and terms coupling it to the field with factors k, m and p:
+#   (dA/dt, w) + (curl A, curl w) - I (j0, w) - p dI/dt (j0, w) = 0,
 #   L dI/dt + R I + k (j0, dA/dt) + m (j0, A) + Q / C = V(t),
 #   dQ/dt - I = 0.
-# A = a(t) j0 stays uniform, with da/dt = I + j dI/dt, so the backward Euler solution satisfies
-#   a_{n+1} = a_n + dt I_{n+1} + j (I_{n+1} - I_n),
+# A = a(t) j0 stays uniform, with da/dt = I + p dI/dt, so the backward Euler solution satisfies
+#   a_{n+1} = a_n + dt I_{n+1} + p (I_{n+1} - I_n),
 #   L (I_{n+1} - I_n) / dt + R I_{n+1} + k (a_{n+1} - a_n) / dt + m a_{n+1} + Q_{n+1} / C
 #     = V(t_{n+1}),
 #   Q_{n+1} = Q_n + dt I_{n+1},
@@ -16,8 +16,8 @@ L = 1
 R = 1
 C = 2
 k = 1
-j = 0.5
 m = 0.5
+p = 0.5
 
 [Mesh]
   [gen]
@@ -88,7 +88,7 @@ m = 0.5
     trial_variable = I_dot
     [LinearForm]
       type = MFEMVectorFEDomainLFKernel
-      vector_coefficient = '${fparse -j} 0'
+      vector_coefficient = '${fparse -p} 0'
     []
   []
   [emf]

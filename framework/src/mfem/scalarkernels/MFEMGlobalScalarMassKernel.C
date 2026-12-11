@@ -20,16 +20,20 @@ MFEMGlobalScalarMassKernel::validParams()
 {
   InputParameters params = MFEMGlobalScalarKernel::validParams();
   params.addClassDescription(
-      "Adds the term $k s$ to the equation of an MFEM global scalar variable, where $s$ is a "
-      "global scalar variable and $k$ a scalar coefficient.");
+      "Adds the term $k s$ to the left hand side of the equation of an MFEM global scalar "
+      "variable, where $s$ is a global scalar variable and $k$ a scalar coefficient.");
   params.addParam<VariableName>(
       "trial_variable",
       "Global scalar variable $s$ multiplied by the coefficient. Defaults to 'variable'.");
   params.addParam<MFEMScalarCoefficientName>(
+      "coefficient", "1.", "Name of scalar coefficient $k$.");
+  // Set separately, as adding the parameter appends a list of functor types that includes those
+  // that are not accepted
+  params.setDocString(
       "coefficient",
-      "1.",
-      "Name of scalar coefficient $k$: a number, function or postprocessor, evaluated at the "
-      "origin at the time of the solve.");
+      "Name of scalar coefficient $k$: a number, function or postprocessor, or a material "
+      "property defined by one of these without block restriction. Functions are evaluated at the "
+      "origin and, in transient problems, at the end of the timestep.");
   return params;
 }
 

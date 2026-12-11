@@ -18,8 +18,8 @@ namespace Moose::MFEM
 {
 
 void
-CheckGlobalScalarTestVariable(const InputParameters & parameters,
-                              const TimeDerivativeMap & time_derivative_map)
+CheckTestVariableIsNotTimeDerivative(const InputParameters & parameters,
+                                     const TimeDerivativeMap & time_derivative_map)
 {
   const auto & var_name = parameters.get<VariableName>("variable");
   if (time_derivative_map.isTimeDerivative(var_name))

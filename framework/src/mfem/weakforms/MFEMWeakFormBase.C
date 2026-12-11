@@ -25,7 +25,11 @@ MFEMWeakFormBase::validParams()
   params.addParam<std::vector<MFEMKernelName>>(
       "kernels", {}, "List of kernels to add to the weak form");
   params.addParam<std::vector<MFEMGlobalScalarKernelName>>(
-      "global_scalar_kernels", {}, "List of global scalar kernels to add to the weak form");
+      "global_scalar_kernels",
+      {},
+      "List of global scalar kernels, from the ScalarKernels block, to add to the weak form. All "
+      "are added if this is empty. Kernels coupling global scalar variables to field variables are "
+      "listed in 'kernels' instead.");
   params.addParam<std::vector<MFEMConstraintName>>(
       "constraints", {}, "List of constraints to add to the weak form");
   return params;

@@ -15,8 +15,11 @@ derived object will be either an `MFEMWeakForm`, `MFEMComplexWeakForm`, `MFEMTim
 or `MFEMEigenproblemWeakForm` depending on whether the problem is real or complex, whether a steady
 or transient executioner is applied, and whether the problem is solving an eigenproblem or not.
 
-A weak form that lists its kernels, global scalar kernels, boundary conditions or constraints uses
-only those listed, and uses all of each kind that it does not list.
+If a weak form lists any kernels, only those listed are used. If its list of kernels is omitted or
+empty, all kernels added in the input file are used. The same applies separately to global scalar
+kernels, boundary conditions and constraints. Global scalar kernels can only be used in an
+[MFEMWeakForm.md] or [MFEMTimeDependentWeakForm.md], as complex problems and eigenproblems do not
+support global scalar variables.
 
 This class is intended to help separate out MOOSE-specific setup from the MFEM assembly of the
 linear or nonlinear system used downstream in MFEM solvers.

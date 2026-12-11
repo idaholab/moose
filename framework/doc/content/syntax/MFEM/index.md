@@ -46,7 +46,7 @@ In this diffusion example, besides the usual `H1` space required to solve the sy
 
 ### Equation System - Variables, Kernels, and Boundary Conditions
 
-Having created the necessary finite element spaces, we may now set up the variables to be solved for. They should be of type [MFEMVariable.md]. Each variable should also be associated with a relevant finite element space.
+Having created the necessary finite element spaces, we may now set up the variables to be solved for. They should be of type [MFEMVariable.md]. Each variable should also be associated with a relevant finite element space. Single unknowns that are not associated with a finite element space, such as circuit currents and Lagrange multipliers for integral constraints, can be added as [MFEMGlobalScalarVariable.md] objects.
 
 !listing test/tests/mfem/kernels/diffusion.i block=/Variables
 

@@ -30,7 +30,7 @@ MFEMGlobalScalarKernel::MFEMGlobalScalarKernel(const InputParameters & parameter
   const auto & problem_data = getMFEMProblem().getProblemData();
   if (!problem_data.global_scalar_variables.Has(_test_var_name))
     paramError("variable", "'", _test_var_name, "' is not an MFEM global scalar variable.");
-  Moose::MFEM::CheckGlobalScalarTestVariable(parameters, problem_data.time_derivative_map);
+  Moose::MFEM::CheckTestVariableIsNotTimeDerivative(parameters, problem_data.time_derivative_map);
 }
 
 mfem::Coefficient &
@@ -45,9 +45,10 @@ MFEMGlobalScalarKernel::getMeshIndependentCoefficient(const std::string & param_
     paramError(param_name,
                "'",
                getParam<MFEMScalarCoefficientName>(param_name),
-               "' must be a number, function or postprocessor, as other coefficients are evaluated "
-               "in a mesh element, which global scalar variables do not have. Use a ParsedFunction "
-               "in place of an MFEMParsedFunction.");
+               "' must be a number, function or postprocessor, or a material property defined by "
+               "one of these without block restriction, as other coefficients are evaluated in a "
+               "mesh element, which global scalar variables do not have. Use a ParsedFunction in "
+               "place of an MFEMParsedFunction.");
   return coefficient;
 }
 

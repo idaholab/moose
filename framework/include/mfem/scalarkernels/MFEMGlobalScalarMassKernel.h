@@ -17,8 +17,8 @@
  * \f[
  * k s
  * \f]
- * in the equation of a global scalar variable, where \f$s\f$ is a (possibly different) global
- * scalar variable and \f$k\f$ a scalar coefficient evaluated at the origin.
+ * on the left hand side of the equation of a global scalar variable, where \f$s\f$ is a (possibly
+ * different) global scalar variable and \f$k\f$ a scalar coefficient evaluated at the origin.
  */
 class MFEMGlobalScalarMassKernel : public MFEMGlobalScalarKernel
 {

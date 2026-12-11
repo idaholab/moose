@@ -21,8 +21,8 @@ InputParameters
 MFEMWeakForm::validParams()
 {
   InputParameters params = MFEMWeakFormBase::validParams();
-  params.addClassDescription("Builds a real-valued MFEM EquationSystem from the kernels and "
-                             "boundary conditions named by this weak form.");
+  params.addClassDescription("Builds a real-valued MFEM EquationSystem from the kernels, global "
+                             "scalar kernels and boundary conditions named by this weak form.");
   return params;
 }
 

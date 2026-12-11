@@ -1,5 +1,5 @@
 # Poisson problem on the unit square with u = 1 on the boundary and a Lagrange multiplier lambda
-# prescribing the mean of u over the subdomain R = {x > 1/2}, block 2:
+# prescribing the integral of u over the subdomain R = {x > 1/2}, block 2:
 #   (grad u, grad v) + lambda (1, v)_R = (f, v),  (u, 1)_R = 1 / 2 + 1 / 72.
 # With f = 2 [x (1 - x) + y (1 - y)] + 5 on R and 2 [x (1 - x) + y (1 - y)] elsewhere, the solution
 # is u = 1 + x (1 - x) y (1 - y) and lambda = 5. This u lies in the finite element space and the
@@ -42,7 +42,7 @@
     type = ParsedFunction
     expression = '2 * (x * (1 - x) + y * (1 - y))'
   []
-  [subdomain_mean]
+  [subdomain_integral]
     type = ParsedFunction
     expression = '1 / 2 + 1 / 72'
   []
@@ -94,10 +94,10 @@
 []
 
 [ScalarKernels]
-  [prescribed_mean]
+  [prescribed_integral]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    coefficient = subdomain_mean
+    coefficient = subdomain_integral
   []
 []
 

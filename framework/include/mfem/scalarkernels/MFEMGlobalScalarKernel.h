@@ -47,7 +47,7 @@ public:
 protected:
   /// Get the scalar coefficient named by parameter @p param_name, erroring unless it is one that
   /// coefficientValue() can evaluate: a number, function (other than an MFEMParsedFunction) or
-  /// postprocessor.
+  /// postprocessor, or a material property defined by one of these without block restriction.
   mfem::Coefficient & getMeshIndependentCoefficient(const std::string & param_name);
 
   /// Name of the global scalar variable labelling the equation this kernel contributes to.

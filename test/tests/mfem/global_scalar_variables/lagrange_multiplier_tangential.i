@@ -93,7 +93,7 @@
 []
 
 [ScalarKernels]
-  [prescribed_circulation]
+  [prescribed_integral]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
     coefficient = -5

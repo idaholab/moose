@@ -69,7 +69,10 @@ public:
 
   /// Names of the global scalar variables solved for, in the order of their blocks. Available once
   /// Init() has been called.
-  const std::vector<std::string> & GetVariableNames() const { return _var_names; }
+  const std::vector<std::string> & GetGlobalScalarVarNames() const
+  {
+    return _global_scalar_var_names;
+  }
 
   /**
    * Assemble the contributions of all kernels and couplings.
@@ -131,7 +134,7 @@ private:
   std::vector<KernelTerm> _kernels;
   std::vector<CouplingTerm> _couplings;
 
-  std::vector<std::string> _var_names;
+  std::vector<std::string> _global_scalar_var_names;
   std::vector<std::string> _field_var_names;
 
   /// Coefficients of global scalar variables in each other's equations, labelled by test and trial

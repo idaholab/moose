@@ -20,7 +20,8 @@ MFEMTimeDependentWeakForm::validParams()
 {
   InputParameters params = MFEMWeakForm::validParams();
   params.addClassDescription("Builds a real-valued MFEM TimeDependentEquationSystem from the "
-                             "kernels and boundary conditions named by this weak form.");
+                             "kernels, global scalar kernels and boundary conditions named by this "
+                             "weak form.");
   return params;
 }
 

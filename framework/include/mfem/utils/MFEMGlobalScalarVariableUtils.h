@@ -17,10 +17,10 @@ namespace Moose::MFEM
 {
 class TimeDerivativeMap;
 
-/// Error unless the global scalar variable named by parameter 'variable' of @p parameters has an
-/// equation of its own, rather than being the time derivative of another global scalar variable.
-void CheckGlobalScalarTestVariable(const InputParameters & parameters,
-                                   const TimeDerivativeMap & time_derivative_map);
+/// Error if the global scalar variable named by parameter 'variable' of @p parameters is the time
+/// derivative of another global scalar variable, and so has no equation of its own.
+void CheckTestVariableIsNotTimeDerivative(const InputParameters & parameters,
+                                          const TimeDerivativeMap & time_derivative_map);
 }
 
 #endif

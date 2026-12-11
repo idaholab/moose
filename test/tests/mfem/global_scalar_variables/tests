@@ -1,5 +1,5 @@
 [Tests]
-  design = 'MFEMGlobalScalarVariable.md MFEMGlobalScalarMassKernel.md '
+  design = 'MFEMGlobalScalarVariable.md MFEMGlobalScalarKernel.md MFEMGlobalScalarMassKernel.md '
            'MFEMGlobalScalarTimeDerivativeMassKernel.md MFEMGlobalScalarSourceKernel.md '
            'MFEMGlobalScalarCouplingKernel.md MFEMGlobalScalarCouplingBC.md '
            'AddMFEMGlobalScalarCouplingLinearFormAction.md MFEMGlobalScalarVariableValue.md '
@@ -39,7 +39,7 @@
       recover = false
       prereq = 'solve/lagrange_multiplier_dirichlet'
     []
-    [lagrange_multiplier_unlisted_scalar_kernels]
+    [lagrange_multiplier_unlisted_global_scalar_kernels]
       type = CSVDiff
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'WeakForms/form/type=MFEMWeakForm '
@@ -55,11 +55,11 @@
       type = CSVDiff
       input = lagrange_multiplier_subdomain.i
       csvdiff = 'lagrange_multiplier_exact_out.csv'
-      detail = 'a Lagrange multiplier prescribing the mean of a solution over a subdomain,'
+      detail = 'a Lagrange multiplier prescribing the integral of a solution over a subdomain,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
-      prereq = 'solve/lagrange_multiplier_unlisted_scalar_kernels'
+      prereq = 'solve/lagrange_multiplier_unlisted_global_scalar_kernels'
     []
     [lagrange_multiplier_nonlinear]
       type = CSVDiff
@@ -253,7 +253,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [coupling_without_scalar]
+    [coupling_without_global_scalar]
       type = RunException
       input = lagrange_multiplier_neumann.i
       cli_args = 'Kernels/multiplier/trial_variable=u'
@@ -262,7 +262,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [coupling_bc_without_scalar]
+    [coupling_bc_without_global_scalar]
       type = RunException
       input = lagrange_multiplier_boundary.i
       cli_args = 'BCs/multiplier/trial_variable=u'
@@ -336,7 +336,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [scalar_kernel_on_field]
+    [global_scalar_kernel_on_field]
       type = RunException
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'ScalarKernels/prescribed_mean/variable=u'
@@ -345,7 +345,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [scalar_kernel_trial_on_field]
+    [global_scalar_kernel_trial_on_field]
       type = RunException
       input = transient_circuit.i
       cli_args = 'ScalarKernels/capacitor_voltage/trial_variable=A'
@@ -368,25 +368,25 @@
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'Postprocessors/lambda/variable=u'
       expect_err = '\'u\' is not an MFEM global scalar variable.'
-      detail = 'the value of a variable that is not an MFEM global scalar variable is requested as that of one,'
+      detail = 'a postprocessor reporting the value of a global scalar variable is given a variable of another type,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [scalar_without_equation]
+    [global_scalar_without_equation]
       type = RunException
       input = lagrange_multiplier_neumann.i
       cli_args = 'Kernels/inactive=constraint'
-      expect_err = 'Kernels act on MFEM global scalar variable \'lambda\', but it has no equation in the equation system.'
-      detail = 'kernels act on a global scalar variable that has no equation in the equation system,'
+      expect_err = 'Kernels or boundary conditions act on MFEM global scalar variable \'lambda\', but it has no equation in the equation system.'
+      detail = 'kernels or boundary conditions act on a global scalar variable that has no equation in the equation system,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [scalar_not_acted_on]
+    [global_scalar_not_acted_on]
       type = RunException
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'Kernels/inactive=multiplier'
-      expect_err = 'MFEM global scalar variable \'lambda\' has an equation, but no kernel acts on it'
-      detail = 'a global scalar variable has an equation in the equation system but no kernel acts on it,'
+      expect_err = 'MFEM global scalar variable \'lambda\' has an equation, but no kernel or boundary condition acts on it'
+      detail = 'a global scalar variable has an equation in the equation system but no kernel or boundary condition acts on it,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
@@ -395,7 +395,7 @@
       input = lagrange_multiplier_neumann.i
       cli_args = 'AuxVariables/v/type=MFEMVariable AuxVariables/v/fespace=H1FESpace '
                  'Kernels/constraint/trial_variable=v'
-      expect_err = 'Kernels couple MFEM variable \'v\' to a global scalar variable, but it is not a trial variable of the equation system.'
+      expect_err = 'Kernels or boundary conditions couple MFEM field variable \'v\' to a global scalar variable, but it is not a trial variable of the equation system.'
       detail = 'the equation of a global scalar variable involves a field variable that is not solved for,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
@@ -406,12 +406,12 @@
       cli_args = 'Kernels/inactive="diffusion source constraint" '
                  'ScalarKernels/mass/type=MFEMGlobalScalarMassKernel '
                  'ScalarKernels/mass/variable=lambda'
-      expect_err = 'Kernels couple MFEM variable \'u\' to a global scalar variable, but it is not a trial variable of the equation system.'
+      expect_err = 'Kernels or boundary conditions couple MFEM field variable \'u\' to a global scalar variable, but it is not a trial variable of the equation system.'
       detail = 'a global scalar variable is coupled to the equation of a field variable that is not solved for,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [time_derivative_scalar_kernel_equation]
+    [time_derivative_global_scalar_kernel_equation]
       type = RunException
       input = transient_circuit.i
       cli_args = 'ScalarKernels/inductance/variable=I_dot'
@@ -429,7 +429,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
-    [missing_scalar_kernel]
+    [missing_global_scalar_kernel]
       type = RunException
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'WeakForms/form/type=MFEMWeakForm WeakForms/form/global_scalar_kernels=missing'

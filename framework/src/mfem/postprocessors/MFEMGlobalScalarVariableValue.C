@@ -26,12 +26,12 @@ MFEMGlobalScalarVariableValue::validParams()
 }
 
 MFEMGlobalScalarVariableValue::MFEMGlobalScalarVariableValue(const InputParameters & parameters)
-  : MFEMPostprocessor(parameters), _value(getValueOfGlobalScalarVariable())
+  : MFEMPostprocessor(parameters), _value(getVariableValue())
 {
 }
 
 const mfem::Vector &
-MFEMGlobalScalarVariableValue::getValueOfGlobalScalarVariable()
+MFEMGlobalScalarVariableValue::getVariableValue()
 {
   const auto & var_name = getParam<VariableName>("variable");
   if (!getMFEMProblem().getProblemData().global_scalar_variables.Has(var_name))

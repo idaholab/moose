@@ -58,7 +58,7 @@ public:
 
   /// Whether the test variable is the global scalar variable, so that the object contributes to the
   /// equation of the global scalar variable rather than to that of the field variable.
-  bool isGlobalScalarTest() const { return _global_scalar_test; }
+  bool isTestVariableGlobalScalar() const { return _is_test_variable_global_scalar; }
 
   /// Get name of the field variable, or of its time derivative if that is the trial variable.
   const VariableName & getFieldVariableName() const { return _field_var_name; }
@@ -71,16 +71,20 @@ protected:
   /// Get name of the field variable, or of its time derivative, from the parameters of a coupling,
   /// erroring unless exactly one of its test and trial variables is a global scalar variable. For
   /// use before the MFEMGlobalScalarCoupling is constructed.
-  static const VariableName & fieldVariableName(const InputParameters & parameters);
+  static const VariableName & getFieldVariableName(const InputParameters & parameters);
 
   /// Create the integrator of the linear form coupling the variables, to be owned by the caller.
   mfem::LinearFormIntegrator * createCouplingIntegrator() const;
 
 private:
+  /// Whether the test variable named by the parameters of a coupling is the global scalar variable,
+  /// erroring unless exactly one of the test and trial variables is.
+  static bool isTestVariableGlobalScalar(const InputParameters & parameters);
+
   /// Parameters of the object, for error reporting
   const InputParameters & _coupling_parameters;
   /// Whether the test variable is the global scalar variable.
-  const bool _global_scalar_test;
+  const bool _is_test_variable_global_scalar;
   /// Name of whichever of the test and trial variables is the field variable.
   const VariableName _field_var_name;
   /// Name of whichever of the test and trial variables is the global scalar variable.

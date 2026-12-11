@@ -22,15 +22,16 @@ MFEMGlobalScalarCouplingKernel::validParams()
   params += MFEMGlobalScalarCoupling::validParams();
   params.addClassDescription(
       "Couples an MFEM field variable and an MFEM global scalar variable through the linear form "
-      "$l$ of the kernel in the 'LinearForm' sub-block, adding $s\\,l(v)$ to the left hand side of "
-      "the equation of the field variable when the global scalar variable $s$ is the trial "
-      "variable, or $l(u)$ to the left hand side of the equation of the global scalar variable "
-      "when the field variable $u$ is the trial variable.");
+      "$l$ of the kernel in the 'LinearForm' sub-block, adding $s\\,l(v)$ for a global scalar "
+      "trial variable $s$, or $l(u)$ for a field trial variable $u$, to the left hand side of the "
+      "equation of the test variable.");
+  params.setDocString("variable",
+                      "Test variable labelling the equation this kernel contributes to");
   return params;
 }
 
 MFEMGlobalScalarCouplingKernel::MFEMGlobalScalarCouplingKernel(const InputParameters & parameters)
-  : MFEMKernel(parameters, fieldVariableName(parameters)), MFEMGlobalScalarCoupling(parameters)
+  : MFEMKernel(parameters, getFieldVariableName(parameters)), MFEMGlobalScalarCoupling(parameters)
 {
 }
 
@@ -46,7 +47,7 @@ MFEMGlobalScalarCouplingKernel::addCouplingIntegrator(mfem::ParLinearForm & lf)
 const VariableName &
 MFEMGlobalScalarCouplingKernel::getTrialVariableName() const
 {
-  return isGlobalScalarTest() ? getFieldVariableName() : getGlobalScalarVariableName();
+  return isTestVariableGlobalScalar() ? getFieldVariableName() : getGlobalScalarVariableName();
 }
 
 #endif

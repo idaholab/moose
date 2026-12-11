@@ -94,7 +94,7 @@
 []
 
 [ScalarKernels]
-  [mean]
+  [prescribed_mean]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
     coefficient = mean

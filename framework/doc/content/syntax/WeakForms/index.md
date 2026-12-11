@@ -11,8 +11,8 @@ object will be added to the system, based on the `NumericType` (real or complex)
 Each weak form selects the kernels, global scalar kernels, boundary conditions and constraints that
 contribute to its equation system through its `kernels`, `global_scalar_kernels`, `bcs` and
 `constraints` parameters, which name blocks in the `Kernels`, `ScalarKernels`, `BCs` and
-`Constraints` blocks respectively. If any of these parameters is omitted, *all* objects of that kind
-added in the input file are used, which is the behavior of the default weak form.
+`Constraints` blocks respectively. If any of these parameters is omitted or empty, *all* objects of
+that kind added in the input file are used, which is the behavior of the default weak form.
 
 !listing test/tests/mfem/weakforms/steady_weakform.i block=WeakForms
 

@@ -29,8 +29,9 @@ public:
   PostprocessorValue getValue() const override final { return _value(0); }
 
 private:
-  /// Return the replicated value of the global scalar variable, erroring if it is not one
-  const mfem::Vector & getValueOfGlobalScalarVariable();
+  /// Return the replicated value of the variable named by parameter 'variable', erroring if it is
+  /// not a global scalar variable
+  const mfem::Vector & getVariableValue();
 
   /// Replicated value of the global scalar variable
   const mfem::Vector & _value;

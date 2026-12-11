@@ -23,14 +23,15 @@ MFEMGlobalScalarCouplingBC::validParams()
   params.addClassDescription(
       "Couples an MFEM field variable and an MFEM global scalar variable through the linear form "
       "$l$ of the integrated boundary condition in the 'LinearForm' sub-block, adding "
-      "$s\\,l(v)$ to the left hand side of the equation of the field variable when the global "
-      "scalar variable $s$ is the trial variable, or $l(u)$ to the left hand side of the equation "
-      "of the global scalar variable when the field variable $u$ is the trial variable.");
+      "$s\\,l(v)$ for a global scalar trial variable $s$, or $l(u)$ for a field trial variable "
+      "$u$, to the left hand side of the equation of the test variable.");
+  params.setDocString(
+      "variable", "Test variable labelling the equation this boundary condition contributes to");
   return params;
 }
 
 MFEMGlobalScalarCouplingBC::MFEMGlobalScalarCouplingBC(const InputParameters & parameters)
-  : MFEMBoundaryCondition(parameters, fieldVariableName(parameters)),
+  : MFEMBoundaryCondition(parameters, getFieldVariableName(parameters)),
     MFEMGlobalScalarCoupling(parameters)
 {
 }
