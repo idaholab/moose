@@ -10,12 +10,13 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Calculates a mass flow averaged mean of a subchannel variable on a plane
  */
-class SCMPlanarMean : public GeneralPostprocessor
+class SCMPlanarMean : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();

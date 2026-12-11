@@ -51,6 +51,8 @@ public:
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
   const SCMFrictionClosureBase * getFrictionClosure() const { return _friction_closure; }
   Real getBulkReynoldsNumber() const { return _bulk_Re; }
+  /// Index of the assembly being solved
+  unsigned int getAssembly() const { return _scm_assembly; }
   Real getBulkVelocity() const { return _bulk_V; }
 
   /// structure with the needed information to compute the friction factor at a specific subchannel cell
@@ -84,23 +86,25 @@ public:
     }
   } _nusselt_args;
 
-  /// Return the added heat coming from the fuel pins
-  Real getAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+  /// Return the added heat coming from the fuel pins into channel i_ch of an assembly
+  Real getAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const
   {
-    return computeAddedHeatPin(i_ch, iz);
+    return computeAddedHeatPin(i_ch, iz, assembly);
   }
 
-  /// Return the added heat coming from the duct
-  Real getAddedHeatDuct(unsigned int i_ch, unsigned int iz) const
+  /// Return the added heat coming from the duct into channel i_ch of an assembly
+  Real getAddedHeatDuct(unsigned int i_ch, unsigned int iz, unsigned int assembly) const
   {
-    return computeAddedHeatDuct(i_ch, iz);
+    return computeAddedHeatDuct(i_ch, iz, assembly);
   }
 
-  /// Outlet pressure postprocessor value
-  const PostprocessorValue & _P_out;
+  /// Outlet pressure postprocessor values, one for every assembly or one shared by all
+  std::vector<const PostprocessorValue *> _P_outs;
+  /// Outlet pressure postprocessor value of the solved assembly
+  const PostprocessorValue * _P_out;
 
-  /// Get outlet pressure
-  const PostprocessorValue & getOutletPressure() const { return _P_out; }
+  /// Get the outlet pressure of the solved assembly
+  const PostprocessorValue & getOutletPressure() const { return *_P_out; }
 
   /// Non-owning pointer to fluid properties user object
   const SinglePhaseFluidProperties * _fp;
@@ -120,10 +124,12 @@ public:
 
 protected:
   /// Pure virtual: daughters provide different implementations
-  virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const = 0;
+  virtual Real
+  computeAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const = 0;
 
   /// Non-pure: implemented in the base (or override in a child if needed)
-  virtual Real computeAddedHeatDuct(unsigned int i_ch, unsigned int iz) const;
+  virtual Real
+  computeAddedHeatDuct(unsigned int i_ch, unsigned int iz, unsigned int assembly) const;
 
   /// Computes diversion crossflow per gap for block iblock
   void computeWijFromSolve(int iblock);
@@ -163,8 +169,9 @@ protected:
   void computeMu(int iblock);
   /// Computes Residual Matrix based on the lateral momentum conservation equation for block iblock
   void computeWijResidual(int iblock);
-  /// Function that computes the width of the duct cell that the peripheral subchannel i_ch sees
-  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch) const = 0;
+  /// Function that computes the width of the duct cell that the peripheral subchannel i_ch of an
+  /// assembly sees
+  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch, unsigned int assembly) const = 0;
   /// Computes Residual Vector based on the lateral momentum conservation equation for block iblock & updates flow variables based on current crossflow solution
   libMesh::DenseVector<Real> residualFunction(int iblock, libMesh::DenseVector<Real> solution);
   /// Computes solution of nonlinear equation using snes and provided a residual in a formFunction
@@ -210,6 +217,22 @@ protected:
   void detectDeformation();
   /// Computes the assembly bulk Reynolds number from inlet flow conditions
   void computeBulkReynoldsNumber();
+  /**
+   * Make \p assembly the solved assembly by moving its solution state into the members that the
+   * solve works on. The members must hold assembly 0, which is the case outside of a core loop.
+   */
+  void loadAssembly(unsigned int assembly);
+  /// Move the solution state of the solved assembly back out of the members, so they hold
+  /// assembly 0 again
+  void saveAssembly();
+  /// Exchange the solution state of assembly \p assembly > 0 with the members
+  void swapAssemblyState(unsigned int assembly);
+  /// Make \p assembly the solved assembly, rebuilding the solver storage if its size differs
+  void setSolvedAssembly(unsigned int assembly);
+  /// Solve the solved assembly, which the members hold
+  void solveAssembly();
+  /// Read the sizes and axial grid of the solved assembly from the mesh
+  void readAssemblySizes();
 
   /// Functions that computes the interpolation scheme given the Peclet number
   PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
@@ -256,7 +279,14 @@ protected:
   PetscErrorCode addTermMatrices(Mat system, const std::vector<Mat> & terms, bool & pattern_set);
 
   PetscErrorCode cleanUp();
+  /// Create the matrices and vectors of the solve, sized for the solved assembly
+  void createSolverStorage();
+  /// Rebuild the matrices and vectors of the solve for the solved assembly
+  virtual void resizeSolverStorage();
   SubChannelMesh & _subchannel_mesh;
+  /// Index of the SCM assembly being solved, which is not the MOOSE finite-element assembly. It is
+  /// declared before the members whose initializers read the mesh, so those read the right assembly
+  unsigned int _scm_assembly = 0;
   /// number of axial blocks
   unsigned int _n_blocks;
   libMesh::DenseMatrix<Real> _DP;
@@ -264,8 +294,17 @@ protected:
   libMesh::DenseMatrix<Real> & _Wij_old;
   libMesh::DenseMatrix<Real> _WijPrime;
   libMesh::DenseMatrix<Real> _Wij_residual_matrix;
+  /**
+   * The pressure drop, crossflow, previous-step crossflow, and turbulent crossflow of assemblies
+   * 1..N-1 of a core, while the members above hold those of the assembly being solved. Assembly 0
+   * keeps its crossflow in the members, so the restart data of a single assembly is unchanged.
+   */
+  std::vector<libMesh::DenseMatrix<Real>> _DP_others;
+  std::vector<libMesh::DenseMatrix<Real>> & _Wij_others;
+  std::vector<libMesh::DenseMatrix<Real>> & _Wij_old_others;
+  std::vector<libMesh::DenseMatrix<Real>> _WijPrime_others;
   const Real _g_grav;
-  const Real & _kij;
+  Real _kij;
   unsigned int _n_cells;
   unsigned int _n_gaps;
   unsigned int _n_pins;
@@ -566,7 +605,7 @@ SubChannel1PhaseProblem::populateVectorFromHandle(Vec & x,
     unsigned int iz_ind = iz - first_axial_level;
     for (const auto i_l : make_range(cross_dimension))
     {
-      auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
+      auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz, _scm_assembly);
       xx[iz_ind * cross_dimension + i_l] = loc_solution(loc_node);
     }
   }
@@ -615,7 +654,7 @@ SubChannel1PhaseProblem::populateSolutionChan(const Vec & x,
     unsigned int iz_ind = iz - first_axial_level;
     for (const auto i_l : make_range(cross_dimension))
     {
-      loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
+      loc_node = _subchannel_mesh.getChannelNode(i_l, iz, _scm_assembly);
       loc_solution.set(loc_node, xx[iz_ind * cross_dimension + i_l]);
     }
   }

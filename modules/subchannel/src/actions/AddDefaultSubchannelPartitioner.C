@@ -19,7 +19,8 @@ AddDefaultSubchannelPartitioner::validParams()
 {
   InputParameters params = Action::validParams();
   params.addClassDescription(
-      "Adds a default partitioner to subchannel simulation. Currently, a SingleRankPartitioner");
+      "Adds a default partitioner to subchannel simulation: an SCMAssemblyPartitioner, which "
+      "places each assembly of an SCM core on one rank.");
   return params;
 }
 
@@ -34,10 +35,10 @@ AddDefaultSubchannelPartitioner::act()
   if (_current_task == "add_partitioner")
   {
     _mesh->setIsCustomPartitionerRequested(true);
-    auto pars = _factory.getValidParams("SingleRankPartitioner");
+    auto pars = _factory.getValidParams("SCMAssemblyPartitioner");
     pars.set<MooseMesh *>("mesh") = _mesh.get();
     std::shared_ptr<MoosePartitioner> mp =
-        _factory.create<MoosePartitioner>("SingleRankPartitioner", "SCM_partitioner", pars);
+        _factory.create<MoosePartitioner>("SCMAssemblyPartitioner", "SCM_partitioner", pars);
     _mesh->setCustomPartitioner(mp.get());
   }
 }

@@ -35,14 +35,15 @@ SCMHTCClosureBase::computeNusseltNumberPreInfo(const NusseltStruct & nusselt_arg
   info.Re = nusselt_args.Re;
   info.Pr = nusselt_args.Pr;
 
-  const auto pitch = _subchannel_mesh.getPitch();
+  const auto pitch = _subchannel_mesh.getPitch(assembly());
   Real D;
   const bool is_duct = (nusselt_args.i_pin == std::numeric_limits<unsigned int>::max());
   if (!is_duct)
   {
     if (_Dpin_soln)
     {
-      const auto * pin_node = _subchannel_mesh.getPinNode(nusselt_args.i_pin, nusselt_args.iz);
+      const auto * pin_node =
+          _subchannel_mesh.getPinNode(nusselt_args.i_pin, nusselt_args.iz, assembly());
       if ((*_Dpin_soln)(pin_node) > 0)
         D = (*_Dpin_soln)(pin_node);
       else
@@ -51,13 +52,13 @@ SCMHTCClosureBase::computeNusseltNumberPreInfo(const NusseltStruct & nusselt_arg
                    "please initialize the auxiliary variable Dpin.");
     }
     else
-      D = _subchannel_mesh.getPinDiameter();
+      D = _subchannel_mesh.getPinDiameter(assembly());
   }
   else
-    D = _subchannel_mesh.getPinDiameter();
+    D = _subchannel_mesh.getPinDiameter(assembly());
 
   info.poD = pitch / D;
-  info.subch_type = _subchannel_mesh.getSubchannelType(nusselt_args.i_ch);
+  info.subch_type = _subchannel_mesh.getSubchannelType(nusselt_args.i_ch, assembly());
 
   info.laminar_Nu = (info.subch_type == EChannelType::CENTER)
                         ? 3.73

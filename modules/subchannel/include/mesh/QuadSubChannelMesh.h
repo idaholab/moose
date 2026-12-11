@@ -13,9 +13,61 @@
 #include "SubChannelEnums.h"
 
 #include <map>
+#include <array>
 #include <vector>
 #include <memory>  // for unique_ptr
 #include <utility> // for std::pair
+
+/**
+ * Connectivity of one assembly of a square-lattice subchannel mesh
+ */
+struct QuadAssemblyData : SCMAssemblyData
+{
+  /// The node tables of the assembly, which hold nodes of the mesh
+  std::array<std::vector<std::vector<Node *>> *, 3> nodeTables()
+  {
+    return {&nodes, &pin_nodes, &gapnodes};
+  }
+
+  /// vector of subchannel nodes
+  std::vector<std::vector<Node *>> nodes;
+  /// vector of fuel pin nodes
+  std::vector<std::vector<Node *>> pin_nodes;
+  /// vector of gap (interface between pairs of neighboring subchannels) nodes
+  std::vector<std::vector<Node *>> gapnodes;
+  /// map relating gap index to subchannel index
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_chan_map;
+  /// map relating gap index to fuel pin index
+  std::vector<std::pair<unsigned int, unsigned int>> gap_to_pin_map;
+  /// map relating subchannel index to gap index
+  std::vector<std::vector<unsigned int>> chan_to_gap_map;
+  /// map relating subchannel index to fuel pin index
+  std::vector<std::vector<unsigned int>> chan_to_pin_map;
+  /// map relating fuel pin index to subchannel index
+  std::vector<std::vector<unsigned int>> pin_to_chan_map;
+  /// Matrix used to give local sign to crossflow quantities
+  std::vector<std::vector<double>> sign_id_crossflow_map;
+  /// Vector to store gap size
+  std::vector<std::vector<Real>> gij_map;
+  /// number of subchannels in the x direction
+  unsigned int nx;
+  /// number of subchannels in the y direction
+  unsigned int ny;
+  /// number of subchannels in total
+  unsigned int n_channels;
+  /// Number of gaps per layer
+  unsigned int n_gaps;
+  /// Number of pins
+  unsigned int n_pins;
+  /**
+   * The side gap, not to be confused with the gap between pins, this refers to the gap
+   * next to the duct or else the distance between the subchannel centroid to the duct wall.
+   * Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
+   */
+  Real side_gap;
+  /// Subchannel type
+  std::vector<EChannelType> subch_type;
+};
 
 /**
  * Creates the mesh of subchannels in a quadrilateral lattice.
@@ -27,134 +79,143 @@ public:
   QuadSubChannelMesh(const QuadSubChannelMesh & other_mesh);
 
   std::unique_ptr<MooseMesh> safeClone() const override;
+
+  unsigned int getNumAssemblies() const override { return _assemblies.size(); }
+
+  const SCMAssemblyData & assemblyData(unsigned int assembly) const override
+  {
+    return _assemblies[assembly];
+  }
+  SCMAssemblyData & assemblyData(unsigned int assembly) override { return _assemblies[assembly]; }
+
+  /// Store the record of assembly \p assembly, adding assemblies as needed
+  void setAssembly(unsigned int assembly, const QuadAssemblyData & data)
+  {
+    if (assembly >= _assemblies.size())
+      _assemblies.resize(assembly + 1);
+    _assemblies[assembly] = data;
+  }
   void buildMesh() override;
 
   /**
    * Compute undeformed bundle-average inlet hydraulic quantities from generated mesh geometry
    */
-  void computeAssemblyHydraulicParameters();
+  void computeAssemblyHydraulicParameters(unsigned int assembly);
 
-  Real getSubchannelFlowArea(unsigned int i_chan, Real z) const override;
-  Real getSubchannelWettedPerimeter(unsigned int i_chan) const override;
+  Real getSubchannelFlowArea(unsigned int i_chan, Real z, unsigned int assembly) const override;
+  Real getSubchannelWettedPerimeter(unsigned int i_chan, unsigned int assembly) const override;
 
-  Node * getChannelNode(unsigned int i_chan, unsigned int iz) const override
+  Node * getChannelNode(unsigned int i_chan, unsigned int iz, unsigned int assembly) const override;
+
+  Node * getPinNode(unsigned int i_pin, unsigned int iz, unsigned int assembly) const override;
+
+  unsigned int getNumOfChannels(unsigned int assembly) const override
   {
-    return _nodes[i_chan][iz];
+    return _assemblies[assembly].n_channels;
+  }
+  unsigned int getNumOfGapsPerLayer(unsigned int assembly) const override
+  {
+    return _assemblies[assembly].n_gaps;
+  }
+  unsigned int getNumOfPins(unsigned int assembly) const override
+  {
+    return _assemblies[assembly].n_pins;
   }
 
-  Node * getPinNode(unsigned int i_pin, unsigned int iz) const override
+  const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap,
+                                                               unsigned int assembly) const override
   {
-    return _pin_nodes[i_pin][iz];
+    return _assemblies[assembly].gap_to_chan_map[i_gap];
   }
-
-  unsigned int getNumOfChannels() const override { return processor_id() == 0 ? _n_channels : 0; }
-  unsigned int getNumOfGapsPerLayer() const override { return processor_id() == 0 ? _n_gaps : 0; }
-  unsigned int getNumOfPins() const override { return processor_id() == 0 ? _n_pins : 0; }
-
-  const std::pair<unsigned int, unsigned int> & getGapChannels(unsigned int i_gap) const override
+  const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap,
+                                                           unsigned int assembly) const override
   {
-    return _gap_to_chan_map[i_gap];
+    return _assemblies[assembly].gap_to_pin_map[i_gap];
   }
-  const std::pair<unsigned int, unsigned int> & getGapPins(unsigned int i_gap) const override
+  const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan,
+                                                   unsigned int assembly) const override
   {
-    return _gap_to_pin_map[i_gap];
+    return _assemblies[assembly].chan_to_gap_map[i_chan];
   }
-  const std::vector<unsigned int> & getChannelGaps(unsigned int i_chan) const override
+  const std::vector<unsigned int> & getPinChannels(unsigned int i_pin,
+                                                   unsigned int assembly) const override
   {
-    return _chan_to_gap_map[i_chan];
+    return _assemblies[assembly].pin_to_chan_map[i_pin];
   }
-  const std::vector<unsigned int> & getPinChannels(unsigned int i_pin) const override
+  const std::vector<unsigned int> & getChannelPins(unsigned int i_chan,
+                                                   unsigned int assembly) const override
   {
-    return _pin_to_chan_map[i_pin];
+    return _assemblies[assembly].chan_to_pin_map[i_chan];
   }
-  const std::vector<unsigned int> & getChannelPins(unsigned int i_chan) const override
+  const Real & getPitch(unsigned int assembly) const override
   {
-    return _chan_to_pin_map[i_chan];
+    return _assemblies[assembly].pitch;
   }
-  const Real & getPitch() const override { return _pitch; }
-  const Real & getCrossflowSign(unsigned int i_chan, unsigned int i_local) const override
+  const Real &
+  getCrossflowSign(unsigned int i_chan, unsigned int i_local, unsigned int assembly) const override
   {
-    return _sign_id_crossflow_map[i_chan][i_local];
+    return _assemblies[assembly].sign_id_crossflow_map[i_chan][i_local];
   }
 
   /// Number of subchannels in the -x direction
-  const unsigned int & getNx() const { return _nx; }
+  const unsigned int & getNx(unsigned int assembly) const { return _assemblies[assembly].nx; }
   /// Number of subchannels in the -y direction
-  const unsigned int & getNy() const { return _ny; }
+  const unsigned int & getNy(unsigned int assembly) const { return _assemblies[assembly].ny; }
 
   /**
    * Returns the side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct. Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  const Real & getSideGap() const { return _side_gap; }
+  const Real & getSideGap(unsigned int assembly) const { return _assemblies[assembly].side_gap; }
 
-  unsigned int getSubchannelIndexFromPoint(const Point & p) const override;
-  unsigned int channelIndex(const Point & point) const override;
+  unsigned int getSubchannelIndexFromPoint(const Point & p, unsigned int assembly) const override;
+  unsigned int channelIndex(const Point & point, unsigned int assembly) const override;
 
-  unsigned int getPinIndexFromPoint(const Point & p) const override;
-  unsigned int pinIndex(const Point & p) const override;
+  unsigned int getPinIndexFromPoint(const Point & p, unsigned int assembly) const override;
+  unsigned int pinIndex(const Point & p, unsigned int assembly) const override;
 
-  EChannelType getSubchannelType(unsigned int index) const override { return _subch_type[index]; }
-
-  Real getGapWidth(unsigned int axial_index, unsigned int gap_index) const override
+  EChannelType getSubchannelType(unsigned int index, unsigned int assembly) const override
   {
-    return _gij_map[axial_index][gap_index];
+    return _assemblies[assembly].subch_type[index];
+  }
+
+  Real getGapWidth(unsigned int axial_index,
+                   unsigned int gap_index,
+                   unsigned int assembly) const override
+  {
+    return _assemblies[assembly].gij_map[axial_index][gap_index];
   }
 
   /**
    * Set the gap width for a given axial cell and gap index
    */
-  void setGapWidth(unsigned int axial_index, unsigned int gap_index, Real gap_width)
+  void setGapWidth(unsigned int axial_index,
+                   unsigned int gap_index,
+                   Real gap_width,
+                   unsigned int assembly)
   {
-    _gij_map[axial_index][gap_index] = gap_width;
+    _assemblies[assembly].gij_map[axial_index][gap_index] = gap_width;
   }
 
 protected:
-  /// number of subchannels in the x direction
-  unsigned int _nx;
-  /// number of subchannels in the y direction
-  unsigned int _ny;
-  /// number of subchannels in total
-  unsigned int _n_channels;
-  /// Number of gaps per layer
-  unsigned int _n_gaps;
-  /// Number of pins
-  unsigned int _n_pins;
+  /// Connectivity of each assembly, indexed by assembly
+  std::vector<QuadAssemblyData> _assemblies;
 
   /**
    * The side gap, not to be confused with the gap between pins, this refers to the gap
    * next to the duct or else the distance between the subchannel centroid to the duct wall.
    * Edge Pitch W = (pitch/2 - pin_diameter/2 + gap) [m]
    */
-  Real _side_gap;
-
-  /// vector of subchannel nodes
-  std::vector<std::vector<Node *>> _nodes;
-  /// vector of fuel pin nodes
-  std::vector<std::vector<Node *>> _pin_nodes;
-  /// vector of gap (interface between pairs of neighboring subchannels) nodes
-  std::vector<std::vector<Node *>> _gapnodes;
-
-  /// map relating gap index to subchannel index
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_chan_map;
-  /// map relating gap index to fuel pin index
-  std::vector<std::pair<unsigned int, unsigned int>> _gap_to_pin_map;
-  /// map relating subchannel index to gap index
-  std::vector<std::vector<unsigned int>> _chan_to_gap_map;
-  /// map relating subchannel index to fuel pin index
-  std::vector<std::vector<unsigned int>> _chan_to_pin_map;
-  /// map relating fuel pin index to subchannel index
-  std::vector<std::vector<unsigned int>> _pin_to_chan_map;
-
-  /// Matrix used to give local sign to crossflow quantities
-  std::vector<std::vector<double>> _sign_id_crossflow_map;
-  /// Vector to store gap size
-  std::vector<std::vector<Real>> _gij_map;
-  /// Subchannel type
-  std::vector<EChannelType> _subch_type;
 
 public:
   static InputParameters validParams();
+
+  /**
+   * Build the subchannel, gap, pin, and crossflow maps, subchannel types and positions, and axial
+   * form losses of an assembly from the lattice and geometry parameters already set in \p data.
+   * \p k_blockage holds the form loss of each blocked subchannel.
+   */
+  static void buildAssembly(QuadAssemblyData & data, const std::vector<Real> & k_blockage);
 
   /**
    * Generate pin centers

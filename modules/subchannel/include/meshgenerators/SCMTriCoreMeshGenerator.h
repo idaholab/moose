@@ -27,6 +27,11 @@ public:
 protected:
   void readAssemblySizes() override;
   bool overlap(unsigned int input_a, unsigned int input_b, const Point & offset) const override;
+  void storeAssembly(unsigned int k,
+                     unsigned int input,
+                     const Point & center,
+                     MeshBase & mesh,
+                     dof_id_type node_offset) override;
 
   /// Flat-to-flat duct size of each input [m]
   std::vector<Real> _flat_to_flat;

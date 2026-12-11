@@ -22,6 +22,7 @@ InputParameters
 SubChannelPointValue::validParams()
 {
   InputParameters params = GeneralPostprocessor::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addRequiredParam<VariableName>("variable", "Variable you want the value of");
   params.addRequiredParam<Real>("height", "Axial location of point [m]");
   params.addRequiredParam<unsigned int>("index", "Index of subchannel");
@@ -32,20 +33,19 @@ SubChannelPointValue::validParams()
 
 SubChannelPointValue::SubChannelPointValue(const InputParameters & parameters)
   : GeneralPostprocessor(parameters),
+    SCMAssemblyInterface(this),
     _mesh(SCM::getConstMesh<SubChannelMesh>(_fe_problem.mesh())),
     _height(getParam<Real>("height")),
     _i_ch(getParam<unsigned int>("index")),
     _variable(getParam<VariableName>("variable")),
     _value(0)
 {
-  // getNumOfChannels() is zero off rank 0, so every rank checks against the rank 0 count
-  auto n_channels = _mesh.getNumOfChannels();
-  _communicator.broadcast(n_channels);
+  const auto n_channels = _mesh.getNumOfChannels(_scm_assembly);
   if (_i_ch >= n_channels)
     paramError("index", "is out of range; valid subchannel indices are 0 to ", n_channels - 1, ".");
   // The last grid point is accumulated from cell widths, so it can differ from the configured
   // outlet height by roundoff
-  const auto & z_grid = _mesh.getZGrid();
+  const auto & z_grid = _mesh.getZGrid(_scm_assembly);
   if (MooseUtils::absoluteFuzzyLessThan(_height, z_grid.front()) ||
       MooseUtils::absoluteFuzzyGreaterThan(_height, z_grid.back()))
     paramError("height",
@@ -55,7 +55,7 @@ SubChannelPointValue::SubChannelPointValue(const InputParameters & parameters)
                " to ",
                z_grid.back(),
                ".");
-  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
+  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height, _scm_assembly);
 }
 
 void
@@ -63,17 +63,19 @@ SubChannelPointValue::execute()
 {
   // Creating a solution handle is collective, so it must happen on every processor
   const auto soln = SolutionHandle(_fe_problem.getVariable(0, _variable));
-  // The subchannel solution is only available on processor 0
-  if (processor_id() != 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
-  _value = soln.interpolate(
-      _mesh.getChannelNode(_i_ch, _iz), _mesh.getChannelNode(_i_ch, _iz + 1), _weight);
+  _value = soln.interpolate(_mesh.getChannelNode(_i_ch, _iz, _scm_assembly),
+                            _mesh.getChannelNode(_i_ch, _iz + 1, _scm_assembly),
+                            _weight);
 }
 
 void
 SubChannelPointValue::finalize()
 {
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

@@ -31,22 +31,22 @@ Real
 MarvelTriFlowAreaIC::value(const Point & p)
 {
   Real standard_area, rod_area, wire_area, additional_area;
-  auto pitch = _mesh.getPitch();
-  auto rod_diameter = _mesh.getPinDiameter();
-  auto wire_diameter = _mesh.getWireDiameter();
-  auto wire_lead_length = _mesh.getWireLeadLength();
-  auto gap = _mesh.getDuctToPinGap();
+  auto pitch = _mesh.getPitch(assembly());
+  auto rod_diameter = _mesh.getPinDiameter(assembly());
+  auto wire_diameter = _mesh.getWireDiameter(assembly());
+  auto wire_lead_length = _mesh.getWireLeadLength(assembly());
+  auto gap = _mesh.getDuctToPinGap(assembly());
   auto r_ref = rod_diameter / 2.0 + gap;
-  auto z_blockage = _mesh.getZBlockage();
-  auto index_blockage = _mesh.getIndexBlockage();
-  auto reduction_blockage = _mesh.getReductionBlockage();
+  auto z_blockage = _mesh.getZBlockage(assembly());
+  auto index_blockage = _mesh.getIndexBlockage(assembly());
+  auto reduction_blockage = _mesh.getReductionBlockage(assembly());
   auto theta = std::acos(wire_lead_length /
                          std::sqrt(std::pow(wire_lead_length, 2) +
                                    std::pow(libMesh::pi * (rod_diameter + wire_diameter), 2)));
-  auto i = _mesh.getSubchannelIndexFromPoint(p);
+  auto i = _mesh.getSubchannelIndexFromPoint(p, assembly());
   // given the channel number, i, it computes the flow area of the subchannel
   // based on the subchannel type: CENTER, EDGE or CORNER.
-  auto subch_type = _mesh.getSubchannelType(i);
+  auto subch_type = _mesh.getSubchannelType(i, assembly());
 
   if (subch_type == EChannelType::CENTER)
   {

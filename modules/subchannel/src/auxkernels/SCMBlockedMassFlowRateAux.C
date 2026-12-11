@@ -16,6 +16,7 @@ InputParameters
 SCMBlockedMassFlowRateAux::validParams()
 {
   InputParameters params = AuxKernel::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addClassDescription("Computes inlet mass flow rate BCs, from specified mass flux and "
                              "cross-sectional area and applies blocked inlet conditions");
   params.addRequiredCoupledVar("area", "Cross sectional area [m^2]");
@@ -30,6 +31,7 @@ SCMBlockedMassFlowRateAux::validParams()
 
 SCMBlockedMassFlowRateAux::SCMBlockedMassFlowRateAux(const InputParameters & parameters)
   : AuxKernel(parameters),
+    SCMAssemblyInterface(this),
     _subchannel_mesh(SCM::getConstMesh<SubChannelMesh>(_mesh)),
     _unblocked_mass_flux(getPostprocessorValue("unblocked_mass_flux")),
     _blocked_mass_flux(getPostprocessorValue("blocked_mass_flux")),
@@ -41,7 +43,7 @@ SCMBlockedMassFlowRateAux::SCMBlockedMassFlowRateAux(const InputParameters & par
 Real
 SCMBlockedMassFlowRateAux::computeValue()
 {
-  auto i = _subchannel_mesh.getSubchannelIndexFromPoint(*_current_node);
+  auto i = _subchannel_mesh.getSubchannelIndexFromPoint(*_current_node, _scm_assembly);
 
   for (const auto & index : _index_blockage)
   {

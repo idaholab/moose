@@ -15,12 +15,14 @@ InputParameters
 SCMPinPositions::validParams()
 {
   InputParameters params = Positions::validParams();
-  params.addClassDescription("Create positions at the pin positions in the SubChannel mesh.");
+  params.addClassDescription(
+      "Create positions at the pin positions in the SubChannel mesh, assembly by assembly for an "
+      "SCM core.");
 
   // Use user-provided ordering
   params.set<bool>("auto_sort") = false;
-  // SCM mesh only defined on process 0
-  params.set<bool>("auto_broadcast") = true;
+  // The SCM mesh is replicated, so every rank lists the same positions
+  params.set<bool>("auto_broadcast") = false;
 
   return params;
 }
@@ -42,9 +44,10 @@ void
 SCMPinPositions::initialize()
 {
   clearPositions();
-  // Add the pin positions
-  for (const auto i_pin : make_range(_scm_mesh->getNumOfPins()))
-    _positions.push_back(Point(*_scm_mesh->getPinNode(i_pin, 0)));
+  // Add the pin positions of every assembly, assembly by assembly
+  for (const auto k : make_range(_scm_mesh->getNumAssemblies()))
+    for (const auto i_pin : make_range(_scm_mesh->getNumOfPins(k)))
+      _positions.push_back(Point(*_scm_mesh->getPinNode(i_pin, 0, k)));
 
   _initialized = true;
 }
