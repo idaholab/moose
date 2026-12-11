@@ -96,6 +96,18 @@ It is an error to attempt to remove a path that does not exist in the parsed
 input. It is also an error to remove a path that is set on the command line,
 including removing a block that contains a parameter set on the command line.
 
-!alert note
-`--remove-param` only applies to the main application. It is not passed on to
-MultiApp sub-applications.
+`--remove-param` given on the command line applies to the main application only.
+To remove syntax from a sub-application, put it in that MultiApp's `cli_args`:
+
+```
+[MultiApps]
+  [sub]
+    type = TransientMultiApp
+    input_files = 'sub.i'
+    cli_args = '--remove-param;Section/object/some_parameter'
+  []
+[]
+```
+
+Note the `;`, which separates the option from its value within a single
+`cli_args` entry.

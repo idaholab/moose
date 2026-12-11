@@ -195,6 +195,7 @@ MooseServer::parseDocumentForDiagnostics(wasp::DataArray & diagnosticsList)
   mooseAssert(parser->getInputFileNames()[0] == parse_file_path, "Should be consistent");
   parser->setAppType(_moose_app.type());
   parser->setCommandLineParams(command_line->buildHitParams());
+  parser->setRemoveParams(command_line->buildRemoveParams());
   parser->setThrowOnError(true);
 
   // Try to parse the document

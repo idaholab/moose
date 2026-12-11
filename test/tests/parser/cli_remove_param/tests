@@ -55,4 +55,24 @@
     requirement = 'The system shall report an error when a user attempts to remove a parameter '
                   'or block via the command line that does not exist in the parsed input.'
   []
+  [remove_param_subapp]
+    # nx=2 is set in sub.i but removed, so the sub app mesh falls back to the
+    # nx default (1): 1x2 = 2 elements instead of 2x2 = 4
+    type = CSVDiff
+    input = 'parent.i'
+    cli_args = 'MultiApps/sub/cli_args=--remove-param;Mesh/square/nx'
+    csvdiff = 'parent_out_sub0.csv'
+    requirement = 'The system shall support removing a parameter from a MultiApp '
+                  'sub-application input via the command line arguments of that sub-application.'
+  []
+  [remove_nonexistent_param_subapp]
+    type = RunException
+    input = 'parent.i'
+    cli_args = 'MultiApps/sub/cli_args=--remove-param;Mesh/square/does_not_exist'
+    expect_err = "Cannot remove parameter or block 'Mesh/square/does_not_exist' via "
+                 "--remove-param: no such path exists in the parsed input\."
+    requirement = 'The system shall report an error when a parameter removal requested through '
+                  'the command line arguments of a MultiApp sub-application does not exist in '
+                  'that sub-application input.'
+  []
 []

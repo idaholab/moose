@@ -119,6 +119,7 @@ AppFactory::createAppShared(const std::string & default_app_type,
 
   auto parser = std::make_unique<Parser>(input_filenames);
   parser->setCommandLineParams(command_line->buildHitParams());
+  parser->setRemoveParams(command_line->buildRemoveParams());
   parser->parse();
 
   if (app_type.empty())

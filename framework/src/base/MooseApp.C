@@ -271,7 +271,7 @@ MooseApp::addInputParam(InputParameters & params)
   params.addCommandLineParam<std::vector<std::string>>(
       "input_file", "-i <input file(s)>", "Specify input file(s); multiple files are merged");
   // Only registered here so that the option is known and shows up in the usage; the (repeatable)
-  // values are gathered from the command line entries in createMooseApp()
+  // values are gathered from the command line entries in CommandLine::buildRemoveParams()
   params.addCommandLineParam<std::string>(
       "remove_param",
       "--remove-param <param path>",
