@@ -20,13 +20,9 @@
 #include "MFEMContainers.h"
 #include "MFEMKernel.h"
 #include "MFEMMixedBilinearFormKernel.h"
-#include "MFEMGlobalScalarKernel.h"
-#include "MFEMGlobalScalarCouplingKernel.h"
-#include "MFEMGlobalScalarCouplingBC.h"
+#include "GlobalScalarEquations.h"
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
-
-#include <set>
 
 namespace Moose::MFEM
 {
@@ -62,20 +58,18 @@ public:
   /// Add constraint associated with essentially constrained DoFs on domains.
   virtual void AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> constraint);
   /// Add kernel acting only on global scalar variables.
-  virtual void AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
+  void AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
   /// Add kernel coupling a field variable and a global scalar variable.
-  virtual void
-  AddGlobalScalarCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel);
+  void AddGlobalScalarCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel);
   /// Add boundary condition coupling a field variable and a global scalar variable.
-  virtual void AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc);
+  void AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc);
 
-  /// Set the replicated values of the problem's global scalar variables, which this system reads
-  /// when assembling and sets after a solve, and the communicator over which they are replicated.
-  void SetGlobalScalarVariables(GlobalScalarVariables & global_scalar_variables, MPI_Comm comm);
-
-  /// Initialise
+  /// Initialise, storing references to the problem's variables. The values of the global scalar
+  /// variables are replicated over @p comm.
   virtual void Init(GridFunctions & gridfunctions,
                     ComplexGridFunctions & cmplx_gridfunctions,
+                    GlobalScalarVariables & global_scalar_variables,
+                    MPI_Comm comm,
                     mfem::AssemblyLevel assembly_level);
   /**
    * Build all weak-form components via BuildEquationSystem(), form the constrained linear part of
@@ -119,11 +113,10 @@ public:
   /// blocks follow those of the field variables.
   const std::vector<std::string> & GetGlobalScalarVarNames() const
   {
-    return _global_scalar_var_names;
+    return _global_scalar_equations.GetVariableNames();
   }
-  /// @returns Whether kernels added to this EquationSystem involve global scalar variables, as test
-  /// or trial variables
-  bool HasGlobalScalarVariables() const;
+  /// @returns Whether this EquationSystem solves for any global scalar variables
+  bool HasGlobalScalarVariables() const { return !GetGlobalScalarVarNames().empty(); }
 
   /// Getter for block true offsets associated with the EquationSystem operator
   const mfem::Array<int> & GetBlockOffsets() const { return _block_true_offsets; }
@@ -190,7 +183,7 @@ public:
   /// and global scalar variables
   bool IsMultivariate() const
   {
-    return _test_var_names.size() + _global_scalar_var_names.size() > 1;
+    return _test_var_names.size() + GetGlobalScalarVarNames().size() > 1;
   }
   /// @returns Whether nonlinear integrators are present in the equation system
   bool IsNonlinear() const { return _non_linear; }
@@ -252,78 +245,6 @@ protected:
   /// and from the kernels and boundary conditions coupling field and global scalar variables.
   /// Called after BuildLinearForms(), so may add to the assembled linear forms of field variables.
   virtual void BuildGlobalScalarForms();
-
-  /// Record the variables a global scalar kernel acts on, given its trial variable after mapping
-  /// time derivatives to the variables they are derivatives of
-  void RegisterGlobalScalarVariables(const MFEMGlobalScalarKernel & kernel,
-                                     const std::string & trial_var_name);
-  /// Record the variables a global scalar coupling kernel acts on, given its trial variable after
-  /// mapping time derivatives to the variables they are derivatives of
-  void RegisterGlobalScalarVariables(const MFEMGlobalScalarCouplingKernel & kernel,
-                                     const std::string & trial_var_name);
-  /// Record the variables a global scalar coupling boundary condition acts on, given its trial
-  /// variable after mapping time derivatives to the variables they are derivatives of
-  void RegisterGlobalScalarVariables(const MFEMGlobalScalarCouplingBC & bc,
-                                     const std::string & trial_var_name);
-  /// Record the variables coupled by a kernel or boundary condition coupling a field variable and
-  /// a global scalar variable, @p global_scalar_test indicating whether the test variable is the
-  /// global scalar one
-  void RegisterGlobalScalarCouplingVariables(bool global_scalar_test,
-                                             const std::string & test_var_name,
-                                             const std::string & trial_var_name);
-  /// Append @p name to @p names unless already present
-  void AddNameIfMissing(std::vector<std::string> & names, const std::string & name);
-  /// Error unless every global scalar variable both has an equation and is acted on in this system,
-  /// and every field variable coupled to a global scalar variable is a trial variable
-  void CheckGlobalScalarCouplings() const;
-
-  /// Record the variables a global scalar kernel, or a kernel or boundary condition coupling field
-  /// and global scalar variables, acts on, and add it to @p objects_map, keyed by test variable and
-  /// @p trial_var_name, its trial variable after mapping time derivatives to the variables they
-  /// are derivatives of
-  template <typename T>
-  void AddToGlobalScalarMap(
-      NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & objects_map,
-      const std::string & trial_var_name,
-      std::shared_ptr<T> object);
-
-  /// Build and assemble in @p lfs the linear forms of the couplings between field and global scalar
-  /// variables made by the domain integrators of @p kernels_map and the boundary integrators of
-  /// @p bcs_map, named according to test and trial variables
-  void BuildGlobalScalarCouplingForms(
-      NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
-      const NamedFieldsMap<
-          NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingKernel>>>> &
-          kernels_map,
-      const NamedFieldsMap<
-          NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingBC>>>> & bcs_map)
-      const;
-
-  /// @returns The linear form in @p lfs coupling @p test_var_name and @p trial_var_name, adding a
-  /// zero one on the space of whichever of the two is the field variable if it is missing
-  mfem::ParLinearForm &
-  GetGlobalScalarCouplingForm(NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
-                              const std::string & test_var_name,
-                              const std::string & trial_var_name) const;
-
-  /// Add the coefficients and right hand sides of the global scalar kernels in @p kernels_map to
-  /// @p matrix and @p rhs, whose rows and columns are ordered as _global_scalar_var_names
-  void AddGlobalScalarKernelContributions(
-      const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarKernel>>>> &
-          kernels_map,
-      mfem::DenseMatrix & matrix,
-      mfem::Vector & rhs) const;
-
-  /// @returns Position of global scalar variable @p var_name among the global scalar variables
-  /// solved for
-  std::size_t GlobalScalarVarIndex(const std::string & var_name) const;
-
-  /// Whether @p var_name names a global scalar variable rather than a field variable
-  bool IsGlobalScalarVariable(const std::string & var_name) const;
-
-  /// Form the blocks of the system matrix, and the parts of the solution and right hand side
-  /// vectors, involving global scalar variables
-  void FormGlobalScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS);
 
   /// Form linear components of system based on on- and off-diagonal bilinear form
   /// contributions, populate solution and RHS vectors of true DoFs, and apply constraints.
@@ -452,43 +373,8 @@ protected:
   /// Named according to trial variable.
   NamedFieldsMap<std::vector<std::shared_ptr<MFEMEssentialConstraint>>> _essential_constraint_map;
 
-  /// Names of the global scalar variables solved for, in the order of their blocks after those of
-  /// the field variables. Each has an equation (is a test variable) and is a trial variable.
-  std::vector<std::string> _global_scalar_var_names;
-  /// Names of the global scalar variables that kernels add left hand side terms for, after mapping
-  /// time derivatives to the variables they are derivatives of.
-  std::vector<std::string> _global_scalar_coupled_var_names;
-  /// Names of the field variables that coupling kernels couple to global scalar variables, as test
-  /// or trial variables, after mapping time derivatives to the variables they are derivatives of.
-  std::vector<std::string> _global_scalar_coupled_field_var_names;
-  /// Pairs of test and trial global scalar variables coupled by bilinear global scalar kernels,
-  /// after mapping time derivatives to the variables they are derivatives of. These determine which
-  /// off-diagonal blocks of the system matrix coupling global scalar variables are present.
-  std::set<std::pair<std::string, std::string>> _global_scalar_bilinear_couplings;
-  /// Replicated values of the problem's global scalar variables
-  GlobalScalarVariables * _global_scalar_variables = nullptr;
-  /// Communicator over which global scalar variable values are replicated
-  MPI_Comm _comm = MPI_COMM_NULL;
-  /// Kernels acting only on global scalar variables, named according to test and trial variables.
-  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarKernel>>>>
-      _global_scalar_kernels_map;
-  /// Kernels coupling field and global scalar variables, named according to test and trial
-  /// variables.
-  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingKernel>>>>
-      _global_scalar_coupling_kernels_map;
-  /// Boundary conditions coupling field and global scalar variables, named according to test and
-  /// trial variables.
-  NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingBC>>>>
-      _global_scalar_coupling_bcs_map;
-  /// Linear forms coupling field and global scalar variables, named according to test and trial
-  /// variables. Each is on the space of whichever of the two is the field variable.
-  NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> _global_scalar_coupling_lfs;
-  /// Coefficients of global scalar trial variables (columns) in the equations of global scalar test
-  /// variables (rows), both ordered as _global_scalar_var_names
-  mfem::DenseMatrix _global_scalar_matrix;
-  /// Right hand sides of the equations of the global scalar variables, ordered as
-  /// _global_scalar_var_names
-  mfem::Vector _global_scalar_rhs;
+  /// Equations of the global scalar variables, and their couplings to the field variables
+  GlobalScalarEquations _global_scalar_equations;
 
   // Operator handle for the jacobian
   mutable mfem::OperatorHandle _jacobian;
@@ -530,24 +416,6 @@ EquationSystem::CheckConstrainedVariablesAreTrialVariables(
                  "Add a kernel acting on '",
                  var_name,
                  "', or remove it.");
-}
-
-template <typename T>
-void
-EquationSystem::AddToGlobalScalarMap(
-    NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<T>>>> & objects_map,
-    const std::string & trial_var_name,
-    std::shared_ptr<T> object)
-{
-  RegisterGlobalScalarVariables(*object, trial_var_name);
-  const auto & test_var_name = object->getTestVariableName();
-  if (!objects_map.Has(test_var_name))
-    objects_map.Register(test_var_name,
-                         std::make_shared<NamedFieldsMap<std::vector<std::shared_ptr<T>>>>());
-  auto & test_map = objects_map.GetRef(test_var_name);
-  if (!test_map.Has(trial_var_name))
-    test_map.Register(trial_var_name, std::make_shared<std::vector<std::shared_ptr<T>>>());
-  test_map.GetRef(trial_var_name).push_back(std::move(object));
 }
 
 template <class FormType>

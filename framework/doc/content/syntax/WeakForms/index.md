@@ -8,10 +8,11 @@ The `WeakForms` syntax is used to create MFEM `MFEMWeakFormBase`-derived objects
 object will be added to the system, based on the `NumericType` (real or complex) used by the
 `MFEMProblem`, and whether the Executioner in use is transient or steady state.
 
-Each weak form selects the kernels and boundary conditions that contribute to its equation system
-through its `kernels` and `bcs` parameters, which name blocks in the `Kernels` and `BCs` blocks
-respectively. If either parameter is omitted, *all* kernels or boundary conditions added in the
-input file are used, which is the behavior of the default weak form.
+Each weak form selects the kernels, global scalar kernels and boundary conditions that contribute to
+its equation system through its `kernels`, `scalar_kernels` and `bcs` parameters, which name blocks
+in the `Kernels`, `ScalarKernels` and `BCs` blocks respectively. If any of these parameters is
+omitted, *all* objects of that kind added in the input file are used, which is the behavior of the
+default weak form.
 
 !listing test/tests/mfem/weakforms/steady_weakform.i block=WeakForms
 

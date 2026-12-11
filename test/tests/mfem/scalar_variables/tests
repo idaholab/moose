@@ -41,6 +41,18 @@
       recover = false
       prereq = 'solve/lagrange_multiplier_dirichlet'
     []
+    [lagrange_multiplier_unlisted_scalar_kernels]
+      type = CSVDiff
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'WeakForms/form/type=MFEMWeakForm '
+                 'WeakForms/form/kernels="diffusion source multiplier constraint"'
+      csvdiff = 'lagrange_multiplier_exact_out.csv'
+      detail = 'the same Lagrange multiplier when the weak form lists its kernels but not its global scalar kernels, so uses all global scalar kernels,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      prereq = 'solve/lagrange_multiplier_listed_kernels'
+    []
     [lagrange_multiplier_subdomain]
       type = CSVDiff
       input = lagrange_multiplier_subdomain.i
@@ -49,7 +61,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
-      prereq = 'solve/lagrange_multiplier_listed_kernels'
+      prereq = 'solve/lagrange_multiplier_unlisted_scalar_kernels'
     []
     [lagrange_multiplier_nonlinear]
       type = CSVDiff
@@ -231,6 +243,24 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
+    [auxiliary]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'AuxVariables/s/type=MFEMGlobalScalarVariable'
+      expect_err = 'MFEM global scalar variable \'s\' cannot be an auxiliary variable.'
+      detail = 'an MFEM global scalar variable is declared as an auxiliary variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
+    [auxiliary_scalar_family]
+      type = RunException
+      input = lagrange_multiplier_neumann.i
+      cli_args = 'AuxVariables/s/family=SCALAR AuxVariables/s/order=FIRST'
+      expect_err = 'MFEM global scalar variable \'s\' cannot be an auxiliary variable.'
+      detail = 'a variable of the SCALAR family is declared as an auxiliary variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
     [multiple_components]
       type = RunException
       input = lagrange_multiplier_neumann.i
@@ -330,26 +360,6 @@
                  'ScalarKernels/mass/variable=lambda'
       expect_err = 'Kernels couple MFEM variable \'u\' to a global scalar variable, but it is not a trial variable of the equation system.'
       detail = 'a global scalar variable is coupled to the equation of a field variable that is not solved for,'
-      capabilities = 'mfem'
-      compute_devices = 'cpu'
-    []
-    [unlisted_scalar_kernels]
-      type = RunException
-      input = lagrange_multiplier_dirichlet.i
-      cli_args = 'WeakForms/form/type=MFEMWeakForm '
-                 'WeakForms/form/kernels="diffusion source multiplier constraint"'
-      expect_err = 'The global scalar kernels of a weak form that involves global scalar variables must be listed when its kernels are.'
-      detail = 'a weak form involving global scalar variables lists its kernels but not its global scalar kernels, including'
-      capabilities = 'mfem'
-      compute_devices = 'cpu'
-    []
-    [unlisted_scalar_kernels_column_only]
-      type = RunException
-      input = lagrange_multiplier_dirichlet.i
-      cli_args = 'WeakForms/form/type=MFEMWeakForm '
-                 'WeakForms/form/kernels="diffusion source multiplier"'
-      expect_err = 'The global scalar kernels of a weak form that involves global scalar variables must be listed when its kernels are.'
-      detail = 'when the listed kernels involve global scalar variables only as trial variables,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []

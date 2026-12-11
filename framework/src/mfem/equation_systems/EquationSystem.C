@@ -12,7 +12,6 @@
 #include "EquationSystem.h"
 #include "MFEMLinearSolverBase.h"
 #include "CoefficientManager.h"
-#include "MFEMGlobalScalarVariableUtils.h"
 #include "libmesh/int_range.h"
 
 namespace Moose::MFEM
@@ -170,130 +169,29 @@ EquationSystem::AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> 
 }
 
 void
-EquationSystem::SetGlobalScalarVariables(GlobalScalarVariables & global_scalar_variables,
-                                         MPI_Comm comm)
-{
-  _global_scalar_variables = &global_scalar_variables;
-  _comm = comm;
-}
-
-bool
-EquationSystem::HasGlobalScalarVariables() const
-{
-  return !_global_scalar_var_names.empty() || !_global_scalar_coupled_var_names.empty();
-}
-
-bool
-EquationSystem::IsGlobalScalarVariable(const std::string & var_name) const
-{
-  return _global_scalar_variables->Has(var_name);
-}
-
-void
 EquationSystem::AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
 {
-  const auto & trial_var_name = kernel->getTrialVariableName();
-  AddToGlobalScalarMap(_global_scalar_kernels_map, trial_var_name, std::move(kernel));
+  _global_scalar_equations.AddKernel(std::move(kernel));
 }
 
 void
 EquationSystem::AddGlobalScalarCouplingKernel(
     std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel)
 {
-  const auto & trial_var_name = kernel->getTrialVariableName();
-  AddToGlobalScalarMap(_global_scalar_coupling_kernels_map, trial_var_name, std::move(kernel));
+  _global_scalar_equations.AddCouplingKernel(std::move(kernel));
 }
 
 void
 EquationSystem::AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc)
 {
-  const auto & trial_var_name = bc->getTrialVariableName();
-  AddToGlobalScalarMap(_global_scalar_coupling_bcs_map, trial_var_name, std::move(bc));
-}
-
-void
-EquationSystem::RegisterGlobalScalarVariables(const MFEMGlobalScalarKernel & kernel,
-                                              const std::string & trial_var_name)
-{
-  AddNameIfMissing(_global_scalar_var_names, kernel.getTestVariableName());
-  if (kernel.isBilinear())
-  {
-    AddNameIfMissing(_global_scalar_coupled_var_names, trial_var_name);
-    _global_scalar_bilinear_couplings.emplace(kernel.getTestVariableName(), trial_var_name);
-  }
-}
-
-void
-EquationSystem::RegisterGlobalScalarVariables(const MFEMGlobalScalarCouplingKernel & kernel,
-                                              const std::string & trial_var_name)
-{
-  RegisterGlobalScalarCouplingVariables(
-      kernel.isGlobalScalarTest(), kernel.getTestVariableName(), trial_var_name);
-}
-
-void
-EquationSystem::RegisterGlobalScalarVariables(const MFEMGlobalScalarCouplingBC & bc,
-                                              const std::string & trial_var_name)
-{
-  RegisterGlobalScalarCouplingVariables(
-      bc.isGlobalScalarTest(), bc.getTestVariableName(), trial_var_name);
-}
-
-void
-EquationSystem::RegisterGlobalScalarCouplingVariables(bool global_scalar_test,
-                                                      const std::string & test_var_name,
-                                                      const std::string & trial_var_name)
-{
-  if (global_scalar_test)
-  {
-    AddNameIfMissing(_global_scalar_var_names, test_var_name);
-    AddNameIfMissing(_global_scalar_coupled_field_var_names, trial_var_name);
-  }
-  else
-  {
-    AddNameIfMissing(_global_scalar_coupled_field_var_names, test_var_name);
-    AddNameIfMissing(_global_scalar_coupled_var_names, trial_var_name);
-  }
-}
-
-void
-EquationSystem::AddNameIfMissing(std::vector<std::string> & names, const std::string & name)
-{
-  if (!VectorContainsName(names, name))
-    names.push_back(name);
-}
-
-void
-EquationSystem::CheckGlobalScalarCouplings() const
-{
-  for (const auto & var_name : _global_scalar_coupled_var_names)
-    if (!VectorContainsName(_global_scalar_var_names, var_name))
-      mooseError("Kernels act on MFEM global scalar variable '",
-                 var_name,
-                 "', but it has no equation in the equation system. Add a kernel with '",
-                 var_name,
-                 "' as its test variable.");
-  for (const auto & var_name : _global_scalar_var_names)
-    if (!VectorContainsName(_global_scalar_coupled_var_names, var_name))
-      mooseError("MFEM global scalar variable '",
-                 var_name,
-                 "' has an equation, but no kernel acts on it, so the system would be singular. "
-                 "Add a kernel with '",
-                 var_name,
-                 "' (or its time derivative) as its trial variable.");
-  for (const auto & var_name : _global_scalar_coupled_field_var_names)
-    if (!VectorContainsName(_trial_var_names, var_name))
-      mooseError("Kernels couple MFEM variable '",
-                 var_name,
-                 "' to a global scalar variable, but it is not a trial variable of the equation "
-                 "system. Add a kernel acting on '",
-                 var_name,
-                 "'.");
+  _global_scalar_equations.AddCouplingBC(std::move(bc));
 }
 
 void
 EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
                      Moose::MFEM::ComplexGridFunctions & /*cmplx_gridfunctions*/,
+                     Moose::MFEM::GlobalScalarVariables & global_scalar_variables,
+                     MPI_Comm comm,
                      mfem::AssemblyLevel assembly_level)
 {
   _assembly_level = assembly_level;
@@ -302,7 +200,7 @@ EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
   SetTrialVariableNames();
   CheckConstrainedVariablesAreTrialVariables(_essential_bc_map);
   CheckConstrainedVariablesAreTrialVariables(_essential_constraint_map);
-  CheckGlobalScalarCouplings();
+  _global_scalar_equations.Init(gridfunctions, global_scalar_variables, comm, _trial_var_names);
   if (HasGlobalScalarVariables() && _assembly_level != mfem::AssemblyLevel::LEGACY)
     mooseError("MFEM global scalar variables are only supported with legacy assembly.");
 
@@ -479,8 +377,9 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
 {
   // Allocate block operator, with the blocks of global scalar variables following those of fields
   DeleteHBlocks();
-  _h_blocks.SetSize(_test_var_names.size() + _global_scalar_var_names.size(),
-                    _trial_var_names.size() + _global_scalar_var_names.size());
+  const auto num_global_scalars = GetGlobalScalarVarNames().size();
+  _h_blocks.SetSize(_test_var_names.size() + num_global_scalars,
+                    _trial_var_names.size() + num_global_scalars);
   _h_blocks = nullptr;
   // Zero out RHS and sync memory
   trueRHS = 0.0;
@@ -529,78 +428,13 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
       _h_blocks(i, j) = aux_a;
     }
   }
-  FormGlobalScalarBlocks(trueX, trueRHS);
+  _global_scalar_equations.FormBlocks(_ess_tdof_lists, _h_blocks, trueX, trueRHS);
   // Sync memory
   trueX.SyncFromBlocks();
   trueRHS.SyncFromBlocks();
 
   // Create monolithic matrix
   op.Reset(mfem::HypreParMatrixFromBlocks(_h_blocks));
-}
-
-void
-EquationSystem::FormGlobalScalarBlocks(mfem::BlockVector & trueX, mfem::BlockVector & trueRHS)
-{
-  const auto num_fields = _trial_var_names.size();
-  globalScalarValuesToTrueVector(
-      *_global_scalar_variables, _global_scalar_var_names, trueX, num_fields, _comm);
-
-  for (const auto i : index_range(_global_scalar_var_names))
-  {
-    const auto & global_scalar_var_name = _global_scalar_var_names[i];
-    auto & global_scalar_rhs = trueRHS.GetBlock(num_fields + i);
-    if (globalScalarTrueVSize(_comm))
-      global_scalar_rhs.HostWrite()[0] = _global_scalar_rhs(i);
-
-    // Blocks coupling global scalar variables, present where kernels couple them. Presence depends
-    // only on the kernels, never on coefficient values, as building a block is collective. The
-    // diagonal block is always present, if only as an explicit zero, so that the sizes of the block
-    // row and column are defined.
-    for (const auto j : index_range(_global_scalar_var_names))
-      if (i == j || _global_scalar_bilinear_couplings.count(
-                        {global_scalar_var_name, _global_scalar_var_names[j]}))
-        _h_blocks(num_fields + i, num_fields + j) =
-            globalScalarMatrix(_comm, _global_scalar_matrix(i, j)).release();
-
-    // Blocks coupling the global scalar variable and field variables
-    for (const auto j : index_range(_trial_var_names))
-    {
-      const auto & field_var_name = _trial_var_names[j];
-      auto & fespace = *_test_pfespaces[j];
-
-      // Row: l(u) in the equation of the global scalar variable. Its entries at essentially
-      // constrained true DoFs of the field are eliminated, moving their contributions to the right
-      // hand side.
-      if (_global_scalar_coupling_lfs.Has(global_scalar_var_name) &&
-          _global_scalar_coupling_lfs.GetRef(global_scalar_var_name).Has(field_var_name))
-      {
-        mfem::Vector row(fespace.GetTrueVSize());
-        _global_scalar_coupling_lfs.GetRef(global_scalar_var_name)
-            .GetRef(field_var_name)
-            .ParallelAssemble(row);
-        std::unique_ptr<mfem::HypreParMatrix> row_block(
-            globalScalarColumnMatrix(fespace, row)->Transpose());
-        const std::unique_ptr<mfem::HypreParMatrix> eliminated(
-            row_block->EliminateCols(_ess_tdof_lists[j]));
-        eliminated->Mult(-1.0, trueX.GetBlock(j), 1.0, global_scalar_rhs);
-        _h_blocks(num_fields + i, j) = row_block.release();
-      }
-
-      // Column: s l(v) in the equation of the field variable. Its entries at essentially
-      // constrained true DoFs of the field are zeroed, as those rows are identities.
-      if (_global_scalar_coupling_lfs.Has(field_var_name) &&
-          _global_scalar_coupling_lfs.GetRef(field_var_name).Has(global_scalar_var_name))
-      {
-        mfem::Vector column(fespace.GetTrueVSize());
-        _global_scalar_coupling_lfs.GetRef(field_var_name)
-            .GetRef(global_scalar_var_name)
-            .ParallelAssemble(column);
-        auto column_block = globalScalarColumnMatrix(fespace, column);
-        column_block->EliminateRows(_ess_tdof_lists[j]);
-        _h_blocks(j, num_fields + i) = column_block.release();
-      }
-    }
-  }
 }
 
 void
@@ -707,8 +541,7 @@ EquationSystem::SetTrialVariablesFromTrueVectors(const mfem::BlockVector & trueX
     trueX.GetBlock(i).SyncMemory(trueX);
     _gfuncs->Get(trial_var_name)->Distribute(&(trueX.GetBlock(i)));
   }
-  globalScalarValuesFromTrueVector(
-      trueX, _trial_var_names.size(), _global_scalar_var_names, *_global_scalar_variables, _comm);
+  _global_scalar_equations.SetVariablesFromTrueVector(trueX);
   // Solution variables changed: stored projections of solution-dependent coefficients are stale.
   if (_coefficient_manager)
     _coefficient_manager->markSolutionChanged();
@@ -822,102 +655,7 @@ EquationSystem::BuildMixedBilinearForms()
 void
 EquationSystem::BuildGlobalScalarForms()
 {
-  _global_scalar_coupling_lfs = NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>>();
-  BuildGlobalScalarCouplingForms(_global_scalar_coupling_lfs,
-                                 _global_scalar_coupling_kernels_map,
-                                 _global_scalar_coupling_bcs_map);
-
-  _global_scalar_matrix.SetSize(_global_scalar_var_names.size());
-  _global_scalar_matrix = 0.0;
-  _global_scalar_rhs.SetSize(_global_scalar_var_names.size());
-  _global_scalar_rhs = 0.0;
-  AddGlobalScalarKernelContributions(
-      _global_scalar_kernels_map, _global_scalar_matrix, _global_scalar_rhs);
-}
-
-void
-EquationSystem::BuildGlobalScalarCouplingForms(
-    NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
-    const NamedFieldsMap<
-        NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingKernel>>>> & kernels_map,
-    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingBC>>>> &
-        bcs_map) const
-{
-  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
-    {
-      auto & lf = GetGlobalScalarCouplingForm(lfs, test_var_name, trial_var_name);
-      for (const auto & kernel : *kernels)
-        if (auto * integ = kernel->createCouplingLFIntegrator())
-          kernel->isSubdomainRestricted()
-              ? lf.AddDomainIntegrator(integ, kernel->getSubdomainMarkers())
-              : lf.AddDomainIntegrator(integ);
-    }
-
-  for (const auto & [test_var_name, trial_bcs_map] : bcs_map)
-    for (const auto & [trial_var_name, bcs] : *trial_bcs_map)
-    {
-      auto & lf = GetGlobalScalarCouplingForm(lfs, test_var_name, trial_var_name);
-      for (const auto & bc : *bcs)
-        if (auto * integ = bc->createCouplingLFIntegrator())
-          bc->isBoundaryRestricted() ? lf.AddBoundaryIntegrator(integ, bc->getBoundaryMarkers())
-                                     : lf.AddBoundaryIntegrator(integ);
-    }
-
-  for (const auto & test_lfs : lfs)
-    for (const auto & trial_lf : *test_lfs.second)
-      trial_lf.second->Assemble();
-}
-
-mfem::ParLinearForm &
-EquationSystem::GetGlobalScalarCouplingForm(
-    NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> & lfs,
-    const std::string & test_var_name,
-    const std::string & trial_var_name) const
-{
-  if (!lfs.Has(test_var_name))
-    lfs.Register(test_var_name, std::make_shared<NamedFieldsMap<mfem::ParLinearForm>>());
-  auto & test_lfs = lfs.GetRef(test_var_name);
-  if (!test_lfs.Has(trial_var_name))
-  {
-    const auto & field_var_name =
-        IsGlobalScalarVariable(test_var_name) ? trial_var_name : test_var_name;
-    test_lfs.Register(
-        trial_var_name,
-        std::make_shared<mfem::ParLinearForm>(_gfuncs->Get(field_var_name)->ParFESpace()));
-    test_lfs.GetRef(trial_var_name) = 0.0;
-  }
-  return test_lfs.GetRef(trial_var_name);
-}
-
-void
-EquationSystem::AddGlobalScalarKernelContributions(
-    const NamedFieldsMap<NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarKernel>>>> &
-        kernels_map,
-    mfem::DenseMatrix & matrix,
-    mfem::Vector & rhs) const
-{
-  for (const auto & [test_var_name, trial_kernels_map] : kernels_map)
-  {
-    const auto i = GlobalScalarVarIndex(test_var_name);
-    for (const auto & [trial_var_name, kernels] : *trial_kernels_map)
-      for (const auto & kernel : *kernels)
-      {
-        if (kernel->isBilinear())
-          matrix(i, GlobalScalarVarIndex(trial_var_name)) += kernel->computeBilinearValue();
-        rhs(i) += kernel->computeLinearValue();
-      }
-  }
-}
-
-std::size_t
-EquationSystem::GlobalScalarVarIndex(const std::string & var_name) const
-{
-  const auto it =
-      std::find(_global_scalar_var_names.begin(), _global_scalar_var_names.end(), var_name);
-  mooseAssert(it != _global_scalar_var_names.end(),
-              "'" + var_name + "' is not a global scalar variable solved for by this system");
-  return std::distance(_global_scalar_var_names.begin(), it);
+  _global_scalar_equations.Build(_lfs, /*dt=*/1.0);
 }
 
 void

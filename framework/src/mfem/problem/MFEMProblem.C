@@ -425,6 +425,11 @@ MFEMProblem::addAuxVariable(const std::string & var_type,
                             const std::string & var_name,
                             InputParameters & parameters)
 {
+  if (isGlobalScalarVariableType(var_type))
+    mooseError("MFEM global scalar variable '",
+               var_name,
+               "' cannot be an auxiliary variable. Add it to the Variables block instead.");
+
   // We handle MFEM AuxVariables just like MFEM Variables, except
   // we do not add additional GridFunctions for time derivatives.
   addGridFunction(var_type, var_name, parameters);

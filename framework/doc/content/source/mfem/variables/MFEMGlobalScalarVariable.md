@@ -21,11 +21,12 @@ trial variable is the global scalar variable.
 
 The value of a global scalar variable is replicated on every rank, and in the solve it occupies one
 block, owned by rank 0, of the monolithic system matrix. Global scalar variables require legacy
-assembly, and are supported in real-valued steady and transient problems. As the coupled systems
-are usually saddle point problems, such as those with Lagrange multipliers, a direct solver such
-as [MFEMMUMPS.md] is typically required. A coupling over a large part of the mesh adds a row
-with as many entries as the field has degrees of freedom there, all owned by rank 0, and a
-column whose entries are owned by the ranks owning the corresponding field degrees of freedom.
+assembly, are supported in real-valued steady and transient problems, and cannot be auxiliary
+variables. As the coupled systems are usually saddle point problems, such as those with Lagrange
+multipliers, a direct solver such as [MFEMMUMPS.md] is typically required. A coupling over a large
+part of the mesh adds a row with as many entries as the field has degrees of freedom there, all
+owned by rank 0, and a column whose entries are owned by the ranks owning the corresponding field
+degrees of freedom.
 
 Global scalar variables are initialized to zero, or to the value of
 [!param](/Variables/MFEMGlobalScalarVariable/initial_condition) or of a [ConstantIC.md] or

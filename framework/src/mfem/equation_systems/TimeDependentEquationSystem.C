@@ -17,6 +17,7 @@ TimeDependentEquationSystem::TimeDependentEquationSystem(
     const Moose::MFEM::TimeDerivativeMap & time_derivative_map)
   : _dt(1.0), _time_derivative_map(time_derivative_map)
 {
+  _global_scalar_equations.SetTimeDerivativeMap(time_derivative_map);
 }
 
 void
@@ -50,72 +51,9 @@ TimeDependentEquationSystem::AddKernel(std::shared_ptr<MFEMKernel> kernel)
 }
 
 void
-TimeDependentEquationSystem::AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
-{
-  AddToGlobalScalarMaps(
-      std::move(kernel), _global_scalar_kernels_map, _td_global_scalar_kernels_map);
-}
-
-void
-TimeDependentEquationSystem::AddGlobalScalarCouplingKernel(
-    std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel)
-{
-  AddToGlobalScalarMaps(std::move(kernel),
-                        _global_scalar_coupling_kernels_map,
-                        _td_global_scalar_coupling_kernels_map);
-}
-
-void
-TimeDependentEquationSystem::AddGlobalScalarCouplingBC(
-    std::shared_ptr<MFEMGlobalScalarCouplingBC> bc)
-{
-  AddToGlobalScalarMaps(
-      std::move(bc), _global_scalar_coupling_bcs_map, _td_global_scalar_coupling_bcs_map);
-}
-
-void
 TimeDependentEquationSystem::BuildGlobalScalarForms()
 {
-  EquationSystem::BuildGlobalScalarForms();
-  // Right hand sides of all global scalar kernels are sources, so are scaled by the timestep below
-  mfem::DenseMatrix td_matrix(_global_scalar_var_names.size());
-  AddGlobalScalarKernelContributions(_td_global_scalar_kernels_map, td_matrix, _global_scalar_rhs);
-
-  // Scale contributions not involving time derivatives by the timestep, as for field variables
-  for (const auto & [_, test_lfs] : _global_scalar_coupling_lfs)
-    for (const auto & trial_lf : *test_lfs)
-      *trial_lf.second *= _dt;
-  _global_scalar_matrix *= _dt;
-  _global_scalar_rhs *= _dt;
-
-  // Add couplings to time derivatives to the left hand side, and their values at the previous
-  // timestep to the right hand side, as the trial variables have not yet been updated. The linear
-  // forms of field variables are already assembled and scaled, so are added to directly.
-  NamedFieldsMap<NamedFieldsMap<mfem::ParLinearForm>> td_lfs;
-  BuildGlobalScalarCouplingForms(
-      td_lfs, _td_global_scalar_coupling_kernels_map, _td_global_scalar_coupling_bcs_map);
-  for (const auto & [test_var_name, trial_td_lfs] : td_lfs)
-  {
-    const bool global_scalar_test = IsGlobalScalarVariable(test_var_name);
-    for (const auto & [trial_var_name, td_lf] : *trial_td_lfs)
-    {
-      GetGlobalScalarCouplingForm(_global_scalar_coupling_lfs, test_var_name, trial_var_name) +=
-          *td_lf;
-      if (global_scalar_test)
-        _global_scalar_rhs(GlobalScalarVarIndex(test_var_name)) +=
-            (*td_lf)(_gfuncs->GetRef(trial_var_name));
-      else
-        _lfs.GetRef(test_var_name).Add(_global_scalar_variables->GetRef(trial_var_name)(0), *td_lf);
-    }
-  }
-
-  // Likewise, add the coefficients k of time derivatives of global scalar variables to the left
-  // hand side, and k s at the previous timestep to the right hand side
-  _global_scalar_matrix += td_matrix;
-  mfem::Vector old_values(_global_scalar_var_names.size());
-  for (const auto j : index_range(_global_scalar_var_names))
-    old_values(j) = _global_scalar_variables->GetRef(_global_scalar_var_names[j])(0);
-  td_matrix.AddMult(old_values, _global_scalar_rhs);
+  _global_scalar_equations.Build(_lfs, _dt);
 }
 
 void

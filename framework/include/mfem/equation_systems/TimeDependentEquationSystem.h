@@ -25,10 +25,6 @@ public:
 
   virtual void SetTimeStep(mfem::real_t & dt) { _dt = dt; };
   virtual void AddKernel(std::shared_ptr<MFEMKernel> kernel) override;
-  virtual void AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel) override;
-  virtual void
-  AddGlobalScalarCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel) override;
-  virtual void AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc) override;
 
   virtual bool IsTimeDependent() const override { return true; }
 
@@ -49,57 +45,12 @@ protected:
   Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<mfem::ParMixedBilinearForm>>
       _td_mblfs; // named according to trial variable
 
-  /// Global scalar kernels acting on time derivatives, named according to test variable and the
-  /// time integral of the trial variable
-  Moose::MFEM::NamedFieldsMap<
-      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarKernel>>>>
-      _td_global_scalar_kernels_map;
-  /// Global scalar coupling kernels acting on time derivatives, named according to test variable
-  /// and the time integral of the trial variable
-  Moose::MFEM::NamedFieldsMap<
-      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingKernel>>>>
-      _td_global_scalar_coupling_kernels_map;
-  /// Global scalar coupling boundary conditions acting on time derivatives, named according to test
-  /// variable and the time integral of the trial variable
-  Moose::MFEM::NamedFieldsMap<
-      Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<MFEMGlobalScalarCouplingBC>>>>
-      _td_global_scalar_coupling_bcs_map;
-
   /// Map between variable names and their time derivatives
   const Moose::MFEM::TimeDerivativeMap & _time_derivative_map;
 
 private:
-  /// Add a global scalar kernel, or a kernel or boundary condition coupling field and global scalar
-  /// variables, to @p td_objects_map if its trial variable is a time derivative, and to
-  /// @p objects_map otherwise
-  template <typename T>
-  void AddToGlobalScalarMaps(
-      std::shared_ptr<T> object,
-      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
-          objects_map,
-      Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
-          td_objects_map);
-
   friend class TimeDependentEquationSystemProblemOperator;
 };
-
-template <typename T>
-void
-TimeDependentEquationSystem::AddToGlobalScalarMaps(
-    std::shared_ptr<T> object,
-    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
-        objects_map,
-    Moose::MFEM::NamedFieldsMap<Moose::MFEM::NamedFieldsMap<std::vector<std::shared_ptr<T>>>> &
-        td_objects_map)
-{
-  const auto & trial_var_name = object->getTrialVariableName();
-  if (_time_derivative_map.isTimeDerivative(trial_var_name))
-    AddToGlobalScalarMap(td_objects_map,
-                         _time_derivative_map.getTimeIntegralName(trial_var_name),
-                         std::move(object));
-  else
-    AddToGlobalScalarMap(objects_map, trial_var_name, std::move(object));
-}
 
 } // namespace Moose::MFEM
 

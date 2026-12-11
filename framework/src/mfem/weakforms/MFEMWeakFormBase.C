@@ -25,11 +25,7 @@ MFEMWeakFormBase::validParams()
   params.addParam<std::vector<MFEMKernelName>>(
       "kernels", {}, "List of kernels to add to the weak form");
   params.addParam<std::vector<MFEMGlobalScalarKernelName>>(
-      "scalar_kernels",
-      {},
-      "List of global scalar kernels to add to the weak form. Defaults to all global scalar "
-      "kernels if 'kernels' is also unset, and must be set if 'kernels' is set and the weak form "
-      "involves global scalar variables.");
+      "scalar_kernels", {}, "List of global scalar kernels to add to the weak form");
   params.addParam<std::vector<MFEMConstraintName>>(
       "constraints", {}, "List of constraints to add to the weak form");
   return params;
@@ -80,10 +76,10 @@ MFEMWeakFormBase::initEquationSystem()
       addKernel(kernel_name, problem_data.kernels.GetShared(kernel_name));
     }
 
-  // Global scalar kernels define equations, as kernels do, so default to all global scalar kernels
-  // added by the user only when the kernels are defaulted too. Otherwise require them to be listed,
-  // rather than silently dropping terms from the equations of global scalar variables.
-  if (isParamSetByUser("scalar_kernels"))
+  if (_global_scalar_kernel_names.empty()) // default to all global scalar kernels added by user
+    for (const auto & [kernel_name, kernel] : problem_data.global_scalar_kernels)
+      addGlobalScalarKernel(kernel_name, kernel);
+  else
     for (const auto & kernel_name : _global_scalar_kernel_names)
     {
       if (!problem_data.global_scalar_kernels.Has(kernel_name))
@@ -93,14 +89,6 @@ MFEMWeakFormBase::initEquationSystem()
                    "' has been added to the problem.");
       addGlobalScalarKernel(kernel_name, problem_data.global_scalar_kernels.GetShared(kernel_name));
     }
-  else if (_kernel_names.empty())
-    for (const auto & [kernel_name, kernel] : problem_data.global_scalar_kernels)
-      addGlobalScalarKernel(kernel_name, kernel);
-  else if (problem_data.global_scalar_kernels.size() &&
-           _equation_system->HasGlobalScalarVariables())
-    paramError("scalar_kernels",
-               "The global scalar kernels of a weak form that involves global scalar variables "
-               "must be listed when its kernels are.");
 
   if (_constraint_names.empty()) // default to all constraints added by user
     for (const auto & [constraint_name, constraint] : problem_data.constraints)
@@ -120,12 +108,12 @@ MFEMWeakFormBase::initEquationSystem()
     _equation_system->SetGradientRequired(problem_data.nonlinear_solver->RequiresGradient());
 
   _equation_system->SetCoefficientManager(problem_data.coefficients);
-  _equation_system->SetGlobalScalarVariables(problem_data.global_scalar_variables,
-                                             problem_data.comm);
 
   // Set up initial conditions
   _equation_system->Init(problem_data.gridfunctions,
                          problem_data.cmplx_gridfunctions,
+                         problem_data.global_scalar_variables,
+                         problem_data.comm,
                          getMFEMProblem().assemblyLevel());
 }
 

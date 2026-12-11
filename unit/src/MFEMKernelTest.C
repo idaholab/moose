@@ -116,11 +116,13 @@ public:
 class TestEquationSystem : public Moose::MFEM::EquationSystem
 {
 public:
-  void initAndBuild(Moose::MFEM::GridFunctions & gridfunctions,
-                    Moose::MFEM::ComplexGridFunctions & cmplx_gridfunctions,
-                    mfem::AssemblyLevel assembly_level)
+  void initAndBuild(MFEMProblemData & problem_data, mfem::AssemblyLevel assembly_level)
   {
-    Init(gridfunctions, cmplx_gridfunctions, assembly_level);
+    Init(problem_data.gridfunctions,
+         problem_data.cmplx_gridfunctions,
+         problem_data.global_scalar_variables,
+         problem_data.comm,
+         assembly_level);
     BuildEquationSystem();
   }
 
@@ -444,9 +446,7 @@ TEST_F(MFEMKernelTest, RejectsOffDiagonalNonlinearKernelWhenBuildingEquationSyst
 
   try
   {
-    eqn_system.initAndBuild(_mfem_problem->getProblemData().gridfunctions,
-                            _mfem_problem->getProblemData().cmplx_gridfunctions,
-                            mfem::AssemblyLevel::LEGACY);
+    eqn_system.initAndBuild(_mfem_problem->getProblemData(), mfem::AssemblyLevel::LEGACY);
     FAIL() << "Expected off-diagonal nonlinear MFEM kernel to be rejected";
   }
   catch (const std::runtime_error & error)
@@ -484,9 +484,8 @@ TEST_F(MFEMKernelTest, AcceptsLinearOffDiagonalKernelWhenBuildingEquationSystem)
   eqn_system.AddKernel(diag_trial);
   eqn_system.AddKernel(linear);
 
-  EXPECT_NO_THROW(eqn_system.initAndBuild(_mfem_problem->getProblemData().gridfunctions,
-                                          _mfem_problem->getProblemData().cmplx_gridfunctions,
-                                          mfem::AssemblyLevel::LEGACY));
+  EXPECT_NO_THROW(
+      eqn_system.initAndBuild(_mfem_problem->getProblemData(), mfem::AssemblyLevel::LEGACY));
 }
 
 TEST_F(MFEMKernelTest, RejectsGetGradientForModernAssemblyWhenGradientIsRequired)
@@ -506,9 +505,7 @@ TEST_F(MFEMKernelTest, RejectsGetGradientForModernAssemblyWhenGradientIsRequired
   eqn_system.AddKernel(linear);
   eqn_system.AddKernel(nonlinear);
   eqn_system.SetGradientRequired(true);
-  eqn_system.initAndBuild(_mfem_problem->getProblemData().gridfunctions,
-                          _mfem_problem->getProblemData().cmplx_gridfunctions,
-                          mfem::AssemblyLevel::LEGACY);
+  eqn_system.initAndBuild(_mfem_problem->getProblemData(), mfem::AssemblyLevel::LEGACY);
   eqn_system.setAssemblyLevel(mfem::AssemblyLevel::FULL);
 
   // The GetGradient() guard fires before the vector argument is accessed, so a

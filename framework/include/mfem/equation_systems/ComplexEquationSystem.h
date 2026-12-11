@@ -36,6 +36,8 @@ public:
   // Build forms
   virtual void Init(GridFunctions & gridfunctions,
                     ComplexGridFunctions & cmplx_gridfunctions,
+                    GlobalScalarVariables & global_scalar_variables,
+                    MPI_Comm comm,
                     mfem::AssemblyLevel assembly_level) override;
 
   ///Nonlinear Mult (Used by Newton-solver not necessarily nonlinear)

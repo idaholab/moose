@@ -42,7 +42,7 @@ globalScalarTrueVSize(MPI_Comm comm)
 {
   mooseAssert(comm != MPI_COMM_NULL,
               "MFEM global scalar variables require the communicator they are replicated over, "
-              "which an EquationSystem receives from SetGlobalScalarVariables().");
+              "which an EquationSystem receives from Init().");
   int rank;
   MPI_Comm_rank(comm, &rank);
   return rank == 0 ? 1 : 0;
