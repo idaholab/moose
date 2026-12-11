@@ -10,22 +10,25 @@
 #pragma once
 
 #include "ArrayInterfaceKernel.h"
+#include "ArrayToStandardInterfaceKernel.h"
 
 /**
- * Penalizes the jump r = u - C v between an array variable u on the primary side and an array
- * variable v on the secondary side. C is a coupling matrix with one row per primary component and
- * one column per neighbor component, so the two sides can have different numbers of components. The
- * residual is s*p*r on the primary side and -s*p*C^T r on the secondary side. The penalty scale
- * s = 1 + w + sum_k z_k depends on an optional standard variable w evaluated on the primary side
- * and an optional array variable z evaluated on the secondary side, which are not coupled through
- * the interface.
+ * Penalizes the jump r = u - C v between an array variable u on the primary side and the neighbor
+ * components v on the secondary side, which are an array variable for ArrayInterfaceKernel and
+ * several standard variables for ArrayToStandardInterfaceKernel. C is a coupling matrix with one
+ * row per primary component and one column per neighbor component, so the two sides can have
+ * different numbers of components. The residual is s*p*r on the primary side and -s*p*C^T r on the
+ * secondary side. The penalty scale s = 1 + w + sum_k z_k depends on an optional standard variable
+ * w evaluated on the primary side and an optional array variable z evaluated on the secondary side,
+ * which are not coupled through the interface.
  */
-class ArrayPenaltyInterface : public ArrayInterfaceKernel
+template <typename Base>
+class ArrayPenaltyInterfaceTempl : public Base
 {
 public:
   static InputParameters validParams();
 
-  ArrayPenaltyInterface(const InputParameters & parameters);
+  ArrayPenaltyInterfaceTempl(const InputParameters & parameters);
 
 protected:
   virtual void computeQpResidual(Moose::DGResidualType type, RealEigenVector & residual) override;
@@ -48,7 +51,24 @@ protected:
   /// Variable number of z, invalid_uint if not coupled
   const unsigned int _secondary_coupled_num;
 
+  using Base::_count;
+  using Base::_i;
+  using Base::_j;
+  using Base::_neighbor_count;
+  using Base::_neighbor_value;
+  using Base::_phi;
+  using Base::_phi_neighbor;
+  using Base::_qp;
+  using Base::_test;
+  using Base::_test_neighbor;
+  using Base::_u;
+  using Base::_var;
+  using Base::isNeighborVariable;
+
 private:
   /// Penalty scale s = 1 + w + sum_k z_k at the current quadrature point
   Real penaltyScale() const;
 };
+
+typedef ArrayPenaltyInterfaceTempl<ArrayInterfaceKernel> ArrayPenaltyInterface;
+typedef ArrayPenaltyInterfaceTempl<ArrayToStandardInterfaceKernel> ArrayToStandardPenaltyInterface;

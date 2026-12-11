@@ -10,11 +10,13 @@
 #include "ArrayPenaltyInterface.h"
 
 registerMooseObject("MooseTestApp", ArrayPenaltyInterface);
+registerMooseObject("MooseTestApp", ArrayToStandardPenaltyInterface);
 
+template <typename Base>
 InputParameters
-ArrayPenaltyInterface::validParams()
+ArrayPenaltyInterfaceTempl<Base>::validParams()
 {
-  InputParameters params = ArrayInterfaceKernel::validParams();
+  InputParameters params = Base::validParams();
   params.addRequiredParam<Real>("penalty", "The penalty coefficient");
   params.addParam<RealEigenMatrix>(
       "coupling_matrix",
@@ -25,37 +27,43 @@ ArrayPenaltyInterface::validParams()
   params.addCoupledVar("secondary_coupled_var",
                        "Array variable evaluated on the secondary side whose component sum scales "
                        "the penalty");
-  params.addClassDescription("Penalizes the jump u - C v between array variables u and v across "
-                             "an interface.");
+  params.addClassDescription("Penalizes the jump u - C v between an array variable u and the "
+                             "neighbor components v across an interface.");
   return params;
 }
 
-ArrayPenaltyInterface::ArrayPenaltyInterface(const InputParameters & parameters)
-  : ArrayInterfaceKernel(parameters),
-    _penalty(getParam<Real>("penalty")),
-    _coupling(isParamValid("coupling_matrix") ? getParam<RealEigenMatrix>("coupling_matrix")
-                                              : RealEigenMatrix::Identity(_count, _count)),
-    _primary_coupled(isCoupled("primary_coupled_var") ? &coupledValue("primary_coupled_var")
-                                                      : nullptr),
-    _primary_coupled_num(isCoupled("primary_coupled_var") ? coupled("primary_coupled_var")
-                                                          : libMesh::invalid_uint),
-    _secondary_coupled(isCoupled("secondary_coupled_var")
-                           ? &coupledArrayNeighborValue("secondary_coupled_var")
+template <typename Base>
+ArrayPenaltyInterfaceTempl<Base>::ArrayPenaltyInterfaceTempl(const InputParameters & parameters)
+  : Base(parameters),
+    _penalty(this->template getParam<Real>("penalty")),
+    _coupling(this->isParamValid("coupling_matrix")
+                  ? this->template getParam<RealEigenMatrix>("coupling_matrix")
+                  : RealEigenMatrix::Identity(_count, _count)),
+    _primary_coupled(this->isCoupled("primary_coupled_var")
+                         ? &this->coupledValue("primary_coupled_var")
+                         : nullptr),
+    _primary_coupled_num(this->isCoupled("primary_coupled_var")
+                             ? this->coupled("primary_coupled_var")
+                             : libMesh::invalid_uint),
+    _secondary_coupled(this->isCoupled("secondary_coupled_var")
+                           ? &this->coupledArrayNeighborValue("secondary_coupled_var")
                            : nullptr),
-    _secondary_coupled_num(isCoupled("secondary_coupled_var") ? coupled("secondary_coupled_var")
-                                                              : libMesh::invalid_uint)
+    _secondary_coupled_num(this->isCoupled("secondary_coupled_var")
+                               ? this->coupled("secondary_coupled_var")
+                               : libMesh::invalid_uint)
 {
   if (_coupling.rows() != _count || _coupling.cols() != _neighbor_count)
-    paramError(isParamValid("coupling_matrix") ? "coupling_matrix" : "neighbor_var",
-               "The coupling matrix must have one row per primary component (",
-               _count,
-               ") and one column per neighbor component (",
-               _neighbor_count,
-               ")");
+    this->paramError(this->isParamValid("coupling_matrix") ? "coupling_matrix" : "neighbor_var",
+                     "The coupling matrix must have one row per primary component (",
+                     _count,
+                     ") and one column per neighbor component (",
+                     _neighbor_count,
+                     ")");
 }
 
+template <typename Base>
 Real
-ArrayPenaltyInterface::penaltyScale() const
+ArrayPenaltyInterfaceTempl<Base>::penaltyScale() const
 {
   Real scale = 1;
   if (_primary_coupled)
@@ -65,8 +73,10 @@ ArrayPenaltyInterface::penaltyScale() const
   return scale;
 }
 
+template <typename Base>
 void
-ArrayPenaltyInterface::computeQpResidual(Moose::DGResidualType type, RealEigenVector & residual)
+ArrayPenaltyInterfaceTempl<Base>::computeQpResidual(Moose::DGResidualType type,
+                                                    RealEigenVector & residual)
 {
   const Real penalty = _penalty * penaltyScale();
   const RealEigenVector jump = _u[_qp] - _coupling * _neighbor_value[_qp];
@@ -84,12 +94,13 @@ ArrayPenaltyInterface::computeQpResidual(Moose::DGResidualType type, RealEigenVe
   }
 }
 
+template <typename Base>
 RealEigenMatrix
-ArrayPenaltyInterface::computeQpArrayOffDiagJacobian(Moose::DGJacobianType type,
-                                                     const MooseVariableFEBase & jvar)
+ArrayPenaltyInterfaceTempl<Base>::computeQpArrayOffDiagJacobian(Moose::DGJacobianType type,
+                                                                const MooseVariableFEBase & jvar)
 {
   const bool primary_jvar = jvar.number() == _var.number();
-  const bool neighbor_jvar = jvar.number() == _neighbor_var.number();
+  const bool neighbor_jvar = isNeighborVariable(jvar.number());
   const bool primary_coupled_jvar = jvar.number() == _primary_coupled_num;
   const bool secondary_coupled_jvar = jvar.number() == _secondary_coupled_num;
   const Real penalty = _penalty * penaltyScale();
@@ -126,5 +137,8 @@ ArrayPenaltyInterface::computeQpArrayOffDiagJacobian(Moose::DGJacobianType type,
                _coupling.transpose() * jump * RealEigenVector::Ones(jvar.count()).transpose();
       break;
   }
-  return ArrayInterfaceKernel::computeQpArrayOffDiagJacobian(type, jvar);
+  return Base::computeQpArrayOffDiagJacobian(type, jvar);
 }
+
+template class ArrayPenaltyInterfaceTempl<ArrayInterfaceKernel>;
+template class ArrayPenaltyInterfaceTempl<ArrayToStandardInterfaceKernel>;

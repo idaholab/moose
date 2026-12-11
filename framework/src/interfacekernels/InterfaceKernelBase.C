@@ -112,6 +112,14 @@ InterfaceKernelBase::getNeighborElemVolume()
   return _assembly.neighborVolume();
 }
 
+bool
+InterfaceKernelBase::isNeighborVariable(const unsigned int var_num) const
+{
+  // Variable numbers are local to a system, and var_num belongs to the system of this kernel
+  return neighborVariable().number() == var_num &&
+         neighborVariable().sys().number() == _sys.number();
+}
+
 void
 InterfaceKernelBase::prepareShapes(const unsigned int var_num)
 {
