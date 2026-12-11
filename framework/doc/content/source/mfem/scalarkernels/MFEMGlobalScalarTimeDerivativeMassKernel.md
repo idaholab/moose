@@ -11,10 +11,13 @@ k \dot{s}
 
 to the left hand side of the equation of an [MFEMGlobalScalarVariable.md], where $s$ is the global
 scalar variable [!param](/ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel/trial_variable),
-defaulting to the global scalar variable of the equation, and $k$ is the function
-[!param](/ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel/coefficient) of time, evaluated at
-the origin at the time of the solve. For example, this is the voltage across an inductance in the
+defaulting to the global scalar variable of the equation, and $k$ is the scalar coefficient
+[!param](/ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel/coefficient), evaluated at the
+origin at the time of the solve. For example, this is the voltage across an inductance in the
 equation of a circuit current.
+
+The coefficient must be a number, function or postprocessor, as a global scalar variable is not
+associated with a mesh element in which to evaluate field variables or material properties.
 
 ## Example Input File Syntax
 

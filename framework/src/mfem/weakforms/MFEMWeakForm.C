@@ -13,8 +13,7 @@
 #include "MFEMIntegratedBC.h"
 #include "MFEMEssentialBC.h"
 #include "MFEMEssentialConstraint.h"
-#include "MFEMGlobalScalarCouplingKernel.h"
-#include "MFEMGlobalScalarCouplingBC.h"
+#include "MFEMGlobalScalarCoupling.h"
 
 registerMooseObject("MooseApp", MFEMWeakForm);
 
@@ -33,8 +32,8 @@ void
 MFEMWeakForm::addBoundaryCondition(const std::string & name,
                                    std::shared_ptr<MFEMBoundaryCondition> bc)
 {
-  if (auto coupling_bc = std::dynamic_pointer_cast<MFEMGlobalScalarCouplingBC>(bc))
-    _equation_system->AddGlobalScalarCouplingBC(std::move(coupling_bc));
+  if (auto coupling = std::dynamic_pointer_cast<MFEMGlobalScalarCoupling>(bc))
+    _equation_system->AddGlobalScalarCoupling(std::move(coupling));
   else if (auto integrated_bc = std::dynamic_pointer_cast<MFEMIntegratedBC>(bc))
     _equation_system->AddIntegratedBC(std::move(integrated_bc));
   else if (auto essential_bc = std::dynamic_pointer_cast<MFEMEssentialBC>(bc))
@@ -46,8 +45,8 @@ MFEMWeakForm::addBoundaryCondition(const std::string & name,
 void
 MFEMWeakForm::addKernel(const std::string & /*name*/, std::shared_ptr<MFEMKernel> kernel)
 {
-  if (auto coupling_kernel = std::dynamic_pointer_cast<MFEMGlobalScalarCouplingKernel>(kernel))
-    _equation_system->AddGlobalScalarCouplingKernel(std::move(coupling_kernel));
+  if (auto coupling = std::dynamic_pointer_cast<MFEMGlobalScalarCoupling>(kernel))
+    _equation_system->AddGlobalScalarCoupling(std::move(coupling));
   else
     _equation_system->AddKernel(std::move(kernel));
 }

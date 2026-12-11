@@ -59,10 +59,8 @@ public:
   virtual void AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> constraint);
   /// Add kernel acting only on global scalar variables.
   void AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
-  /// Add kernel coupling a field variable and a global scalar variable.
-  void AddGlobalScalarCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel);
-  /// Add boundary condition coupling a field variable and a global scalar variable.
-  void AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc);
+  /// Add kernel or boundary condition coupling a field variable and a global scalar variable.
+  void AddGlobalScalarCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
 
   /// Initialise, storing references to the problem's variables.
   virtual void Init(GridFunctions & gridfunctions,

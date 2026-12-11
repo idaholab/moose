@@ -12,14 +12,12 @@
 #pragma once
 
 #include "MFEMContainers.h"
-#include "MooseTypes.h"
 #include "libmesh/ignore_warnings.h"
 #include "mfem.hpp"
 #include "libmesh/restore_warnings.h"
 
 #include <memory>
 
-class MooseBase;
 class InputParameters;
 
 /**
@@ -53,14 +51,9 @@ globalScalarColumnMatrix(const mfem::ParFiniteElementSpace & fespace, const mfem
 /// Build the 1x1 HypreParMatrix with entry @p value, owned by rank 0.
 std::unique_ptr<mfem::HypreParMatrix> globalScalarMatrix(MPI_Comm comm, mfem::real_t value);
 
-/// Name of whichever of the test variable 'variable' and the trial variable 'trial_variable' in
-/// @p parameters of an object coupling a field variable and a global scalar variable is the field
-/// variable, erroring unless exactly one of them is a global scalar variable.
-const VariableName & globalScalarCouplingFieldVariableName(const InputParameters & parameters);
-
-/// Error unless the global scalar variable named by parameter 'variable' of @p object has an
+/// Error unless the global scalar variable named by parameter 'variable' of @p parameters has an
 /// equation of its own, rather than being the time derivative of another global scalar variable.
-void checkGlobalScalarTestVariable(const MooseBase & object,
+void checkGlobalScalarTestVariable(const InputParameters & parameters,
                                    const TimeDerivativeMap & time_derivative_map);
 }
 

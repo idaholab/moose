@@ -113,8 +113,8 @@ public:
                    const std::string & name,
                    InputParameters & parameters) override;
   /**
-   * Override of ExternalProblem::addVariable. Sets a
-   * MFEM grid function (and time derivative, for transient problems) to be used in the MFEM solve.
+   * Override of ExternalProblem::addVariable. Sets a MFEM grid function or global scalar variable
+   * (and time derivative, for transient problems) to be used in the MFEM solve.
    */
   virtual void addVariable(const std::string & var_type,
                            const std::string & var_name,
@@ -473,10 +473,10 @@ protected:
                                    const std::string & var_name) const;
 
   /**
-   * Whether a variable of type @p var_type is an MFEM global scalar variable, either directly or as
-   * a MOOSE variable of the SCALAR family.
+   * Whether the variable with parameters @p parameters is a global scalar variable, which MFEM and
+   * MOOSE variable types alike declare through the SCALAR family.
    */
-  static bool isGlobalScalarVariableType(const std::string & var_type);
+  static bool isGlobalScalarVariable(const InputParameters & parameters);
 
   struct MFEMSolverDefinition
   {

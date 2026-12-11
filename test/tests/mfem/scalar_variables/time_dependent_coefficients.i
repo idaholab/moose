@@ -34,19 +34,22 @@
     type = ParsedFunction
     expression = '1 + t'
   []
+  [kt]
+    type = ParsedFunction
+    expression = 't * (1 + t)'
+  []
 []
 
 [ScalarKernels]
   [r_rate]
     type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = r
-    # A parsed expression in place of a function name
-    coefficient = '1 + t'
+    coefficient = k
   []
   [r_source]
     type = MFEMGlobalScalarSourceKernel
     variable = r
-    function = '1 + t'
+    coefficient = k
   []
   [s_mass]
     type = MFEMGlobalScalarMassKernel
@@ -56,7 +59,7 @@
   [s_source]
     type = MFEMGlobalScalarSourceKernel
     variable = s
-    function = 't * (1 + t)'
+    coefficient = kt
   []
 []
 

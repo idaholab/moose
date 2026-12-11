@@ -58,8 +58,7 @@ V = 1
   [voltage]
     type = MFEMGlobalScalarSourceKernel
     variable = I1
-    # A number in place of a function name
-    function = ${V}
+    coefficient = ${V}
   []
   [self_inductance_2]
     type = MFEMGlobalScalarTimeDerivativeMassKernel

@@ -91,7 +91,7 @@
   [prescribed_mean]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    function = subdomain_mean
+    coefficient = subdomain_mean
   []
 []
 

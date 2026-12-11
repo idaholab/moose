@@ -7,11 +7,15 @@
 Adds the source
 
 !equation
-f(t)
+f
 
 to the right hand side of the equation of an [MFEMGlobalScalarVariable.md], where $f$ is the
-function [!param](/ScalarKernels/MFEMGlobalScalarSourceKernel/function) evaluated at the origin at
-the time of the solve. For example, this is a source voltage in the equation of a circuit current.
+scalar coefficient [!param](/ScalarKernels/MFEMGlobalScalarSourceKernel/coefficient), evaluated at
+the origin at the time of the solve. For example, this is a source voltage in the equation of a
+circuit current.
+
+The coefficient must be a number, function or postprocessor, as a global scalar variable is not
+associated with a mesh element in which to evaluate field variables or material properties.
 
 ## Example Input File Syntax
 

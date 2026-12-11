@@ -201,8 +201,8 @@ private:
   MPI_Comm _comm = MPI_COMM_NULL;
 };
 
-/// Lightweight adaptor over a std::map relating names of GridFunctions with the name of their time
-/// derivatives
+/// Lightweight adaptor over a std::map relating names of GridFunctions and global scalar variables
+/// with the names of their time derivatives
 class TimeDerivativeMap
 {
 public:

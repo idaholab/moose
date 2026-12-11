@@ -21,12 +21,15 @@ MFEMGlobalScalarMassKernel::validParams()
   InputParameters params = MFEMGlobalScalarKernel::validParams();
   params.addClassDescription(
       "Adds the term $k s$ to the equation of an MFEM global scalar variable, where $s$ is a "
-      "global scalar variable and $k$ a function of time.");
+      "global scalar variable and $k$ a scalar coefficient.");
   params.addParam<VariableName>(
       "trial_variable",
       "Global scalar variable $s$ multiplied by the coefficient. Defaults to 'variable'.");
-  params.addParam<FunctionName>(
-      "coefficient", "1", "Function $k$, evaluated at the origin at the time of the solve.");
+  params.addParam<MFEMScalarCoefficientName>(
+      "coefficient",
+      "1.",
+      "Name of scalar coefficient $k$: a number, function or postprocessor, evaluated at the "
+      "origin at the time of the solve.");
   return params;
 }
 
@@ -34,7 +37,7 @@ MFEMGlobalScalarMassKernel::MFEMGlobalScalarMassKernel(const InputParameters & p
   : MFEMGlobalScalarKernel(parameters),
     _trial_var_name(isParamValid("trial_variable") ? getParam<VariableName>("trial_variable")
                                                    : _test_var_name),
-    _coefficient(getFunction("coefficient"))
+    _coef(getMeshIndependentCoefficient("coefficient"))
 {
   if (!getMFEMProblem().getProblemData().global_scalar_variables.Has(_trial_var_name))
     paramError("trial_variable", "'", _trial_var_name, "' is not an MFEM global scalar variable.");

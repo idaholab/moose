@@ -43,8 +43,12 @@ public:
   virtual mfem::real_t computeLinearValue() const { return 0.0; }
 
 protected:
-  /// Value of @p function at the origin, at the time at which MFEM coefficients are evaluated.
-  mfem::real_t functionValue(const Function & function) const;
+  /// Get the scalar coefficient named by parameter @p param_name, erroring unless it is one that
+  /// coefficientValue() can evaluate: a number, function or postprocessor.
+  mfem::Coefficient & getMeshIndependentCoefficient(const std::string & param_name);
+
+  /// Value of @p coefficient, obtained from getMeshIndependentCoefficient(), at the origin.
+  static mfem::real_t coefficientValue(mfem::Coefficient & coefficient);
 
   /// Name of the global scalar variable labelling the equation this kernel contributes to.
   const VariableName & _test_var_name;

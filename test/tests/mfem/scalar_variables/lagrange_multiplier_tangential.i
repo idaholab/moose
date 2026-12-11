@@ -90,7 +90,7 @@
   [prescribed_circulation]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    function = -5
+    coefficient = -5
   []
 []
 

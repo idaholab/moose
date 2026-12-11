@@ -86,7 +86,7 @@
   [prescribed_mean]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    function = mean
+    coefficient = mean
   []
 []
 

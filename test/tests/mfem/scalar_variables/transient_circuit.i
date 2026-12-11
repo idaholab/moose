@@ -119,7 +119,7 @@ m = 0.5
   [voltage]
     type = MFEMGlobalScalarSourceKernel
     variable = I
-    function = voltage
+    coefficient = voltage
   []
   [charge_rate]
     type = MFEMGlobalScalarTimeDerivativeMassKernel

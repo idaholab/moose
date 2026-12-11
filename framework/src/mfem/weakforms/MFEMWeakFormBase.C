@@ -25,7 +25,7 @@ MFEMWeakFormBase::validParams()
   params.addParam<std::vector<MFEMKernelName>>(
       "kernels", {}, "List of kernels to add to the weak form");
   params.addParam<std::vector<MFEMGlobalScalarKernelName>>(
-      "scalar_kernels", {}, "List of global scalar kernels to add to the weak form");
+      "global_scalar_kernels", {}, "List of global scalar kernels to add to the weak form");
   params.addParam<std::vector<MFEMConstraintName>>(
       "constraints", {}, "List of constraints to add to the weak form");
   return params;
@@ -36,7 +36,7 @@ MFEMWeakFormBase::MFEMWeakFormBase(const InputParameters & parameters)
     _bc_names(getParam<std::vector<MFEMBoundaryConditionName>>("bcs")),
     _kernel_names(getParam<std::vector<MFEMKernelName>>("kernels")),
     _global_scalar_kernel_names(
-        getParam<std::vector<MFEMGlobalScalarKernelName>>("scalar_kernels")),
+        getParam<std::vector<MFEMGlobalScalarKernelName>>("global_scalar_kernels")),
     _constraint_names(getParam<std::vector<MFEMConstraintName>>("constraints"))
 {
 }
@@ -83,7 +83,7 @@ MFEMWeakFormBase::initEquationSystem()
     for (const auto & kernel_name : _global_scalar_kernel_names)
     {
       if (!problem_data.global_scalar_kernels.Has(kernel_name))
-        paramError("scalar_kernels",
+        paramError("global_scalar_kernels",
                    "No global scalar kernel named '",
                    kernel_name,
                    "' has been added to the problem.");

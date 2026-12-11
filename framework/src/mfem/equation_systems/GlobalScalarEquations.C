@@ -10,6 +10,8 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "GlobalScalarEquations.h"
+#include "MFEMGlobalScalarCoupling.h"
+#include "MFEMGlobalScalarKernel.h"
 #include "MFEMGlobalScalarVariableUtils.h"
 #include "libmesh/int_range.h"
 #include "libmesh/utility.h"
@@ -30,63 +32,39 @@ addVarNameIfMissing(std::vector<std::string> & names, const std::string & name)
   if (!containsVarName(names, name))
     names.push_back(name);
 }
-
-void
-addCouplingIntegrator(mfem::ParLinearForm & lf, MFEMGlobalScalarCouplingKernel & kernel)
-{
-  if (auto * const integ = kernel.createCouplingLFIntegrator())
-    kernel.isSubdomainRestricted() ? lf.AddDomainIntegrator(integ, kernel.getSubdomainMarkers())
-                                   : lf.AddDomainIntegrator(integ);
-}
-
-void
-addCouplingIntegrator(mfem::ParLinearForm & lf, MFEMGlobalScalarCouplingBC & bc)
-{
-  if (auto * const integ = bc.createCouplingLFIntegrator())
-    bc.isBoundaryRestricted() ? lf.AddBoundaryIntegrator(integ, bc.getBoundaryMarkers())
-                              : lf.AddBoundaryIntegrator(integ);
-}
-
-/// The true-DoF vector of an assembled linear form, as a matrix with a single column
-std::unique_ptr<mfem::HypreParMatrix>
-couplingColumnMatrix(mfem::ParLinearForm & lf)
-{
-  const auto & fespace = *lf.ParFESpace();
-  mfem::Vector column(fespace.GetTrueVSize());
-  lf.ParallelAssemble(column);
-  return Moose::MFEM::globalScalarColumnMatrix(fespace, column);
-}
 }
 
 namespace Moose::MFEM
 {
 
-template <typename T>
-GlobalScalarEquations::Term<T>
-GlobalScalarEquations::MakeTerm(std::shared_ptr<T> object) const
+bool
+GlobalScalarEquations::ReplaceTimeDerivative(std::string & trial_var_name) const
 {
-  const std::string trial_var_name = object->getTrialVariableName();
-  if (_time_derivative_map && _time_derivative_map->isTimeDerivative(trial_var_name))
-    return {std::move(object), _time_derivative_map->getTimeIntegralName(trial_var_name), true};
-  return {std::move(object), trial_var_name, false};
+  if (!_time_derivative_map || !_time_derivative_map->isTimeDerivative(trial_var_name))
+    return false;
+  trial_var_name = _time_derivative_map->getTimeIntegralName(trial_var_name);
+  return true;
 }
 
 void
 GlobalScalarEquations::AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
 {
-  _kernels.push_back(MakeTerm(std::move(kernel)));
+  std::string trial_var_name = kernel->getTrialVariableName();
+  const bool is_time_derivative = ReplaceTimeDerivative(trial_var_name);
+  _kernels.push_back({std::move(kernel), std::move(trial_var_name), is_time_derivative});
 }
 
 void
-GlobalScalarEquations::AddCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel)
+GlobalScalarEquations::AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
 {
-  _coupling_kernels.push_back(MakeTerm(std::move(kernel)));
-}
-
-void
-GlobalScalarEquations::AddCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc)
-{
-  _coupling_bcs.push_back(MakeTerm(std::move(bc)));
+  std::string field_var_name = coupling->getFieldVariableName();
+  std::string global_scalar_var_name = coupling->getGlobalScalarVariableName();
+  const bool is_time_derivative = ReplaceTimeDerivative(
+      coupling->isGlobalScalarTest() ? field_var_name : global_scalar_var_name);
+  _couplings.push_back({std::move(coupling),
+                        std::move(field_var_name),
+                        std::move(global_scalar_var_name),
+                        is_time_derivative});
 }
 
 void
@@ -101,26 +79,12 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
   // Global scalar variables on the left hand side of any equation, and field variables coupled to
   // global scalar variables
   std::vector<std::string> acted_on_var_names, coupled_field_var_names;
-  const auto add_coupled_var_names =
-      [this, &acted_on_var_names, &coupled_field_var_names](const auto & terms)
+  for (const auto & [coupling, field_var_name, global_scalar_var_name, _] : _couplings)
   {
-    for (const auto & term : terms)
-    {
-      const auto & test_var_name = term.object->getTestVariableName();
-      if (term.object->isGlobalScalarTest())
-      {
-        addVarNameIfMissing(_var_names, test_var_name);
-        addVarNameIfMissing(coupled_field_var_names, term.trial_var_name);
-      }
-      else
-      {
-        addVarNameIfMissing(coupled_field_var_names, test_var_name);
-        addVarNameIfMissing(acted_on_var_names, term.trial_var_name);
-      }
-    }
-  };
-  add_coupled_var_names(_coupling_bcs);
-  add_coupled_var_names(_coupling_kernels);
+    addVarNameIfMissing(coupling->isGlobalScalarTest() ? _var_names : acted_on_var_names,
+                        global_scalar_var_name);
+    addVarNameIfMissing(coupled_field_var_names, field_var_name);
+  }
   for (const auto & [kernel, trial_var_name, _] : _kernels)
   {
     addVarNameIfMissing(_var_names, kernel->getTestVariableName());
@@ -153,35 +117,6 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
                  "'.");
 }
 
-GlobalScalarEquations::CouplingForms
-GlobalScalarEquations::BuildCouplingForms(const bool is_time_derivative) const
-{
-  CouplingForms lfs;
-  const auto add_integrators = [this, is_time_derivative, &lfs](const auto & terms)
-  {
-    for (const auto & term : terms)
-      if (term.is_time_derivative == is_time_derivative)
-      {
-        const std::string & test_var_name = term.object->getTestVariableName();
-        auto & lf = lfs[{test_var_name, term.trial_var_name}];
-        if (!lf)
-        {
-          const auto & field_var_name =
-              term.object->isGlobalScalarTest() ? term.trial_var_name : test_var_name;
-          lf = std::make_unique<mfem::ParLinearForm>(
-              _gridfunctions->GetRef(field_var_name).ParFESpace());
-        }
-        addCouplingIntegrator(*lf, *term.object);
-      }
-  };
-  add_integrators(_coupling_kernels);
-  add_integrators(_coupling_bcs);
-
-  for (const auto & [_, lf] : lfs)
-    lf->Assemble();
-  return lfs;
-}
-
 void
 GlobalScalarEquations::Build(NamedFieldsMap<mfem::ParLinearForm> & field_lfs, const mfem::real_t dt)
 {
@@ -209,24 +144,33 @@ GlobalScalarEquations::Build(NamedFieldsMap<mfem::ParLinearForm> & field_lfs, co
     }
   }
 
-  _coupling_lfs = BuildCouplingForms(/*is_time_derivative=*/false);
-  for (const auto & [_, lf] : _coupling_lfs)
-    *lf *= dt;
-
-  auto time_derivative_lfs = BuildCouplingForms(/*is_time_derivative=*/true);
-  for (auto & [var_names, lf] : time_derivative_lfs)
+  _rows.clear();
+  _columns.clear();
+  for (const auto & [coupling, field_var_name, global_scalar_var_name, is_time_derivative] :
+       _couplings)
   {
-    const auto & [test_var_name, trial_var_name] = var_names;
-    if (_global_scalar_variables->Has(test_var_name))
-      _rhs[test_var_name] += (*lf)(_gridfunctions->GetRef(trial_var_name));
+    const auto & field = _gridfunctions->GetRef(field_var_name);
+    mfem::ParLinearForm lf(field.ParFESpace());
+    coupling->addCouplingIntegrator(lf);
+    lf.Assemble();
+
+    const bool is_row = coupling->isGlobalScalarTest();
+    if (!is_time_derivative)
+      lf *= dt;
+    else if (is_row)
+      _rhs[global_scalar_var_name] += lf(field);
     else
       // The linear forms of field variables are already assembled and scaled
-      field_lfs.GetRef(test_var_name).Add(_global_scalar_variables->GetRef(trial_var_name)(0), *lf);
+      field_lfs.GetRef(field_var_name)
+          .Add(_global_scalar_variables->GetRef(global_scalar_var_name)(0), lf);
 
-    if (auto & coupling_lf = _coupling_lfs[var_names])
-      *coupling_lf += *lf;
+    mfem::Vector true_lf(field.ParFESpace()->GetTrueVSize());
+    lf.ParallelAssemble(true_lf);
+    auto & total = (is_row ? _rows : _columns)[{global_scalar_var_name, field_var_name}];
+    if (total.Size())
+      total += true_lf;
     else
-      coupling_lf = std::move(lf);
+      total = std::move(true_lf);
   }
 }
 
@@ -259,14 +203,15 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
     for (const auto j : index_range(_field_var_names))
     {
       const auto & field_var_name = _field_var_names[j];
+      const auto & fespace = *_gridfunctions->GetRef(field_var_name).ParFESpace();
 
       // Row: l(u) in the equation of the global scalar variable. Its entries at essentially
       // constrained true DoFs of the field are eliminated, moving their contributions to the right
       // hand side.
-      if (const auto it = _coupling_lfs.find({var_name, field_var_name}); it != _coupling_lfs.end())
+      if (const auto it = _rows.find({var_name, field_var_name}); it != _rows.end())
       {
         std::unique_ptr<mfem::HypreParMatrix> row_block(
-            couplingColumnMatrix(*it->second)->Transpose());
+            globalScalarColumnMatrix(fespace, it->second)->Transpose());
         const std::unique_ptr<mfem::HypreParMatrix> eliminated(
             row_block->EliminateCols(ess_tdof_lists[j]));
         eliminated->Mult(-1.0, trueX.GetBlock(j), 1.0, rhs);
@@ -275,9 +220,9 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
 
       // Column: s l(v) in the equation of the field variable. Its entries at essentially
       // constrained true DoFs of the field are zeroed, as those rows are identities.
-      if (const auto it = _coupling_lfs.find({field_var_name, var_name}); it != _coupling_lfs.end())
+      if (const auto it = _columns.find({var_name, field_var_name}); it != _columns.end())
       {
-        auto column_block = couplingColumnMatrix(*it->second);
+        auto column_block = globalScalarColumnMatrix(fespace, it->second);
         column_block->EliminateRows(ess_tdof_lists[j]);
         h_blocks(j, num_fields + i) = column_block.release();
       }

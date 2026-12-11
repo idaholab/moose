@@ -18,7 +18,7 @@
  * k \dot{s}
  * \f]
  * in the equation of a global scalar variable, where \f$s\f$ is a (possibly different) global
- * scalar variable and \f$k\f$ a function of time.
+ * scalar variable and \f$k\f$ a scalar coefficient evaluated at the origin.
  */
 class MFEMGlobalScalarTimeDerivativeMassKernel : public MFEMGlobalScalarMassKernel
 {

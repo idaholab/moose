@@ -175,16 +175,9 @@ EquationSystem::AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> ke
 }
 
 void
-EquationSystem::AddGlobalScalarCouplingKernel(
-    std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel)
+EquationSystem::AddGlobalScalarCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
 {
-  _global_scalar_equations.AddCouplingKernel(std::move(kernel));
-}
-
-void
-EquationSystem::AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc)
-{
-  _global_scalar_equations.AddCouplingBC(std::move(bc));
+  _global_scalar_equations.AddCoupling(std::move(coupling));
 }
 
 void

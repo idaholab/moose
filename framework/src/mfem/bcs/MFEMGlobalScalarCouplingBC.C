@@ -11,31 +11,29 @@
 
 #include "MFEMGlobalScalarCouplingBC.h"
 #include "MFEMProblem.h"
-#include "MFEMGlobalScalarVariableUtils.h"
 
 InputParameters
 MFEMGlobalScalarCouplingBC::validParams()
 {
   InputParameters params = MFEMBoundaryCondition::validParams();
+  params += MFEMGlobalScalarCoupling::validParams();
   params.addClassDescription("Base class for boundary conditions coupling an MFEM field variable "
                              "and an MFEM global scalar variable.");
-  params.addRequiredParam<VariableName>(
-      "trial_variable",
-      "The trial variable this boundary condition is acting on. Exactly one of 'variable' and "
-      "'trial_variable' must be an MFEM global scalar variable.");
   return params;
 }
 
 MFEMGlobalScalarCouplingBC::MFEMGlobalScalarCouplingBC(const InputParameters & parameters)
-  : MFEMBoundaryCondition(parameters,
-                          Moose::MFEM::globalScalarCouplingFieldVariableName(parameters)),
-    _trial_var_name(getParam<VariableName>("trial_variable")),
-    _global_scalar_test(
-        getMFEMProblem().getProblemData().global_scalar_variables.Has(_test_var_name))
+  : MFEMGlobalScalarCoupling(parameters), MFEMBoundaryCondition(parameters, getFieldVariableName())
 {
-  if (_global_scalar_test)
-    Moose::MFEM::checkGlobalScalarTestVariable(
-        *this, getMFEMProblem().getProblemData().time_derivative_map);
+}
+
+void
+MFEMGlobalScalarCouplingBC::addCouplingIntegrator(mfem::ParLinearForm & lf)
+{
+  if (isBoundaryRestricted())
+    lf.AddBoundaryIntegrator(createCouplingLFIntegrator(), getBoundaryMarkers());
+  else
+    lf.AddBoundaryIntegrator(createCouplingLFIntegrator());
 }
 
 #endif

@@ -21,6 +21,8 @@ MFEMGlobalScalarVariable::validParams()
   // Of the moose variable parameters, 'order' is used to check for a single component, and
   // 'initial_condition' is applied by the initial condition it creates
   InputParameters params = MFEMVariableBase::validParams();
+  // MFEMProblem recognizes global scalar variables by their family, as for MOOSE variables
+  params.set<MooseEnum>("family") = MooseEnum("SCALAR", "SCALAR");
   params.addClassDescription("Class for adding global scalar variables (single unknowns, not "
                              "associated with a finite element space) to MFEM problems.");
   return params;

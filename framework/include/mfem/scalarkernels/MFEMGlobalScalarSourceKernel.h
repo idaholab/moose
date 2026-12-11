@@ -15,9 +15,10 @@
 
 /**
  * \f[
- * f(t)
+ * f
  * \f]
- * on the right hand side of the equation of a global scalar variable.
+ * on the right hand side of the equation of a global scalar variable, where \f$f\f$ is a scalar
+ * coefficient evaluated at the origin.
  */
 class MFEMGlobalScalarSourceKernel : public MFEMGlobalScalarKernel
 {
@@ -26,11 +27,11 @@ public:
 
   MFEMGlobalScalarSourceKernel(const InputParameters & parameters);
 
-  virtual mfem::real_t computeLinearValue() const override { return functionValue(_function); }
+  virtual mfem::real_t computeLinearValue() const override { return coefficientValue(_coef); }
 
 protected:
-  /// Function of time providing the source.
-  const Function & _function;
+  /// Scalar coefficient providing the source.
+  mfem::Coefficient & _coef;
 };
 
 #endif

@@ -9,10 +9,10 @@ object will be added to the system, based on the `NumericType` (real or complex)
 `MFEMProblem`, and whether the Executioner in use is transient or steady state.
 
 Each weak form selects the kernels, global scalar kernels and boundary conditions that contribute to
-its equation system through its `kernels`, `scalar_kernels` and `bcs` parameters, which name blocks
-in the `Kernels`, `ScalarKernels` and `BCs` blocks respectively. If any of these parameters is
-omitted, *all* objects of that kind added in the input file are used, which is the behavior of the
-default weak form.
+its equation system through its `kernels`, `global_scalar_kernels` and `bcs` parameters, which name
+blocks in the `Kernels`, `ScalarKernels` and `BCs` blocks respectively. If any of these parameters
+is omitted, *all* objects of that kind added in the input file are used, which is the behavior of
+the default weak form.
 
 !listing test/tests/mfem/weakforms/steady_weakform.i block=WeakForms
 

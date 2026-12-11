@@ -12,7 +12,6 @@
 #include "MFEMGlobalScalarKernel.h"
 #include "MFEMProblem.h"
 #include "MFEMGlobalScalarVariableUtils.h"
-#include "Function.h"
 
 InputParameters
 MFEMGlobalScalarKernel::validParams()
@@ -31,13 +30,36 @@ MFEMGlobalScalarKernel::MFEMGlobalScalarKernel(const InputParameters & parameter
   const auto & problem_data = getMFEMProblem().getProblemData();
   if (!problem_data.global_scalar_variables.Has(_test_var_name))
     paramError("variable", "'", _test_var_name, "' is not an MFEM global scalar variable.");
-  Moose::MFEM::checkGlobalScalarTestVariable(*this, problem_data.time_derivative_map);
+  Moose::MFEM::checkGlobalScalarTestVariable(parameters, problem_data.time_derivative_map);
+}
+
+mfem::Coefficient &
+MFEMGlobalScalarKernel::getMeshIndependentCoefficient(const std::string & param_name)
+{
+  // Other types, such as those of field variables and block-restricted properties, read data from
+  // the mesh element they are evaluated in, which coefficientValue() does not provide
+  auto & coefficient = getScalarCoefficient(param_name);
+  if (!dynamic_cast<mfem::ConstantCoefficient *>(&coefficient) &&
+      !dynamic_cast<mfem::FunctionCoefficient *>(&coefficient))
+    paramError(param_name,
+               "'",
+               getParam<MFEMScalarCoefficientName>(param_name),
+               "' must be a number, function or postprocessor, as global scalar variables are not "
+               "associated with a mesh element in which to evaluate other coefficients.");
+  return coefficient;
 }
 
 mfem::real_t
-MFEMGlobalScalarKernel::functionValue(const Function & function) const
+MFEMGlobalScalarKernel::coefficientValue(mfem::Coefficient & coefficient)
 {
-  return function.value(getMFEMProblem().getProblemData().coefficients.getTime(), Point());
+  // Coefficients are evaluated at a point of an element, so use the 3D reference element, which
+  // provides all three coordinates whatever the dimension of the mesh, with the identity map
+  mfem::IsoparametricTransformation transformation;
+  transformation.SetIdentityTransformation(mfem::Geometry::CUBE);
+  mfem::IntegrationPoint origin;
+  origin.Init(0);
+  transformation.SetIntPoint(&origin);
+  return coefficient.Eval(transformation, origin);
 }
 
 #endif

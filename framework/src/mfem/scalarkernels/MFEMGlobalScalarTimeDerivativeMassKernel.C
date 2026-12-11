@@ -23,7 +23,7 @@ MFEMGlobalScalarTimeDerivativeMassKernel::validParams()
   InputParameters params = MFEMGlobalScalarMassKernel::validParams();
   params.addClassDescription(
       "Adds the term $k \\dot{s}$ to the equation of an MFEM global scalar "
-      "variable, where $s$ is a global scalar variable and $k$ a function of time.");
+      "variable, where $s$ is a global scalar variable and $k$ a scalar coefficient.");
   params.setDocString("trial_variable",
                       "Global scalar variable $s$ whose time derivative is multiplied by the "
                       "coefficient. Defaults to 'variable'.");

@@ -10,8 +10,8 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMGlobalScalarVariableUtils.h"
-#include "MooseBase.h"
-#include "MFEMProblem.h"
+#include "InputParameters.h"
+#include "MooseTypes.h"
 #include "libmesh/int_range.h"
 using libMesh::index_range;
 using libMesh::make_range;
@@ -114,29 +114,13 @@ globalScalarMatrix(MPI_Comm comm, mfem::real_t value)
       comm, num_rows, 1, 1, I, J, &value, partitioning.data(), partitioning.data());
 }
 
-const VariableName &
-globalScalarCouplingFieldVariableName(const InputParameters & parameters)
-{
-  const auto & problem = cast_ref<const MFEMProblem &>(
-      *parameters.getCheckedPointerParam<SubProblem *>("_subproblem"));
-  const auto & global_scalar_variables = problem.getProblemData().global_scalar_variables;
-  const auto & test_var_name = parameters.get<VariableName>("variable");
-  const auto & trial_var_name = parameters.get<VariableName>("trial_variable");
-  const bool global_scalar_test = global_scalar_variables.Has(test_var_name);
-  if (global_scalar_test == global_scalar_variables.Has(trial_var_name))
-    parameters.paramError(
-        "trial_variable",
-        "Exactly one of 'variable' and 'trial_variable' must be an MFEM global scalar variable.");
-  return global_scalar_test ? trial_var_name : test_var_name;
-}
-
 void
-checkGlobalScalarTestVariable(const MooseBase & object,
+checkGlobalScalarTestVariable(const InputParameters & parameters,
                               const TimeDerivativeMap & time_derivative_map)
 {
-  const auto & var_name = object.getParam<VariableName>("variable");
+  const auto & var_name = parameters.get<VariableName>("variable");
   if (time_derivative_map.isTimeDerivative(var_name))
-    object.paramError(
+    parameters.paramError(
         "variable",
         "'",
         var_name,

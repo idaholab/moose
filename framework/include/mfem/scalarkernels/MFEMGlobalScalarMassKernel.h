@@ -18,7 +18,7 @@
  * k s
  * \f]
  * in the equation of a global scalar variable, where \f$s\f$ is a (possibly different) global
- * scalar variable and \f$k\f$ a function of time.
+ * scalar variable and \f$k\f$ a scalar coefficient evaluated at the origin.
  */
 class MFEMGlobalScalarMassKernel : public MFEMGlobalScalarKernel
 {
@@ -31,13 +31,13 @@ public:
 
   virtual bool isBilinear() const override { return true; }
 
-  virtual mfem::real_t computeBilinearValue() const override { return functionValue(_coefficient); }
+  virtual mfem::real_t computeBilinearValue() const override { return coefficientValue(_coef); }
 
 protected:
   /// Name of the global scalar variable multiplied by the coefficient.
   const VariableName _trial_var_name;
-  /// Function of time providing the coefficient multiplying the trial variable.
-  const Function & _coefficient;
+  /// Scalar coefficient multiplying the trial variable.
+  mfem::Coefficient & _coef;
 };
 
 #endif

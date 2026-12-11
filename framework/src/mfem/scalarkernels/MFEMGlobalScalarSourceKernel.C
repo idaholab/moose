@@ -19,15 +19,17 @@ InputParameters
 MFEMGlobalScalarSourceKernel::validParams()
 {
   InputParameters params = MFEMGlobalScalarKernel::validParams();
-  params.addClassDescription("Adds the source $f(t)$ to the right hand side of the equation of an "
-                             "MFEM global scalar variable.");
-  params.addRequiredParam<FunctionName>(
-      "function", "Function $f$, evaluated at the origin at the time of the solve.");
+  params.addClassDescription("Adds the source $f$, a scalar coefficient, to the right hand side of "
+                             "the equation of an MFEM global scalar variable.");
+  params.addRequiredParam<MFEMScalarCoefficientName>(
+      "coefficient",
+      "Name of scalar coefficient $f$: a number, function or postprocessor, evaluated at the "
+      "origin at the time of the solve.");
   return params;
 }
 
 MFEMGlobalScalarSourceKernel::MFEMGlobalScalarSourceKernel(const InputParameters & parameters)
-  : MFEMGlobalScalarKernel(parameters), _function(getFunction("function"))
+  : MFEMGlobalScalarKernel(parameters), _coef(getMeshIndependentCoefficient("coefficient"))
 {
 }
 

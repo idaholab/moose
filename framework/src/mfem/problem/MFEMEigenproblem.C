@@ -67,7 +67,7 @@ MFEMEigenproblem::addVariable(const std::string & var_type,
                               InputParameters & parameters)
 {
   validateVariableNumericType(var_type, var_name);
-  if (isGlobalScalarVariableType(var_type))
+  if (isGlobalScalarVariable(parameters))
     mooseError(
         "MFEM global scalar variable '", var_name, "' cannot be used in an MFEM eigenproblem.");
 

@@ -325,7 +325,7 @@ MFEMProblem::addVariable(const std::string & var_type,
                          InputParameters & parameters)
 {
   validateVariableNumericType(var_type, var_name);
-  const bool is_global_scalar = isGlobalScalarVariableType(var_type);
+  const bool is_global_scalar = isGlobalScalarVariable(parameters);
   if (is_global_scalar)
     addGlobalScalarVariable(var_type, var_name, parameters);
   else
@@ -347,11 +347,9 @@ MFEMProblem::addVariable(const std::string & var_type,
 }
 
 bool
-MFEMProblem::isGlobalScalarVariableType(const std::string & var_type)
+MFEMProblem::isGlobalScalarVariable(const InputParameters & parameters)
 {
-  // MFEMScalarVariable is an alias of MFEMGlobalScalarVariable
-  return var_type == "MFEMGlobalScalarVariable" || var_type == "MFEMScalarVariable" ||
-         var_type == "MooseVariableScalar";
+  return parameters.get<MooseEnum>("family") == "SCALAR";
 }
 
 mfem::Vector &
@@ -426,7 +424,7 @@ MFEMProblem::addAuxVariable(const std::string & var_type,
                             const std::string & var_name,
                             InputParameters & parameters)
 {
-  if (isGlobalScalarVariableType(var_type))
+  if (isGlobalScalarVariable(parameters))
     mooseError("MFEM global scalar variable '",
                var_name,
                "' cannot be an auxiliary variable. Add it to the Variables block instead.");
@@ -715,6 +713,13 @@ MFEMProblem::addFunction(const std::string & type,
   // Use the function directly rather than through getFunction(), which calls this method while
   // holding a non-recursive lock to build functions given as numbers or parsed expressions
   auto & func = *function;
+
+  // Functions given as numbers are only built once an object uses them, by which time another
+  // object may have used the same number as a coefficient, and so declared it
+  if (MooseUtils::parsesToReal(name) &&
+      getCoefficients().scalarPropertyIsDefined(name, /*block=*/""))
+    return;
+
   // FIXME: Do we want to have optimised versions for when functions
   // are only of space or only of time.
   if (std::find(SCALAR_FUNCS.begin(), SCALAR_FUNCS.end(), type) != SCALAR_FUNCS.end())

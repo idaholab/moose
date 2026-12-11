@@ -84,7 +84,7 @@
   [prescribed_integral]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    function = boundary_integral
+    coefficient = boundary_integral
   []
 []
 

@@ -85,7 +85,7 @@
   [prescribed_flux]
     type = MFEMGlobalScalarSourceKernel
     variable = lambda
-    function = -4
+    coefficient = -4
   []
 []
 

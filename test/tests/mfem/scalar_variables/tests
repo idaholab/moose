@@ -33,7 +33,7 @@
       input = lagrange_multiplier_dirichlet.i
       cli_args = 'WeakForms/form/type=MFEMWeakForm '
                  'WeakForms/form/kernels="diffusion source multiplier constraint" '
-                 'WeakForms/form/scalar_kernels=prescribed_mean'
+                 'WeakForms/form/global_scalar_kernels=prescribed_mean'
       csvdiff = 'lagrange_multiplier_exact_out.csv'
       detail = 'the same Lagrange multiplier when the kernels and global scalar kernels of the weak form are listed explicitly,'
       capabilities = 'mfem'
@@ -132,7 +132,7 @@
       type = CSVDiff
       input = mutual_inductance.i
       csvdiff = 'mutual_inductance_out.csv'
-      detail = 'circuit variables alone, coupled to each other through their time derivatives by a mutual inductance and driven by a source given as a number in place of a function name, and'
+      detail = 'circuit variables alone, coupled to each other through their time derivatives by a mutual inductance,'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
@@ -141,10 +141,23 @@
       type = CSVDiff
       input = time_dependent_coefficients.i
       csvdiff = 'time_dependent_coefficients_out.csv'
-      detail = 'global scalar variables whose equations have coefficients and sources that are functions of time, given by name or as parsed expressions.'
+      detail = 'global scalar variables whose equations have coefficients and sources that are functions of time, and'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
+    []
+    [postprocessor_coefficient]
+      type = CSVDiff
+      input = transient_circuit.i
+      cli_args = "Postprocessors/resistance/type=ConstantPostprocessor "
+                 "Postprocessors/resistance/value='${R}' Postprocessors/resistance/outputs=none "
+                 "ScalarKernels/resistance/coefficient=resistance"
+      csvdiff = 'transient_circuit_out.csv'
+      detail = 'global scalar variables whose equations have coefficients that are the values of postprocessors.'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+      prereq = 'solve/transient_circuit'
     []
   []
   [aliases]
@@ -163,7 +176,7 @@
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       restep = false
-      prereq = 'solve/transient_circuit'
+      prereq = 'solve/postprocessor_coefficient'
     []
     [domain_coupling]
       type = CSVDiff
@@ -315,6 +328,15 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
     []
+    [mesh_dependent_coefficient]
+      type = RunException
+      input = lagrange_multiplier_dirichlet.i
+      cli_args = 'ScalarKernels/prescribed_mean/coefficient=u'
+      expect_err = '\'u\' must be a number, function or postprocessor'
+      detail = 'a global scalar kernel has a coefficient that depends on the mesh, such as a field variable,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+    []
     [value_of_field]
       type = RunException
       input = lagrange_multiplier_dirichlet.i
@@ -384,7 +406,7 @@
     [missing_scalar_kernel]
       type = RunException
       input = lagrange_multiplier_dirichlet.i
-      cli_args = 'WeakForms/form/type=MFEMWeakForm WeakForms/form/scalar_kernels=missing'
+      cli_args = 'WeakForms/form/type=MFEMWeakForm WeakForms/form/global_scalar_kernels=missing'
       expect_err = 'No global scalar kernel named \'missing\' has been added to the problem.'
       detail = 'a weak form names a global scalar kernel that has not been added to the problem.'
       capabilities = 'mfem'

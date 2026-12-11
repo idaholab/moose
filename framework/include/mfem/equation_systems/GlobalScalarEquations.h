@@ -15,12 +15,11 @@
 #include "mfem.hpp"
 #include "libmesh/restore_warnings.h"
 #include "MFEMContainers.h"
-#include "MFEMGlobalScalarKernel.h"
-#include "MFEMGlobalScalarCouplingKernel.h"
-#include "MFEMGlobalScalarCouplingBC.h"
 
 #include <map>
 #include <memory>
+
+class MFEMGlobalScalarCoupling;
 
 namespace Moose::MFEM
 {
@@ -34,18 +33,18 @@ namespace Moose::MFEM
  * \begin{bmatrix} A & B \\ C & D \end{bmatrix} \begin{bmatrix} u \\ s \end{bmatrix} =
  * \begin{bmatrix} b \\ g \end{bmatrix}.
  * \f]
- * The EquationSystem forms \f$A\f$ and \f$b\f$, while this class holds the kernels and boundary
- * conditions contributing to \f$B\f$, \f$C\f$, \f$D\f$ and \f$g\f$, and forms those blocks.
+ * The EquationSystem forms \f$A\f$ and \f$b\f$, while this class holds the kernels and couplings
+ * contributing to \f$B\f$, \f$C\f$, \f$D\f$ and \f$g\f$, and forms those blocks.
  *
- * Kernels and boundary conditions whose trial variable is a time derivative contribute to the
- * column of the variable it is the derivative of, and to the right hand side through the value of
- * that variable at the previous timestep.
+ * Kernels and couplings whose trial variable is a time derivative contribute to the column of the
+ * variable it is the derivative of, and to the right hand side through the value of that variable
+ * at the previous timestep.
  */
 class GlobalScalarEquations
 {
 public:
   /// Set the map used to recognize trial variables that are time derivatives. To be called before
-  /// adding kernels and boundary conditions.
+  /// adding kernels and couplings.
   void SetTimeDerivativeMap(const TimeDerivativeMap & time_derivative_map)
   {
     _time_derivative_map = &time_derivative_map;
@@ -53,10 +52,8 @@ public:
 
   /// Add kernel acting only on global scalar variables.
   void AddKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
-  /// Add kernel coupling a field variable and a global scalar variable.
-  void AddCouplingKernel(std::shared_ptr<MFEMGlobalScalarCouplingKernel> kernel);
-  /// Add boundary condition coupling a field variable and a global scalar variable.
-  void AddCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc);
+  /// Add kernel or boundary condition coupling a field variable and a global scalar variable.
+  void AddCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
 
   /**
    * Find the global scalar variables solved for, erroring unless each both has an equation and is
@@ -74,7 +71,7 @@ public:
   const std::vector<std::string> & GetVariableNames() const { return _var_names; }
 
   /**
-   * Assemble the contributions of all kernels and boundary conditions.
+   * Assemble the contributions of all kernels and couplings.
    * @param field_lfs Assembled linear forms of the field variables, to which the values of global
    * scalar variables at the previous timestep are added where their time derivatives are coupled
    * @param dt Factor scaling terms that do not involve time derivatives: the timestep in transient
@@ -99,32 +96,39 @@ public:
   void SetVariablesFromTrueVector(const mfem::BlockVector & trueX) const;
 
 private:
-  /// A kernel or boundary condition contributing to the system
-  template <typename T>
-  struct Term
+  /// A kernel acting only on global scalar variables
+  struct KernelTerm
   {
-    std::shared_ptr<T> object;
-    /// Trial variable of the object, or the variable it is the time derivative of
+    std::shared_ptr<MFEMGlobalScalarKernel> kernel;
+    /// Trial variable of the kernel, or the variable it is the time derivative of
     std::string trial_var_name;
-    /// Whether the trial variable of the object is a time derivative
+    /// Whether the trial variable of the kernel is a time derivative
     bool is_time_derivative;
   };
 
-  /// Linear forms coupling field and global scalar variables, labelled by test and trial variable.
-  /// Each is on the space of whichever of the two is the field variable.
-  using CouplingForms =
-      std::map<std::pair<std::string, std::string>, std::unique_ptr<mfem::ParLinearForm>>;
+  /// A kernel or boundary condition coupling a field variable and a global scalar variable
+  struct CouplingTerm
+  {
+    std::shared_ptr<MFEMGlobalScalarCoupling> coupling;
+    /// Field variable of the coupling, or the variable it is the time derivative of
+    std::string field_var_name;
+    /// Global scalar variable of the coupling, or the variable it is the time derivative of
+    std::string global_scalar_var_name;
+    /// Whether the trial variable of the coupling is a time derivative
+    bool is_time_derivative;
+  };
 
-  template <typename T>
-  Term<T> MakeTerm(std::shared_ptr<T> object) const;
+  /// True-DoF vectors of assembled linear forms on the spaces of field variables, labelled by
+  /// global scalar variable and field variable
+  using CouplingVectors = std::map<std::pair<std::string, std::string>, mfem::Vector>;
 
-  /// Build and assemble the linear forms of the coupling kernels and boundary conditions that act
-  /// on time derivatives, or of those that do not.
-  CouplingForms BuildCouplingForms(bool is_time_derivative) const;
+  /// If @p trial_var_name is a time derivative, replace it with the name of the variable it is the
+  /// time derivative of.
+  /// @returns Whether it was a time derivative
+  bool ReplaceTimeDerivative(std::string & trial_var_name) const;
 
-  std::vector<Term<MFEMGlobalScalarKernel>> _kernels;
-  std::vector<Term<MFEMGlobalScalarCouplingKernel>> _coupling_kernels;
-  std::vector<Term<MFEMGlobalScalarCouplingBC>> _coupling_bcs;
+  std::vector<KernelTerm> _kernels;
+  std::vector<CouplingTerm> _couplings;
 
   std::vector<std::string> _var_names;
   std::vector<std::string> _field_var_names;
@@ -134,7 +138,10 @@ private:
   std::map<std::pair<std::string, std::string>, mfem::real_t> _coefficients;
   /// Right hand sides of the equations of the global scalar variables
   std::map<std::string, mfem::real_t> _rhs;
-  CouplingForms _coupling_lfs;
+  /// Rows of \f$C\f$: field variables in the equations of global scalar variables
+  CouplingVectors _rows;
+  /// Columns of \f$B\f$: global scalar variables in the equations of field variables
+  CouplingVectors _columns;
 
   /// Null in steady problems, where no variable is a time derivative
   const TimeDerivativeMap * _time_derivative_map = nullptr;
