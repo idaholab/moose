@@ -190,15 +190,15 @@ ComplexEquationSystem::ApplyComplexEssentialConstraint(const std::string & var_n
     for (auto & constraint : _cmplx_essential_constraint_map.GetRef(var_name))
       constraint->ApplyConstraint(trial_gf, global_ess_tdofs);
 
-  // We do not allow users to constrain the same DoFs more than once.
+  // Warn if users constrain the same DoFs more than once.
   // mfem::Array::Unique only drops *consecutive* duplicates, so the list must be sorted first.
   const int num_ess_tdofs = global_ess_tdofs.Size();
   global_ess_tdofs.Sort();
   global_ess_tdofs.Unique();
   if (global_ess_tdofs.Size() != num_ess_tdofs)
-    mooseError("Duplicate essential true degrees of freedom for variable '",
-               var_name,
-               "'. Check for overlapping essential constraints or boundary conditions.");
+    mooseWarning("Duplicate essential true degrees of freedom for variable '",
+                 var_name,
+                 "'. Check for overlapping essential constraints or boundary conditions.");
 }
 
 void
