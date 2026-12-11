@@ -25,6 +25,8 @@ registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_gradient_me
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_linear_fv_kernel");
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_linear_fv_bc");
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_functor_material");
+registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_aux_variable");
+registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_aux_kernel");
 
 InputParameters
 WCNSLinearFVFlowPhysics::validParams()
@@ -274,6 +276,49 @@ WCNSLinearFVFlowPhysics::addSolverVariables()
                    ") supplied to the WCNSLinearFVFlowPhysics does not exist!");
 }
 
+bool
+WCNSLinearFVFlowPhysics::storesDensity() const
+{
+  return _has_flow_equations && isTransient() && _compressibility == "weakly-compressible";
+}
+
+MooseFunctorName
+WCNSLinearFVFlowPhysics::timeDerivativeDensityName() const
+{
+  return storesDensity() ? MooseFunctorName(prefix() + NS::density + "_stored") : _density_name;
+}
+
+void
+WCNSLinearFVFlowPhysics::addAuxiliaryVariables()
+{
+  if (!storesDensity())
+    return;
+
+  // A regular finite volume variable, because the auxiliary system's time integrator provides
+  // its time derivative, which linear finite volume variables do not
+  const std::string var_type = "MooseVariableFVReal";
+  auto params = getFactory().getValidParams(var_type);
+  addSharedAuxVariable(var_type, timeDerivativeDensityName(), params);
+}
+
+void
+WCNSLinearFVFlowPhysics::addAuxiliaryKernels()
+{
+  if (!storesDensity())
+    return;
+
+  // Auxiliary variables are computed before every linear system assembly and at the end of every
+  // outer iteration, so the stored density is always that of the current iterate and its old
+  // state is the converged density of the previous time step
+  const std::string kernel_type = "FunctorAux";
+  InputParameters params = getFactory().getValidParams(kernel_type);
+  assignBlocks(params, _blocks);
+  params.set<AuxVariableName>("variable") = timeDerivativeDensityName();
+  params.set<MooseFunctorName>("functor") = _density_name;
+  params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_NONLINEAR};
+  getProblem().addAuxKernel(kernel_type, prefix() + "store_density", params);
+}
+
 void
 WCNSLinearFVFlowPhysics::addFVKernels()
 {
@@ -347,7 +392,7 @@ WCNSLinearFVFlowPhysics::addMomentumTimeKernels()
 
   InputParameters params = getFactory().getValidParams(kernel_type);
   assignBlocks(params, _blocks);
-  params.set<MooseFunctorName>("factor") = _density_name;
+  params.set<MooseFunctorName>("factor") = timeDerivativeDensityName();
 
   for (const auto d : make_range(dimension()))
   {
