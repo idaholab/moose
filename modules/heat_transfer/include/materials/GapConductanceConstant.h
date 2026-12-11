@@ -27,4 +27,8 @@ protected:
   const std::string _appended_property_name;
   MaterialProperty<Real> & _gap_conductance;
   MaterialProperty<Real> & _gap_conductance_dT;
+  MaterialProperty<Real> & _gap_conductance_dTgap;
+  MaterialProperty<Real> & _gap_conductance_ddistance;
+  MaterialProperty<RealGradient> & _gap_conductance_dpoint;
+  MaterialProperty<Real> & _gap_conductance_dfunction_variable;
 };

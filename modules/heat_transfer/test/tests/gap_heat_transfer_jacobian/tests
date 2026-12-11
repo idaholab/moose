@@ -1,0 +1,31 @@
+[Tests]
+  [plate_3d]
+    type = PetscJacobianTester
+    input = plate_3d.i
+    ratio_tol = 2e-5
+    difference_tol = 2e-3
+    run_sim = true
+    issues = '#34672'
+    requirement = 'The system shall compute an accurate quadrature gap heat transfer Jacobian with respect to temperature and three-dimensional displacement variables.'
+    design = 'GapHeatTransfer.md'
+  []
+  [rz]
+    type = PetscJacobianTester
+    input = rz.i
+    ratio_tol = 2e-5
+    difference_tol = 2e-2
+    run_sim = true
+    issues = '#34672'
+    requirement = 'The system shall compute an accurate axisymmetric quadrature gap heat transfer Jacobian with respect to temperature and displacement variables.'
+    design = 'GapHeatTransfer.md'
+  []
+  [rspherical]
+    type = PetscJacobianTester
+    input = rspherical.i
+    ratio_tol = 2e-5
+    run_sim = true
+    issues = '#34672'
+    requirement = 'The system shall compute an accurate one-dimensional spherical quadrature gap heat transfer Jacobian with respect to temperature and displacement variables.'
+    design = 'GapHeatTransfer.md'
+  []
+[]
