@@ -104,6 +104,14 @@ void petscSetOptions(const PetscOptions & po,
                      FEProblemBase * problem);
 
 /**
+ * A function for setting in PETSc only the options the user supplied to MOOSE, in the input file
+ * or on the command line. Unlike petscSetOptions, it omits the options MOOSE derives for its own
+ * nonlinear solve (solve type, line search, converged-reason flags), so it suits a solver that
+ * MOOSE does not set up, such as the one of an ExternalProblem.
+ */
+void petscSetUserOptions(const PetscOptions & po, FEProblemBase & problem);
+
+/**
  * Set the default options for a KSP
  */
 void petscSetKSPDefaults(FEProblemBase & problem, KSP ksp);
