@@ -40,7 +40,8 @@ BlockWeightedPartitioner::BlockWeightedPartitioner(const InputParameters & param
     _blocks(getParam<std::vector<SubdomainName>>("block")),
     _weights(getParam<std::vector<dof_id_type>>("weight"))
 {
-  // A single weight on all blocks gives the same partition as no weights
+  // ANY_BLOCK_ID stands for all blocks, so it cannot be paired with weights of single blocks. One
+  // weight on all blocks gives the same partition as no weights.
   if (std::find(_blocks.begin(), _blocks.end(), "ANY_BLOCK_ID") != _blocks.end())
     paramError(
         "block",
