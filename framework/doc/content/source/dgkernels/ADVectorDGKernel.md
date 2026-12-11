@@ -37,11 +37,12 @@ class can override `precomputeQpResidual(type)`, which is called once per quadra
 the loop over the test functions, to compute quantities that do not depend on the test function (a
 numerical face flux, for example) once per point.
 
-### Save-in
+### Saving the residual and the Jacobian
 
-As for [ADDGKernel](/ADDGKernel.md), the residual and the diagonal of the Jacobian can be saved in
-auxiliary vector variables of the same finite element type with the `save_in` and `diag_save_in`
-parameters.
+The deprecated `save_in` and `diag_save_in` parameters are not supported. To save this kernel's
+residual or the diagonal of its Jacobian in an auxiliary variable, add the contributions to a tagged
+vector or matrix with `extra_vector_tags` or `extra_matrix_tags`, and transfer them to the auxiliary
+variable with a [TagVectorAux](/TagVectorAux.md) or a [TagMatrixAux](/TagMatrixAux.md).
 
 ## Example
 

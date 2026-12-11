@@ -11,13 +11,16 @@
 #include "Assembly.h"
 #include "MooseVariableFE.h"
 #include "SubProblem.h"
-#include "NonlinearSystemBase.h"
 #include "ADUtils.h"
 
 InputParameters
 ADVectorDGKernel::validParams()
 {
   InputParameters params = DGKernelBase::validParams();
+  // save_in and diag_save_in are deprecated in favor of the tagging system (extra_vector_tags with
+  // a TagVectorAux, extra_matrix_tags with a TagMatrixAux) and are not supported here
+  params.suppressParameter<std::vector<AuxVariableName>>("save_in");
+  params.suppressParameter<std::vector<AuxVariableName>>("diag_save_in");
   params.addClassDescription(
       "Base class for DG kernels on vector variables making use of automatic differentiation");
   return params;
@@ -36,111 +39,65 @@ ADVectorDGKernel::ADVectorDGKernel(const InputParameters & parameters)
   _subproblem.haveADObjects(true);
 
   addMooseVariableDependency(mooseVariable());
+}
 
-  _save_in.resize(_save_in_strings.size());
-  _diag_save_in.resize(_diag_save_in_strings.size());
+template <bool is_ad>
+void
+ADVectorDGKernel::computeSideResiduals(Moose::DGResidualType type,
+                                       std::vector<GenericReal<is_ad>> & residuals)
+{
+  const VectorVariableTestValue & test_space = type == Moose::Element ? _test : _test_neighbor;
 
-  for (unsigned int i = 0; i < _save_in_strings.size(); i++)
+  residuals.assign(test_space.size(), 0);
+
+  precalculateResidual();
+  for (const auto qp : make_range(_qrule->n_points()))
   {
-    MooseVariableFEBase * var = &_subproblem.getVariable(_tid,
-                                                         _save_in_strings[i],
-                                                         Moose::VarKindType::VAR_AUXILIARY,
-                                                         Moose::VarFieldType::VAR_FIELD_VECTOR);
-
-    if (_sys.hasVariable(_save_in_strings[i]))
-      mooseError("Trying to use solution variable " + _save_in_strings[i] +
-                 " as a save_in variable in " + name());
-
-    if (var->feType() != _var.feType())
-      paramError(
-          "save_in",
-          "saved-in auxiliary variable is incompatible with the object's nonlinear variable: ",
-          moose::internal::incompatVarMsg(*var, _var));
-
-    _save_in[i] = var;
-    var->sys().addVariableToZeroOnResidual(_save_in_strings[i]);
-    addMooseVariableDependency(var);
+    _qp = qp;
+    const Real weight = _JxW[_qp] * _coord[_qp];
+    precomputeQpResidual(type);
+    for (const auto i : index_range(test_space))
+    {
+      _i = i;
+      // for the residual, the raw value avoids the AD multiplications
+      if constexpr (is_ad)
+        residuals[_i] += weight * computeQpResidual(type);
+      else
+        residuals[_i] += weight * MetaPhysicL::raw_value(computeQpResidual(type));
+    }
   }
-
-  _has_save_in = _save_in.size() > 0;
-
-  for (unsigned int i = 0; i < _diag_save_in_strings.size(); i++)
-  {
-    MooseVariableFEBase * var = &_subproblem.getVariable(_tid,
-                                                         _diag_save_in_strings[i],
-                                                         Moose::VarKindType::VAR_AUXILIARY,
-                                                         Moose::VarFieldType::VAR_FIELD_VECTOR);
-
-    if (_sys.hasVariable(_diag_save_in_strings[i]))
-      mooseError("Trying to use solution variable " + _diag_save_in_strings[i] +
-                 " as a diag_save_in variable in " + name());
-
-    if (var->feType() != _var.feType())
-      paramError(
-          "diag_save_in",
-          "saved-in auxiliary variable is incompatible with the object's nonlinear variable: ",
-          moose::internal::incompatVarMsg(*var, _var));
-
-    _diag_save_in[i] = var;
-    var->sys().addVariableToZeroOnJacobian(_diag_save_in_strings[i]);
-    addMooseVariableDependency(var);
-  }
-
-  _has_diag_save_in = _diag_save_in.size() > 0;
 }
 
 void
 ADVectorDGKernel::computeElemNeighResidual(Moose::DGResidualType type)
 {
-  const bool is_elem = (type == Moose::Element);
-
-  const VectorVariableTestValue & test_space = is_elem ? _test : _test_neighbor;
-
-  if (is_elem)
+  if (type == Moose::Element)
     prepareVectorTag(_assembly, _var.number());
   else
     prepareVectorTagNeighbor(_assembly, _var.number());
 
-  precalculateResidual();
-  for (_qp = 0; _qp < _qrule->n_points(); _qp++)
-  {
-    precomputeQpResidual(type);
-    for (_i = 0; _i < test_space.size(); _i++)
-      _local_re(_i) += raw_value(_JxW[_qp] * _coord[_qp] * computeQpResidual(type));
-  }
+  std::vector<Real> residuals;
+  computeSideResiduals<false>(type, residuals);
+  for (const auto i : index_range(residuals))
+    _local_re(i) += residuals[i];
 
   accumulateTaggedLocalResidual();
-
-  if (_has_save_in)
-    for (const auto & var : _save_in)
-    {
-      const std::vector<dof_id_type> & dof_indices =
-          is_elem ? var->dofIndices() : var->dofIndicesNeighbor();
-      var->sys().solution().add_vector(_local_re, dof_indices);
-    }
 }
 
 void
-ADVectorDGKernel::computeSideADResiduals(Moose::DGJacobianType type,
-                                         std::vector<ADReal> & residuals)
+ADVectorDGKernel::addSideJacobian(Moose::DGJacobianType type)
 {
   mooseAssert(type == Moose::ElementElement || type == Moose::NeighborNeighbor,
               "With AD you should need one call per side");
 
-  const VectorVariableTestValue & test_space =
-      type == Moose::ElementElement ? _test : _test_neighbor;
-  const Moose::DGResidualType residual_type =
-      type == Moose::ElementElement ? Moose::Element : Moose::Neighbor;
+  std::vector<ADReal> residuals;
+  computeSideResiduals<true>(type == Moose::ElementElement ? Moose::Element : Moose::Neighbor,
+                             residuals);
 
-  residuals.assign(test_space.size(), 0);
-
-  precalculateResidual();
-  for (_qp = 0; _qp < _qrule->n_points(); _qp++)
-  {
-    precomputeQpResidual(residual_type);
-    for (_i = 0; _i < test_space.size(); _i++)
-      residuals[_i] += _JxW[_qp] * _coord[_qp] * computeQpResidual(residual_type);
-  }
+  addJacobian(_assembly,
+              residuals,
+              type == Moose::ElementElement ? _var.dofIndices() : _var.dofIndicesNeighbor(),
+              _var.scalingFactor());
 }
 
 void
@@ -158,29 +115,7 @@ ADVectorDGKernel::computeJacobian()
 void
 ADVectorDGKernel::computeElemNeighJacobian(Moose::DGJacobianType type)
 {
-  std::vector<ADReal> residuals;
-  computeSideADResiduals(type, residuals);
-
-  addJacobian(_assembly,
-              residuals,
-              type == Moose::ElementElement ? _var.dofIndices() : _var.dofIndicesNeighbor(),
-              _var.scalingFactor());
-
-  if (_has_diag_save_in)
-  {
-    unsigned int rows = _local_ke.m();
-    DenseVector<Number> diag(rows);
-    for (unsigned int i = 0; i < rows; i++)
-      diag(i) = _local_ke(i, i);
-
-    for (const auto & var : _diag_save_in)
-    {
-      if (type == Moose::ElementElement)
-        var->sys().solution().add_vector(diag, var->dofIndices());
-      else
-        var->sys().solution().add_vector(diag, var->dofIndicesNeighbor());
-    }
-  }
+  addSideJacobian(type);
 }
 
 void
@@ -200,11 +135,5 @@ void
 ADVectorDGKernel::computeOffDiagElemNeighJacobian(Moose::DGJacobianType type,
                                                   const MooseVariableFEBase &)
 {
-  std::vector<ADReal> residuals;
-  computeSideADResiduals(type, residuals);
-
-  addJacobian(_assembly,
-              residuals,
-              type == Moose::ElementElement ? _var.dofIndices() : _var.dofIndicesNeighbor(),
-              _var.scalingFactor());
+  addSideJacobian(type);
 }

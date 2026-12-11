@@ -36,8 +36,16 @@ private:
   void computeJacobian() override final;
   void computeOffDiagJacobian(unsigned int jvar) override final;
 
-  /// The AD residuals of the test functions of one side, for the Jacobian
-  void computeSideADResiduals(Moose::DGJacobianType type, std::vector<ADReal> & residuals);
+  /**
+   * The residuals of the test functions of one side of the face: raw values for the residual
+   * (is_ad = false), AD values for the Jacobian (is_ad = true)
+   */
+  template <bool is_ad>
+  void computeSideResiduals(Moose::DGResidualType type,
+                            std::vector<GenericReal<is_ad>> & residuals);
+
+  /// Add the Jacobian of one side (ElementElement or NeighborNeighbor) from its AD residuals
+  void addSideJacobian(Moose::DGJacobianType type);
 
 protected:
   const MooseVariableFEBase & variable() const override { return _var; }
