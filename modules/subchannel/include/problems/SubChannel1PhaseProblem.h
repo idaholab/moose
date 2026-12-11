@@ -215,6 +215,9 @@ protected:
   PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
   PetscScalar
   computeInterpolatedValue(PetscScalar topValue, PetscScalar botValue, PetscScalar Peclet = 0.0);
+  /// Cell-center interpolation weight of the enthalpy equation in cell iz of channel i_ch, from
+  /// the cell Peclet number mdot Dh cp / (k S) for the exponential scheme
+  PetscScalar computeEnthalpyInterpolationWeight(unsigned int i_ch, unsigned int iz);
 
   /// inline function that is used to define the gravity direction
   Real computeGravityDir(const MooseEnum & dir) const
@@ -361,24 +364,44 @@ protected:
   const SCMHTCClosureBase * _pin_HTC_closure;
   const SCMHTCClosureBase * _duct_HTC_closure;
 
-  /// Solutions handles and link to TH tables properties
+  /// Solutions handles and link to TH tables properties. All variables are stored on the axial
+  /// nodes, which are the faces of the axial cells: cell k spans nodes k-1 and k. A face value is
+  /// the value at that node; a cell value belongs to cell k and is stored at its top node k
+  /// Mass flow rate, face value [kg/s]
   std::unique_ptr<SolutionHandle> _mdot_soln;
+  /// Net diversion crossflow out of the subchannel, cell value [kg/s]
   std::unique_ptr<SolutionHandle> _SumWij_soln;
+  /// Pressure relative to the outlet pressure P_out, face value [Pa]
   std::unique_ptr<SolutionHandle> _P_soln;
+  /// Axial pressure drop across the cell, cell value [Pa]
   std::unique_ptr<SolutionHandle> _DP_soln;
+  /// Specific enthalpy, face value [J/kg]
   std::unique_ptr<SolutionHandle> _h_soln;
+  /// Temperature, face value [K]
   std::unique_ptr<SolutionHandle> _T_soln;
+  /// Pin surface temperature, face value at the pin node [K]
   std::unique_ptr<SolutionHandle> _Tpin_soln;
+  /// Pin diameter, face value at the pin node [m]
   std::unique_ptr<SolutionHandle> _Dpin_soln;
+  /// Density, face value [kg/m^3]
   std::unique_ptr<SolutionHandle> _rho_soln;
+  /// Dynamic viscosity, face value [Pa s]
   std::unique_ptr<SolutionHandle> _mu_soln;
+  /// Flow area, face value [m^2]
   std::unique_ptr<SolutionHandle> _S_flow_soln;
+  /// Wetted perimeter, face value [m]
   std::unique_ptr<SolutionHandle> _w_perim_soln;
+  /// Linear heat rate of the pin, face value at the pin node [W/m]
   std::unique_ptr<SolutionHandle> _q_prime_soln;
-  std::unique_ptr<SolutionHandle> _duct_heat_flux_soln; // Only used for ducted assemblies
-  std::unique_ptr<SolutionHandle> _Tduct_soln;          // Only used for ducted assemblies
+  /// Duct heat flux, face value at the duct node [W/m^2]. Only used for ducted assemblies
+  std::unique_ptr<SolutionHandle> _duct_heat_flux_soln;
+  /// Duct surface temperature, face value at the duct node [K]. Only used for ducted assemblies
+  std::unique_ptr<SolutionHandle> _Tduct_soln;
+  /// Duct displacement, face value [m]
   std::unique_ptr<SolutionHandle> _displacement_soln;
+  /// Darcy friction factor, cell value [-]
   std::unique_ptr<SolutionHandle> _ff_soln;
+  /// Heat transfer coefficient at the pin surface, face value [W/(m^2 K)]
   std::unique_ptr<SolutionHandle> _HTC_soln;
 
   /// Petsc Functions

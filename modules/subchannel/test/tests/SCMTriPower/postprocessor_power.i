@@ -32,6 +32,8 @@ power = 7000.0 # W
 
 [SubChannel]
   type = TriSubChannel1PhaseProblem
+  # Upwind is the marching solve in mass and axial momentum
+  interpolation_scheme = upwind
   fp = sodium
   n_blocks = 1
   P_out = 1.01325e5 # Pa
