@@ -255,7 +255,7 @@
       input = 'implicit_convergence.i'
       cli_args = 'Executioner/TimeIntegrator/type=AStableDirk4 Executioner/dt=0.015625 Executioner/TimeIntegrator/safe_start=False Outputs/file_base=astabledirk4_2'
       exodiff = 'astabledirk4_2.e'
-
+      min_slots = 2
       detail = "a quarter timestep."
     []
   []
@@ -281,7 +281,7 @@
       input = 'implicit_convergence.i'
       cli_args = 'Executioner/TimeIntegrator/type=AStableDirk4 Executioner/dt=0.25 Outputs/file_base=astabledirk4_bootstrap_1'
       exodiff = 'astabledirk4_bootstrap_1.e'
-
+      min_slots = 2
       detail = "a half timestep, and"
     []
 
