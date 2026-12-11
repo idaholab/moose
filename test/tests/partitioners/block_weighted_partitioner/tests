@@ -42,6 +42,7 @@
 
   [errors]
     requirement = 'The system shall report, in the block-weighted partitioner, a reasonable error when'
+    issues = '#13675 #34684'
 
     [size_mismatch]
       type = RunException
@@ -60,6 +61,14 @@
       min_parallel = 2
       max_parallel = 2
       detail = 'an input block is not found in the mesh'
+    []
+    [any_block_id]
+      type = RunException
+      input = 'block_weighted_partitioner.i'
+      cli_args = 'Mesh/Partitioner/block=ANY_BLOCK_ID Mesh/Partitioner/weight=3'
+      capabilities = 'petsc>=3.10.0'
+      expect_err = 'ANY_BLOCK_ID is not supported'
+      detail = 'the input blocks contain ANY_BLOCK_ID.'
     []
   []
 []
