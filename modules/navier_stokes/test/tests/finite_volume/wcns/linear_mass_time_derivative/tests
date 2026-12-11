@@ -1,0 +1,93 @@
+[Tests]
+  design = 'LinearWCNSFVMassTimeDerivative.md WCNSLinearFVFlowPhysics.md'
+  issues = '#34686'
+  # The mass and energy balance defects are relative to the inlet flow and the heating, and sit at
+  # the outer iteration tolerance, near 1e-9, so they are treated as zero below 1e-7. Without the
+  # mass time derivative the mass defect is of order 1, and the outlet temperature and mass flow
+  # jump to their steady values in the first step (750 K instead of 525 K at t = 0.1 s).
+  [conservation]
+    requirement = 'The system shall conserve mass and energy to the solver tolerance in a heated weakly-compressible ideal-gas channel solved with the linear finite volume PIMPLE solver,'
+    [implicit_euler]
+      type = CSVDiff
+      input = heated_channel.i
+      csvdiff = heated_channel_out.csv
+      abs_zero = 1e-7
+      detail = 'with implicit Euler time integration,'
+    []
+    [bdf2]
+      type = CSVDiff
+      input = heated_channel.i
+      cli_args = 'Executioner/scheme=bdf2 Outputs/file_base=heated_channel_bdf2'
+      csvdiff = heated_channel_bdf2.csv
+      abs_zero = 1e-7
+      detail = 'with BDF2 time integration,'
+    []
+    [pressure_dependent_density]
+      type = CSVDiff
+      input = heated_channel.i
+      cli_args = 'density_pressure=pressure Outputs/file_base=heated_channel_p'
+      csvdiff = heated_channel_p.csv
+      abs_zero = 1e-7
+      detail = 'with a density evaluated at the solved pressure,'
+    []
+    [porous]
+      type = CSVDiff
+      input = heated_channel.i
+      cli_args = 'eps=0.4 vel=superficial_vel_x rc=pins_rhie_chow_interpolator '
+                 'Physics/NavierStokes/FlowSegregated/flow/porous_medium_treatment=true '
+                 'Physics/NavierStokes/FlowSegregated/flow/porosity=0.4 '
+                 'Outputs/file_base=heated_channel_porous'
+      csvdiff = heated_channel_porous.csv
+      abs_zero = 1e-7
+      detail = 'in a porous medium,'
+    []
+    [enthalpy]
+      type = CSVDiff
+      input = enthalpy.i
+      csvdiff = enthalpy_out.csv
+      abs_zero = 1e-7
+      detail = 'when solving for the specific enthalpy,'
+    []
+    [enthalpy_reference]
+      type = CSVDiff
+      input = enthalpy.i
+      cli_args = 'h_ref=5e6 Outputs/file_base=enthalpy_shifted_reference'
+      csvdiff = enthalpy_shifted_reference.csv
+      abs_zero = 1e-7
+      detail = 'and give results independent of the reference of the specific enthalpy.'
+    []
+  []
+  [closed_cavity]
+    type = CSVDiff
+    input = closed_cavity.i
+    csvdiff = closed_cavity_out.csv
+    abs_zero = 1e-8
+    requirement = 'The system shall predict the thermodynamic pressure rise of a sealed, uniformly heated ideal gas with the linear finite volume PIMPLE solver, without a pressure boundary or pressure pin.'
+  []
+  [errors]
+    requirement = 'The system shall report an error'
+    [closed_domain_without_pressure_dependence]
+      type = RunException
+      input = closed_cavity.i
+      cli_args = 'Physics/NavierStokes/FlowSegregated/flow/density_pressure_derivative=0'
+      expect_err = 'A weakly-compressible transient without a pressure boundary needs a density that '
+                   'depends on the pressure'
+      detail = 'if the density does not depend on the pressure in a weakly-compressible transient without a pressure boundary,'
+    []
+    [pressure_pin]
+      type = RunException
+      input = closed_cavity.i
+      cli_args = "Executioner/pin_pressure=true Executioner/pressure_pin_point='0.5 0 0'"
+      expect_err = 'The pressure cannot be pinned with the weakly-compressible mass time derivative'
+      detail = 'or if the pressure is pinned with the weakly-compressible mass time derivative.'
+    []
+  []
+  [single_outer_iteration]
+    type = RunApp
+    input = heated_channel.i
+    cli_args = 'Executioner/num_iterations=1 Executioner/num_steps=1 Outputs/csv=false'
+    expect_out = 'The weakly-compressible mass time derivative needs at least two outer iterations'
+    allow_warnings = true
+    requirement = 'The system shall warn when the weakly-compressible mass time derivative is used with a single outer iteration per time step.'
+  []
+[]
