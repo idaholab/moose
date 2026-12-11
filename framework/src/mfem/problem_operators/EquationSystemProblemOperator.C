@@ -25,7 +25,7 @@ EquationSystemProblemOperator::SetGridFunctions()
 {
   _trial_var_names = GetEquationSystem()->GetTrialVarNames();
   _test_var_names = GetEquationSystem()->GetTestVarNames();
-  _scalar_var_names = GetEquationSystem()->GetScalarVarNames();
+  _global_scalar_var_names = GetEquationSystem()->GetGlobalScalarVarNames();
   ProblemOperator::SetGridFunctions();
 }
 

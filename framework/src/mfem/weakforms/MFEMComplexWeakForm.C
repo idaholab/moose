@@ -59,10 +59,10 @@ MFEMComplexWeakForm::addKernel(const std::string & name, std::shared_ptr<MFEMKer
 }
 
 void
-MFEMComplexWeakForm::addScalarKernel(const std::string & name,
-                                     std::shared_ptr<MFEMScalarKernel> /*kernel*/)
+MFEMComplexWeakForm::addGlobalScalarKernel(const std::string & name,
+                                           std::shared_ptr<MFEMGlobalScalarKernel> /*kernel*/)
 {
-  mooseError("Unsupported scalar kernel of name '", name, "' detected.");
+  mooseError("Unsupported global scalar kernel of name '", name, "' detected.");
 }
 
 void

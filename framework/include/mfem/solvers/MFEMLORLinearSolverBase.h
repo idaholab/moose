@@ -126,7 +126,7 @@ LORLinearSolverBase<MFEMSolverType>::SetupLOR()
     mooseError("LOR solver setup requires an EquationSystem to be defined.");
   if (_equation_system->IsComplex())
     mooseError("LOR solve is not supported for complex equation systems.");
-  if (_equation_system->IsMultivariate() || _equation_system->HasScalarVariables())
+  if (_equation_system->IsMultivariate() || _equation_system->HasGlobalScalarVariables())
     mooseError("LOR solve is only supported for single-variable systems");
 
   const auto & test_var_name = _equation_system->GetTestVarNames().at(0);

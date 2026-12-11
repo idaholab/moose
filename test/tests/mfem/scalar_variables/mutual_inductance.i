@@ -31,49 +31,49 @@ V = 1
 
 [Variables]
   [I1]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
   [I2]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
 [ScalarKernels]
   [self_inductance_1]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = I1
     coefficient = ${L1}
   []
   [mutual_inductance_1]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = I1
     trial_variable = I2
     coefficient = ${M}
   []
   [resistance_1]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = I1
     coefficient = ${R1}
   []
   [voltage]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = I1
     # A number in place of a function name
     function = ${V}
   []
   [self_inductance_2]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = I2
     coefficient = ${L2}
   []
   [mutual_inductance_2]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = I2
     trial_variable = I1
     coefficient = ${M}
   []
   [resistance_2]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = I2
     coefficient = ${R2}
   []
@@ -95,12 +95,12 @@ V = 1
 
 [Postprocessors]
   [I1]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = I1
     execute_on = 'INITIAL TIMESTEP_END'
   []
   [I2]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = I2
     execute_on = 'INITIAL TIMESTEP_END'
   []

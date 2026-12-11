@@ -66,10 +66,10 @@ dataStore(std::ostream & stream, Moose::MFEM::SolutionState & /*state*/, void * 
     storeVector(stream, gridfunction->imag(), context);
   }
 
-  // Each rank stores its own copy of the replicated scalar variable values
-  auto num_scalar_variables = data->scalar_variables.size();
-  dataStore(stream, num_scalar_variables, context);
-  for (const auto & [name, value] : data->scalar_variables)
+  // Each rank stores its own copy of the replicated global scalar variable values
+  auto num_global_scalar_variables = data->global_scalar_variables.size();
+  dataStore(stream, num_global_scalar_variables, context);
+  for (const auto & [name, value] : data->global_scalar_variables)
   {
     auto stored_name = name;
     dataStore(stream, stored_name, context);
@@ -104,13 +104,13 @@ dataLoad(std::istream & stream, Moose::MFEM::SolutionState & /*state*/, void * c
     loadVector(stream, gf.imag(), context);
   }
 
-  int num_scalar_variables = 0;
-  dataLoad(stream, num_scalar_variables, context);
-  for ([[maybe_unused]] const auto i : make_range(num_scalar_variables))
+  int num_global_scalar_variables = 0;
+  dataLoad(stream, num_global_scalar_variables, context);
+  for ([[maybe_unused]] const auto i : make_range(num_global_scalar_variables))
   {
     std::string name;
     dataLoad(stream, name, context);
-    loadVector(stream, data->scalar_variables.GetRef(name), context);
+    loadVector(stream, data->global_scalar_variables.GetRef(name), context);
   }
 }
 

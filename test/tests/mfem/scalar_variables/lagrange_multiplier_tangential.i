@@ -34,7 +34,7 @@
     fespace = HCurlFESpace
   []
   [lambda]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
@@ -55,14 +55,14 @@
     vector_coefficient = exact
   []
   [multiplier]
-    type = MFEMVectorFEBoundaryTangentScalarCouplingBC
+    type = MFEMVectorFEBoundaryTangentGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
     vector_coefficient = '0 -1 0'
   []
   [constraint]
-    type = MFEMVectorFEBoundaryTangentScalarCouplingBC
+    type = MFEMVectorFEBoundaryTangentGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
@@ -88,7 +88,7 @@
 
 [ScalarKernels]
   [prescribed_circulation]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = lambda
     function = -5
   []
@@ -113,7 +113,7 @@
     function = exact
   []
   [lambda]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = lambda
   []
 []

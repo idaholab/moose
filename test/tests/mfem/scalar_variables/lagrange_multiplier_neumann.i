@@ -58,13 +58,13 @@
     coefficient = forcing
   []
   [multiplier]
-    type = MFEMDomainScalarCouplingKernel
+    type = MFEMDomainGlobalScalarCouplingKernel
     variable = u
     trial_variable = lambda
     coefficient = 2
   []
   [constraint]
-    type = MFEMDomainScalarCouplingKernel
+    type = MFEMDomainGlobalScalarCouplingKernel
     variable = lambda
     trial_variable = u
     coefficient = 2
@@ -90,7 +90,7 @@
     function = exact
   []
   [lambda]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = lambda
   []
 []

@@ -1,0 +1,32 @@
+# MFEMGlobalScalarTimeDerivativeMassKernel
+
+!if! function=hasCapability('mfem')
+
+## Overview
+
+Adds the term
+
+!equation
+k \dot{s}
+
+to the left hand side of the equation of an [MFEMGlobalScalarVariable.md], where $s$ is the global
+scalar variable [!param](/ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel/trial_variable),
+defaulting to the global scalar variable of the equation, and $k$ is the function
+[!param](/ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel/coefficient) of time, evaluated at
+the origin at the time of the solve. For example, this is the voltage across an inductance in the
+equation of a circuit current.
+
+## Example Input File Syntax
+
+!listing test/tests/mfem/scalar_variables/transient_circuit.i block=ScalarKernels
+
+!syntax parameters /ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel
+
+!syntax inputs /ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel
+
+!syntax children /ScalarKernels/MFEMGlobalScalarTimeDerivativeMassKernel
+
+!if-end!
+
+!else
+!include mfem/mfem_warning.md

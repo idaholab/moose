@@ -1303,7 +1303,7 @@ MooseDerivativeStringClass(MFEMMatrixCoefficientName);
 MooseDerivativeStringClass(MFEMFESpaceName);
 MooseDerivativeStringClass(MFEMSolverName);
 MooseDerivativeStringClass(MFEMKernelName);
-MooseDerivativeStringClass(MFEMScalarKernelName);
+MooseDerivativeStringClass(MFEMGlobalScalarKernelName);
 MooseDerivativeStringClass(MFEMBoundaryConditionName);
 MooseDerivativeStringClass(MFEMConstraintName);
 MooseDerivativeStringClass(MFEMWeakFormName);

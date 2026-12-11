@@ -32,7 +32,7 @@
     fespace = HDivFESpace
   []
   [lambda]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
@@ -52,13 +52,13 @@
     vector_coefficient = exact
   []
   [multiplier]
-    type = MFEMVectorFEBoundaryFluxScalarCouplingBC
+    type = MFEMVectorFEBoundaryFluxGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
   []
   [constraint]
-    type = MFEMVectorFEBoundaryFluxScalarCouplingBC
+    type = MFEMVectorFEBoundaryFluxGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
@@ -83,7 +83,7 @@
 
 [ScalarKernels]
   [prescribed_flux]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = lambda
     function = -4
   []
@@ -108,7 +108,7 @@
     function = exact
   []
   [lambda]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = lambda
   []
 []

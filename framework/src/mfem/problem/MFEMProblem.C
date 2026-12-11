@@ -11,8 +11,8 @@
 
 #include "MFEMProblem.h"
 #include "MFEMVariable.h"
-#include "MFEMScalarVariable.h"
-#include "MFEMScalarKernel.h"
+#include "MFEMGlobalScalarVariable.h"
+#include "MFEMGlobalScalarKernel.h"
 #include "MFEMIndicator.h"
 #include "MFEMSubMesh.h"
 #include "MFEMFunctorMaterial.h"
@@ -324,56 +324,60 @@ MFEMProblem::addVariable(const std::string & var_type,
                          InputParameters & parameters)
 {
   validateVariableNumericType(var_type, var_name);
-  const bool is_scalar = isScalarVariableType(var_type);
-  if (is_scalar)
-    addScalarVariable(var_type, var_name, parameters);
+  const bool is_global_scalar = isGlobalScalarVariableType(var_type);
+  if (is_global_scalar)
+    addGlobalScalarVariable(var_type, var_name, parameters);
   else
     addGridFunction(var_type, var_name, parameters);
   // MOOSE variables store DoFs for the trial variable and its time derivatives up to second order;
-  // MFEM GridFunctions and scalar variables store data for only one set of DoFs each, so we must
-  // add additional ones for time derivatives.
+  // MFEM GridFunctions and global scalar variables store data for only one set of DoFs each, so we
+  // must add additional ones for time derivatives.
   if (isTransient())
   {
     const auto time_derivative_var_name =
         getMFEMObject<MFEMVariableBase>("MooseVariableBase", var_name).getTimeDerivativeName();
     getProblemData().time_derivative_map.addTimeDerivativeAssociation(var_name,
                                                                       time_derivative_var_name);
-    if (is_scalar)
-      addScalarVariable(var_type, time_derivative_var_name, parameters);
+    if (is_global_scalar)
+      addGlobalScalarVariable(var_type, time_derivative_var_name, parameters);
     else
       addGridFunction(var_type, time_derivative_var_name, parameters);
   }
 }
 
 bool
-MFEMProblem::isScalarVariableType(const std::string & var_type)
+MFEMProblem::isGlobalScalarVariableType(const std::string & var_type)
 {
-  return var_type == "MFEMScalarVariable" || var_type == "MooseVariableScalar";
+  // MFEMScalarVariable is an alias of MFEMGlobalScalarVariable
+  return var_type == "MFEMGlobalScalarVariable" || var_type == "MFEMScalarVariable" ||
+         var_type == "MooseVariableScalar";
 }
 
 mfem::Vector &
-MFEMProblem::getScalarVariableValue(const std::string & name)
+MFEMProblem::getGlobalScalarVariableValue(const std::string & name)
 {
-  return _problem_data.scalar_variables.GetRef(name);
+  return _problem_data.global_scalar_variables.GetRef(name);
 }
 
 void
-MFEMProblem::addScalarVariable(const std::string & var_type,
-                               const std::string & var_name,
-                               InputParameters & parameters)
+MFEMProblem::addGlobalScalarVariable(const std::string & var_type,
+                                     const std::string & var_name,
+                                     InputParameters & parameters)
 {
-  if (var_type == "MFEMScalarVariable")
-    addObject<MFEMScalarVariable>(var_type, var_name, parameters);
+  if (var_type != "MooseVariableScalar")
+    addObject<MFEMGlobalScalarVariable>(var_type, var_name, parameters);
   else
   {
-    // Add the MFEM scalar variable indirectly from a MOOSE SCALAR variable
-    InputParameters scalar_variable_params = _factory.getValidParams("MFEMScalarVariable");
-    scalar_variable_params.set<MooseEnum>("order") = parameters.get<MooseEnum>("order");
-    addObject<MFEMScalarVariable>("MFEMScalarVariable", var_name, scalar_variable_params);
+    // Add the MFEM global scalar variable indirectly from a MOOSE SCALAR variable
+    InputParameters global_scalar_variable_params =
+        _factory.getValidParams("MFEMGlobalScalarVariable");
+    global_scalar_variable_params.set<MooseEnum>("order") = parameters.get<MooseEnum>("order");
+    addObject<MFEMGlobalScalarVariable>(
+        "MFEMGlobalScalarVariable", var_name, global_scalar_variable_params);
   }
 
-  getProblemData().scalar_variables.Register(
-      var_name, getMFEMObject<MFEMScalarVariable>("MooseVariableBase", var_name).getValue());
+  getProblemData().global_scalar_variables.Register(
+      var_name, getMFEMObject<MFEMGlobalScalarVariable>("MooseVariableBase", var_name).getValue());
 }
 
 void
@@ -457,8 +461,8 @@ MFEMProblem::addScalarKernel(const std::string & kernel_name,
                              const std::string & name,
                              InputParameters & parameters)
 {
-  auto kernel = addObject<MFEMScalarKernel>(kernel_name, name, parameters).front();
-  _problem_data.scalar_kernels.Register(name, kernel);
+  auto kernel = addObject<MFEMGlobalScalarKernel>(kernel_name, name, parameters).front();
+  _problem_data.global_scalar_kernels.Register(name, kernel);
 }
 
 void
@@ -923,10 +927,10 @@ MFEMProblem::addInitialCondition(const std::string & ic_name,
                                  const std::string & name,
                                  InputParameters & parameters)
 {
-  // Constant initial conditions of scalar variables, such as those created from their
+  // Constant initial conditions of global scalar variables, such as those created from their
   // 'initial_condition' parameter, set the replicated value directly
   if (parameters.have_parameter<VariableName>("variable") &&
-      _problem_data.scalar_variables.Has(parameters.get<VariableName>("variable")))
+      _problem_data.global_scalar_variables.Has(parameters.get<VariableName>("variable")))
   {
     const auto & var_name = parameters.get<VariableName>("variable");
     if (ic_name != "ScalarConstantIC" && ic_name != "ConstantIC")
@@ -934,11 +938,11 @@ MFEMProblem::addInitialCondition(const std::string & ic_name,
           "variable",
           "Initial conditions of type '",
           ic_name,
-          "' cannot be applied to MFEM scalar variable '",
+          "' cannot be applied to MFEM global scalar variable '",
           var_name,
           "'. Use its 'initial_condition' parameter, or a ConstantIC or ScalarConstantIC, "
           "instead.");
-    getScalarVariableValue(var_name) = parameters.get<Real>("value");
+    getGlobalScalarVariableValue(var_name) = parameters.get<Real>("value");
     return;
   }
   addObject<MFEMExecutedObject>(ic_name, name, parameters);

@@ -43,11 +43,11 @@ method as shown below
 
 where $\mathbf{J}$ is the Jacobian, and $\delta \vec{u}$ is the incremental solution.
 
-## Scalar variables
+## Global scalar variables
 
-Each [MFEMScalarVariable.md] adds a single global unknown $s_k$, with one equation, to the system.
-The blocks of the scalar variables follow those of the finite element variables, bordering the
-system as
+Each [MFEMGlobalScalarVariable.md] adds a single global unknown $s_k$, with one equation, to the
+system. The blocks of the global scalar variables follow those of the finite element variables,
+bordering the system as
 
 !equation
 \begin{bmatrix} A & B \\ C & D \end{bmatrix}
@@ -55,17 +55,18 @@ system as
 =
 \begin{bmatrix} \vec{b} \\ \vec{g} \end{bmatrix}
 
-Kernels and boundary conditions coupling finite element and scalar variables, such as
-[MFEMDomainScalarCouplingKernel.md] and [MFEMBoundaryScalarCouplingBC.md], build a linear form $l$,
-integrated over the domain or a boundary, on the space of the finite element variable. One whose
-trial variable is the scalar variable $s_k$ contributes $l(\varphi_i)$ to the column $B_{ik}$, and
-one whose test variable is $s_k$ contributes $l(\phi_j)$ to the row $C_{kj}$. Scalar kernels, such as
-[MFEMScalarMassKernel.md] and [MFEMScalarSourceKernel.md], contribute to $D$ and $\vec{g}$.
-Essentially constrained degrees of freedom of the finite element variables are eliminated from
-$C$, moving their contributions to $\vec{g}$, and the corresponding rows of $B$ are zeroed.
+Kernels and boundary conditions coupling finite element and global scalar variables, such as
+[MFEMDomainGlobalScalarCouplingKernel.md] and [MFEMBoundaryGlobalScalarCouplingBC.md], build a
+linear form $l$, integrated over the domain or a boundary, on the space of the finite element
+variable. One whose trial variable is the global scalar variable $s_k$ contributes $l(\varphi_i)$ to
+the column $B_{ik}$, and one whose test variable is $s_k$ contributes $l(\phi_j)$ to the row
+$C_{kj}$. Global scalar kernels, such as [MFEMGlobalScalarMassKernel.md] and
+[MFEMGlobalScalarSourceKernel.md], contribute to $D$ and $\vec{g}$. Essentially constrained degrees
+of freedom of the finite element variables are eliminated from $C$, moving their contributions to
+$\vec{g}$, and the corresponding rows of $B$ are zeroed.
 
-Each scalar variable has one true degree of freedom, owned by rank 0, and its value is replicated
-on every rank.
+Each global scalar variable has one true degree of freedom, owned by rank 0, and its value is
+replicated on every rank.
 
 !if-end!
 

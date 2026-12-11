@@ -32,7 +32,7 @@
     fespace = H1FESpace
   []
   [lambda]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
@@ -55,13 +55,13 @@
     coefficient = exact
   []
   [multiplier]
-    type = MFEMBoundaryScalarCouplingBC
+    type = MFEMBoundaryGlobalScalarCouplingBC
     variable = u
     trial_variable = lambda
     boundary = right
   []
   [constraint]
-    type = MFEMBoundaryScalarCouplingBC
+    type = MFEMBoundaryGlobalScalarCouplingBC
     variable = lambda
     trial_variable = u
     boundary = right
@@ -82,7 +82,7 @@
 
 [ScalarKernels]
   [prescribed_integral]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = lambda
     function = boundary_integral
   []
@@ -107,7 +107,7 @@
     function = exact
   []
   [lambda]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = lambda
   []
 []

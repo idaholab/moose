@@ -154,7 +154,7 @@ MFEMGeometricMultigridSolver::BuildMultigrid(const mfem::Operator & op)
   auto & problem = getMFEMProblem();
 
   if (_equation_system->IsNonlinear() || _equation_system->IsMultivariate() ||
-      _equation_system->HasScalarVariables())
+      _equation_system->HasGlobalScalarVariables())
     mooseError("GeometricMultigridSolver '", name(), "': requires a univariate, linear eq. system");
 
   const int N = _hierarchy->GetNumLevels();

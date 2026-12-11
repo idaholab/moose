@@ -128,12 +128,12 @@ public:
                        InputParameters & parameters);
 
   /**
-   * Adds one MFEM scalar variable to be used in the MFEM solve, either directly or from a MOOSE
-   * variable of the SCALAR family.
+   * Adds one MFEM global scalar variable to be used in the MFEM solve, either directly or from a
+   * MOOSE variable of the SCALAR family.
    */
-  void addScalarVariable(const std::string & var_type,
-                         const std::string & var_name,
-                         InputParameters & parameters);
+  void addGlobalScalarVariable(const std::string & var_type,
+                               const std::string & var_name,
+                               InputParameters & parameters);
 
   using ExternalProblem::addAuxVariable;
   /**
@@ -162,8 +162,8 @@ public:
                  InputParameters & parameters) override;
 
   /**
-   * Override of FEProblemBase::addScalarKernel. Creates an MFEM scalar kernel contributing to the
-   * equation of an MFEM scalar variable.
+   * Override of FEProblemBase::addScalarKernel. Creates an MFEM global scalar kernel contributing
+   * to the equation of an MFEM global scalar variable.
    */
   void addScalarKernel(const std::string & kernel_name,
                        const std::string & name,
@@ -422,9 +422,9 @@ public:
   }
 
   /**
-   * @returns a reference to the replicated value of an MFEM scalar variable
+   * @returns a reference to the replicated value of an MFEM global scalar variable
    */
-  mfem::Vector & getScalarVariableValue(const std::string & name);
+  mfem::Vector & getGlobalScalarVariableValue(const std::string & name);
 
   /**
    * Enumerates the supported numeric representations for MFEM variables and operators.
@@ -473,10 +473,10 @@ protected:
                                    const std::string & var_name) const;
 
   /**
-   * Whether a variable of type @p var_type is an MFEM scalar variable, either directly or as a
-   * MOOSE variable of the SCALAR family.
+   * Whether a variable of type @p var_type is an MFEM global scalar variable, either directly or as
+   * a MOOSE variable of the SCALAR family.
    */
-  static bool isScalarVariableType(const std::string & var_type);
+  static bool isGlobalScalarVariableType(const std::string & var_type);
 
   struct MFEMSolverDefinition
   {

@@ -24,12 +24,12 @@ MFEMWeakFormBase::validParams()
       "bcs", {}, "List of boundary conditions to add to the weak form");
   params.addParam<std::vector<MFEMKernelName>>(
       "kernels", {}, "List of kernels to add to the weak form");
-  params.addParam<std::vector<MFEMScalarKernelName>>(
+  params.addParam<std::vector<MFEMGlobalScalarKernelName>>(
       "scalar_kernels",
       {},
-      "List of scalar kernels to add to the weak form. Defaults to all scalar kernels if "
-      "'kernels' is also unset, and must be set if 'kernels' is set and the weak form involves "
-      "scalar variables.");
+      "List of global scalar kernels to add to the weak form. Defaults to all global scalar "
+      "kernels if 'kernels' is also unset, and must be set if 'kernels' is set and the weak form "
+      "involves global scalar variables.");
   params.addParam<std::vector<MFEMConstraintName>>(
       "constraints", {}, "List of constraints to add to the weak form");
   return params;
@@ -39,7 +39,8 @@ MFEMWeakFormBase::MFEMWeakFormBase(const InputParameters & parameters)
   : MFEMObject(parameters),
     _bc_names(getParam<std::vector<MFEMBoundaryConditionName>>("bcs")),
     _kernel_names(getParam<std::vector<MFEMKernelName>>("kernels")),
-    _scalar_kernel_names(getParam<std::vector<MFEMScalarKernelName>>("scalar_kernels")),
+    _global_scalar_kernel_names(
+        getParam<std::vector<MFEMGlobalScalarKernelName>>("scalar_kernels")),
     _constraint_names(getParam<std::vector<MFEMConstraintName>>("constraints"))
 {
 }
@@ -79,26 +80,27 @@ MFEMWeakFormBase::initEquationSystem()
       addKernel(kernel_name, problem_data.kernels.GetShared(kernel_name));
     }
 
-  // Scalar kernels define equations, as kernels do, so default to all scalar kernels added by the
-  // user only when the kernels are defaulted too. Otherwise require them to be listed, rather than
-  // silently dropping terms from the equations of scalar variables.
+  // Global scalar kernels define equations, as kernels do, so default to all global scalar kernels
+  // added by the user only when the kernels are defaulted too. Otherwise require them to be listed,
+  // rather than silently dropping terms from the equations of global scalar variables.
   if (isParamSetByUser("scalar_kernels"))
-    for (const auto & kernel_name : _scalar_kernel_names)
+    for (const auto & kernel_name : _global_scalar_kernel_names)
     {
-      if (!problem_data.scalar_kernels.Has(kernel_name))
+      if (!problem_data.global_scalar_kernels.Has(kernel_name))
         paramError("scalar_kernels",
-                   "No scalar kernel named '",
+                   "No global scalar kernel named '",
                    kernel_name,
                    "' has been added to the problem.");
-      addScalarKernel(kernel_name, problem_data.scalar_kernels.GetShared(kernel_name));
+      addGlobalScalarKernel(kernel_name, problem_data.global_scalar_kernels.GetShared(kernel_name));
     }
   else if (_kernel_names.empty())
-    for (const auto & [kernel_name, kernel] : problem_data.scalar_kernels)
-      addScalarKernel(kernel_name, kernel);
-  else if (problem_data.scalar_kernels.size() && _equation_system->HasScalarVariables())
+    for (const auto & [kernel_name, kernel] : problem_data.global_scalar_kernels)
+      addGlobalScalarKernel(kernel_name, kernel);
+  else if (problem_data.global_scalar_kernels.size() &&
+           _equation_system->HasGlobalScalarVariables())
     paramError("scalar_kernels",
-               "The scalar kernels of a weak form that involves scalar variables must be listed "
-               "when its kernels are.");
+               "The global scalar kernels of a weak form that involves global scalar variables "
+               "must be listed when its kernels are.");
 
   if (_constraint_names.empty()) // default to all constraints added by user
     for (const auto & [constraint_name, constraint] : problem_data.constraints)
@@ -118,7 +120,8 @@ MFEMWeakFormBase::initEquationSystem()
     _equation_system->SetGradientRequired(problem_data.nonlinear_solver->RequiresGradient());
 
   _equation_system->SetCoefficientManager(problem_data.coefficients);
-  _equation_system->SetScalarVariables(problem_data.scalar_variables, problem_data.comm);
+  _equation_system->SetGlobalScalarVariables(problem_data.global_scalar_variables,
+                                             problem_data.comm);
 
   // Set up initial conditions
   _equation_system->Init(problem_data.gridfunctions,

@@ -13,8 +13,8 @@
 #include "MFEMIntegratedBC.h"
 #include "MFEMEssentialBC.h"
 #include "MFEMEssentialConstraint.h"
-#include "MFEMScalarCouplingKernel.h"
-#include "MFEMScalarCouplingBC.h"
+#include "MFEMGlobalScalarCouplingKernel.h"
+#include "MFEMGlobalScalarCouplingBC.h"
 
 registerMooseObject("MooseApp", MFEMWeakForm);
 
@@ -33,8 +33,8 @@ void
 MFEMWeakForm::addBoundaryCondition(const std::string & name,
                                    std::shared_ptr<MFEMBoundaryCondition> bc)
 {
-  if (auto coupling_bc = std::dynamic_pointer_cast<MFEMScalarCouplingBC>(bc))
-    _equation_system->AddScalarCouplingBC(std::move(coupling_bc));
+  if (auto coupling_bc = std::dynamic_pointer_cast<MFEMGlobalScalarCouplingBC>(bc))
+    _equation_system->AddGlobalScalarCouplingBC(std::move(coupling_bc));
   else if (auto integrated_bc = std::dynamic_pointer_cast<MFEMIntegratedBC>(bc))
     _equation_system->AddIntegratedBC(std::move(integrated_bc));
   else if (auto essential_bc = std::dynamic_pointer_cast<MFEMEssentialBC>(bc))
@@ -46,17 +46,17 @@ MFEMWeakForm::addBoundaryCondition(const std::string & name,
 void
 MFEMWeakForm::addKernel(const std::string & /*name*/, std::shared_ptr<MFEMKernel> kernel)
 {
-  if (auto coupling_kernel = std::dynamic_pointer_cast<MFEMScalarCouplingKernel>(kernel))
-    _equation_system->AddScalarCouplingKernel(std::move(coupling_kernel));
+  if (auto coupling_kernel = std::dynamic_pointer_cast<MFEMGlobalScalarCouplingKernel>(kernel))
+    _equation_system->AddGlobalScalarCouplingKernel(std::move(coupling_kernel));
   else
     _equation_system->AddKernel(std::move(kernel));
 }
 
 void
-MFEMWeakForm::addScalarKernel(const std::string & /*name*/,
-                              std::shared_ptr<MFEMScalarKernel> kernel)
+MFEMWeakForm::addGlobalScalarKernel(const std::string & /*name*/,
+                                    std::shared_ptr<MFEMGlobalScalarKernel> kernel)
 {
-  _equation_system->AddScalarKernel(std::move(kernel));
+  _equation_system->AddGlobalScalarKernel(std::move(kernel));
 }
 
 void

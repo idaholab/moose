@@ -29,7 +29,7 @@ class Vector;
 }
 
 class MFEMKernel;
-class MFEMScalarKernel;
+class MFEMGlobalScalarKernel;
 class MFEMBoundaryCondition;
 class MFEMConstraint;
 
@@ -249,10 +249,10 @@ using SubMeshes = NamedFieldsMap<mfem::ParSubMesh>;
 using GridFunctions = NamedFieldsMap<mfem::ParGridFunction>;
 using ComplexGridFunctions = NamedFieldsMap<mfem::ParComplexGridFunction>;
 using FESpaceHierarchies = NamedFieldsMap<mfem::ParFiniteElementSpaceHierarchy>;
-/// Replicated values of scalar variables, each a vector of size one.
-using ScalarVariables = NamedFieldsMap<mfem::Vector>;
+/// Replicated values of global scalar variables, each a vector of size one.
+using GlobalScalarVariables = NamedFieldsMap<mfem::Vector>;
 using Kernels = NamedFieldsMap<MFEMKernel>;
-using ScalarKernels = NamedFieldsMap<MFEMScalarKernel>;
+using GlobalScalarKernels = NamedFieldsMap<MFEMGlobalScalarKernel>;
 using BoundaryConditions = NamedFieldsMap<MFEMBoundaryCondition>;
 using Constraints = NamedFieldsMap<MFEMConstraint>;
 using EquationSystems = NamedFieldsMap<EquationSystem>;

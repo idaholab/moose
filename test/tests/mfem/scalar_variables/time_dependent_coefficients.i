@@ -1,5 +1,5 @@
-# Scalar variables r and s, from r = s = 0, obeying equations whose coefficients and sources are
-# functions of time:
+# Global scalar variables r and s, from r = s = 0, obeying equations whose coefficients and sources
+# are functions of time:
 #   (1 + t) dr/dt = 1 + t,
 #   (1 + t) s = t (1 + t).
 # Evaluating the functions at the end of each timestep, as MFEM coefficients are, the backward
@@ -22,10 +22,10 @@
 
 [Variables]
   [r]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
   [s]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
@@ -38,23 +38,23 @@
 
 [ScalarKernels]
   [r_rate]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = r
     # A parsed expression in place of a function name
     coefficient = '1 + t'
   []
   [r_source]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = r
     function = '1 + t'
   []
   [s_mass]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = s
     coefficient = k
   []
   [s_source]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = s
     function = 't * (1 + t)'
   []
@@ -76,12 +76,12 @@
 
 [Postprocessors]
   [r]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = r
     execute_on = 'INITIAL TIMESTEP_END'
   []
   [s]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = s
     execute_on = 'INITIAL TIMESTEP_END'
   []

@@ -94,7 +94,7 @@ DerivativeStringToJSON(MFEMMatrixCoefficientName);
 DerivativeStringToJSON(MFEMFESpaceName);
 DerivativeStringToJSON(MFEMSolverName);
 DerivativeStringToJSON(MFEMKernelName);
-DerivativeStringToJSON(MFEMScalarKernelName);
+DerivativeStringToJSON(MFEMGlobalScalarKernelName);
 DerivativeStringToJSON(MFEMBoundaryConditionName);
 DerivativeStringToJSON(MFEMConstraintName);
 DerivativeStringToJSON(MFEMWeakFormName);

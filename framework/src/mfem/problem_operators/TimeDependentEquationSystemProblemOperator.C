@@ -31,7 +31,7 @@ TimeDependentEquationSystemProblemOperator::SetGridFunctions()
 {
   _trial_var_names = GetEquationSystem()->GetTrialVarNames();
   _test_var_names = GetEquationSystem()->GetTestVarNames();
-  _scalar_var_names = GetEquationSystem()->GetScalarVarNames();
+  _global_scalar_var_names = GetEquationSystem()->GetGlobalScalarVarNames();
   TimeDependentProblemOperator::SetGridFunctions();
 }
 
@@ -52,14 +52,15 @@ TimeDependentEquationSystemProblemOperator::Solve()
 {
   auto & dt = _problem.dt();
   auto & gfs = _problem_data.gridfunctions;
-  auto & scalars = _problem_data.scalar_variables;
+  auto & global_scalar_variables = _problem_data.global_scalar_variables;
   auto & tdm = _problem_data.time_derivative_map;
 
   // Initialise time derivative
   for (const auto & trial_var_name : _trial_var_names)
     gfs.GetRef(tdm.getTimeDerivativeName(trial_var_name)) = gfs.GetRef(trial_var_name);
-  for (const auto & scalar_var_name : _scalar_var_names)
-    scalars.GetRef(tdm.getTimeDerivativeName(scalar_var_name)) = scalars.GetRef(scalar_var_name);
+  for (const auto & global_scalar_var_name : _global_scalar_var_names)
+    global_scalar_variables.GetRef(tdm.getTimeDerivativeName(global_scalar_var_name)) =
+        global_scalar_variables.GetRef(global_scalar_var_name);
 
   // Advance time step of the MFEM problem. Time is also updated here, and
   // _problem_operator->SetTime is called inside the ode_solver->Step method to
@@ -71,9 +72,9 @@ TimeDependentEquationSystemProblemOperator::Solve()
   // Set time derivatives
   for (const auto & trial_var_name : _trial_var_names)
     (gfs.GetRef(tdm.getTimeDerivativeName(trial_var_name)) -= gfs.GetRef(trial_var_name)) /= -dt;
-  for (const auto & scalar_var_name : _scalar_var_names)
-    (scalars.GetRef(tdm.getTimeDerivativeName(scalar_var_name)) -=
-     scalars.GetRef(scalar_var_name)) /= -dt;
+  for (const auto & global_scalar_var_name : _global_scalar_var_names)
+    (global_scalar_variables.GetRef(tdm.getTimeDerivativeName(global_scalar_var_name)) -=
+     global_scalar_variables.GetRef(global_scalar_var_name)) /= -dt;
 }
 
 void

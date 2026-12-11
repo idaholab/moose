@@ -31,7 +31,7 @@
     fespace = H1FESpace
   []
   [lambda]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
   []
 []
 
@@ -76,12 +76,12 @@
     coefficient = 4
   []
   [multiplier]
-    type = MFEMDomainScalarCouplingKernel
+    type = MFEMDomainGlobalScalarCouplingKernel
     variable = u
     trial_variable = lambda
   []
   [constraint]
-    type = MFEMDomainScalarCouplingKernel
+    type = MFEMDomainGlobalScalarCouplingKernel
     variable = lambda
     trial_variable = u
   []
@@ -89,7 +89,7 @@
 
 [ScalarKernels]
   [mean]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = lambda
     function = mean
   []
@@ -122,7 +122,7 @@
     function = exact
   []
   [lambda]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = lambda
   []
 []

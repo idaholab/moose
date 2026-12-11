@@ -46,7 +46,7 @@ m = 0.5
     fespace = HCurlFESpace
   []
   [I]
-    type = MFEMScalarVariable
+    type = MFEMGlobalScalarVariable
     initial_condition = 1
     time_derivative = I_dot
   []
@@ -74,25 +74,25 @@ m = 0.5
     variable = A
   []
   [coil_current]
-    type = MFEMVectorFEDomainScalarCouplingKernel
+    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
     variable = A
     trial_variable = I
     vector_coefficient = '-1 0'
   []
   [coil_current_rate]
-    type = MFEMVectorFEDomainScalarCouplingKernel
+    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
     variable = A
     trial_variable = I_dot
     vector_coefficient = '${fparse -j} 0'
   []
   [emf]
-    type = MFEMVectorFEDomainScalarCouplingKernel
+    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
     variable = I
     trial_variable = dA_dt
     vector_coefficient = '${k} 0'
   []
   [flux]
-    type = MFEMVectorFEDomainScalarCouplingKernel
+    type = MFEMVectorFEDomainGlobalScalarCouplingKernel
     variable = I
     trial_variable = A
     vector_coefficient = '${m} 0'
@@ -101,32 +101,32 @@ m = 0.5
 
 [ScalarKernels]
   [inductance]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = I
     coefficient = ${L}
   []
   [resistance]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = I
     coefficient = ${R}
   []
   [capacitor_voltage]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = I
     trial_variable = Q
     coefficient = ${fparse 1 / C}
   []
   [voltage]
-    type = MFEMScalarSourceKernel
+    type = MFEMGlobalScalarSourceKernel
     variable = I
     function = voltage
   []
   [charge_rate]
-    type = MFEMScalarTimeDerivativeMassKernel
+    type = MFEMGlobalScalarTimeDerivativeMassKernel
     variable = Q
   []
   [charging_current]
-    type = MFEMScalarMassKernel
+    type = MFEMGlobalScalarMassKernel
     variable = Q
     trial_variable = I
     coefficient = -1
@@ -149,16 +149,16 @@ m = 0.5
 
 [Postprocessors]
   [I]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = I
     execute_on = 'INITIAL TIMESTEP_END'
   []
   [I_dot]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = I_dot
   []
   [Q]
-    type = MFEMScalarVariableValue
+    type = MFEMGlobalScalarVariableValue
     variable = Q
     execute_on = 'INITIAL TIMESTEP_END'
   []
