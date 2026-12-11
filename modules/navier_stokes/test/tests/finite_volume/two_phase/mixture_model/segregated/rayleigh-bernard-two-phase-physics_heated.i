@@ -1,3 +1,13 @@
+# Heated two-phase Rayleigh-Benard cavity with the linear FV discretization. This is the only
+# linear FV test where the two-phase mixture Physics drives an enthalpy solve (mixture rho, cp and
+# k, with buoyancy from a temperature-dependent density).
+#
+# The density depends on temperature only and the cavity is sealed, so total mass cannot be
+# conserved while the temperature changes: no pressure can absorb the density change. The flow is
+# therefore solved with the variable-density incompressible model, div(rho u) = 0, and the
+# transient is only a pseudo-transient toward steady state. Only the final steady state is
+# compared; there drho/dt = 0, so the model is consistent and the result is meaningful.
+
 mu = 1.0
 rho = 1e3
 mu_d = 0.3
@@ -65,7 +75,8 @@ cp_d = 1
   [NavierStokes]
     [FlowSegregated]
       [flow]
-        compressibility = 'weakly-compressible'
+        # Variable density without drho/dt in the mass equation, see the header comment
+        compressibility = 'incompressible'
 
         density = 'rho_mixture'
         dynamic_viscosity = 'mu_mixture'
@@ -173,7 +184,7 @@ cp_d = 1
   energy_equation_relaxation = '0.5'
   pressure_variable_relaxation = 0.3
 
-  # We need to converge the problem to show conservation
+  # Converge each step tightly so the final state is the converged steady solution
   num_iterations = 200
   pressure_absolute_tolerance = 1e-10
   momentum_absolute_tolerance = 1e-10
