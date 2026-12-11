@@ -40,9 +40,6 @@ namespace Moose::MFEM
 int
 globalScalarTrueVSize(MPI_Comm comm)
 {
-  mooseAssert(comm != MPI_COMM_NULL,
-              "MFEM global scalar variables require the communicator they are replicated over, "
-              "which an EquationSystem receives from Init().");
   int rank;
   MPI_Comm_rank(comm, &rank);
   return rank == 0 ? 1 : 0;
@@ -52,11 +49,10 @@ void
 globalScalarValuesToTrueVector(const GlobalScalarVariables & global_scalar_variables,
                                const std::vector<std::string> & names,
                                mfem::BlockVector & true_vector,
-                               int first_block,
-                               MPI_Comm comm)
+                               int first_block)
 {
   for (const auto i : index_range(names))
-    if (globalScalarTrueVSize(comm))
+    if (globalScalarTrueVSize(global_scalar_variables.GetComm()))
       true_vector.GetBlock(first_block + i).HostWrite()[0] =
           global_scalar_variables.GetRef(names[i]).HostRead()[0];
 }
@@ -65,9 +61,9 @@ void
 globalScalarValuesFromTrueVector(const mfem::BlockVector & true_vector,
                                  int first_block,
                                  const std::vector<std::string> & names,
-                                 GlobalScalarVariables & global_scalar_variables,
-                                 MPI_Comm comm)
+                                 GlobalScalarVariables & global_scalar_variables)
 {
+  const auto comm = global_scalar_variables.GetComm();
   for (const auto i : index_range(names))
   {
     const auto & true_block = true_vector.GetBlock(first_block + i);

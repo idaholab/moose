@@ -12,6 +12,7 @@
 #pragma once
 
 #include "MooseError.h"
+#include "libmesh/communicator.h"
 
 #include <map>
 #include <string>
@@ -180,6 +181,26 @@ private:
   MapType _field_map{};
 };
 
+/// Values of global scalar variables, each a vector of size one, and the communicator over which
+/// they are replicated
+class GlobalScalarVariables : public NamedFieldsMap<mfem::Vector>
+{
+public:
+  /// Set the communicator over which the values are replicated
+  void SetComm(MPI_Comm comm) { _comm = comm; }
+
+  /// Returns the communicator over which the values are replicated
+  [[nodiscard]] MPI_Comm GetComm() const
+  {
+    mooseAssert(_comm != MPI_COMM_NULL,
+                "The communicator of the MFEM global scalar variables has not been set.");
+    return _comm;
+  }
+
+private:
+  MPI_Comm _comm = MPI_COMM_NULL;
+};
+
 /// Lightweight adaptor over a std::map relating names of GridFunctions with the name of their time
 /// derivatives
 class TimeDerivativeMap
@@ -249,8 +270,6 @@ using SubMeshes = NamedFieldsMap<mfem::ParSubMesh>;
 using GridFunctions = NamedFieldsMap<mfem::ParGridFunction>;
 using ComplexGridFunctions = NamedFieldsMap<mfem::ParComplexGridFunction>;
 using FESpaceHierarchies = NamedFieldsMap<mfem::ParFiniteElementSpaceHierarchy>;
-/// Replicated values of global scalar variables, each a vector of size one.
-using GlobalScalarVariables = NamedFieldsMap<mfem::Vector>;
 using Kernels = NamedFieldsMap<MFEMKernel>;
 using GlobalScalarKernels = NamedFieldsMap<MFEMGlobalScalarKernel>;
 using BoundaryConditions = NamedFieldsMap<MFEMBoundaryCondition>;

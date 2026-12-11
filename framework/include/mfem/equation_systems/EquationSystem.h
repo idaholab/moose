@@ -64,12 +64,10 @@ public:
   /// Add boundary condition coupling a field variable and a global scalar variable.
   void AddGlobalScalarCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC> bc);
 
-  /// Initialise, storing references to the problem's variables. The values of the global scalar
-  /// variables are replicated over @p comm.
+  /// Initialise, storing references to the problem's variables.
   virtual void Init(GridFunctions & gridfunctions,
                     ComplexGridFunctions & cmplx_gridfunctions,
                     GlobalScalarVariables & global_scalar_variables,
-                    MPI_Comm comm,
                     mfem::AssemblyLevel assembly_level);
   /**
    * Build all weak-form components via BuildEquationSystem(), form the constrained linear part of

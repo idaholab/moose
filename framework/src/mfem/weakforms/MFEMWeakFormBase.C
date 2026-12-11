@@ -113,7 +113,6 @@ MFEMWeakFormBase::initEquationSystem()
   _equation_system->Init(problem_data.gridfunctions,
                          problem_data.cmplx_gridfunctions,
                          problem_data.global_scalar_variables,
-                         problem_data.comm,
                          getMFEMProblem().assemblyLevel());
 }
 

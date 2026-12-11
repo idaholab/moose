@@ -121,6 +121,7 @@ MFEMProblem::setMesh()
   auto pmesh = mesh().getMFEMParMeshPtr();
   getProblemData().pmesh = pmesh;
   getProblemData().comm = pmesh->GetComm();
+  getProblemData().global_scalar_variables.SetComm(pmesh->GetComm());
   getProblemData().num_procs = pmesh->GetNRanks();
   getProblemData().myid = pmesh->GetMyRank();
 }

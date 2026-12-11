@@ -191,7 +191,6 @@ void
 EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
                      Moose::MFEM::ComplexGridFunctions & /*cmplx_gridfunctions*/,
                      Moose::MFEM::GlobalScalarVariables & global_scalar_variables,
-                     MPI_Comm comm,
                      mfem::AssemblyLevel assembly_level)
 {
   _assembly_level = assembly_level;
@@ -200,7 +199,7 @@ EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
   SetTrialVariableNames();
   CheckConstrainedVariablesAreTrialVariables(_essential_bc_map);
   CheckConstrainedVariablesAreTrialVariables(_essential_constraint_map);
-  _global_scalar_equations.Init(gridfunctions, global_scalar_variables, comm, _trial_var_names);
+  _global_scalar_equations.Init(gridfunctions, global_scalar_variables, _trial_var_names);
   if (HasGlobalScalarVariables() && _assembly_level != mfem::AssemblyLevel::LEGACY)
     mooseError("MFEM global scalar variables are only supported with legacy assembly.");
 

@@ -36,16 +36,14 @@ int globalScalarTrueVSize(MPI_Comm comm);
 void globalScalarValuesToTrueVector(const GlobalScalarVariables & global_scalar_variables,
                                     const std::vector<std::string> & names,
                                     mfem::BlockVector & true_vector,
-                                    int first_block,
-                                    MPI_Comm comm);
+                                    int first_block);
 
 /// Set the replicated values of the global scalar variables @p names from consecutive blocks of
 /// @p true_vector, starting from block @p first_block, by broadcasting the entries owned by rank 0.
 void globalScalarValuesFromTrueVector(const mfem::BlockVector & true_vector,
                                       int first_block,
                                       const std::vector<std::string> & names,
-                                      GlobalScalarVariables & global_scalar_variables,
-                                      MPI_Comm comm);
+                                      GlobalScalarVariables & global_scalar_variables);
 
 /// Build the HypreParMatrix with a single column, owned by rank 0, whose entries are the true-DoF
 /// vector @p column on @p fespace. Only the nonzero entries of @p column are stored.

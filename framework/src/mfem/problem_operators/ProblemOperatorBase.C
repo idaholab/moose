@@ -29,7 +29,8 @@ ProblemOperatorBase::SetGridFunctions()
   _trial_variables = _problem_data.gridfunctions.Get(_trial_var_names);
   _test_variables = _problem_data.gridfunctions.Get(_test_var_names);
 
-  const auto global_scalar_true_vsize = globalScalarTrueVSize(_problem_data.comm);
+  const auto global_scalar_true_vsize =
+      globalScalarTrueVSize(_problem_data.global_scalar_variables.GetComm());
 
   // Set operator size and block structure for trial spaces
   _block_true_offsets_trial.SetSize(_trial_variables.size() + _global_scalar_var_names.size() + 1);
@@ -63,8 +64,7 @@ ProblemOperatorBase::Init()
   globalScalarValuesToTrueVector(_problem_data.global_scalar_variables,
                                  _global_scalar_var_names,
                                  _true_solution,
-                                 _trial_variables.size(),
-                                 _problem_data.comm);
+                                 _trial_variables.size());
   // Sync the flags from the global vector with the sub-vectors (copies to global vector location)
   _true_solution.SyncFromBlocks();
 
@@ -90,8 +90,7 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
       mfem::BlockVector(*_trial_true_vector, _block_true_offsets_trial),
       _trial_variables.size(),
       _global_scalar_var_names,
-      _problem_data.global_scalar_variables,
-      _problem_data.comm);
+      _problem_data.global_scalar_variables);
 }
 
 void

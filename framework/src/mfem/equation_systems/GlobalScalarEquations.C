@@ -92,12 +92,10 @@ GlobalScalarEquations::AddCouplingBC(std::shared_ptr<MFEMGlobalScalarCouplingBC>
 void
 GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
                             GlobalScalarVariables & global_scalar_variables,
-                            MPI_Comm comm,
                             const std::vector<std::string> & field_var_names)
 {
   _gridfunctions = &gridfunctions;
   _global_scalar_variables = &global_scalar_variables;
-  _comm = comm;
   _field_var_names = field_var_names;
 
   // Global scalar variables on the left hand side of any equation, and field variables coupled to
@@ -239,13 +237,14 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
                                   mfem::BlockVector & trueRHS) const
 {
   const auto num_fields = _field_var_names.size();
-  globalScalarValuesToTrueVector(*_global_scalar_variables, _var_names, trueX, num_fields, _comm);
+  const auto comm = _global_scalar_variables->GetComm();
+  globalScalarValuesToTrueVector(*_global_scalar_variables, _var_names, trueX, num_fields);
 
   for (const auto i : index_range(_var_names))
   {
     const auto & var_name = _var_names[i];
     auto & rhs = trueRHS.GetBlock(num_fields + i);
-    if (globalScalarTrueVSize(_comm))
+    if (globalScalarTrueVSize(comm))
       rhs.HostWrite()[0] = libmesh_map_find(_rhs, var_name);
 
     // Blocks coupling global scalar variables, present where kernels couple them. Presence depends
@@ -254,7 +253,7 @@ GlobalScalarEquations::FormBlocks(const std::vector<mfem::Array<int>> & ess_tdof
     // row and column are defined.
     for (const auto j : index_range(_var_names))
       if (const auto it = _coefficients.find({var_name, _var_names[j]}); it != _coefficients.end())
-        h_blocks(num_fields + i, num_fields + j) = globalScalarMatrix(_comm, it->second).release();
+        h_blocks(num_fields + i, num_fields + j) = globalScalarMatrix(comm, it->second).release();
 
     // Blocks coupling the global scalar variable and field variables
     for (const auto j : index_range(_field_var_names))
@@ -290,7 +289,7 @@ void
 GlobalScalarEquations::SetVariablesFromTrueVector(const mfem::BlockVector & trueX) const
 {
   globalScalarValuesFromTrueVector(
-      trueX, _field_var_names.size(), _var_names, *_global_scalar_variables, _comm);
+      trueX, _field_var_names.size(), _var_names, *_global_scalar_variables);
 }
 
 } // namespace Moose::MFEM

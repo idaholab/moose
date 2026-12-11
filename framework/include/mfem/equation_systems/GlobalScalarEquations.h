@@ -63,12 +63,10 @@ public:
    * acted on, and every field variable coupled to one is a trial variable of the system.
    * @param gridfunctions GridFunctions of the field variables
    * @param global_scalar_variables Replicated values of the problem's global scalar variables
-   * @param comm Communicator over which the values are replicated
    * @param field_var_names Field trial variables of the system, in the order of their blocks
    */
   void Init(const GridFunctions & gridfunctions,
             GlobalScalarVariables & global_scalar_variables,
-            MPI_Comm comm,
             const std::vector<std::string> & field_var_names);
 
   /// Names of the global scalar variables solved for, in the order of their blocks. Available once
@@ -142,7 +140,6 @@ private:
   const TimeDerivativeMap * _time_derivative_map = nullptr;
   const GridFunctions * _gridfunctions = nullptr;
   GlobalScalarVariables * _global_scalar_variables = nullptr;
-  MPI_Comm _comm = MPI_COMM_NULL;
 };
 
 } // namespace Moose::MFEM

@@ -116,7 +116,6 @@ public:
     equation_system.Init(_mfem_problem->getProblemData().gridfunctions,
                          _mfem_problem->getProblemData().cmplx_gridfunctions,
                          _mfem_problem->getProblemData().global_scalar_variables,
-                         _mfem_problem->getProblemData().comm,
                          mfem::AssemblyLevel::LEGACY);
 
     mfem::Array<int> block_offsets(2);
