@@ -668,7 +668,7 @@ protected:
   std::vector<std::size_t> _feature_id_to_local_index;
 
   /// A pointer to the periodic boundary constraints object
-  libMesh::PeriodicBoundaries * _pbs;
+  const libMesh::PeriodicBoundaries * _pbs;
 
   std::unique_ptr<libMesh::PointLocatorBase> _point_locator;
 

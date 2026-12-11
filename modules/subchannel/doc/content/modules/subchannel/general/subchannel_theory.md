@@ -85,10 +85,10 @@ where $K_{i} = [\frac{f_w}{Dhy_i} \Delta Z + k_i]$ is an overall axial loss coef
 !! Intentional comment to provide extra spacing
 
 \begin{equation}
-Friction_{ij}  =  -\frac{1}{2} g_{ij} \Delta Z K_{ij} \rho_{} |u_{ij}| u_{ij} = - \frac{1}{2}K_{ij} \frac{w_{ij}|w_{ij}|}{S_{ij} \rho^\star}.
+Friction_{ij}  =  -\frac{1}{2} g_{ij} \Delta Z K_{ij} \rho_{} |u_{ij}| u_{ij} = - \frac{1}{2}K_{ij} \frac{w_{ij}|w_{ij}|}{S_{ij} \bar{\rho}}.
 \end{equation}
 
-where $K_{ij}$ is an overall loss coefficient encompassing lateral concentrated form and friction losses and $S_{ij}$ the lateral flow area between subchannel *i* and subchannel *j*: $S_{ij} = \Delta Z g_{ij}$, $\rho^*$ is the donor cell density.
+where $K_{ij}$ is an overall loss coefficient encompassing lateral concentrated form and friction losses and $S_{ij}$ the lateral flow area between subchannel *i* and subchannel *j*: $S_{ij} = \Delta Z g_{ij}$. Unlike the starred quantities, $\bar{\rho}$ is not a donor-cell value: it is evaluated at the gap, the interface shared by subchannels *i* and *j*, as the mean of the two subchannel densities, $\bar{\rho} = (\rho_i + \rho_j)/2$.
 
 ### Friction factor
 
@@ -239,14 +239,28 @@ limit $0.5 + Pe/12$ is used. The cell Peclet number depends on the equation:
 
 - axial momentum: $Pe = \operatorname{sign}(\dot{m}) / \left[\frac{1}{2}\left(f_w \Delta Z/Dhy + k_i\right)\right]$, from the friction and form loss of the cell;
 - enthalpy: $Pe = \operatorname{sign}(\dot{m})\, \dot{m}\, Dhy\, c_p / (k\, S)$;
-- lateral momentum, the inlet-to-outlet interpolation of the donor density $\rho^{*}$, the flow area
-  of the axial pressure force, and the storage volume of the enthalpy equation: the fixed value
-  $Pe = 0.5$, so $\alpha \approx 0.54$ for `exponential`;
+- lateral momentum, the inlet-to-outlet interpolation of $\bar{\rho}$, the flow area of the axial
+  pressure force, and the storage volume of the enthalpy equation: the fixed value $Pe = 0.5$, so
+  $\alpha \approx 0.54$ for `exponential`;
 - axial heat conduction, for $k/c_p$ and the flow area of each face: $Pe = 0$, so $\alpha = 0.5$ for `exponential`.
 
 The quantities used to evaluate these Peclet numbers are themselves interpolated with $Pe = 0.5$.
 The interpolation scheme does not change the axial mass and enthalpy fluxes. Radial heat conduction
-is evaluated with the enthalpies of the top face, which keeps it implicit in the axial direction.
+through gap $ij$ is also a cell-center term,
+
+\begin{equation}
+\left(\frac{k}{c_p}\right)_{ij,k-1/2} \frac{S_{ij,k} \eta_{ij}}{L_{ij}} \left(h_{i,k-1/2} - h_{j,k-1/2}\right),
+\end{equation}
+
+where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of the two
+subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
+The enthalpy and $k/c_p$ of each subchannel are interpolated with the weight $\alpha$ of that
+subchannel, so the heat leaving one subchannel enters the other. The cell-center values follow
+`interpolation_scheme`. With `upwind` radial conduction uses the enthalpies of the inlet face, so
+it is explicit in the axial direction and stable only while the conduction over a cell is small
+compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
+Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
+to the faces of the cell.
 
 - Conservation of mass:
 
@@ -418,24 +432,24 @@ The pressure unknown of row $k$ is the inlet pressure $P_{i,k-1}$; the pressure 
 block is known (the outlet condition or the solution of the block above) and goes to
 $\vec{b_{p}}$.
 
-- Conservation of linear momentum in the lateral direction, multiplied by $S_{ij,k}\,\rho^{*}$:
+- Conservation of linear momentum in the lateral direction, multiplied by $S_{ij,k}\,\bar{\rho}$:
 
 \begin{equation}
 \label{lateral-momentum-dis}
 \begin{aligned}
-&\frac{L_{ij}\,S_{ij,k}\,\rho^{*}}{\Delta t}\left(w_{ij,k} - w_{ij,k}^{n}\right)
-+ \frac{L_{ij}\,S_{ij,k}\,\rho^{*}}{\Delta Z}\left(\bar{U}_{ij,k}\,\hat{w}_{ij,k}
+&\frac{L_{ij}\,S_{ij,k}\,\bar{\rho}}{\Delta t}\left(w_{ij,k} - w_{ij,k}^{n}\right)
++ \frac{L_{ij}\,S_{ij,k}\,\bar{\rho}}{\Delta Z}\left(\bar{U}_{ij,k}\,\hat{w}_{ij,k}
 - \bar{U}_{ij,k-1}\,\hat{w}_{ij,k-1}\right)
 + \frac{1}{2} K_{ij}\left|w_{ij,k}^{\ell}\right| w_{ij,k} \\
-&- S_{ij,k}^{2}\,\rho^{*}\left(P_{i} - P_{j}\right)_{k-1/2} = 0,
+&- S_{ij,k}^{2}\,\bar{\rho}\left(P_{i} - P_{j}\right)_{k-1/2} = 0,
 \end{aligned}
 \end{equation}
 
 where $\bar{U}_{ij,k} = \frac{1}{2}\left(\frac{\dot{m}_{i,k}^{\ell}}{S_{i,k}\rho_{i,k}} +
 \frac{\dot{m}_{j,k}^{\ell}}{S_{j,k}\rho_{j,k}}\right)$ is the mean axial velocity of the two
 subchannels at node $k$, $\hat{w}_{ij,k} = \alpha\, w_{ij,k} + (1-\alpha)\, w_{ij,k+1}$ is the
-crossflow interpolated to node $k$, and $\rho^{*}$ is the density of the donor subchannel
-interpolated to the cell center, or the mean of those of both subchannels if $w_{ij,k}^{\ell} = 0$.
+crossflow interpolated to node $k$, and, unlike the starred quantities, $\bar{\rho}$ is not a
+donor-cell value but the mean of the two subchannels' densities interpolated to the cell center.
 This equation uses the weight of $Pe = 0.5$. The crossflow below the block is known. The momentum
 equations take $L_{ij}$ as the pitch $p$, the center distance of a quadrilateral lattice; see
 [#34535](https://github.com/idaholab/moose/issues/34535) for triangular assemblies.
@@ -545,24 +559,28 @@ performed before the next flow solve. Its default value of one preserves the ori
 flow-then-enthalpy ordering. Values greater than one opt into thermal subcycling with a lagged flow
 field.
 
-The temperature recovered from the equation of state can be relaxed independently:
+The enthalpy update of the inner iteration can be relaxed:
 
 \begin{equation}
-\vec{T}^{\,\ell+1} =
-\vec{T}^{\,\ell} +
-\alpha_T\left[\vec{T}(\vec{p},\vec{h})-\vec{T}^{\,\ell}\right],
+\vec{h}^{\,\ell+1} =
+\vec{h}^{\,\ell} +
+\alpha_h\left[\vec{h}^{\,*}-\vec{h}^{\,\ell}\right],
 \end{equation}
 
-where $\alpha_T$ is set by [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) and defaults
-to one. The temperature convergence measure uses the unrelaxed equation-of-state update,
+where $\vec{h}^{\,*}$ is the solution of the enthalpy equation, $\alpha_h$ is set by
+[!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) and defaults to one. The temperature is
+recovered from the relaxed enthalpy, $\vec{T}^{\,\ell+1} = \vec{T}(\vec{p},\vec{h}^{\,\ell+1})$, so
+that temperature and enthalpy stay consistent. The relaxed temperature change is scaled by
+$1/\alpha_h$ in the temperature convergence measure,
 
 \begin{equation}
 \epsilon_T =
-\frac{\left\|\vec{T}(\vec{p},\vec{h})-\vec{T}^{\,\ell}\right\|_2}
-{\left\|\vec{T}^{\,\ell}\right\|_2 + 10^{-14}},
+\frac{\left\|\vec{T}^{\,\ell+1}-\vec{T}^{\,\ell}\right\|_2}
+{\alpha_h\left(\left\|\vec{T}^{\,\ell}\right\|_2 + 10^{-14}\right)},
 \end{equation}
 
-so changing `T_relaxation` does not redefine `T_tol`.
+so that it approximates the unrelaxed temperature change and changing `h_relaxation` does not
+redefine `T_tol`.
 
 After all blocks have been processed, SCM checks pressure convergence. The segregated algorithms
 use the relative field change
@@ -603,7 +621,7 @@ based on the lateral momentum equation,
 \begin{equation}
 \label{lateral1}
 f(w_{ij}) = \frac{dw_{ij}}{dt} L_{ij} + \frac{L_{ij} }{\Delta z} \Delta (w_{ij} \bar{U })  - S_{ij} \Delta P_{ij} + \frac{1}{2} K_{ij}
-\frac{w_{ij}|w_{ij}|}{\rho^*}= 0,
+\frac{w_{ij}|w_{ij}|}{\bar{\rho}}= 0,
 \end{equation}
 
 with the Jacobian-free Newton-Krylov method of the nonlinear equation solver (SNES) of the Portable,
@@ -623,7 +641,7 @@ update $\dot{m}$ and $P$ inside the residual function.
 !! Intentional comment to provide extra spacing
 
 This is the default algorithm, selected with `implicit = false` and historically called explicit-segregated, where the unknown flow variables are calculated directly through their governing equations by an axial sweep. The variables are updated sequentially from block inlet to block outlet except for pressure which is updated from block outlet to block inlet. Blocks are solved sequentially from assembly inlet to assembly outlet. The sweep runs cell by cell inside the crossflow residual function, rather than solving a system for the block; in time the algorithm is backward Euler, as are the others. Of the stabilization
-methods, only the temperature relaxation [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) applies; the crossflow damping
+methods, only the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) applies; the crossflow damping
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
 
@@ -710,7 +728,7 @@ is turned off, and then applies the optional equation and solution relaxation de
 steps stabilize the iteration on the coupled $\dot{\mathbf m}$, $\mathbf P$, and $\mathbf W$ fields
 of the monolithic system, where $\mathbf W$ is the vector of crossflows $w_{ij}$. They do not change
 the converged solution but can add outer iterations. They apply to the monolithic algorithm only;
-the temperature relaxation [!param](/Problem/TriSubChannel1PhaseProblem/T_relaxation) described
+the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) described
 above applies to all algorithms.
 
 #### 1. Crossflow damping
@@ -728,13 +746,13 @@ M_{wp}\,\mathbf P^{\ell+1} + M_{ww}\,\mathbf W^{\ell+1} +
 \qquad
 \mathrm{added\_K}_{ij}^{\ell} = \frac{m_{ij}}{\Delta\tau^{\ell}},
 \qquad
-m_{ij} = L_{ij}\,S_{ij}\,\rho^{*},
+m_{ij} = L_{ij}\,S_{ij}\,\bar{\rho},
 \end{equation}
 
 i.e. the diagonal matrix $\mathbf{added\_K}^{\ell}$ is added to $M_{ww}$ and
 $\mathbf{added\_K}^{\ell}\,\mathbf W^{\ell}$ to $\mathbf b_w$. $m_{ij}$ is the crossflow inertia of
 gap $ij$, the coefficient of the time derivative in [lateral-momentum-dis], with $L_{ij}$, $S_{ij}$,
-and $\rho^{*}$ as defined there, and $\Delta\tau^{\ell}$ is the pseudo-time step of monolithic solve
+and $\bar{\rho}$ as defined there, and $\Delta\tau^{\ell}$ is the pseudo-time step of monolithic solve
 $\ell$, one per temperature iteration of the block. The damping thus acts as an added crossflow resistance on the scale of the transient term,
 and improves the conditioning of the monolithic system. Its two parts play different roles:
 

@@ -97,7 +97,7 @@ TriSubChannelMesh::channelIndex(const Point & p) const
   Real x_lim = (_n_rings - 1) * _pitch / 2.0;
 
   // looping over all channels
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     // Distance from the point to subchannel
     distance1 = std::sqrt(std::pow((p(0) - _subchannel_position[i][0]), 2.0) +
@@ -150,7 +150,7 @@ TriSubChannelMesh::computeAssemblyHydraulicParameters()
 
   const Real z = _z_grid.empty() ? 0.0 : _z_grid.front();
 
-  for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+  for (const auto i_ch : make_range(_n_channels))
   {
     _assembly_flow_area += getSubchannelFlowArea(i_ch, z);
     _assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
@@ -245,7 +245,7 @@ TriSubChannelMesh::pinIndex(const Point & p) const
   std::vector<Point> positions;
   Point center(0, 0);
   this->pinPositions(positions, _n_rings, _pitch, center);
-  for (unsigned int i = 0; i < _npins; i++)
+  for (const auto i : make_range(_npins))
   {
     Real x_dist = positions[i](0) - p(0);
     Real y_dist = positions[i](1) - p(1);
@@ -277,11 +277,11 @@ TriSubChannelMesh::pinPositions(std::vector<Point> & positions,
   Real pi = libMesh::pi;
   unsigned int k = 0;
   positions.emplace_back(center(0), center(1));
-  for (unsigned int i = 1; i < nrings; i++)
+  for (const auto i : make_range(1u, nrings))
   {
     dtheta = 2.0 * pi / (i * 6);
     theta = 0.0;
-    for (unsigned int j = 0; j < i * 6; j++)
+    for ([[maybe_unused]] const auto j : make_range(i * 6))
     {
       k = k + 1;
       theta1 = fmod(theta + 1.0e-10, pi / 3.0);

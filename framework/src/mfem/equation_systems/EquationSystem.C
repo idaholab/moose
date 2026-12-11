@@ -230,6 +230,7 @@ EquationSystem::ApplyEssentialConstraint(const std::string & var_name,
   // A mesh without boundary elements, such as a periodic one, has no boundary attributes
   const auto & bdr_attributes = trial_gf.ParFESpace()->GetParMesh()->bdr_attributes;
   global_bdr_markers.SetSize(bdr_attributes.Size() ? bdr_attributes.Max() : 0, 0);
+  global_ess_tdofs.HostWrite();
   global_ess_tdofs.SetSize(0);
   if (_essential_bc_map.Has(var_name))
     for (auto & bc : _essential_bc_map.GetRef(var_name))

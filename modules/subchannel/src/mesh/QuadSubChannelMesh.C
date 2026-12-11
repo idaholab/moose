@@ -72,7 +72,7 @@ QuadSubChannelMesh::computeAssemblyHydraulicParameters()
 
   const Real z = _z_grid.empty() ? 0.0 : _z_grid.front();
 
-  for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+  for (const auto i_ch : make_range(_n_channels))
   {
     _assembly_flow_area += getSubchannelFlowArea(i_ch, z);
     _assembly_wetted_perimeter += getSubchannelWettedPerimeter(i_ch);
@@ -203,7 +203,7 @@ QuadSubChannelMesh::generatePinCenters(
 
   Real offset_x = (nx - 2) * pitch / 2.0;
   Real offset_y = (ny - 2) * pitch / 2.0;
-  for (unsigned int iy = 0; iy < ny - 1; iy++)
-    for (unsigned int ix = 0; ix < nx - 1; ix++)
+  for (const auto iy : make_range(ny - 1))
+    for (const auto ix : make_range(nx - 1))
       pin_centers.push_back(Point(pitch * ix - offset_x, pitch * iy - offset_y, elev));
 }

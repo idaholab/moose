@@ -13,6 +13,12 @@
 #include "Factory.h"
 #include "NEML2Utils.h"
 #include "InputParameterWarehouse.h"
+#include "MooseMesh.h"
+#include "MooseMeshUtils.h"
+#include "MooseUtils.h"
+
+#include "libmesh/boundary_info.h"
+#include "libmesh/elem.h"
 
 #ifdef NEML2_ENABLED
 #include <algorithm>
@@ -78,6 +84,35 @@ NEML2Action::validParams()
       "<block-name> is this action sub-block's name.");
   params.addParam<std::vector<SubdomainName>>(
       "block", {}, "List of blocks (subdomains) where the material model is defined");
+  params.addParam<bool>(
+      "volume",
+      true,
+      "Whether to evaluate the material model at element-interior quadrature points");
+  params.addParam<std::vector<BoundaryName>>(
+      "boundary",
+      {},
+      "Sidesets where the material model is evaluated on the element that owns each side, which "
+      "must be in the NEML2 domain ('block', or all blocks when empty). Pass "
+      "'ANY_DOMAIN_BOUNDARY_ID' to select every sideset on the boundary of the NEML2 domain, i.e. "
+      "whose sides have no other element or one outside the domain.");
+  params.addParam<std::vector<BoundaryName>>(
+      "interface",
+      {},
+      "Internal interfaces where the material model is evaluated on both sides: the elements on "
+      "both sides of each selected side must lie in the NEML2 domain ('block', or all blocks when "
+      "empty). Pass 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' to select every such sideset.");
+  // Block materials need no hint: the same material is reinit'd as BLOCK/FACE/NEIGHBOR data and the
+  // gatherer reads the store for where it is. A true InterfaceMaterial instead lives in the
+  // separate INTERFACE_MATERIAL_DATA store, which the native block/face/neighbor selection never
+  // picks. Since this action builds its gatherers on add_user_object -- before materials exist --
+  // it cannot query the warehouse to tell the two apart from a property name alone, so the
+  // interface-material inputs are named here. Per-input so one action can mix both (e.g. 'jump'
+  // from an InterfaceMaterial and 'stiffness' from a block material).
+  params.addParam<std::vector<MaterialPropertyName>>(
+      "interface_material_inputs",
+      {},
+      "MATERIAL inputs supplied by a true InterfaceMaterial (read from interface material data "
+      "instead of the volume/side material data). Ignored for non-MATERIAL inputs.");
   return params;
 }
 
@@ -90,6 +125,11 @@ NEML2Action::NEML2Action(const InputParameters & params)
                             ? getParam<std::string>("batch_index_generator_name")
                             : "neml2_index_" + getParam<std::string>("model") + "_" + name()),
     _block(getParam<std::vector<SubdomainName>>("block")),
+    _volume(getParam<bool>("volume")),
+    _boundary(getParam<std::vector<BoundaryName>>("boundary")),
+    _interface(getParam<std::vector<BoundaryName>>("interface")),
+    _interface_material_inputs(
+        getParam<std::vector<MaterialPropertyName>>("interface_material_inputs")),
     _skip_input_variables(getParam<std::vector<std::string>>("skip_input_variables"))
 {
   NEML2Utils::assertNEML2Enabled();
@@ -156,6 +196,7 @@ NEML2Action::NEML2Action(const InputParameters & params)
   const auto mpi_comm = comm().get();
 
   _fname = getParam<DataFileName>("input");
+  const NEML2Utils::ScopedDefaultDtype scoped_dtype;
   _model = makeNEML2ModelHandle(eager,
                                 std::string(_fname),
                                 getParam<std::string>("model"),
@@ -174,11 +215,29 @@ NEML2Action::getCommonAction() const
   return *common_block[0];
 }
 
+void
+NEML2Action::addRelationshipManagers(Moose::RelationshipManagerType input_rm_type)
+{
+  // The NEML2 gatherers and batch index generator are DomainUserObjects, which require one layer of
+  // neighbor ghosting (declared in DomainUserObject::validParams) so that neighbor data can be
+  // reinitialized on internal sides in parallel. These user objects are created during the
+  // add_user_object task, which is too late for their relationship managers to attach, so declare
+  // the ghosting here on the action's behalf.
+  auto params = _factory.getValidParams("NEML2BatchIndexGenerator");
+  Action::addRelationshipManagers(input_rm_type, params);
+}
+
 #ifndef NEML2_ENABLED
 
 void
 NEML2Action::act()
 {
+}
+
+bool
+NEML2Action::producesProperty(const MaterialPropertyName &) const
+{
+  return false;
 }
 
 #else
@@ -201,10 +260,22 @@ NEML2Action::act()
       if (!_app.parameters().get<bool>("parse_neml2_only"))
         return;
     printSummary();
+    return;
   }
 
   if (_current_task == "add_user_object")
   {
+    resolveAndValidateEvaluationDomains();
+
+    const bool is_blk = !_block.empty();
+    const bool is_boundary = !_boundary.empty();
+    const bool is_interface = !_interface.empty();
+
+    if (!_volume && !is_boundary && !is_interface)
+      paramError("volume",
+                 "At least one NEML2 evaluation domain must be enabled with 'volume = true', a "
+                 "nonempty 'boundary', or a nonempty 'interface'.");
+
     setupInputMappings(*_model);
     setupOutputMappings(*_model);
     setupDerivativeMappings(*_model);
@@ -212,6 +283,36 @@ NEML2Action::act()
     setupParameterDerivativeMappings(*_model);
 
     checkStatefulConsistency(*_model);
+
+    // Interface material data exists only in the internal-interface callback and therefore cannot
+    // populate volume or external-boundary entries in the shared batch.
+    if (!_interface_material_inputs.empty() && (_volume || is_boundary))
+      paramError("interface_material_inputs",
+                 "Interface material inputs require an interface-only evaluation domain. Disable "
+                 "'volume' and leave 'boundary' empty, or use block/face material inputs that are "
+                 "available in every selected domain.");
+    if (!_interface_material_inputs.empty() && !is_interface)
+      paramError("interface_material_inputs",
+                 "Interface material inputs require at least one internal sideset in 'interface'.");
+
+    // Every interface_material_inputs entry must be a real MATERIAL input. Otherwise a typo or a
+    // non-MATERIAL name would be silently dropped in addGatherer and revert to the default
+    // volume/side routing, producing wrong results with no error.
+    for (const auto & name : _interface_material_inputs)
+    {
+      const auto it = std::find_if(
+          _inputs.begin(), _inputs.end(), [&](const auto & in) { return in.name == name; });
+      if (it == _inputs.end())
+        paramError("interface_material_inputs", "'", name, "' is not a NEML2 input of this model.");
+      if (it->moose_type != NEML2Utils::MOOSEIOType::MATERIAL)
+        paramError(
+            "interface_material_inputs",
+            "'",
+            name,
+            "' is mapped as ",
+            NEML2Utils::stringify(it->moose_type),
+            ", not MATERIAL; only MATERIAL inputs can be routed to interface material data.");
+    }
 
     printSummary();
 
@@ -229,7 +330,19 @@ NEML2Action::act()
       obj_params.set<std::string>("from_moose") = moose_name;
       obj_params.set<std::string>("to_neml2") = neml2_name;
       obj_params.set<MooseEnum>("quantity_type").assign(static_cast<int>(moose_type));
-      obj_params.set<std::vector<SubdomainName>>("block") = _block;
+      if (is_blk)
+        obj_params.set<std::vector<SubdomainName>>("block") = _block;
+      obj_params.set<bool>("volume") = _volume;
+      obj_params.set<std::vector<BoundaryName>>("boundaries") = _boundary;
+      if (is_interface)
+        obj_params.set<std::vector<BoundaryName>>("interface_boundaries") = _interface;
+      // Only a MATERIAL input listed in 'interface_material_inputs' reads from interface material
+      // data; every other input keeps the default volume/side (block/face-neighbor) source.
+      if (moose_type == NEML2Utils::MOOSEIOType::MATERIAL &&
+          std::find(_interface_material_inputs.begin(),
+                    _interface_material_inputs.end(),
+                    moose_name) != _interface_material_inputs.end())
+        obj_params.set<bool>("from_interface_material") = true;
       _problem->addUserObject(obj_type, obj_name, obj_params);
       return obj_name;
     };
@@ -270,6 +383,12 @@ NEML2Action::act()
       auto type = "NEML2BatchIndexGenerator";
       auto params = _factory.getValidParams(type);
       params.applyParameters(parameters());
+      if (is_blk)
+        params.set<std::vector<SubdomainName>>("block") = _block;
+      params.set<bool>("volume") = _volume;
+      params.set<std::vector<BoundaryName>>("boundaries") = _boundary;
+      if (is_interface)
+        params.set<std::vector<BoundaryName>>("interface_boundaries") = _interface;
       _problem->addUserObject(type, _idx_generator_name, params);
     }
 
@@ -278,6 +397,7 @@ NEML2Action::act()
       auto type = "NEML2ModelExecutor";
       auto params = _factory.getValidParams(type);
       params.applyParameters(parameters());
+      params.set<std::unique_ptr<NEML2ModelHandle> *>("_neml2_model_handle") = &_model;
       params.set<UserObjectName>("batch_index_generator") = _idx_generator_name;
       params.set<std::vector<UserObjectName>>("gatherers") = gatherers;
       params.set<std::vector<UserObjectName>>("param_gatherers") = param_gatherers;
@@ -287,24 +407,45 @@ NEML2Action::act()
 
   if (_current_task == "add_material")
   {
-    // Create and register a NEML2ToMOOSE material property retriever; `extra` lets each caller
-    // add the bits that are unique to outputs vs. derivatives.
+    // Create and register NEML2ToMOOSE material property retrievers; `extra` lets each caller add
+    // the bits that are unique to outputs vs. derivatives. Separate block and boundary materials
+    // make MOOSE's material-property integrity checks enforce the selected evaluation domains.
     auto addRetriever = [&](const std::string & moose_name,
                             const std::string & neml2_var,
                             const std::string & moose_tensor_type,
                             auto && extra)
     {
-      auto obj_name = obscureObjectName(moose_name, "neml2_to_moose", "", name());
-      auto obj_type = "NEML2ToMOOSE" + moose_tensor_type + "MaterialProperty";
-      auto obj_params = _factory.getValidParams(obj_type);
-      obj_params.set<UserObjectName>("neml2_executor") = _executor_name;
-      obj_params.set<MaterialPropertyName>("to_moose") = moose_name;
-      obj_params.set<std::string>("from_neml2") = neml2_var;
-      obj_params.set<std::vector<SubdomainName>>("block") = _block;
-      if (_export_output_targets.count(moose_name))
-        obj_params.set<std::vector<OutputName>>("outputs") = _export_output_targets[moose_name];
-      extra(obj_params);
-      _problem->addMaterial(obj_type, obj_name, obj_params);
+      const auto obj_type = "NEML2ToMOOSE" + moose_tensor_type + "MaterialProperty";
+      auto add = [&](const std::string & suffix, const auto & restrict_retriever)
+      {
+        auto obj_params = _factory.getValidParams(obj_type);
+        obj_params.set<UserObjectName>("neml2_executor") = _executor_name;
+        obj_params.set<MaterialPropertyName>("to_moose") = moose_name;
+        obj_params.set<std::string>("from_neml2") = neml2_var;
+        auto sides = _boundary;
+        sides.insert(sides.end(), _interface.begin(), _interface.end());
+        obj_params.set<std::vector<BoundaryName>>("evaluated_boundaries") = sides;
+        restrict_retriever(obj_params);
+        if (_export_output_targets.count(moose_name))
+          obj_params.set<std::vector<OutputName>>("outputs") = _export_output_targets[moose_name];
+        extra(obj_params);
+        _problem->addMaterial(
+            obj_type, obscureObjectName(moose_name, "neml2_to_moose", suffix, name()), obj_params);
+      };
+
+      if (_volume)
+        add("volume",
+            [&](InputParameters & p) { p.set<std::vector<SubdomainName>>("block") = _block; });
+
+      auto sides = _boundary;
+      sides.insert(sides.end(), _interface.begin(), _interface.end());
+      if (!sides.empty())
+      {
+        std::sort(sides.begin(), sides.end());
+        sides.erase(std::unique(sides.begin(), sides.end()), sides.end());
+        add("side",
+            [&](InputParameters & p) { p.set<std::vector<BoundaryName>>("boundary") = sides; });
+      }
     };
 
     // NEML2ToMOOSE output retrievers
@@ -692,6 +833,334 @@ NEML2Action::checkStatefulConsistency(const NEML2ModelHandle & model) const
 }
 
 void
+NEML2Action::resolveAndValidateEvaluationDomains()
+{
+  if (_domains_resolved)
+    return;
+  _domains_resolved = true;
+
+  if (_boundary.empty() && _interface.empty())
+    return;
+
+  mooseAssert(_mesh, "Mesh must exist before resolving NEML2 evaluation domains");
+  const auto & mesh = *_mesh;
+  const auto & mesh_base = mesh.getMesh();
+  const auto & bnd_info = mesh_base.get_boundary_info();
+
+  // Step 1: determine the NEML2 domain D: 'block', or all mesh subdomains when 'block' is empty or
+  // contains 'ANY_BLOCK_ID'.
+  std::set<SubdomainID> domain_blocks;
+  if (_block.empty() || std::find(_block.begin(), _block.end(), "ANY_BLOCK_ID") != _block.end())
+    domain_blocks = mesh.meshSubdomains();
+  else
+  {
+    for (const auto & blk_name : _block)
+      if (!MooseUtils::isDigits(blk_name) && !MooseMeshUtils::hasSubdomainName(mesh_base, blk_name))
+        paramError("block", "Subdomain '", blk_name, "' does not exist in the mesh.");
+    const auto ids = mesh.getSubdomainIDs(_block);
+    domain_blocks.insert(ids.begin(), ids.end());
+  }
+  const auto in_domain = [&](const SubdomainID sid) { return domain_blocks.count(sid) > 0; };
+
+  // Step 2: check the keywords and take them out of the parameter lists.
+  // Both keywords are relative to the NEML2 domain, whose boundary can lie inside the mesh:
+  // 'boundary' takes 'ANY_DOMAIN_BOUNDARY_ID' and 'interface' 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID'.
+  // 'ANY_BOUNDARY_ID' would suggest every sideset of the mesh, so neither parameter accepts it.
+  const auto contains = [](const std::vector<BoundaryName> & names, const std::string & keyword)
+  { return std::find(names.begin(), names.end(), keyword) != names.end(); };
+  const auto reject_other_keywords = [&](const std::string & param,
+                                         const std::vector<BoundaryName> & names,
+                                         const std::string & own_keyword,
+                                         const std::string & selection)
+  {
+    for (const std::string keyword :
+         {"ANY_BOUNDARY_ID", "ANY_DOMAIN_BOUNDARY_ID", "ANY_DOMAIN_INTERNAL_BOUNDARY_ID"})
+      if (keyword != own_keyword && contains(names, keyword))
+        paramError(param,
+                   "'",
+                   keyword,
+                   "' is not accepted in '",
+                   param,
+                   "'; use '",
+                   own_keyword,
+                   "' to select every ",
+                   selection,
+                   ".");
+  };
+  reject_other_keywords("boundary",
+                        _boundary,
+                        "ANY_DOMAIN_BOUNDARY_ID",
+                        "sideset on the boundary of the NEML2 domain");
+  reject_other_keywords("interface",
+                        _interface,
+                        "ANY_DOMAIN_INTERNAL_BOUNDARY_ID",
+                        "internal interface of the NEML2 domain");
+  // A selection rule ('ANY_DOMAIN_BOUNDARY_ID' or 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID') is not a
+  // sideset name. Remove it so that '_boundary' and '_interface' hold only sideset names; the
+  // sidesets the rule selects are appended in step 5. Returns whether the rule was present.
+  const auto separate_selection_rule_from_names =
+      [](std::vector<BoundaryName> & names, const std::string & rule)
+  {
+    const auto it = std::remove(names.begin(), names.end(), rule);
+    const bool found = it != names.end();
+    names.erase(it, names.end());
+    return found;
+  };
+  const bool expand_boundary =
+      separate_selection_rule_from_names(_boundary, "ANY_DOMAIN_BOUNDARY_ID");
+  const bool expand_interface =
+      separate_selection_rule_from_names(_interface, "ANY_DOMAIN_INTERNAL_BOUNDARY_ID");
+
+  // Step 3: collect the candidate sidesets to classify. A keyword may select any sideset of the
+  // mesh, so all of them are candidates when one is present; otherwise only the named ones are.
+  std::set<BoundaryID> candidate_set;
+  if (expand_boundary || expand_interface)
+    candidate_set = mesh.meshSidesetIds();
+
+  // Sidesets listed by name keep the role they are listed under; a keyword only adds the others.
+  // Check that each named sideset exists and record it.
+  std::set<BoundaryID> explicit_ids;
+  const auto collect_explicit_ids =
+      [&](const std::string & param, const std::vector<BoundaryName> & names)
+  {
+    for (const auto & bname : names)
+    {
+      if (bname.empty() ||
+          (!MooseUtils::isDigits(bname) && !MooseMeshUtils::hasBoundaryName(mesh_base, bname)))
+        paramError(param, "Sideset '", bname, "' does not exist in the mesh.");
+      const auto bid = mesh.getBoundaryID(bname);
+      if (!mesh.meshBoundaryIds().count(bid))
+        paramError(param, "Sideset '", bname, "' does not exist in the mesh.");
+      candidate_set.insert(bid);
+      explicit_ids.insert(bid);
+    }
+  };
+  collect_explicit_ids("boundary", _boundary);
+  collect_explicit_ids("interface", _interface);
+
+  // Index the candidates so per-sideset data can live in flat vectors.
+  const std::vector<BoundaryID> candidate_bids(candidate_set.begin(), candidate_set.end());
+  std::map<BoundaryID, std::size_t> bid_to_idx;
+  for (const auto i : index_range(candidate_bids))
+    bid_to_idx[candidate_bids[i]] = i;
+
+  // Step 4: find which cases the sides of each candidate sideset fall into.
+  // Cases of a side relative to D, numbered as in the NEML2 syntax documentation. Each is one bit
+  // so a sideset's cases combine across ranks by bitwise OR.
+  enum SideCase : unsigned char
+  {
+    EXTERNAL_BOUNDARY = 1 << 0,  // case 1: owner in D, no neighbor
+    SUBDOMAIN_BOUNDARY = 1 << 1, // case 2: owner in D, neighbor outside D
+    INTERNAL = 1 << 2,           // case 3: owner and neighbor both in D
+    REVERSED = 1 << 3,           // case 4: owner outside D, neighbor in D
+    OUTSIDE = 1 << 4             // not a case: owner outside D, neighbor absent or outside D
+  };
+  // Bitwise OR of the SideCase values found on each candidate sideset
+  std::vector<unsigned char> side_cases(candidate_bids.size(), 0);
+  // Whether a sideset needs the per-side inspection below
+  std::vector<bool> needs_side_loop(candidate_bids.size(), false);
+  bool any_needs_side_loop = false;
+
+  // Step 4a: classify from the blocks connected to each sideset, which the mesh already stores on
+  // every rank. 'primary' blocks own sides of the sideset; 'secondary' blocks hold their neighbors.
+  for (const auto i : index_range(candidate_bids))
+  {
+    const auto bid = candidate_bids[i];
+    const auto primary_blocks = mesh.getBoundaryConnectedBlocks(bid);
+    const auto secondary_blocks = mesh.getBoundaryConnectedSecondaryBlocks(bid);
+
+    bool any_primary_in_d = false;
+    bool any_primary_outside_d = false;
+    for (const auto sid : primary_blocks)
+      if (in_domain(sid))
+        any_primary_in_d = true;
+      else
+        any_primary_outside_d = true;
+
+    bool any_secondary_in_d = false;
+    for (const auto sid : secondary_blocks)
+      if (in_domain(sid))
+        any_secondary_in_d = true;
+
+    // No side touches D: no cases.
+    if (!any_primary_in_d && !any_secondary_in_d)
+      continue;
+    // Every owner is outside D and some neighbor is inside: the sideset has a REVERSED side.
+    else if (!any_primary_in_d && any_secondary_in_d)
+      side_cases[i] |= REVERSED;
+    // No side has a neighbor: the sides owned in D are EXTERNAL_BOUNDARY, the others OUTSIDE.
+    else if (any_primary_in_d && secondary_blocks.empty())
+    {
+      side_cases[i] |= EXTERNAL_BOUNDARY;
+      if (any_primary_outside_d)
+        side_cases[i] |= OUTSIDE;
+    }
+    // Some owner in D and some neighbor exist, but the block sets do not say which owner pairs with
+    // which neighbor, or whether some sides have no neighbor; the sides may mix
+    // EXTERNAL_BOUNDARY, SUBDOMAIN_BOUNDARY, INTERNAL, and OUTSIDE.
+    else
+    {
+      needs_side_loop[i] = true;
+      any_needs_side_loop = true;
+    }
+  }
+
+  // Step 4b: classify the sidesets step 4a could not by inspecting each of their sides. This
+  // completes step 4a rather than rechecking it: sidesets resolved there are skipped. Each rank
+  // inspects only the sides of elements it owns, so the results are combined across ranks.
+  if (any_needs_side_loop)
+  {
+    for (const auto & [elem_id, side, bid] : bnd_info.build_side_list())
+    {
+      const auto it = bid_to_idx.find(bid);
+      if (it == bid_to_idx.end() || !needs_side_loop[it->second])
+        continue;
+      const Elem * const elem = mesh_base.elem_ptr(elem_id);
+      if (!elem->active() || elem->processor_id() != _app.processor_id())
+        continue;
+
+      const bool elem_in_d = in_domain(elem->subdomain_id());
+      const Elem * const neighbor = elem->neighbor_ptr(side);
+      auto & cases = side_cases[it->second];
+      if (!neighbor)
+        cases |= elem_in_d ? EXTERNAL_BOUNDARY : OUTSIDE;
+      else
+      {
+        mooseAssert(neighbor != libMesh::remote_elem,
+                    "Active local element neighbor must be ghosted");
+        const bool neighbor_in_d = in_domain(neighbor->subdomain_id());
+        if (elem_in_d && !neighbor_in_d)
+          cases |= SUBDOMAIN_BOUNDARY;
+        else if (elem_in_d && neighbor_in_d)
+          cases |= INTERNAL;
+        else if (!elem_in_d && neighbor_in_d)
+          cases |= REVERSED;
+        else
+          cases |= OUTSIDE;
+      }
+    }
+    _communicator.bitwise_or(side_cases);
+  }
+
+  const auto sideset_name = [&](const BoundaryID bid) -> BoundaryName
+  {
+    const auto & sname = bnd_info.get_sideset_name(bid);
+    return sname.empty() ? BoundaryName(std::to_string(bid)) : BoundaryName(sname);
+  };
+
+  // Step 5: expand the keywords by appending the sidesets they select. Sidesets listed by name
+  // keep the parameter they are listed under and are skipped. The appended sidesets are validated
+  // with the named ones in step 6, which rejects a mixed or reversed sideset.
+  const auto n_named_boundary = _boundary.size();
+  const auto n_named_interface = _interface.size();
+  for (const auto i : index_range(candidate_bids))
+  {
+    const auto bid = candidate_bids[i];
+    if (explicit_ids.count(bid))
+      continue;
+    // ANY_DOMAIN_BOUNDARY_ID: every sideset with a side on the boundary of D. A REVERSED side is
+    // selected too, so that step 6 reports it instead of the side being skipped silently.
+    if (expand_boundary && (side_cases[i] & (EXTERNAL_BOUNDARY | SUBDOMAIN_BOUNDARY | REVERSED)))
+      _boundary.push_back(sideset_name(bid));
+    // ANY_DOMAIN_INTERNAL_BOUNDARY_ID: every remaining sideset with an INTERNAL side. 'else' keeps
+    // the two keywords from selecting the same sideset.
+    else if (expand_interface && (side_cases[i] & INTERNAL))
+      _interface.push_back(sideset_name(bid));
+    // Sidesets that do not touch D have no cases and are selected by neither keyword.
+  }
+  // Nothing appended: the keyword matched no sideset.
+  if (expand_boundary && _boundary.size() == n_named_boundary)
+    paramError("boundary",
+               "'ANY_DOMAIN_BOUNDARY_ID' matched no sideset on the boundary of the NEML2 domain. "
+               "Sides between a block of the domain and a block outside it are selected only if "
+               "they belong to a sideset, such as one from SideSetsBetweenSubdomainsGenerator.");
+  if (expand_interface && _interface.size() == n_named_interface)
+    paramError("interface",
+               "'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' matched no sideset whose sides all have both "
+               "elements in the NEML2 domain.");
+
+  // Step 6: validate every selected sideset, whether named or appended by a keyword, against the
+  // cases of its sides.
+  std::set<BoundaryID> selected_boundary_ids;
+  for (const auto & bname : _boundary)
+  {
+    const auto bid = mesh.getBoundaryID(bname);
+    selected_boundary_ids.insert(bid);
+    const auto cases = side_cases[libmesh_map_find(bid_to_idx, bid)];
+    const bool has_bnd = cases & (EXTERNAL_BOUNDARY | SUBDOMAIN_BOUNDARY);
+    const bool has_iface = cases & INTERNAL;
+    const bool has_rev = cases & REVERSED;
+
+    if (has_rev)
+      paramError(
+          "boundary",
+          "Sideset '",
+          bname,
+          "' has a side owned by an element outside the NEML2 domain while its neighbor is inside "
+          "the domain. MOOSE evaluates a boundary on the element that owns each side; use "
+          "FlipSidesetGenerator to reverse the sideset.");
+    // Sides whose two elements are both in the domain are accepted and evaluated on the owning
+    // element only, as DomainUserObject does for 'boundaries', but only in a sideset listed by
+    // name: the keyword selects the boundary of the domain.
+    if (has_bnd && has_iface && !explicit_ids.count(bid))
+      paramError("boundary",
+                 "Sideset '",
+                 bname,
+                 "' contains both sides on the boundary of the NEML2 domain and sides whose two "
+                 "elements are both in the domain, so 'ANY_DOMAIN_BOUNDARY_ID' cannot classify it; "
+                 "list it explicitly in 'boundary' to evaluate every side on its owning element "
+                 "only, or split it into separate sidesets.");
+    if (!has_bnd && !has_iface)
+      paramError("boundary",
+                 "Sideset '",
+                 bname,
+                 "' has no sides owned by an element in the NEML2 domain.");
+    // The sideset also extends beyond the NEML2 domain. Those sides have no batch entries, so an
+    // object on the sideset reading a NEML2 output there would get no value.
+    if (cases & OUTSIDE)
+      paramInfo("boundary",
+                "Sideset '",
+                bname,
+                "' extends beyond the NEML2 domain; no NEML2 output is computed on its sides "
+                "outside the domain.");
+  }
+
+  for (const auto & bname : _interface)
+  {
+    const auto bid = mesh.getBoundaryID(bname);
+    if (selected_boundary_ids.count(bid))
+      paramError("interface",
+                 "Sideset '",
+                 bname,
+                 "' cannot be selected in both 'boundary' and 'interface'.");
+
+    const auto cases = side_cases[libmesh_map_find(bid_to_idx, bid)];
+    const bool has_ext = cases & EXTERNAL_BOUNDARY;
+    const bool has_sub = cases & SUBDOMAIN_BOUNDARY;
+    const bool has_iface = cases & INTERNAL;
+    const bool has_rev = cases & REVERSED;
+
+    if (has_ext)
+      paramError("interface",
+                 "Sideset '",
+                 bname,
+                 "' contains an external side, but interface boundaries must contain neighbors; "
+                 "use 'boundary' instead.");
+    if (has_sub || has_rev)
+      paramError("interface",
+                 "Sideset '",
+                 bname,
+                 "' has a side whose other element is outside the NEML2 domain; use 'boundary' for "
+                 "the edge of a block-restricted domain.");
+    if (!has_iface)
+      paramError("interface",
+                 "Sideset '",
+                 bname,
+                 "' has no internal interface sides in the NEML2 domain.");
+  }
+}
+
+void
 NEML2Action::printSummary() const
 {
   if (!_app.parameters().have_parameter<bool>("parse_neml2_only"))
@@ -771,5 +1240,20 @@ NEML2Action::getLongestMOOSEName() const
   for (const auto & deriv : _derivs)
     max_moose_name_length = std::max(max_moose_name_length, deriv.name.size());
   return max_moose_name_length;
+}
+
+bool
+NEML2Action::producesProperty(const MaterialPropertyName & name) const
+{
+  for (const auto & out : _outputs)
+    if (out.name == name)
+      return true;
+  for (const auto & deriv : _derivs)
+    if (deriv.name == name)
+      return true;
+  for (const auto & pderiv : _param_derivs)
+    if (pderiv.name == name)
+      return true;
+  return false;
 }
 #endif // NEML2_ENABLED

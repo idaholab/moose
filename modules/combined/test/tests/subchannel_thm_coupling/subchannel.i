@@ -53,7 +53,9 @@ heated_length = 1.0
   segregated = false
   verbose_multiapps = true
   verbose_subchannel = false
-  interpolation_scheme = 'upwind'
+  # With upwind, radial heat conduction acts on the enthalpies of the level below each cell, like a
+  # forward Euler step in z, which is unstable at the low flow rate of the pump transient
+  interpolation_scheme = 'central_difference'
   pin_HTC_closure = 'gnielinski'
   friction_closure = 'Chen'
   mixing_closure = 'Chen_Todreas'

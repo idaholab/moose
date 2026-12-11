@@ -50,36 +50,6 @@ hasOverlap(const std::vector<BoundaryName> & lhs, const std::vector<BoundaryName
 
   return false;
 }
-
-bool
-producesProperty(const NEML2Action & action, const MaterialPropertyName & property_name)
-{
-  const auto & outputs = action.getParam<std::vector<std::string>>("moose_outputs");
-  if (std::find(outputs.begin(), outputs.end(), property_name) != outputs.end())
-    return true;
-
-  const auto & derivatives = action.getParam<std::vector<std::string>>("moose_derivatives");
-  return std::find(derivatives.begin(), derivatives.end(), property_name) != derivatives.end();
-}
-
-MaterialPropertyName
-resolveTransferredProperty(ActionWarehouse & awh, const MaterialPropertyName & property_name)
-{
-  for (const auto * const material_action : awh.getActions<AddMaterialAction>())
-  {
-    if (material_action->getMooseObjectType() != "ComputeLagrangianCauchyCustomStress")
-      continue;
-
-    const auto & params = material_action->getObjectParams();
-    if (property_name == "pk1_stress" || property_name == "stress")
-      return params.get<MaterialPropertyName>("custom_cauchy_stress");
-
-    if (property_name == "pk1_jacobian" || property_name == "Jacobian_mult")
-      return params.get<MaterialPropertyName>("custom_cauchy_jacobian");
-  }
-
-  return property_name;
-}
 }
 
 // Register the action for various tasks in the MOOSE execution flow
@@ -226,6 +196,26 @@ ShiftedCohesiveZoneAction::ShiftedCohesiveZoneAction(const InputParameters & par
   }
 }
 
+MaterialPropertyName
+ShiftedCohesiveZoneAction::resolveTransferredProperty(
+    const MaterialPropertyName & property_name) const
+{
+  for (const auto * const material_action : _awh.getActions<AddMaterialAction>())
+  {
+    if (material_action->getMooseObjectType() != "ComputeLagrangianCauchyCustomStress")
+      continue;
+
+    const auto & params = material_action->getObjectParams();
+    if (property_name == "pk1_stress" || property_name == "stress")
+      return params.get<MaterialPropertyName>("custom_cauchy_stress");
+
+    if (property_name == "pk1_jacobian" || property_name == "Jacobian_mult")
+      return params.get<MaterialPropertyName>("custom_cauchy_jacobian");
+  }
+
+  return property_name;
+}
+
 void
 ShiftedCohesiveZoneAction::act()
 {
@@ -260,13 +250,22 @@ ShiftedCohesiveZoneAction::act()
       tangent_names.push_back("pk1_jacobian");
     }
 
+    // NEML2 properties already checked; candidate aliases may resolve to the same property
     std::vector<MaterialPropertyName> validated_neml2_properties;
 
+    // Directional correction evaluates the adjacent continuum stress and tangent on the cohesive
+    // interface. Native materials are reinitialized on interface faces automatically, but NEML2
+    // evaluates only on its declared domains, so a NEML2 block providing the stress or tangent
+    // must list the SCZM boundary in 'interface'.
     const auto validate_neml2_interface =
         [this, &validated_neml2_properties](const MaterialPropertyName & property_name)
     {
-      const auto neml2_property_name = resolveTransferredProperty(_awh, property_name);
+      // Map the SCZM stress/tangent name to the NEML2 property it is computed from, so a missing
+      // interface evaluation is reported before the SCZM kernel uses unavailable data
+      const auto neml2_property_name = resolveTransferredProperty(property_name);
 
+      // In small strain, "stress" and "pk1_stress" can resolve to the same Cauchy stress; check
+      // it once to avoid duplicate traversals and errors
       if (std::find(validated_neml2_properties.begin(),
                     validated_neml2_properties.end(),
                     neml2_property_name) != validated_neml2_properties.end())
@@ -276,7 +275,8 @@ ShiftedCohesiveZoneAction::act()
 
       for (const auto * const neml2_action : _awh.getActions<NEML2Action>())
       {
-        if (!producesProperty(*neml2_action, neml2_property_name))
+        // Check every [NEML2] block that produces the property, not only the first one
+        if (!neml2_action->producesProperty(neml2_property_name))
           continue;
 
         const bool interface_set = neml2_action->isParamSetByUser("interface");
@@ -285,28 +285,28 @@ ShiftedCohesiveZoneAction::act()
         if (!interface_set || interfaces.empty())
           neml2_action->paramError(
               "interface",
-              "This NEML2 block provides the material property '",
+              "The material property '",
               neml2_property_name,
-              "' used by [Physics/SolidMechanics/ShiftedCohesiveZone] with "
-              "directional_correction = true. Set 'interface' to the SCZM boundary (for example, "
-              "interface = ${boundary}) or set "
-              "'directional_correction = false' in the ShiftedCohesiveZone block.");
+              "' produced by this NEML2 block is required on the cohesive interface by "
+              "[Physics/SolidMechanics/ShiftedCohesiveZone] with directional_correction = true. "
+              "This NEML2 block needs 'interface' set to the SCZM boundary (for example, "
+              "interface = ${boundary}) or set 'directional_correction = false' in the "
+              "ShiftedCohesiveZone block.");
 
         if (!hasOverlap(_boundary, interfaces))
           neml2_action->paramError(
               "interface",
-              "This NEML2 block provides the material property '",
+              "The material property '",
               neml2_property_name,
-              "' used by "
+              "' produced by this NEML2 block is required on the cohesive interface by "
               "[Physics/SolidMechanics/ShiftedCohesiveZone] with directional_correction = true, "
-              "but "
-              "its 'interface' setting does not overlap the SCZM boundary. Make the NEML2 "
-              "'interface' include the SCZM boundary or set 'directional_correction = false'.");
-
-        return;
+              "but its 'interface' setting does not overlap the SCZM boundary. This NEML2 block "
+              "needs 'interface' to include the SCZM boundary or set 'directional_correction = "
+              "false' in the ShiftedCohesiveZone block.");
       }
     };
 
+    // Check every stress and tangent name the interface kernel may consume
     for (const auto & stress_name : stress_names)
       validate_neml2_interface(stress_name);
 

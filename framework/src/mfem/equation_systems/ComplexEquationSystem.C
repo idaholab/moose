@@ -164,6 +164,7 @@ ComplexEquationSystem::ApplyComplexEssentialConstraint(const std::string & var_n
   // A mesh without boundary elements, such as a periodic one, has no boundary attributes
   const auto & bdr_attributes = trial_gf.ParFESpace()->GetParMesh()->bdr_attributes;
   global_bdr_markers.SetSize(bdr_attributes.Size() ? bdr_attributes.Max() : 0, 0);
+  global_ess_tdofs.HostWrite();
   global_ess_tdofs.SetSize(0);
   if (_cmplx_essential_bc_map.Has(var_name))
     for (auto & bc : _cmplx_essential_bc_map.GetRef(var_name))
@@ -373,6 +374,12 @@ ComplexEquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
   DeleteHBlocks();
   _h_blocks.SetSize(_test_var_names.size(), _trial_var_names.size());
   _h_blocks = nullptr;
+  std::unique_ptr<mfem::BlockOperator> cmplx_op;
+  if (_assemble_complex_blocks)
+  {
+    cmplx_op = std::make_unique<mfem::BlockOperator>(_block_true_offsets);
+    cmplx_op->owns_blocks = 1;
+  }
   // Zero out RHS and sync memory
   trueRHS = 0.0;
   trueRHS.SyncToBlocks();
@@ -417,7 +424,14 @@ ComplexEquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
         continue;
 
       trueRHS.GetBlock(i) += aux_rhs;
-      _h_blocks(i, j) = aux_a->As<mfem::ComplexHypreParMatrix>()->GetSystemMatrix();
+      if (cmplx_op)
+      {
+        // Transfer ownership of the block to cmplx_op
+        aux_a->SetOperatorOwner(false);
+        cmplx_op->SetBlock(i, j, aux_a->As<mfem::ComplexHypreParMatrix>());
+      }
+      else
+        _h_blocks(i, j) = aux_a->As<mfem::ComplexHypreParMatrix>()->GetSystemMatrix();
     }
   }
 
@@ -425,8 +439,11 @@ ComplexEquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
   trueX.SyncFromBlocks();
   trueRHS.SyncFromBlocks();
 
-  // Create monolithic matrix
-  op.Reset(mfem::HypreParMatrixFromBlocks(_h_blocks));
+  if (cmplx_op)
+    op.Reset(cmplx_op.release());
+  else
+    // Create monolithic matrix
+    op.Reset(mfem::HypreParMatrixFromBlocks(_h_blocks));
 }
 
 // Equation system Mult

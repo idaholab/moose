@@ -112,35 +112,46 @@ class Node(moosetree.Node):
         block itself to the supplied *text*. The second (`setComment(param, text)` sets the comment
         of the supplied *param* with the value of *text*.
         """
+        assert len(args) > 0
+
         if len(args) == 1:
-            param = None
             text = args[0]
-        elif len(args) == 2:
-            param, text = args
+            comment = self.__hitblockcomment
+            if comment is None:
+                if text is None:
+                    return
+                self.parent.__hitnode.insertChild(
+                    self.__hitoffset, hit.NewComment("# {}".format(text))
+                )
+                self.__reinitComments()
+                return
 
-        comment = self.__hitparamcomments.get(param, self.__hitblockcomment)
-        if (comment is not None) and (text is not None):
-            comment.setText("# {}".format(text))
-
-        if (comment is not None) and (text is None):
-            if comment is self.__hitblockcomment:
+            if text is None:
                 self.__hitblockcomment.remove()
                 self.__hitblockcomment = None
-            else:
-                comment.remove()
+                return
 
-        elif (comment is None) and (param is None) and (text is not None):
-            self.parent.__hitnode.insertChild(
-                self.__hitoffset, hit.NewComment("# {}".format(text))
-            )
-            self.__reinitComments()
+            comment.setText("# {}".format(text))
+            return
 
-        elif (comment is None) and (param is not None) and (text is not None):
+        assert len(args) == 2
+        param, text = args
+        comment = self.__hitparamcomments.get(param)
+
+        if comment is None:
+            if text is None:
+                return
             for child in self.__hitnode.children(hit.NodeType.Field):
                 if child.path() == param:
                     child.addChild(hit.NewComment("# {}".format(text), True))
                     self.__reinitComments()
-                    break
+                    return
+
+        if text is None:
+            comment.remove()
+            return
+        assert comment is not None
+        comment.setText("# {}".format(text))
 
     def remove(self):
         """

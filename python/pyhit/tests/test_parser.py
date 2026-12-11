@@ -178,6 +178,17 @@ class TestHitLoad(unittest.TestCase):
         self.assertIn("app_name", root)
         self.assertEqual(root["app_name"], "")
 
+    def testAddParamWithComment(self):
+        root = pyhit.load("tests_block_comment")
+        self.assertEqual("this is the block comment", root(0, 0).comment())
+
+        comment_param = "this is the param comment"
+        root(0, 0)["param"] = 2
+        root(0, 0).setComment("param", comment_param)
+
+        self.assertEqual("this is the block comment", root(0, 0).comment())
+        self.assertEqual(comment_param, root(0, 0).comment("param"))
+
 
 if __name__ == "__main__":
     unittest.main(module=__name__, verbosity=2)
