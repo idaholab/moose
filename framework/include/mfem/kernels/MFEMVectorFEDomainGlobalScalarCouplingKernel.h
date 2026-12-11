@@ -26,9 +26,9 @@ public:
 
   MFEMVectorFEDomainGlobalScalarCouplingKernel(const InputParameters & parameters);
 
+protected:
   virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() override;
 
-protected:
   mfem::VectorCoefficient & _vec_coef;
 };
 

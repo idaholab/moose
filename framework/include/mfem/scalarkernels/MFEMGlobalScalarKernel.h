@@ -44,7 +44,8 @@ public:
 
 protected:
   /// Get the scalar coefficient named by parameter @p param_name, erroring unless it is one that
-  /// coefficientValue() can evaluate: a number, function or postprocessor.
+  /// coefficientValue() can evaluate: a number, function (other than an MFEMParsedFunction) or
+  /// postprocessor.
   mfem::Coefficient & getMeshIndependentCoefficient(const std::string & param_name);
 
   /// Value of @p coefficient, obtained from getMeshIndependentCoefficient(), at the origin.

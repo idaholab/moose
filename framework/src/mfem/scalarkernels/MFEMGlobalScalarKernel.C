@@ -37,15 +37,17 @@ mfem::Coefficient &
 MFEMGlobalScalarKernel::getMeshIndependentCoefficient(const std::string & param_name)
 {
   // Other types, such as those of field variables and block-restricted properties, read data from
-  // the mesh element they are evaluated in, which coefficientValue() does not provide
+  // the mesh element they are evaluated in, which coefficientValue() does not provide. The
+  // coefficient of an MFEMParsedFunction may depend on any of these, so is not accepted either.
   auto & coefficient = getScalarCoefficient(param_name);
   if (!dynamic_cast<mfem::ConstantCoefficient *>(&coefficient) &&
       !dynamic_cast<mfem::FunctionCoefficient *>(&coefficient))
     paramError(param_name,
                "'",
                getParam<MFEMScalarCoefficientName>(param_name),
-               "' must be a number, function or postprocessor, as global scalar variables are not "
-               "associated with a mesh element in which to evaluate other coefficients.");
+               "' must be a number, function or postprocessor, as other coefficients are evaluated "
+               "in a mesh element, which global scalar variables do not have. Use a ParsedFunction "
+               "in place of an MFEMParsedFunction.");
   return coefficient;
 }
 

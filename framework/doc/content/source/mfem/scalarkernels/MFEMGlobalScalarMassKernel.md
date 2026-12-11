@@ -16,8 +16,10 @@ the global scalar variable of the equation, and $k$ is the scalar coefficient
 of the solve. For example, this is the voltage across a resistance in the equation of a circuit
 current.
 
-The coefficient must be a number, function or postprocessor, as a global scalar variable is not
-associated with a mesh element in which to evaluate field variables or material properties.
+The coefficient must be a number, function or postprocessor. Field variables, block-restricted
+material properties and [MFEMParsedFunction.md] objects cannot be used, as they are evaluated in a
+mesh element, which a global scalar variable does not have. Use a
+[ParsedFunction](MooseParsedFunction.md) to combine functions and postprocessors instead.
 
 ## Example Input File Syntax
 

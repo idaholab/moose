@@ -26,9 +26,9 @@ public:
 
   MFEMBoundaryGlobalScalarCouplingBC(const InputParameters & parameters);
 
+protected:
   virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() override;
 
-protected:
   mfem::Coefficient & _coef;
 };
 

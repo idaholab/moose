@@ -35,10 +35,6 @@ public:
   MFEMGlobalScalarCoupling(const InputParameters & parameters);
   virtual ~MFEMGlobalScalarCoupling() = default;
 
-  /// Create the integrator of the linear form coupling the field variable and the global scalar
-  /// variable. Ownership managed by the caller.
-  virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() = 0;
-
   /// Add the integrator created by createCouplingLFIntegrator() to @p lf, over the part of the mesh
   /// the object is restricted to.
   virtual void addCouplingIntegrator(mfem::ParLinearForm & lf) = 0;
@@ -53,6 +49,11 @@ public:
   /// Get name of the global scalar variable, or of its time derivative if that is the trial
   /// variable.
   const VariableName & getGlobalScalarVariableName() const { return _global_scalar_var_name; }
+
+protected:
+  /// Create the integrator of the linear form coupling the field variable and the global scalar
+  /// variable. Ownership managed by the caller.
+  virtual mfem::LinearFormIntegrator * createCouplingLFIntegrator() = 0;
 
 private:
   /// Whether the test variable is the global scalar variable.

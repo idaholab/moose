@@ -175,12 +175,9 @@ public:
   virtual bool IsEigen() const { return false; }
   /// @returns Whether this EquationSystem has time-dependent components
   virtual bool IsTimeDependent() const { return false; }
-  /// @returns Whether this is a multivariate (maybe mixed) equation system, counting both field
-  /// and global scalar variables
-  bool IsMultivariate() const
-  {
-    return _test_var_names.size() + GetGlobalScalarVarNames().size() > 1;
-  }
+  /// @returns Whether this is a multivariate (maybe mixed) equation system, with unknowns other than
+  /// those of a single field variable
+  bool IsMultivariate() const { return _test_var_names.size() > 1 || HasGlobalScalarVariables(); }
   /// @returns Whether nonlinear integrators are present in the equation system
   bool IsNonlinear() const { return _non_linear; }
 
