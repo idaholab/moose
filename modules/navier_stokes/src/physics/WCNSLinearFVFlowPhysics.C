@@ -382,6 +382,20 @@ WCNSLinearFVFlowPhysics::addPressureCorrectionKernels()
 
     getProblem().addLinearFVKernel(kernel_type, kernel_name, params);
   }
+  if (storesDensity())
+  {
+    std::string kernel_type = "LinearWCNSFVMassTimeDerivative";
+    std::string kernel_name = prefix() + "mass_time";
+
+    InputParameters params = getFactory().getValidParams(kernel_type);
+    assignBlocks(params, _blocks);
+    params.set<LinearVariableName>("variable") = _pressure_name;
+    params.set<MooseFunctorName>(NS::density) = timeDerivativeDensityName();
+    if (_porous_medium_treatment)
+      params.set<MooseFunctorName>(NS::porosity) = _flow_porosity_functor_name;
+
+    getProblem().addLinearFVKernel(kernel_type, kernel_name, params);
+  }
 }
 
 void
