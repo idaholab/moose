@@ -73,7 +73,9 @@ optional posting step. In particular:
   read the referenced issues for intent. Do not require every commit to carry
   its own issue reference.
 - Check design and scope, reuse, the MOOSE Code Standard, tests and SQA
-  metadata, documentation, and new-object stub pages.
+  metadata, documentation, and new-object stub pages. Use `moose-docs` to write
+  or fix any documentation page this turns up, and `write-regression-tests` for
+  a missing test.
 - Treat every "required change" as a blocker. Suggestions are not blockers.
 - Use `verify-changes` to verify the changed behavior. A failing relevant
   check is a blocker.
