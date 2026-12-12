@@ -17,8 +17,9 @@ InputParameters
 LinearWCNSFVMassTimeDerivative::validParams()
 {
   InputParameters params = LinearFVElementalKernel::validParams();
-  params.addClassDescription("Adds the mass storage term eps * d(rho)/dt of the weakly-compressible "
-                             "continuity equation to the pressure correction equation.");
+  params.addClassDescription(
+      "Adds the mass storage term eps * d(rho)/dt of the weakly-compressible "
+      "continuity equation to the pressure correction equation.");
   params.addRequiredParam<MooseFunctorName>(
       NS::density,
       "The stored density. Its time derivative must come from the same time integrator and states "
