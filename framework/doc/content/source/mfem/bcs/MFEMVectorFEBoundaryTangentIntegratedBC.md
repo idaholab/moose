@@ -7,9 +7,9 @@
 Adds the boundary integrator for integrating the linear form
 
 !equation
-(\vec n \times \vec f, \vec v)_{\partial\Omega} \,\,\, \forall v \in V
+(\hat n \times \vec f, \vec v)_{\partial\Omega} \,\,\, \forall \vec v \in V
 
-where $\vec v \in H(\mathrm{curl})$, $f$ is a scalar coefficient, and $\hat n$ is the
+where $\vec v \in H(\mathrm{curl})$, $\vec f$ is a vector coefficient, and $\hat n$ is the
 outward facing unit normal vector on the boundary.
 
 ## Example Input File Syntax

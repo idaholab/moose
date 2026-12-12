@@ -534,6 +534,13 @@ addActionTypes(Syntax & syntax)
   addTaskDependency("add_mfem_complex_kernel_components", "add_kernel");
   addTaskDependency("add_mfem_complex_bc_components", "add_bc");
 
+  // add the linear forms of kernels and BCs coupling MFEM field and global scalar variables
+  registerMooseObjectTask("add_mfem_global_scalar_coupling_kernel_linear_forms", Kernel, false);
+  registerMooseObjectTask(
+      "add_mfem_global_scalar_coupling_bc_linear_forms", BoundaryCondition, false);
+  addTaskDependency("add_mfem_global_scalar_coupling_kernel_linear_forms", "add_kernel");
+  addTaskDependency("add_mfem_global_scalar_coupling_bc_linear_forms", "add_bc");
+
   // set mesh FE space
   registerTask("set_mesh_fe_space", true);
   addTaskDependency("set_mesh_fe_space", "add_variable");
@@ -546,10 +553,13 @@ addActionTypes(Syntax & syntax)
   addTaskDependency("add_mfem_weak_forms", "add_aux_variable");
   addTaskDependency("add_mfem_weak_forms", "add_elemental_field_variable");
   addTaskDependency("add_mfem_weak_forms", "add_kernel");
+  addTaskDependency("add_mfem_weak_forms", "add_scalar_kernel");
   addTaskDependency("add_mfem_weak_forms", "add_bc");
   addTaskDependency("add_mfem_weak_forms", "add_constraint");
   addTaskDependency("add_mfem_weak_forms", "add_mfem_complex_kernel_components");
   addTaskDependency("add_mfem_weak_forms", "add_mfem_complex_bc_components");
+  addTaskDependency("add_mfem_weak_forms", "add_mfem_global_scalar_coupling_kernel_linear_forms");
+  addTaskDependency("add_mfem_weak_forms", "add_mfem_global_scalar_coupling_bc_linear_forms");
   addTaskDependency("add_mfem_weak_forms", "add_mfem_fespace_hierarchies");
 
   // build MFEM EquationSystems from MFEMWeakForms used in this problem
@@ -860,6 +870,7 @@ associateSyntaxInner(Syntax & syntax, ActionFactory & /*action_factory*/)
   registerSyntaxTask("AddMFEMWeakFormAction", "WeakForms/*", "add_mfem_weak_forms");
   syntax.registerSyntaxType("WeakForms/*", "MFEMWeakFormName");
   syntax.registerSyntaxType("Kernels/*", "MFEMKernelName");
+  syntax.registerSyntaxType("ScalarKernels/*", "MFEMGlobalScalarKernelName");
   syntax.registerSyntaxType("BCs/*", "MFEMBoundaryConditionName");
   syntax.registerSyntaxType("Constraints/*", "MFEMConstraintName");
   registerSyntaxTask("AddMFEMSubMeshAction", "SubMeshes/*", "add_mfem_submeshes");
@@ -870,6 +881,12 @@ associateSyntaxInner(Syntax & syntax, ActionFactory & /*action_factory*/)
       "AddMFEMComplexKernelComponentAction", "Kernels/*/*", "add_mfem_complex_kernel_components");
   registerSyntaxTask(
       "AddMFEMComplexBCComponentAction", "BCs/*/*", "add_mfem_complex_bc_components");
+  registerSyntaxTask("AddMFEMGlobalScalarCouplingLinearFormAction",
+                     "Kernels/*/LinearForm",
+                     "add_mfem_global_scalar_coupling_kernel_linear_forms");
+  registerSyntaxTask("AddMFEMGlobalScalarCouplingLinearFormAction",
+                     "BCs/*/LinearForm",
+                     "add_mfem_global_scalar_coupling_bc_linear_forms");
   registerSyntaxTask("AddMFEMSolverAction", "Solvers/*", "add_mfem_solver");
   syntax.registerSyntaxType("Solvers/*", "MFEMSolverName");
   registerSyntaxTask(

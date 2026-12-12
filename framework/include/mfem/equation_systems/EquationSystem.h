@@ -20,6 +20,7 @@
 #include "MFEMContainers.h"
 #include "MFEMKernel.h"
 #include "MFEMMixedBilinearFormKernel.h"
+#include "GlobalScalarEquations.h"
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
 
@@ -56,10 +57,15 @@ public:
   virtual void AddEssentialBC(std::shared_ptr<MFEMEssentialBC> bc);
   /// Add constraint associated with essentially constrained DoFs on domains.
   virtual void AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> constraint);
+  /// Add kernel acting only on global scalar variables.
+  void AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel);
+  /// Add kernel or boundary condition coupling a field variable and a global scalar variable.
+  void AddGlobalScalarCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling);
 
-  /// Initialise
+  /// Initialise, storing references to the problem's variables.
   virtual void Init(GridFunctions & gridfunctions,
                     ComplexGridFunctions & cmplx_gridfunctions,
+                    GlobalScalarVariables & global_scalar_variables,
                     mfem::AssemblyLevel assembly_level);
   /**
    * Build all weak-form components via BuildEquationSystem(), form the constrained linear part of
@@ -99,6 +105,14 @@ public:
   // whereas trial variables are associated with gridfunctions.
   const std::vector<std::string> & GetTrialVarNames() const { return _trial_var_names; }
   const std::vector<std::string> & GetTestVarNames() const { return _test_var_names; }
+  /// Global scalar variables solved for, each acting as both a test and a trial variable. Their
+  /// blocks follow those of the field variables.
+  const std::vector<std::string> & GetGlobalScalarVarNames() const
+  {
+    return _global_scalar_equations.GetGlobalScalarVarNames();
+  }
+  /// @returns Whether this EquationSystem solves for any global scalar variables
+  bool HasGlobalScalarVariables() const { return !GetGlobalScalarVarNames().empty(); }
 
   /// Getter for block true offsets associated with the EquationSystem operator
   const mfem::Array<int> & GetBlockOffsets() const { return _block_true_offsets; }
@@ -161,8 +175,9 @@ public:
   virtual bool IsEigen() const { return false; }
   /// @returns Whether this EquationSystem has time-dependent components
   virtual bool IsTimeDependent() const { return false; }
-  /// @returns Whether this is a multivariate (maybe mixed) equation system
-  bool IsMultivariate() const { return _test_var_names.size() > 1; }
+  /// @returns Whether this is a multivariate (maybe mixed) equation system, with unknowns other than
+  /// those of a single field variable
+  bool IsMultivariate() const { return _test_var_names.size() > 1 || HasGlobalScalarVariables(); }
   /// @returns Whether nonlinear integrators are present in the equation system
   bool IsNonlinear() const { return _non_linear; }
 
@@ -198,9 +213,6 @@ protected:
   /// itself, resetting all dimensions to zero.
   void DeleteJacobianBlocks();
 
-  bool VectorContainsName(const std::vector<std::string> & the_vector,
-                          const std::string & name) const;
-
   /// Apply essential constraints associated with var_name to set true DoFs of trial_gf, and update
   /// markers of all essential boundaries
   virtual void ApplyEssentialConstraint(const std::string & var_name,
@@ -219,6 +231,10 @@ protected:
   virtual void BuildBilinearForms();
   /// Build mixed bilinear forms (off-diagonal Jacobian contributions)
   virtual void BuildMixedBilinearForms();
+  /// Build the linear forms, coefficients and right hand sides arising from global scalar kernels
+  /// and from the kernels and boundary conditions coupling field and global scalar variables.
+  /// Called after BuildLinearForms(), so may add to the assembled linear forms of field variables.
+  virtual void BuildGlobalScalarForms();
 
   /// Form linear components of system based on on- and off-diagonal bilinear form
   /// contributions, populate solution and RHS vectors of true DoFs, and apply constraints.
@@ -346,6 +362,9 @@ protected:
   /// Arrays to store essential domain constraints to act on each component of weak form.
   /// Named according to trial variable.
   NamedFieldsMap<std::vector<std::shared_ptr<MFEMEssentialConstraint>>> _essential_constraint_map;
+
+  /// Equations of the global scalar variables, and their couplings to the field variables
+  GlobalScalarEquations _global_scalar_equations;
 
   // Operator handle for the jacobian
   mutable mfem::OperatorHandle _jacobian;

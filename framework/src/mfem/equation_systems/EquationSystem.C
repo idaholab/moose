@@ -46,13 +46,6 @@ EquationSystem::DeleteJacobianBlocks()
   _jacobian_blocks.DeleteAll();
 }
 
-bool
-EquationSystem::VectorContainsName(const std::vector<std::string> & the_vector,
-                                   const std::string & name) const
-{
-  return std::find(the_vector.begin(), the_vector.end(), name) != the_vector.end();
-}
-
 void
 EquationSystem::AddCoupledVariableNameIfMissing(const std::string & coupled_var_name)
 {
@@ -169,8 +162,24 @@ EquationSystem::AddEssentialConstraint(std::shared_ptr<MFEMEssentialConstraint> 
 }
 
 void
+EquationSystem::AddGlobalScalarKernel(std::shared_ptr<MFEMGlobalScalarKernel> kernel)
+{
+  _global_scalar_equations.AddKernel(std::move(kernel));
+}
+
+void
+EquationSystem::AddGlobalScalarCoupling(std::shared_ptr<MFEMGlobalScalarCoupling> coupling)
+{
+  // The field variable is coupled, as the trial variable of the term or, when it is the test
+  // variable, as a linear form kernel couples its test variable. It is then solved for whenever it
+  // has an equation, even one whose only other terms are time derivatives, which do not couple it.
+  AddCoupledVariableNameIfMissing(_global_scalar_equations.AddCoupling(std::move(coupling)));
+}
+
+void
 EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
                      Moose::MFEM::ComplexGridFunctions & /*cmplx_gridfunctions*/,
+                     Moose::MFEM::GlobalScalarVariables & global_scalar_variables,
                      mfem::AssemblyLevel assembly_level)
 {
   _assembly_level = assembly_level;
@@ -179,6 +188,9 @@ EquationSystem::Init(Moose::MFEM::GridFunctions & gridfunctions,
   SetTrialVariableNames();
   CheckConstrainedVariablesAreTrialVariables(_essential_bc_map);
   CheckConstrainedVariablesAreTrialVariables(_essential_constraint_map);
+  _global_scalar_equations.Init(gridfunctions, global_scalar_variables, _trial_var_names);
+  if (HasGlobalScalarVariables() && _assembly_level != mfem::AssemblyLevel::LEGACY)
+    mooseError("MFEM global scalar variables are only supported with legacy assembly.");
 
   for (auto & test_var_name : _test_var_names)
   {
@@ -351,9 +363,11 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
                                  mfem::BlockVector & trueX,
                                  mfem::BlockVector & trueRHS)
 {
-  // Allocate block operator
+  // Allocate block operator, with the blocks of global scalar variables following those of fields
   DeleteHBlocks();
-  _h_blocks.SetSize(_test_var_names.size(), _trial_var_names.size());
+  const auto num_global_scalars = GetGlobalScalarVarNames().size();
+  _h_blocks.SetSize(_test_var_names.size() + num_global_scalars,
+                    _trial_var_names.size() + num_global_scalars);
   _h_blocks = nullptr;
   // Zero out RHS and sync memory
   trueRHS = 0.0;
@@ -402,6 +416,7 @@ EquationSystem::FormSystemMatrix(mfem::OperatorHandle & op,
       _h_blocks(i, j) = aux_a;
     }
   }
+  _global_scalar_equations.FormBlocks(_ess_tdof_lists, _h_blocks, trueX, trueRHS);
   // Sync memory
   trueX.SyncFromBlocks();
   trueRHS.SyncFromBlocks();
@@ -419,7 +434,7 @@ EquationSystem::FormSystem(mfem::BlockVector & trueX, mfem::BlockVector & trueRH
   // Store block offsets
   _block_true_offsets.SetSize(trueX.NumBlocks() + 1);
   _block_true_offsets[0] = 0;
-  for (unsigned i = 0; i < _trial_var_names.size(); i++)
+  for (const auto i : make_range(trueX.NumBlocks()))
     _block_true_offsets[i + 1] = trueX.BlockSize(i);
   _block_true_offsets.PartialSum();
   FormLinearSystem(_linear_operator, trueX, trueRHS);
@@ -456,7 +471,7 @@ void
 EquationSystem::FormJacobianMatrix(const mfem::Vector & u)
 {
   DeleteJacobianBlocks();
-  _jacobian_blocks.SetSize(_test_var_names.size(), _trial_var_names.size());
+  _jacobian_blocks.SetSize(_h_blocks.NumRows(), _h_blocks.NumCols());
   _jacobian_blocks = nullptr;
 
   const mfem::BlockVector update_vector(const_cast<mfem::Vector &>(u), _block_true_offsets);
@@ -475,10 +490,14 @@ EquationSystem::FormJacobianMatrix(const mfem::Vector & u)
     }
     else
       _jacobian_blocks(i, i) = _h_blocks(i, i);
-    for (const auto j : index_range(_trial_var_names))
+    for (const auto j : make_range(std::size_t(_h_blocks.NumCols())))
       if (i != j) // nlf->GetGradient only contributes to on-diagonal blocks
         _jacobian_blocks(i, j) = _h_blocks(i, j);
   }
+  // Equations of global scalar variables have no nonlinear contributions
+  for (const auto i : make_range(_test_var_names.size(), std::size_t(_h_blocks.NumRows())))
+    for (const auto j : make_range(std::size_t(_h_blocks.NumCols())))
+      _jacobian_blocks(i, j) = _h_blocks(i, j);
   // Create monolithic matrix
   _jacobian.Reset(mfem::HypreParMatrixFromBlocks(_jacobian_blocks));
 }
@@ -510,6 +529,7 @@ EquationSystem::SetTrialVariablesFromTrueVectors(const mfem::BlockVector & trueX
     trueX.GetBlock(i).SyncMemory(trueX);
     _gfuncs->Get(trial_var_name)->Distribute(&(trueX.GetBlock(i)));
   }
+  _global_scalar_equations.SetVariablesFromTrueVector(trueX);
   // Solution variables changed: stored projections of solution-dependent coefficients are stale.
   if (_coefficient_manager)
     _coefficient_manager->markSolutionChanged();
@@ -621,11 +641,18 @@ EquationSystem::BuildMixedBilinearForms()
 }
 
 void
+EquationSystem::BuildGlobalScalarForms()
+{
+  _global_scalar_equations.Build(_lfs, /*dt=*/1.0);
+}
+
+void
 EquationSystem::BuildEquationSystem()
 {
   BuildBilinearForms();
   BuildMixedBilinearForms();
   BuildLinearForms();
+  BuildGlobalScalarForms();
   BuildNonlinearForms();
 }
 

@@ -115,6 +115,7 @@ public:
     equation_system.AddKernel(std::move(source_kernels[0]));
     equation_system.Init(_mfem_problem->getProblemData().gridfunctions,
                          _mfem_problem->getProblemData().cmplx_gridfunctions,
+                         _mfem_problem->getProblemData().global_scalar_variables,
                          mfem::AssemblyLevel::LEGACY);
 
     mfem::Array<int> block_offsets(2);

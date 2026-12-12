@@ -13,6 +13,7 @@
 
 #include "MooseError.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@ class ParFiniteElementSpaceHierarchy;
 }
 
 class MFEMKernel;
+class MFEMGlobalScalarKernel;
 class MFEMBoundaryCondition;
 class MFEMConstraint;
 
@@ -178,8 +180,8 @@ private:
   MapType _field_map{};
 };
 
-/// Lightweight adaptor over a std::map relating names of GridFunctions with the name of their time
-/// derivatives
+/// Lightweight adaptor over a std::map relating names of GridFunctions and global scalar variables
+/// with the names of their time derivatives
 class TimeDerivativeMap
 {
 public:
@@ -248,9 +250,17 @@ using GridFunctions = NamedFieldsMap<mfem::ParGridFunction>;
 using ComplexGridFunctions = NamedFieldsMap<mfem::ParComplexGridFunction>;
 using FESpaceHierarchies = NamedFieldsMap<mfem::ParFiniteElementSpaceHierarchy>;
 using Kernels = NamedFieldsMap<MFEMKernel>;
+using GlobalScalarKernels = NamedFieldsMap<MFEMGlobalScalarKernel>;
 using BoundaryConditions = NamedFieldsMap<MFEMBoundaryCondition>;
 using Constraints = NamedFieldsMap<MFEMConstraint>;
 using EquationSystems = NamedFieldsMap<EquationSystem>;
+
+/// Whether @p the_vector of variable names contains @p name
+inline bool
+VectorContainsName(const std::vector<std::string> & the_vector, const std::string & name)
+{
+  return std::find(the_vector.begin(), the_vector.end(), name) != the_vector.end();
+}
 
 } // namespace Moose::MFEM
 

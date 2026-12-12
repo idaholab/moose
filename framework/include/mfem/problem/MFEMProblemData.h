@@ -14,6 +14,7 @@
 #include "EquationSystem.h"
 #include "ComplexEquationSystem.h"
 #include "MFEMContainers.h"
+#include "GlobalScalarVariables.h"
 #include "CoefficientManager.h"
 #include "MFEMLinearSolverBase.h"
 #include "MFEMNonlinearSolverBase.h"
@@ -40,7 +41,9 @@ public:
   Moose::MFEM::GridFunctions gridfunctions;
   Moose::MFEM::TimeDerivativeMap time_derivative_map;
   Moose::MFEM::ComplexGridFunctions cmplx_gridfunctions;
+  Moose::MFEM::GlobalScalarVariables global_scalar_variables;
   Moose::MFEM::Kernels kernels;
+  Moose::MFEM::GlobalScalarKernels global_scalar_kernels;
   Moose::MFEM::BoundaryConditions bcs;
   Moose::MFEM::Constraints constraints;
   Moose::MFEM::EquationSystems eqn_systems;

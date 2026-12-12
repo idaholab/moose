@@ -13,7 +13,6 @@
 #include "MFEMProblem.h"
 #include "MFEMFESpace.h"
 #include "MFEMFESpaceHierarchy.h"
-#include "MooseVariableBase.h"
 #include "MFEMVectorMagnitudeCoefficient.h"
 
 registerMooseObject("MooseApp", MFEMVariable);
@@ -21,7 +20,7 @@ registerMooseObject("MooseApp", MFEMVariable);
 InputParameters
 MFEMVariable::validParams()
 {
-  InputParameters params = MFEMObject::validParams();
+  InputParameters params = MFEMVariableBase::validParams();
   // Create user-facing 'boundary' input for restricting inheriting object to boundaries.
   params.addParam<MFEMFESpaceName>("fespace",
                                    "The finite element space this variable is defined on.");
@@ -29,26 +28,12 @@ MFEMVariable::validParams()
       "fespace_hierarchy",
       "Name of a MFEMFESpaceHierarchy the variable lives on its finest level. "
       "Mutually exclusive with 'fespace'.");
-  // Require moose variable parameters (not used!)
-  params += MooseVariableBase::validParams();
   params.addClassDescription(
       "Class for adding MFEM variables to the problem (`mfem::ParGridFunction`s).");
-  params.registerBase("MooseVariableBase");
-  params.registerSystemAttributeName("MooseVariableBase");
-  params.addParam<VariableName>(
-      "time_derivative",
-      "Optional name to assign to the time derivative of the variable in transient problems.");
   return params;
 }
 
-MFEMVariable::MFEMVariable(const InputParameters & parameters)
-  : MFEMObject(parameters),
-    _time_derivative_name(
-        isParamValid("time_derivative")
-            ? getParam<VariableName>("time_derivative")
-            : VariableName(
-                  getMFEMProblem().getProblemData().time_derivative_map.createTimeDerivativeName(
-                      name())))
+MFEMVariable::MFEMVariable(const InputParameters & parameters) : MFEMVariableBase(parameters)
 {
   const bool has_fespace = isParamSetByUser("fespace");
   const bool has_hierarchy = isParamSetByUser("fespace_hierarchy");

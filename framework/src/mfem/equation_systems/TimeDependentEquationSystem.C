@@ -17,6 +17,7 @@ TimeDependentEquationSystem::TimeDependentEquationSystem(
     const Moose::MFEM::TimeDerivativeMap & time_derivative_map)
   : _dt(1.0), _time_derivative_map(time_derivative_map)
 {
+  _global_scalar_equations.SetTimeDerivativeMap(time_derivative_map);
 }
 
 void
@@ -47,6 +48,12 @@ TimeDependentEquationSystem::AddKernel(std::shared_ptr<MFEMKernel> kernel)
     _td_kernels_map.Get(test_var_name)->Register(trial_var_name, std::move(kernels));
   }
   _td_kernels_map.GetRef(test_var_name).Get(trial_var_name)->push_back(std::move(kernel));
+}
+
+void
+TimeDependentEquationSystem::BuildGlobalScalarForms()
+{
+  _global_scalar_equations.Build(_lfs, _dt);
 }
 
 void

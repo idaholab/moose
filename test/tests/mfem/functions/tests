@@ -107,6 +107,25 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
+  [FunctionsGivenAsNumbersAndExpressions]
+    type = CSVDiff
+    input = parsed_function_source.i
+    # -100 is also the value of the functor material property, so is already in use as a coefficient
+    cli_args = 'Postprocessors/number/type=FunctionValuePostprocessor '
+               'Postprocessors/number/function=-100 '
+               'Postprocessors/expression/type=FunctionValuePostprocessor '
+               'Postprocessors/expression/function="2 * 3" '
+               'Postprocessors/error/outputs=none '
+               'Outputs/file_base=OutputData/FunctionsGivenAsNumbersAndExpressions'
+    csvdiff = OutputData/FunctionsGivenAsNumbersAndExpressions.csv
+    design = 'MFEMProblem.md'
+    issues = '#34625'
+    requirement = 'The system shall accept numbers and parsed expressions in place of the names of '
+                  'functions in MFEM problems, including numbers also used as MFEM coefficients.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
   [MFEMScalarQuadratureFunction]
     type = CSVDiff
     input = quadrature_function_source.i

@@ -77,6 +77,13 @@ As a caution, if using user objects to compute
 `ADReal` values, be sure to execute those user objects on `NONLINEAR` to
 ensure the derivatives in the `ADReal` value are populated.
 
+## MFEM Global Scalar Kernels
+
+In an [MFEMProblem.md], the `ScalarKernels` block holds [MFEMGlobalScalarKernel.md] objects, which
+add terms to the equations of [MFEMGlobalScalarVariable.md] objects. These do not derive from
+`ScalarKernel`, so none of the above applies to them. Their coupling with field variables is
+described in [MFEMGlobalScalarVariable.md].
+
 !syntax list /ScalarKernels objects=True actions=False subsystems=False
 
 !syntax list /ScalarKernels objects=False actions=False subsystems=True

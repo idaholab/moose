@@ -28,18 +28,24 @@ ProblemOperatorBase::SetGridFunctions()
   _trial_variables = _problem_data.gridfunctions.Get(_trial_var_names);
   _test_variables = _problem_data.gridfunctions.Get(_test_var_names);
 
+  const auto global_scalar_true_vsize = _problem_data.global_scalar_variables.TrueVSize();
+
   // Set operator size and block structure for trial spaces
-  _block_true_offsets_trial.SetSize(_trial_variables.size() + 1);
+  _block_true_offsets_trial.SetSize(_trial_variables.size() + _global_scalar_var_names.size() + 1);
   _block_true_offsets_trial[0] = 0;
   for (const auto ind : index_range(_trial_variables))
     _block_true_offsets_trial[ind + 1] = _trial_variables.at(ind)->ParFESpace()->TrueVSize();
+  for (const auto ind : index_range(_global_scalar_var_names))
+    _block_true_offsets_trial[_trial_variables.size() + ind + 1] = global_scalar_true_vsize;
   _block_true_offsets_trial.PartialSum();
 
   // Set operator size and block structure for test spaces
-  _block_true_offsets_test.SetSize(_test_variables.size() + 1);
+  _block_true_offsets_test.SetSize(_test_variables.size() + _global_scalar_var_names.size() + 1);
   _block_true_offsets_test[0] = 0;
   for (const auto ind : index_range(_test_variables))
     _block_true_offsets_test[ind + 1] = _test_variables.at(ind)->ParFESpace()->TrueVSize();
+  for (const auto ind : index_range(_global_scalar_var_names))
+    _block_true_offsets_test[_test_variables.size() + ind + 1] = global_scalar_true_vsize;
   _block_true_offsets_test.PartialSum();
 
   _true_x.Update(_block_true_offsets_trial);
@@ -53,6 +59,8 @@ ProblemOperatorBase::Init()
   _true_solution.Update(_block_true_offsets_trial);
   for (const auto i : index_range(_trial_variables))
     _true_solution.GetBlock(i) = _trial_variables[i]->GetTrueVector();
+  _problem_data.global_scalar_variables.GetTrueDofs(
+      _global_scalar_var_names, _true_solution, _trial_variables.size());
   // Sync the flags from the global vector with the sub-vectors (copies to global vector location)
   _true_solution.SyncFromBlocks();
 
@@ -74,6 +82,10 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
     trial_var->GetTrueVector().SyncMemory(*_trial_true_vector);
     trial_var->SetFromTrueVector();
   }
+  _problem_data.global_scalar_variables.SetFromTrueDofs(
+      _global_scalar_var_names,
+      mfem::BlockVector(*_trial_true_vector, _block_true_offsets_trial),
+      _trial_variables.size());
 }
 
 void

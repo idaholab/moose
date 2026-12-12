@@ -13,6 +13,7 @@
 #include "MFEMIntegratedBC.h"
 #include "MFEMEssentialBC.h"
 #include "MFEMEssentialConstraint.h"
+#include "MFEMGlobalScalarCoupling.h"
 
 registerMooseObject("MooseApp", MFEMWeakForm);
 
@@ -20,8 +21,8 @@ InputParameters
 MFEMWeakForm::validParams()
 {
   InputParameters params = MFEMWeakFormBase::validParams();
-  params.addClassDescription("Builds a real-valued MFEM EquationSystem from the kernels and "
-                             "boundary conditions named by this weak form.");
+  params.addClassDescription("Builds a real-valued MFEM EquationSystem from the kernels, global "
+                             "scalar kernels and boundary conditions named by this weak form.");
   return params;
 }
 
@@ -31,7 +32,9 @@ void
 MFEMWeakForm::addBoundaryCondition(const std::string & name,
                                    std::shared_ptr<MFEMBoundaryCondition> bc)
 {
-  if (auto integrated_bc = std::dynamic_pointer_cast<MFEMIntegratedBC>(bc))
+  if (auto coupling = std::dynamic_pointer_cast<MFEMGlobalScalarCoupling>(bc))
+    _equation_system->AddGlobalScalarCoupling(std::move(coupling));
+  else if (auto integrated_bc = std::dynamic_pointer_cast<MFEMIntegratedBC>(bc))
     _equation_system->AddIntegratedBC(std::move(integrated_bc));
   else if (auto essential_bc = std::dynamic_pointer_cast<MFEMEssentialBC>(bc))
     _equation_system->AddEssentialBC(std::move(essential_bc));
@@ -42,7 +45,17 @@ MFEMWeakForm::addBoundaryCondition(const std::string & name,
 void
 MFEMWeakForm::addKernel(const std::string & /*name*/, std::shared_ptr<MFEMKernel> kernel)
 {
-  _equation_system->AddKernel(std::move(kernel));
+  if (auto coupling = std::dynamic_pointer_cast<MFEMGlobalScalarCoupling>(kernel))
+    _equation_system->AddGlobalScalarCoupling(std::move(coupling));
+  else
+    _equation_system->AddKernel(std::move(kernel));
+}
+
+void
+MFEMWeakForm::addGlobalScalarKernel(const std::string & /*name*/,
+                                    std::shared_ptr<MFEMGlobalScalarKernel> kernel)
+{
+  _equation_system->AddGlobalScalarKernel(std::move(kernel));
 }
 
 void
