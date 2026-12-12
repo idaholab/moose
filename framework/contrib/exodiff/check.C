@@ -381,6 +381,48 @@ Check_Elmt_Block_Connectivity(Exo_Block<INT> * block1, Exo_Block<INT> * block2)
         break;
       }
     }
+
+    // The connectivity of a polyhedron element is the set of nodes of its faces, which does not
+    // pin down how those nodes are divided into faces, so compare the faces themselves too.
+    if (is_same && block1->Is_Nfaced())
+    {
+      if (block1->Num_Faces_per_Elmt(elem) != block2->Num_Faces_per_Elmt(elem))
+      {
+        ERROR(".. Block " << block1->Id() << ": number of faces in local element " << elem + 1
+                          << " doesn't agree (" << block1->Num_Faces_per_Elmt(elem) << " != "
+                          << block2->Num_Faces_per_Elmt(elem) << ").\n");
+        is_same = false;
+        break;
+      }
+
+      for (size_t face = 0; face < block1->Num_Faces_per_Elmt(elem) && is_same; ++face)
+      {
+        if (block1->Num_Nodes_per_Face(elem, face) != block2->Num_Nodes_per_Face(elem, face))
+        {
+          ERROR(".. Block " << block1->Id() << ": number of nodes in face " << face + 1
+                            << " of local element " << elem + 1 << " doesn't agree ("
+                            << block1->Num_Nodes_per_Face(elem, face) << " != "
+                            << block2->Num_Nodes_per_Face(elem, face) << ").\n");
+          is_same = false;
+          break;
+        }
+
+        const INT * face_conn1 = block1->Face_Connectivity(elem, face);
+        const INT * face_conn2 = block2->Face_Connectivity(elem, face);
+        for (size_t node = 0; node < block1->Num_Nodes_per_Face(elem, face); ++node)
+        {
+          if (face_conn1[node] != face_conn2[node])
+          {
+            ERROR(".. Face connectivities in block id "
+                  << block1->Id() << " are not the same.\n"
+                  << "                  First difference is node " << node + 1 << " of face "
+                  << face + 1 << " of local element " << elem + 1 << '\n');
+            is_same = false;
+            break;
+          }
+        }
+      }
+    }
   }
   block2->Free_Connectivity();
   block1->Free_Connectivity();
@@ -423,6 +465,15 @@ Check_Elmt_Block_Params(const Exo_Block<INT> * block1, const Exo_Block<INT> * bl
   {
     ERROR(".. Block " << block1->Id() << ": number of nodes per element doesn't agree ("
                       << block1->Num_Nodes_per_Elmt() << " != " << block2->Num_Nodes_per_Elmt()
+                      << ").\n");
+    is_same = false;
+  }
+  // Exodus counts the faces rather than the nodes of a polyhedron block, so its node count above
+  // is zero for both blocks and carries no information.
+  if (block1->Num_Faces_per_Elmt() != block2->Num_Faces_per_Elmt())
+  {
+    ERROR(".. Block " << block1->Id() << ": total number of faces doesn't agree ("
+                      << block1->Num_Faces_per_Elmt() << " != " << block2->Num_Faces_per_Elmt()
                       << ").\n");
     is_same = false;
   }

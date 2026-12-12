@@ -62,12 +62,31 @@ public:
   /**
    * For a regular block, the number of nodes in each of its elements. For an "NSIDED" (polygon)
    * block, Exodus instead reports the total node count summed over the whole block, since the
-   * elements have differing node counts; use Num_Nodes_per_Elmt(elmt_index) for those.
+   * elements have differing node counts; use Num_Nodes_per_Elmt(elmt_index) for those. For an
+   * "NFACED" (polyhedron) block it is zero, since such a block stores faces rather than nodes.
    */
   size_t Num_Nodes_per_Elmt() const { return num_nodes_per_elmt; }
 
   //! The number of nodes in element \p elmt_index, valid for polygon and regular blocks alike
   size_t Num_Nodes_per_Elmt(size_t elmt_index) const;
+
+  //! Whether this is an "NFACED" block, whose elements are polyhedra defined by their faces
+  bool Is_Nfaced() const { return is_nfaced; }
+
+  /**
+   * The total number of faces summed over the whole block, which is what Exodus reports for an
+   * "NFACED" block. Zero for every other block type, none of which stores face connectivity.
+   */
+  size_t Num_Faces_per_Elmt() const { return num_faces_per_elmt; }
+
+  //! The number of faces of element \p elmt_index of this "NFACED" block
+  size_t Num_Faces_per_Elmt(size_t elmt_index) const;
+
+  //! The number of nodes of local face \p face_index of element \p elmt_index
+  size_t Num_Nodes_per_Face(size_t elmt_index, size_t face_index) const;
+
+  //! The 1-offset node ids of local face \p face_index of element \p elmt_index
+  const INT * Face_Connectivity(size_t elmt_index, size_t face_index) const;
 
   // Block description access functions:
 
@@ -91,6 +110,12 @@ private:
 
   void entity_load_params() override;
 
+  /**
+   * Read the face connectivity of this "NFACED" block and build from it both the per-element
+   * face lists and the synthesized per-element node lists. Called by Load_Connectivity().
+   */
+  std::string load_faces();
+
   EXOTYPE exodus_type() const override;
   const char * label() const override { return "Element Block"; }
   const char * short_label() const override { return "block"; }
@@ -98,13 +123,26 @@ private:
   std::string elmt_type;
   int         num_nodes_per_elmt;
   bool        is_nsided;
+  bool        is_nfaced;
+
+  // The total number of faces over an "NFACED" block, which is what Exodus reports as its
+  // num_faces_per_entry; zero for any other block type.
+  int num_faces_per_elmt;
 
   INT * conn; // Array; holds a matrix, num_elmts by num_nodes_per_elmt.
 
   // Index into conn of the first node of each element, plus a trailing total, so that element e
-  // occupies conn[conn_offset[e], conn_offset[e+1]). Only filled in for "NSIDED" blocks, whose
-  // elements have differing node counts; a regular block indexes conn by a fixed stride instead.
+  // occupies conn[conn_offset[e], conn_offset[e+1]). Filled in for "NSIDED" blocks, whose elements
+  // have differing node counts, and for "NFACED" blocks, where it indexes the node list
+  // synthesized from the element's faces; a regular block indexes conn by a fixed stride instead.
   std::vector<size_t> conn_offset;
+
+  // The faces of an "NFACED" block, flattened: the 1-offset node ids of local face f of element e
+  // occupy face_conn[face_node_offset[i], face_node_offset[i+1]) for i = face_offset[e] + f. As
+  // with conn_offset, each offset array carries a trailing total.
+  std::vector<INT>    face_conn;
+  std::vector<size_t> face_node_offset;
+  std::vector<size_t> face_offset;
 
   friend class ExoII_Read<INT>;
 };
