@@ -24,6 +24,8 @@ in linear thermoelasticity, as illustrated in the example below.
 
 ## Example Input File Syntax
 
+!listing test/tests/mfem/kernels/vector_divergence.i block=/Kernels
+
 !listing test/tests/mfem/kernels/thermal_expansion.i block=/Kernels
 
 !syntax parameters /Kernels/MFEMVectorDivergenceKernel

@@ -10,7 +10,7 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMFlattenedMatrixCoefficient.h"
-#include "libmesh/int_range.h"
+#include "libMeshReducedNamespace.h"
 
 MFEMFlattenedMatrixCoefficient::MFEMFlattenedMatrixCoefficient(mfem::MatrixCoefficient & mat_coef)
   : mfem::VectorCoefficient(mat_coef.GetHeight() * mat_coef.GetWidth()), _mat_coef(&mat_coef)

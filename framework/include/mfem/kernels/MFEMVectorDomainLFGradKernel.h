@@ -35,9 +35,10 @@ protected:
   mfem::VectorCoefficient & _flattened_tensor_coef;
 
 private:
-  /// Return the matrix coefficient F, building f I from the scalar coefficient f if no matrix
-  /// coefficient is provided
-  mfem::MatrixCoefficient & getTensorCoefficient();
+  /// Check that the test variable and F have the shapes the integrator requires, then declare
+  /// the flattened F, building f I from the scalar coefficient f if no matrix coefficient is
+  /// provided
+  mfem::VectorCoefficient & declareFlattenedTensorCoefficient();
 };
 
 #endif

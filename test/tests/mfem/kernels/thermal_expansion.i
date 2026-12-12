@@ -38,8 +38,9 @@ beta = ${fparse thermal_expansion_coefficient * (3 * lambda + 2 * mu)}
 []
 
 [FESpaces]
-  # The thermal strain enters the stress alongside the displacement gradient, so the temperature
-  # is discretized one order lower than the displacement.
+  # Differentiating the displacement to form the strain costs one order of accuracy, so a
+  # temperature one order lower than the displacement approximates the thermal strain to the same
+  # order of accuracy as the strain.
   [H1FESpace]
     type = MFEMScalarFESpace
     fec_type = H1
@@ -135,7 +136,7 @@ beta = ${fparse thermal_expansion_coefficient * (3 * lambda + 2 * mu)}
 [VectorPostprocessors]
   [centreline]
     type = MFEMVariableLineValueSampler
-    variable = displacement
+    variables = displacement
     start_point = '0 0.5 0.5'
     end_point = '8 0.5 0.5'
     num_points = 9

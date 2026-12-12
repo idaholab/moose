@@ -35,8 +35,10 @@ public:
   using mfem::VectorCoefficient::Eval;
 
 private:
+  /// The matrix coefficient being flattened, owned elsewhere
   mfem::MatrixCoefficient * _mat_coef;
-  mutable mfem::DenseMatrix _mat;
+  /// Scratch storage for the matrix evaluated at each integration point
+  mfem::DenseMatrix _mat;
 };
 
 #endif

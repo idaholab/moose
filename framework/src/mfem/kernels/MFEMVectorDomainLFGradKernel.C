@@ -27,8 +27,8 @@ MFEMVectorDomainLFGradKernel::validParams()
   params.addParam<MFEMScalarCoefficientName>(
       "coefficient",
       "1.",
-      "Name of the scalar coefficient f defining the isotropic tensor F = f I. Unused if "
-      "'matrix_coefficient' is set.");
+      "Name of the scalar coefficient f defining the isotropic tensor F = f I. Cannot be set "
+      "together with 'matrix_coefficient'.");
   params.addParam<MFEMMatrixCoefficientName>(
       "matrix_coefficient",
       "Name of the matrix coefficient F, whose entry (i, j) multiplies the derivative of "
@@ -37,39 +37,53 @@ MFEMVectorDomainLFGradKernel::validParams()
 }
 
 MFEMVectorDomainLFGradKernel::MFEMVectorDomainLFGradKernel(const InputParameters & parameters)
-  : MFEMKernel(parameters),
-    _flattened_tensor_coef(
-        getMFEMProblem().getCoefficients().declareVector<MFEMFlattenedMatrixCoefficient>(
-            "__VectorDomainLFGradKernel_" +
-                parameters.get<std::string>(MooseBase::unique_name_param),
-            getTensorCoefficient()))
+  : MFEMKernel(parameters), _flattened_tensor_coef(declareFlattenedTensorCoefficient())
 {
 }
 
-mfem::MatrixCoefficient &
-MFEMVectorDomainLFGradKernel::getTensorCoefficient()
+mfem::VectorCoefficient &
+MFEMVectorDomainLFGradKernel::declareFlattenedTensorCoefficient()
 {
+  // mfem::VectorDomainLFGradIntegrator sizes the element vector from the shape of F alone, and
+  // MFEM does not check that size against the test space during assembly.
+  const auto & fespace = getMFEMProblem().getMFEMVariableFESpace(_test_var_name);
+  const int sdim = fespace.GetParMesh()->SpaceDimension();
+  // GetVectorDim() exceeds GetVDim() for vector-valued basis functions, such as Nedelec elements.
+  if (fespace.GetVDim() != sdim || fespace.GetVectorDim() != sdim)
+    paramError("variable",
+               "must be a vector variable with one component per spatial dimension (",
+               sdim,
+               "), each in a scalar finite element space such as H1.");
+
+  auto & coefficients = getMFEMProblem().getCoefficients();
+  const auto prefix =
+      "__VectorDomainLFGradKernel_" + parameters().get<std::string>(MooseBase::unique_name_param);
+
   if (isParamValid("matrix_coefficient"))
   {
     if (isParamSetByUser("coefficient"))
       paramError("coefficient",
                  "Only one of 'coefficient' and 'matrix_coefficient' may be set by the user.");
-    return getMatrixCoefficient("matrix_coefficient");
+    auto & tensor = getMatrixCoefficient("matrix_coefficient");
+    if (tensor.GetHeight() != sdim || tensor.GetWidth() != sdim)
+      paramError("matrix_coefficient",
+                 "must be a ",
+                 sdim,
+                 " x ",
+                 sdim,
+                 " matrix to match the spatial dimension, but is ",
+                 tensor.GetHeight(),
+                 " x ",
+                 tensor.GetWidth(),
+                 ".");
+    return coefficients.declareVector<MFEMFlattenedMatrixCoefficient>(prefix, tensor);
   }
 
-  const int dim = getMFEMProblem().mesh().getMFEMParMesh().SpaceDimension();
-  mfem::DenseMatrix identity(dim);
-  identity = 0.0;
-  for (const auto i : make_range(dim))
-    identity(i, i) = 1.0;
-
-  auto & coefficients = getMFEMProblem().getCoefficients();
-  const auto prefix =
-      "__VectorDomainLFGradKernel_" + parameters().get<std::string>(MooseBase::unique_name_param);
-  return coefficients.declareMatrix<mfem::ScalarMatrixProductCoefficient>(
+  auto & isotropic_tensor = coefficients.declareMatrix<mfem::ScalarMatrixProductCoefficient>(
       prefix + "_isotropic",
       getScalarCoefficient("coefficient"),
-      coefficients.declareMatrix<mfem::MatrixConstantCoefficient>(prefix + "_identity", identity));
+      coefficients.declareMatrix<mfem::IdentityMatrixCoefficient>(prefix + "_identity", sdim));
+  return coefficients.declareVector<MFEMFlattenedMatrixCoefficient>(prefix, isotropic_tensor);
 }
 
 mfem::LinearFormIntegrator *

@@ -66,8 +66,9 @@ not depend on the displacement, so the coupled system is block lower triangular;
 directly with [MFEMMUMPS.md].
 
 The temperature is discretized with first-order $H^1$ elements and the displacement with
-second-order $H^1$ elements, so that the thermal strain lies in the same polynomial space as the
-displacement gradient.
+second-order $H^1$ elements. Differentiating the displacement to form the strain costs one order of
+accuracy, so a temperature one order lower than the displacement approximates the thermal strain to
+the same order of accuracy as the strain.
 
 ## Results
 

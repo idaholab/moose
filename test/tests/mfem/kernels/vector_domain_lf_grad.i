@@ -62,13 +62,13 @@
     type = MFEMVectorBoundaryIntegratedBC
     variable = displacement
     boundary = top
-    vector_coefficient = '3 6 10'
+    vector_coefficient = '3 6 9'
   []
   [bottom_traction]
     type = MFEMVectorBoundaryIntegratedBC
     variable = displacement
     boundary = bottom
-    vector_coefficient = '-3 -6 -10'
+    vector_coefficient = '-3 -6 -9'
   []
 []
 
@@ -80,7 +80,7 @@
   [tensor_source]
     type = MFEMVectorDomainLFGradKernel
     variable = displacement
-    matrix_coefficient = '1 2 3; 4 5 6; 7 8 10'
+    matrix_coefficient = '1 2 3; 4 5 6; 7 8 9'
   []
 []
 
@@ -88,6 +88,8 @@
   [boomeramg]
     type = MFEMHypreBoomerAMG
   []
+  # The boundary_traction test assembles the load differently but compares against the same gold
+  # file, so both solves are converged to a relative residual far below the CSVDiff tolerance.
   [main]
     type = MFEMHyprePCG
     preconditioner = boomeramg
@@ -105,7 +107,7 @@
 [VectorPostprocessors]
   [samples]
     type = MFEMVariablePointValueSampler
-    variable = displacement
+    variables = displacement
     points = '1 1 1
               1 0.5 0.5
               0.5 0 1'
