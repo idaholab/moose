@@ -1,0 +1,10 @@
+[Tests]
+  design = 'MathUtils.md'
+  issues = '#34606'
+
+  [set_to_uncomputed]
+    type = GoogleTest
+    unit_test = MathUtilsTest.setToUncomputed
+    requirement = 'The system shall mark a material property value as uncomputed, using NaN for floating point types and tensors of them, false for booleans, and leaving types without a NaN representation unchanged.'
+  []
+[]

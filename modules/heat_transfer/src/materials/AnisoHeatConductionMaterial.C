@@ -113,7 +113,11 @@ AnisoHeatConductionMaterialTempl<is_ad>::computeQpProperties()
         MetaPhysicL::raw_value(temp_qp - _ref_temp);
   }
   else
+  {
     _thermal_conductivity[_qp] = _user_provided_thermal_conductivity;
+    // Without the temperature coefficient function the conductivity is temperature independent
+    _dthermal_conductivity_dT[_qp].zero();
+  }
 
   _specific_heat[_qp] = _specific_heat_function->value(temp_qp, p);
   _dspecific_heat_dT[_qp] =

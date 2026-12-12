@@ -106,6 +106,18 @@ Material::subdomainSetup()
 }
 
 void
+Material::setPropertiesToUncomputed()
+{
+  // A SUBDOMAIN-constant material computes its properties in subdomainSetup() and does nothing in
+  // computeProperties(), so poisoning them per element would destroy the values it is expected to
+  // carry over
+  if (_constant_option == ConstantTypeEnum::SUBDOMAIN)
+    return;
+
+  MaterialBase::setPropertiesToUncomputed();
+}
+
+void
 Material::computeProperties()
 {
   if (_constant_option == ConstantTypeEnum::SUBDOMAIN)
