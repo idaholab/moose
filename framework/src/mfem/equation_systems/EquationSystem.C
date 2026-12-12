@@ -46,13 +46,6 @@ EquationSystem::DeleteJacobianBlocks()
   _jacobian_blocks.DeleteAll();
 }
 
-bool
-EquationSystem::VectorContainsName(const std::vector<std::string> & the_vector,
-                                   const std::string & name) const
-{
-  return std::find(the_vector.begin(), the_vector.end(), name) != the_vector.end();
-}
-
 void
 EquationSystem::AddCoupledVariableNameIfMissing(const std::string & coupled_var_name)
 {

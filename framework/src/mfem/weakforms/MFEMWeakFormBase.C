@@ -21,17 +21,26 @@ MFEMWeakFormBase::validParams()
   params.registerBase("MFEMWeakFormBase");
   params.registerSystemAttributeName("MFEMWeakFormBase");
   params.addParam<std::vector<MFEMBoundaryConditionName>>(
-      "bcs", {}, "List of boundary conditions to add to the weak form");
-  params.addParam<std::vector<MFEMKernelName>>(
-      "kernels", {}, "List of kernels to add to the weak form");
+      "bcs",
+      {},
+      "List of boundary conditions to add to the weak form. All are added if this is omitted, and "
+      "none if it is set to an empty list.");
+  params.addParam<std::vector<MFEMKernelName>>("kernels",
+                                               {},
+                                               "List of kernels to add to the weak form. All are "
+                                               "added if this is omitted, and none if it is set to "
+                                               "an empty list.");
   params.addParam<std::vector<MFEMGlobalScalarKernelName>>(
       "global_scalar_kernels",
       {},
       "List of global scalar kernels, from the ScalarKernels block, to add to the weak form. All "
-      "are added if this is empty. Kernels coupling global scalar variables to field variables are "
-      "listed in 'kernels' instead.");
+      "are added if this is omitted, and none if it is set to an empty list. Kernels coupling "
+      "global scalar variables to field variables are listed in 'kernels' instead.");
   params.addParam<std::vector<MFEMConstraintName>>(
-      "constraints", {}, "List of constraints to add to the weak form");
+      "constraints",
+      {},
+      "List of constraints to add to the weak form. All are added if this is omitted, and none if "
+      "it is set to an empty list.");
   return params;
 }
 
@@ -57,7 +66,10 @@ void
 MFEMWeakFormBase::initEquationSystem()
 {
   auto & problem_data = getMFEMProblem().getProblemData();
-  if (_bc_names.empty()) // default to all BCs added by user
+  // Each list of objects defaults to all objects of its kind when omitted. An explicitly empty list
+  // adds none, so that a weak form can leave objects acting on variables it does not solve for to
+  // other weak forms.
+  if (!isParamSetByUser("bcs")) // default to all BCs added by user
     for (const auto & [bc_name, bc] : problem_data.bcs)
       addBoundaryCondition(bc_name, bc);
   else
@@ -69,7 +81,7 @@ MFEMWeakFormBase::initEquationSystem()
       addBoundaryCondition(bc_name, problem_data.bcs.GetShared(bc_name));
     }
 
-  if (_kernel_names.empty()) // default to all kernels added by user
+  if (!isParamSetByUser("kernels")) // default to all kernels added by user
     for (const auto & [kernel_name, kernel] : problem_data.kernels)
       addKernel(kernel_name, kernel);
   else
@@ -80,7 +92,8 @@ MFEMWeakFormBase::initEquationSystem()
       addKernel(kernel_name, problem_data.kernels.GetShared(kernel_name));
     }
 
-  if (_global_scalar_kernel_names.empty()) // default to all global scalar kernels added by user
+  // default to all global scalar kernels added by user
+  if (!isParamSetByUser("global_scalar_kernels"))
     for (const auto & [kernel_name, kernel] : problem_data.global_scalar_kernels)
       addGlobalScalarKernel(kernel_name, kernel);
   else
@@ -94,7 +107,7 @@ MFEMWeakFormBase::initEquationSystem()
       addGlobalScalarKernel(kernel_name, problem_data.global_scalar_kernels.GetShared(kernel_name));
     }
 
-  if (_constraint_names.empty()) // default to all constraints added by user
+  if (!isParamSetByUser("constraints")) // default to all constraints added by user
     for (const auto & [constraint_name, constraint] : problem_data.constraints)
       addConstraint(constraint_name, constraint);
   else

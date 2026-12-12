@@ -15,20 +15,12 @@
 #include "libMeshReducedNamespace.h"
 #include "libmesh/utility.h"
 
-#include <algorithm>
-
 namespace
 {
-bool
-containsVarName(const std::vector<std::string> & names, const std::string & name)
-{
-  return std::find(names.begin(), names.end(), name) != names.end();
-}
-
 void
 addVarNameIfMissing(std::vector<std::string> & names, const std::string & name)
 {
-  if (!containsVarName(names, name))
+  if (!Moose::MFEM::VectorContainsName(names, name))
     names.push_back(name);
 }
 
@@ -145,7 +137,7 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
   }
 
   for (const auto & var_name : acted_on_var_names)
-    if (!containsVarName(_global_scalar_var_names, var_name))
+    if (!VectorContainsName(_global_scalar_var_names, var_name))
       mooseError("Kernels or boundary conditions act on MFEM global scalar variable '",
                  var_name,
                  "', but it has no equation in the equation system. Add a kernel or boundary "
@@ -153,7 +145,7 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
                  var_name,
                  "' as its test variable.");
   for (const auto & var_name : _global_scalar_var_names)
-    if (!containsVarName(acted_on_var_names, var_name))
+    if (!VectorContainsName(acted_on_var_names, var_name))
       mooseError("MFEM global scalar variable '",
                  var_name,
                  "' has an equation, but no kernel or boundary condition acts on it, so the system "
@@ -161,7 +153,7 @@ GlobalScalarEquations::Init(const GridFunctions & gridfunctions,
                  var_name,
                  "' (or its time derivative) as its trial variable.");
   for (const auto & var_name : coupled_field_var_names)
-    if (!containsVarName(_field_var_names, var_name))
+    if (!VectorContainsName(_field_var_names, var_name))
       mooseError("Kernels or boundary conditions couple MFEM field variable '",
                  var_name,
                  "' to a global scalar variable, but it is not a trial variable of the equation "

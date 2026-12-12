@@ -28,9 +28,9 @@ public:
 
   virtual void addCouplingIntegrator(mfem::ParLinearForm & lf) override;
 
-  virtual mfem::LinearFormIntegrator * createLFIntegrator() final { return nullptr; }
-  virtual mfem::BilinearFormIntegrator * createBFIntegrator() final { return nullptr; }
-  virtual mfem::NonlinearFormIntegrator * createNLIntegrator() final { return nullptr; }
+  mfem::LinearFormIntegrator * createLFIntegrator() override final { return nullptr; }
+  mfem::BilinearFormIntegrator * createBFIntegrator() override final { return nullptr; }
+  mfem::NonlinearFormIntegrator * createNLIntegrator() override final { return nullptr; }
 
   virtual const VariableName & getTrialVariableName() const override;
 };

@@ -213,9 +213,6 @@ protected:
   /// itself, resetting all dimensions to zero.
   void DeleteJacobianBlocks();
 
-  bool VectorContainsName(const std::vector<std::string> & the_vector,
-                          const std::string & name) const;
-
   /// Apply essential constraints associated with var_name to set true DoFs of trial_gf, and update
   /// markers of all essential boundaries
   virtual void ApplyEssentialConstraint(const std::string & var_name,
