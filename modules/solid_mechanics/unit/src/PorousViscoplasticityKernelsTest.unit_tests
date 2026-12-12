@@ -1,0 +1,45 @@
+[Tests]
+  design = 'source/materials/PorousViscoplasticityStressUpdate.md'
+  issues = '#33518'
+
+  [linear_law_derivatives]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.LinearLawDerivatives
+    requirement = 'The system shall compute the first and second derivatives of the linear (n = 1) LPS gauge residual that match their closed-form expressions at zero, positive, and negative effective pressure.'
+  []
+  [higher_power_near_zero_pressure]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.HigherPowerNearZeroPressure
+    requirement = 'The system shall compute LPS gauge-residual derivatives for stress exponents greater than one that match their leading-order asymptotic expansions as the effective pressure approaches zero.'
+  []
+  [h_and_creep_rate]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.HAndCreepRate
+    requirement = 'The system shall evaluate the LPS hydrostatic factor h and its derivatives at zero pressure, and Norton creep rates that match the power-law definition for linear, cubic, and non-integer exponents.'
+  []
+  [population_derivatives]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.PopulationDerivatives
+    requirement = 'The system shall compute two-population LPS gauge derivatives whose first derivatives do not depend on whether second derivatives are requested, and which retain the pressure curvature of a population at zero pressure.'
+  []
+  [population_projection]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.PopulationProjection
+    requirement = 'The system shall project pore-population volumetric increments so that each population at its active porosity floor lands exactly on the floor while each free population keeps its unconstrained increment.'
+  []
+  [edge_state_sampling]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.EdgeStateSampling
+    requirement = 'The system shall return finite LPS gauge residuals and derivatives over pure, near-pure, and mixed pore populations, tiny through near-unit porosity, and zero through large pressure and deviatoric drives, with mixture derivatives equal to the sums of the population contributions.'
+  []
+  [gauge_root_high_pressure_tiny_porosity]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.GaugeRootAtHighPressureTinyPorosity
+    requirement = 'The system shall estimate and solve the LPS gauge root for very high pore pressure at nearly zero porosity, matching independently bracketed roots.'
+  []
+  [gauge_derivatives_finite_difference]
+    type = GoogleTest
+    unit_test = PorousViscoplasticityKernels.GaugeDerivativesMatchFiniteDifferences
+    requirement = 'The system shall compute first and second partial derivatives of the LPS gauge residual that match central finite differences.'
+  []
+[]
