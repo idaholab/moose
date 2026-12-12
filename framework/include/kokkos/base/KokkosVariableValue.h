@@ -353,8 +353,8 @@ VariableValueTempl<is_ad>::VariableValueTempl(const VariableValueTempl<is_ad> & 
         _seed.create(_var.components());
 
       for (unsigned int comp = 0; comp < _var.components(); ++comp)
-        _seed[comp] =
-            _var.dot() ? _var.mooseVar(comp)->sys().duDotDu(_var.var(comp)) : (_var.old() ? 0 : 1);
+        _seed[comp] = _var.dot() ? _var.mooseVar(comp)->sys().duDotDu(_var.mooseVar(comp)->number())
+                                 : (_var.old() ? 0 : 1);
 
       _seed.copyToDevice();
     }
@@ -579,8 +579,8 @@ VariableGradientTempl<is_ad>::VariableGradientTempl(const VariableGradientTempl<
         _seed.create(_var.components());
 
       for (unsigned int comp = 0; comp < _var.components(); ++comp)
-        _seed[comp] =
-            _var.dot() ? _var.mooseVar(comp)->sys().duDotDu(_var.var(comp)) : (_var.old() ? 0 : 1);
+        _seed[comp] = _var.dot() ? _var.mooseVar(comp)->sys().duDotDu(_var.mooseVar(comp)->number())
+                                 : (_var.old() ? 0 : 1);
 
       _seed.copyToDevice();
     }

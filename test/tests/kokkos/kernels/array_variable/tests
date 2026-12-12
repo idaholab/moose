@@ -1,0 +1,90 @@
+[Tests]
+  issues = '#34293'
+  design = 'syntax/KokkosKernels/index.md syntax/KokkosAuxKernels/index.md'
+
+  [array_variable]
+    requirement = 'The Kokkos system shall provide an ability to apply residual objects and auxiliary kernels to each component of a single array variable'
+
+    [standard]
+      type = Exodiff
+      input = 'kokkos_array_variable.i'
+      exodiff = 'kokkos_array_variable_out.e'
+      detail = 'with hand-coded Jacobians, matching the results of the same objects applied to standard variables,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Outputs/exodus=false Executioner/num_steps=1'
+      recover = false
+      detail = 'with exact hand-coded Jacobians including off-diagonal couplings,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [jacobian_material]
+      type = PetscJacobianTester
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Kernels/force_a/type=KokkosMatCoupledForce Kernels/force_u/type=KokkosMatCoupledForce '
+                 'Kernels/force_a/material_properties=m Kernels/force_u/material_properties=m '
+                 'Outputs/exodus=false Executioner/num_steps=1'
+      recover = false
+      detail = 'with exact hand-coded Jacobians including off-diagonal couplings through material properties,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [ad]
+      type = Exodiff
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Kernels/diff_a/type=KokkosADDiffusion Kernels/diff_u/type=KokkosADDiffusion '
+                 'Kernels/time_a/type=KokkosADTimeDerivative Kernels/time_u/type=KokkosADTimeDerivative'
+      exodiff = 'kokkos_array_variable_out.e'
+      detail = 'with automatic differentiation, matching the results of the same objects applied to standard variables,'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [ad_jacobian]
+      type = PetscJacobianTester
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Kernels/diff_a/type=KokkosADDiffusion Kernels/diff_u/type=KokkosADDiffusion '
+                 'Kernels/time_a/type=KokkosADTimeDerivative Kernels/time_u/type=KokkosADTimeDerivative '
+                 'Outputs/exodus=false Executioner/num_steps=1'
+      recover = false
+      detail = 'with exact Jacobians from automatic differentiation, and'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [mixed_error]
+      type = RunException
+      input = 'kokkos_array_variable.i'
+      cli_args = "Kernels/diff_u/variables='u v'"
+      expect_err = "The array variable 'u' cannot be specified together with other variables."
+      detail = 'shall error if an array variable is specified together with other variables.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+  []
+
+  [disallowed]
+    requirement = 'The Kokkos system shall allow residual objects to reject'
+
+    [multi_variable]
+      type = RunException
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Kernels/diff_a/type=KokkosSingleVariableDiffusion'
+      expect_err = 'Multiple variables are not supported by this object.'
+      detail = 'multiple variables, and'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+    [array_variable]
+      type = RunException
+      input = 'kokkos_array_variable.i'
+      cli_args = 'Kernels/diff_u/type=KokkosSingleVariableDiffusion'
+      expect_err = "The array variable 'u' is not supported by this object."
+      detail = 'array variables.'
+      capabilities = 'kokkos'
+      compute_devices = 'cpu cuda xpu'
+    []
+  []
+[]

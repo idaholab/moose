@@ -93,10 +93,12 @@ FESystem::setupCoupling()
 
     for (const auto & [ivar, jvar] : ce)
       if (ivar->number() != jvar->number())
-        field_coupling[ivar->number()].push_back(jvar->number());
+        for (const auto comp : make_range(ivar->count()))
+          field_coupling[ivar->number() + comp].push_back(jvar->number());
 
     for (const auto & [ivar, jvar] : fsce)
-      scalar_coupling[ivar->number()].push_back(jvar->number());
+      for (const auto comp : make_range(ivar->count()))
+        scalar_coupling[ivar->number() + comp].push_back(jvar->number());
 
     for (const auto var : make_range(_num_vars))
       if (!_var_is_scalar[var])
@@ -214,19 +216,20 @@ FESystem::getNodalBCDofs(const NodalBCBase * nbc, Array<bool> & dofs)
   }
 
   for (const auto variable : nbc->variables())
-  {
-    auto var = variable->number();
-    auto num_dofs = _var_is_vector[var] ? kokkosAssembly().getDimension() : 1;
-
-    for (auto node : nbc->getContiguousNodes())
+    for (const auto comp : make_range(variable->count()))
     {
-      auto dof = _local_node_dof_index[var][node];
+      auto var = variable->number() + comp;
+      auto num_dofs = _var_is_vector[var] ? kokkosAssembly().getDimension() : 1;
 
-      if (dof != libMesh::DofObject::invalid_id)
-        for (const auto i : make_range(num_dofs))
-          dofs[dof + i] = true;
+      for (auto node : nbc->getContiguousNodes())
+      {
+        auto dof = _local_node_dof_index[var][node];
+
+        if (dof != libMesh::DofObject::invalid_id)
+          for (const auto i : make_range(num_dofs))
+            dofs[dof + i] = true;
+      }
     }
-  }
 
   // Let remote processes know about ghost DOFs associated with nodal BCs not to contribute on them
 

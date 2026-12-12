@@ -32,7 +32,7 @@ template <bool is_ad>
 void
 DirichletBCBaseTempl<is_ad>::presetSolution(TagID tag)
 {
-  _thread.resize(_vars.size(), numKokkosBoundaryNodes());
+  _thread.resize(_kokkos_var.components(), numKokkosBoundaryNodes());
 
   _solution_tag = tag;
 
