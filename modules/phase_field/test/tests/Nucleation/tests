@@ -87,6 +87,7 @@
     requirement = "The map shall provide the capability of defining soft interfaces for initial nuclei"
     design = 'userobjects/DiscreteNucleationMap.md'
     issues = '#5526'
+    min_slots = 2 # 316 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [marker]
@@ -114,6 +115,7 @@
     requirement = "The nucleation data porocessor shall return the number of currently active nuclei or whether a change to the nucleus list has occurred"
     design = 'postprocessors/DiscreteNucleationData.md'
     issues = '#12114'
+    min_slots = 2 # 316 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [auxkernel]
     type = 'Exodiff'

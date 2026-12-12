@@ -725,6 +725,7 @@
 
     requirement = 'The system shall report and error when a UserObject and a VectorPostprocessor are added with the same names.'
     issues = '#1405'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [uo_reporter_name_collision_test]
@@ -987,6 +988,7 @@
 
     requirement = 'The system shall report an error when a boundary condition object attempts to use an auxiliary variable.'
     issues = '#11039'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [aux_kernel_with_var]
@@ -996,6 +998,7 @@
 
     requirement = 'The system shall report an error when an AuxKernel specifies a non-existent variable.'
     issues = '#11039'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [scalar_kernel_with_var]
@@ -1146,6 +1149,7 @@
     requirement = 'The system shall have an integrity check that ensures an Executioner object exists in the system.'
     design = 'Executioner/index.md'
     issues = '#11586'
+    min_slots = 2 # 362 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [nodal_bc_on_elemental_var]
@@ -1166,6 +1170,7 @@
     requirement = 'The system shall report an error when a git-lfs file pointer is encountered for the mesh file.'
     design = 'MooseUtils.md'
     issues = '#17407'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [check_git_lfs_pointer_fmg]
     type = 'RunException'

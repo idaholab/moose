@@ -328,6 +328,7 @@
     requirement = "Rashid response to pure rotation matches the gold (deviatoric Cauchy stress "
                   "preserved by the exact incremental rotation r_hat = exp(Deltaw))."
     abs_zero = 1e-6
+    min_slots = 2 # 383 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [rashid_jacobian]
     issues = '#33005'

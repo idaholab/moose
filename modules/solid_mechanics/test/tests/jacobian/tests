@@ -346,6 +346,7 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'cwp06'
+      min_slots = 2 # 304 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [cwp07]
       type = 'PetscJacobianTester'
@@ -459,6 +460,7 @@
       cli_args = 'Executioner/num_steps=1 Materials/mc/type=CappedWeakPlaneStressUpdate_PartiallyImplemented'
       allow_test_objects = true
       detail = 'cwp08_partially_implemented'
+      min_slots = 2 # 392 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [cwp_partially_implemented_09]
       type = 'PetscJacobianTester'
@@ -477,6 +479,7 @@
       cli_args = 'Executioner/num_steps=1 Materials/mc/type=CappedWeakPlaneStressUpdate_PartiallyImplemented'
       allow_test_objects = true
       detail = 'cwp10_partially_implemented'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [cwp_partially_implemented_11]
       type = 'PetscJacobianTester'
@@ -504,6 +507,7 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'cwpc02'
+      min_slots = 2 # 391 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [phe01]
@@ -556,6 +560,7 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'coss_elastic'
+      min_slots = 2 # 411 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [tensile_update1]
@@ -838,6 +843,7 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'mc_update22'
+      min_slots = 2 # 419 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [mc_update23]
       type = 'PetscJacobianTester'
@@ -870,6 +876,7 @@
       difference_tol = 1E10
       cli_args = 'Executioner/num_steps=1'
       detail = 'mc_update34'
+      min_slots = 2 # 396 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [mc_update1_cosserat]

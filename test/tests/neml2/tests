@@ -21,7 +21,7 @@
     command = 'python3 aoti_compile.py --model model models/custom_model.i --device cpu --output-dir aoti_artifacts --load models/test_models.py -d product:A'
     capabilities = 'libtorch & neml2'
     valgrind = none
-    min_slots = 2
+    min_slots = 3 # 402 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [aoti_run]
     requirement = 'The system shall evaluate a NEML2 model through the cpp-aoti runtime, reproducing the cpp-eager result.'

@@ -9,5 +9,6 @@
     capabilities = 'method!=dbg'
     valgrind = 'none'
     rel_err = 2e-4
+    min_slots = 2 # 305 MB per slot observed during https://civet.inl.gov/job/4424942/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []
