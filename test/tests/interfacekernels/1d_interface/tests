@@ -266,6 +266,28 @@
     absent_out = 'inverse_map of physical point.*is not on element'
   []
 
+  [array_multisystem]
+    requirement = "The system shall support array interface kernels coupling array variables that "
+                  "belong to different nonlinear systems"
+    design = 'InterfaceKernels/index.md Problem/index.md'
+    issues = '#26268'
+    [solution]
+      type = CSVDiff
+      input = 'array_multisystem.i'
+      csvdiff = 'array_multisystem_out.csv'
+      detail = 'and converge to the coupled solution with fixed point iterations between the '
+               'systems, and'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'array_multisystem.i'
+      run_sim = True
+      cli_args = '-u_sys_snes_test_jacobian -v_sys_snes_test_jacobian Outputs/csv=false'
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'compute correct Jacobians for both systems.'
+    []
+  []
   [ad_multisystem_jacobian]
     type = PetscJacobianTester
     input = 'ad_multisystem.i'
