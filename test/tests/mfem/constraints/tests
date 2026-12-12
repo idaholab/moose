@@ -9,7 +9,6 @@
     requirement = 'The system shall have the ability to apply essential constraints on interior degrees of freedom in MFEM problems'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMTreeCotreeGaugeMagnetodynamic]
     type = CSVDiff
@@ -20,7 +19,6 @@
     requirement = 'The system shall be able to apply a tree-cotree gauge restricted to the non-conducting region that removes the gradient null space of an H(curl) variable in an otherwise singular magnetodynamic MFEM problem, giving a partition-independent solution'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMComplexTreeCotreeGaugeTimeHarmonic]
     type = CSVDiff
@@ -30,7 +28,6 @@
     requirement = 'The system shall be able to apply a tree-cotree gauge to a complex H(curl) variable, removing the gradient null space of the curl-curl operator in an otherwise singular frequency-domain MFEM problem'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMComplexInteriorEssentialConstraint]
     type = CSVDiff
@@ -40,7 +37,6 @@
     requirement = 'The system shall have the ability to apply essential constraints on interior degrees of freedom of a complex scalar variable in MFEM problems'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMVectorInteriorEssentialConstraint]
     type = CSVDiff
@@ -50,7 +46,6 @@
     requirement = 'The system shall have the ability to apply essential constraints on interior degrees of freedom of a vector variable in MFEM problems'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMComplexVectorInteriorEssentialConstraint]
     type = CSVDiff
@@ -60,7 +55,6 @@
     requirement = 'The system shall have the ability to apply essential constraints on interior degrees of freedom of a complex vector variable in MFEM problems'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMConstraintExcludingSubdomainBoundary]
     design = 'MFEMConstraint.md'
@@ -74,7 +68,6 @@
       detail = 'a scalar variable on a subdomain enclosed by another subdomain,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
     [scalar_exterior]
       type = CSVDiff
@@ -87,7 +80,6 @@
                'keeping the values of an essential boundary condition there,'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
     [vector]
       type = CSVDiff
@@ -98,7 +90,6 @@
       detail = 'an H(curl) variable, and'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
     [complex]
       type = CSVDiff
@@ -109,7 +100,6 @@
       detail = 'a complex scalar variable.'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
   []
   [MFEMInvalidConstraintBlock]
@@ -155,7 +145,6 @@
       detail = 'for a second order space on a tetrahedral mesh, and'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
-      recover = false
     []
     [hex_third_order]
       type = CSVDiff
@@ -168,7 +157,6 @@
       detail = 'for a third order space on a hexahedral mesh.'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
   []
   [MFEMTreeCotreeGaugeHighOrderTriangularFaces]
@@ -188,7 +176,6 @@
     requirement = 'The system shall be able to add an essential constraint in an MFEM problem only to the weak form that names it, leaving equation systems built by other weak forms unaffected'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
   []
   [MFEMUnknownConstraint]
     type = RunException
@@ -288,7 +275,6 @@
     requirement = 'The system shall apply a tree-cotree gauge to an H(curl) variable alongside an essential constraint on a different subdomain'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMOverlappingConstraints]
     design = 'MFEMConstraint.md'

@@ -9,7 +9,6 @@
                   'while still getting the same results for, e.g., a Darcy problem.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [TimeDependentWeakFormProblemComposer]
     type = CSVDiff
@@ -21,7 +20,6 @@
                   'while still getting the same results for, e.g., a heat transfer problem.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [CustomProblemComposer]
@@ -32,7 +30,6 @@
     capabilities = 'mfem'
     compute_devices = 'cpu'
     max_parallel = 1 # schemadiff with multiple ranks
-    recover = false
     restep = false
   []
   [MFEMTwoProblemComposers]
@@ -42,7 +39,5 @@
     requirement = 'The system shall be able to solve two independent equation systems sequentially in a single problem, each built by its own weak form and executed by its own problem composer.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    # MFEM problems do not currently support recovery.
-    recover = false
   []
 []

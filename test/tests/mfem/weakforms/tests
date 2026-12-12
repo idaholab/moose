@@ -9,8 +9,6 @@
     requirement = 'The system shall be able to solve a mixed steady state FE problem using a weak form whose kernels and boundary conditions are specified by the user.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    # MFEM problems do not currently support recovery.
-    recover = false
   []
   [MFEMNamedWeakForm]
     type = CSVDiff
@@ -20,8 +18,6 @@
     requirement = 'The system shall be able to solve a mixed steady state FE problem when several weak forms are present, using the weak form named by the problem composer and linear solver.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    # MFEM problems do not currently support recovery.
-    recover = false
   []
   [MFEMAmbiguousWeakForm]
     type = RunException
@@ -61,8 +57,7 @@
     requirement = 'The system shall be able to solve a transient FE problem using a time dependent weak form whose kernels and boundary conditions are specified by the user.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    # MFEM problems do not currently support recovery or restep.
-    recover = false
+    # MFEM problems do not currently support restep.
     restep = false
   []
   [MFEMComplexWeakForm]
@@ -72,8 +67,6 @@
     requirement = 'The system shall be able to solve a complex-valued FE problem using a complex weak form whose kernels and boundary conditions are specified by the user.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    # MFEM problems do not currently support recovery.
-    recover = false
   []
   [MFEMRealWeakFormComplexProblem]
     type = RunException

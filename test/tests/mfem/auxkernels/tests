@@ -11,7 +11,6 @@
     requirement = 'The system shall have the ability to project scalar and vector coefficients onto appropriate MFEM auxvariables.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
   []
   [MFEMScalarTimeAverageAux]
     type = CSVDiff
@@ -43,7 +42,6 @@
     requirement = 'The system shall have the ability to project the inner product of two gridfunctions onto an MFEM auxvariable'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMCrossProductAux]
@@ -57,7 +55,6 @@
     requirement = 'The system shall have the ability to project the cross product of two gridfunctions onto an MFEM vector auxvariable'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMScaledVectorProjectionAux]
@@ -70,7 +67,6 @@
                   'and a vector coefficient onto MFEM real and complex vector auxvariables.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMNDtoRTAux]
@@ -82,7 +78,6 @@
     requirement = 'The system shall have the ability to map between 2D Nedelec and Raviart-Thomas MFEM variables'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
   [MFEMMeridionalCurlAux]
@@ -94,7 +89,6 @@
     requirement = 'The system shall have the ability to compute the curl in meridional RZ coordinates'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
-    recover = false
     restep = false
   []
 []

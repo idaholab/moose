@@ -9,7 +9,6 @@
       input = 'test.i'
       detail = 'one dimensional line,'
       capabilities = 'mfem'
-      recover = false
     []
     [2d]
       type = CSVDiff
@@ -18,7 +17,6 @@
       detail = 'two dimensional rectangle, or'
       cli_args = 'Mesh/gen/dim=2 Mesh/gen/ny=5'
       capabilities = 'mfem'
-      recover = false
       prereq = 'test/1d'
     []
     [3d]
@@ -28,7 +26,6 @@
       detail = 'three dimensional box.'
       cli_args = 'Mesh/gen/dim=3 Mesh/gen/nx=2 Mesh/gen/ny=2 Mesh/gen/nz=2'
       capabilities = 'mfem'
-      recover = false
       prereq = 'test/2d'
     []
   []

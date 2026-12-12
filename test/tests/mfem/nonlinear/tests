@@ -11,7 +11,6 @@
       detail = 'MFEM PETSc nonlinear solver, and the'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
       max_parallel = 15 # mfem/mfem#5375
     []
     [MFEMNewtonNonLinearDiffusion]
@@ -22,7 +21,6 @@
       detail = 'native MFEM Newton solver. Additionally the system shall support nesting both nonlinear and linear solvers under a common solvers syntax block.'
       capabilities = 'mfem'
       compute_devices = 'cpu'
-      recover = false
     []
   []
   [line_search]
@@ -38,7 +36,6 @@
       csvdiff = 'nldiffusion_newton_csv_point_sample_0001.csv'
       detail = 'damping every update by a constant factor converges on the undamped solution,'
       capabilities = 'mfem'
-      recover = false
       prereq = 'nl_solvers/MFEMNewtonNonLinearDiffusion'
     []
     [backtracking]
@@ -49,7 +46,6 @@
       csvdiff = 'nldiffusion_newton_csv_point_sample_0001.csv'
       detail = 'a backtracking line search accepts the full update of a solve that converges without one,'
       capabilities = 'mfem'
-      recover = false
       prereq = 'line_search/damped'
     []
     [backtracking_overshoot]
@@ -62,7 +58,6 @@
                  'VectorPostprocessors/active=point_sample Outputs/active=csv'
       csvdiff = 'nldiffusion_newton_csv_point_sample_0001.csv'
       capabilities = 'mfem'
-      recover = false
       detail = 'a backtracking line search recovers from an initial guess whose full updates overshoot the solution, and'
     []
     [overshoot_without_line_search]
@@ -73,7 +68,6 @@
                  "Outputs/active=''"
       expect_out = 'Newton: No convergence!'
       capabilities = 'mfem'
-      recover = false
       detail = 'the same solve reports its failure to converge within the iteration limit when no line search is used.'
     []
   []
@@ -89,7 +83,6 @@
     capabilities = 'mfem'
     compute_devices = 'cpu'
     max_parallel = 1 # schemadiff with multiple ranks
-    recover = false
   []
   [MFEMNonLinearHeatTransfer]
     design = 'EquationSystem.md'
@@ -146,7 +139,6 @@
                 NLHeatConduction_centre_temperature_0050.csv'
     capabilities = 'mfem'
     compute_devices = 'cpu'
-    recover = false
     restep = false
   []
 []
