@@ -84,8 +84,21 @@ LinearFVPressureFluxBC::computeRequiredPressureFlux() const
   // this boundary condition acts on the neighbor side of an internal face.
   const Real boundary_normal_multiplier =
       _current_face_type == FaceInfo::VarFaceNeighbors::ELEM ? 1.0 : -1.0;
-  required_pressure_flux +=
-      _rho(face_arg, state) * boundary_normal_multiplier * boundary_velocity_dot_normal;
+  Real face_rho;
+  _evaluating_density = true;
+  try
+  {
+    face_rho = _rho(face_arg, state);
+  }
+  // A fluid property exception may cut the time step, after which the two-term expansion must
+  // be active again
+  catch (...)
+  {
+    _evaluating_density = false;
+    throw;
+  }
+  _evaluating_density = false;
+  required_pressure_flux += face_rho * boundary_normal_multiplier * boundary_velocity_dot_normal;
 
   return required_pressure_flux;
 }
@@ -119,7 +132,9 @@ LinearFVPressureFluxBC::computeBoundaryValue() const
                              ? _current_face_info->elemInfo()
                              : _current_face_info->neighborInfo();
 
-  if (!_two_term_expansion)
+  // The cell pressure also serves as the pressure of a pressure-dependent boundary density, which
+  // would otherwise reconstruct the boundary pressure from itself without end
+  if (!_two_term_expansion || _evaluating_density)
     return _var.getElemValue(*elem_info, state);
 
   const Real normal_ainv = computeBoundaryAinv();

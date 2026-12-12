@@ -71,4 +71,9 @@ protected:
 
   /// Density functor used with the prescribed boundary velocity
   const Moose::Functor<Real> & _rho;
+
+  /// True while the boundary density is evaluated. A pressure-dependent density reads the face
+  /// pressure back through computeBoundaryValue(), which then returns the cell pressure instead
+  /// of reconstructing the boundary pressure from a flux that needs this same density.
+  mutable bool _evaluating_density = false;
 };
