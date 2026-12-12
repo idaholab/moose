@@ -1029,13 +1029,15 @@ LinearAssemblySegregatedSolve::linkRhieChowUserObject()
   _rc_uo->linkMomentumPressureSystems(
       _momentum_systems, _pressure_system, _momentum_system_numbers);
 
+  // The coupling fields come first: a pressure-dependent boundary density reaches the pressure
+  // boundary conditions during the face flux initialization, and LinearFVPressureFluxBC reads Ainv
+  _rc_uo->initCouplingField();
   // Initialize the face velocities in the RC object. On recover and checkpoint restart, the face
   // mass flux is restored from the checkpoint and must not be overwritten by a reconstruction from
   // the cell velocities, which is not the Rhie-Chow flux the previous run would have continued
   // with.
   if (!_app.isRecovering() && !_app.isRestarting())
     _rc_uo->initFaceMassFlux();
-  _rc_uo->initCouplingField();
 }
 
 std::vector<std::pair<unsigned int, Real>>
