@@ -10,7 +10,7 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "GlobalScalarVariables.h"
-#include "libmesh/int_range.h"
+#include "libMeshReducedNamespace.h"
 
 namespace Moose::MFEM
 {
@@ -49,7 +49,7 @@ GlobalScalarVariables::GetTrueDofs(const std::vector<std::string> & names,
                                    mfem::BlockVector & true_vector,
                                    int first_block) const
 {
-  for (const auto i : libMesh::index_range(names))
+  for (const auto i : index_range(names))
     if (TrueVSize())
       true_vector.GetBlock(first_block + i).HostWrite()[0] = GetRef(names[i]).HostRead()[0];
 }
@@ -59,7 +59,7 @@ GlobalScalarVariables::SetFromTrueDofs(const std::vector<std::string> & names,
                                        const mfem::BlockVector & true_vector,
                                        int first_block)
 {
-  for (const auto i : libMesh::index_range(names))
+  for (const auto i : index_range(names))
   {
     const auto & true_block = true_vector.GetBlock(first_block + i);
     true_block.SyncMemory(true_vector);

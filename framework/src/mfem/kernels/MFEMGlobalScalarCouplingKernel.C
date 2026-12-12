@@ -10,7 +10,6 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMGlobalScalarCouplingKernel.h"
-#include "MFEMProblem.h"
 
 registerMooseObject("MooseApp", MFEMGlobalScalarCouplingKernel);
 registerMooseObjectAliased("MooseApp", MFEMGlobalScalarCouplingKernel, "MFEMScalarCouplingKernel");

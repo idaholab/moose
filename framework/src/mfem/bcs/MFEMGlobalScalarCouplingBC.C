@@ -10,7 +10,6 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMGlobalScalarCouplingBC.h"
-#include "MFEMProblem.h"
 
 registerMooseObject("MooseApp", MFEMGlobalScalarCouplingBC);
 registerMooseObjectAliased("MooseApp", MFEMGlobalScalarCouplingBC, "MFEMScalarCouplingBC");

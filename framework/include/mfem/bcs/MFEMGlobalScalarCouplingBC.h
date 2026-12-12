@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "MFEMIntegratedBC.h"
+#include "MFEMBoundaryCondition.h"
 #include "MFEMGlobalScalarCoupling.h"
 
 /**

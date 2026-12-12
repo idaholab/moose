@@ -12,7 +12,7 @@
 #include "GlobalScalarEquations.h"
 #include "MFEMGlobalScalarCoupling.h"
 #include "MFEMGlobalScalarKernel.h"
-#include "libmesh/int_range.h"
+#include "libMeshReducedNamespace.h"
 #include "libmesh/utility.h"
 
 #include <algorithm>

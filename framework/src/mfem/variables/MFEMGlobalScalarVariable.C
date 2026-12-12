@@ -10,7 +10,6 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMGlobalScalarVariable.h"
-#include "MFEMProblem.h"
 
 registerMooseObject("MooseApp", MFEMGlobalScalarVariable);
 registerMooseObjectAliased("MooseApp", MFEMGlobalScalarVariable, "MFEMScalarVariable");
