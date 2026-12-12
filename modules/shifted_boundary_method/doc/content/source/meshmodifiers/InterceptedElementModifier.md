@@ -29,8 +29,7 @@ domain. Set it to `true` when the retained domain is the region *enclosed by* th
 ## Usage
 
 Provide exactly one geometry source: either `signed_dist_function` or `in_out_test`.
-Supplying both, or neither, is an error. Because the geometric in-out test requires a
-replicated surface mesh, run these tests with `mesh_mode = REPLICATED`.
+Supplying both, or neither, is an error.
 
 !syntax description /MeshModifiers/InterceptedElementModifier
 
