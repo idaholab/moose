@@ -64,6 +64,10 @@ startup, before momentum assembly has populated $A^{-1}$, $a_n$ is exactly zero.
 condition then uses the cell pressure as the boundary pressure and a zero normal gradient until a
 valid inverse momentum diagonal is available.
 
+The prescribed mass flux contains the boundary density. When the density depends on the pressure,
+the boundary density is evaluated with the cell pressure $p_C$ instead of $p_{bf}$, because
+$p_{bf}$ is itself reconstructed from that mass flux.
+
 The reconstruction can be disabled explicitly by setting
 [!param](/LinearFVBCs/LinearFVPressureFluxBC/use_two_term_expansion) to `false`. In that case, the
 boundary pressure is approximated by the adjacent cell pressure and the boundary-normal gradient
