@@ -35,11 +35,30 @@ public:
   /// The neighbor variable number that this interface kernel operates on
   virtual const MooseVariableFEBase & neighborVariable() const = 0;
 
+  /**
+   * Whether the variable with number \p var_num is a variable on the secondary side that this
+   * interface kernel assembles residual rows for. Kernels with several secondary-side variables
+   * override this so that each of them gets its Jacobian rows assembled.
+   */
+  virtual bool isNeighborVariable(const unsigned int var_num) const
+  {
+    return neighborVariable().number() == var_num;
+  }
+
   /// Selects the correct Jacobian type and routine to call for the primary variable jacobian
   virtual void computeElementOffDiagJacobian(unsigned int jvar) = 0;
 
   /// Selects the correct Jacobian type and routine to call for the secondary variable jacobian
   virtual void computeNeighborOffDiagJacobian(unsigned int jvar) = 0;
+
+  /**
+   * Computes the Jacobian rows of the secondary-side variable \p ivar with respect to \p jvar.
+   * Kernels with a single secondary-side variable ignore \p ivar.
+   */
+  virtual void computeNeighborRowOffDiagJacobian(unsigned int /* ivar */, unsigned int jvar)
+  {
+    computeNeighborOffDiagJacobian(jvar);
+  }
 
   void prepareShapes(unsigned int var_num) override final;
 

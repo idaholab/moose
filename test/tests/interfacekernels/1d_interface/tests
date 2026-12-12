@@ -157,6 +157,96 @@
     design = 'InterfaceReaction.md'
   []
 
+  [array_reaction]
+    requirement = "The system shall impose a first-order interface reaction between array variables"
+    design = 'ArrayInterfaceReaction.md'
+    issues = '#26268'
+    [steady]
+      type = CSVDiff
+      input = 'array_reaction_1D_steady.i'
+      csvdiff = 'array_reaction_1D_steady_out.csv'
+      detail = 'and reproduce the analytic solution with component-wise reaction rate coefficients,'
+    []
+    [jacobian_array]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = 'Outputs/csv=false'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for vector reaction rate coefficients,'
+    []
+    [jacobian_scalar]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_scalar kb_scalar' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for scalar reaction rate coefficients, and'
+    []
+    [jacobian_matrix]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_matrix kb_matrix' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for matrix reaction rate coefficients coupling the components.'
+    []
+  []
+
+  [array_different_components_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling array "
+                  "variables with different numbers of components on the primary and secondary "
+                  "sides, with"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [more_primary_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the primary side and'
+    []
+    [more_neighbor_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      cli_args = "InterfaceKernels/interface/variable=c InterfaceKernels/interface/neighbor_var=d "
+                 "InterfaceKernels/interface/coupling_matrix='1 -0.2 0.3; 0.5 2 -1'"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the secondary side.'
+    []
+  []
+
+  [array_neighbor_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling an "
+                  "array variable on the primary side to"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [standard_neighbors]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'several standard variables on the secondary side, and'
+    []
+    [standard_neighbors_reaction]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      cli_args = "InterfaceKernels/active=reaction"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'several standard variables on the secondary side with a reaction coupling the '
+               'neighbor components.'
+    []
+  []
+
   [sort_interface_materials]
     type = Exodiff
     input = 'sorted-interface-materials.i'
@@ -176,6 +266,28 @@
     absent_out = 'inverse_map of physical point.*is not on element'
   []
 
+  [array_multisystem]
+    requirement = "The system shall support array interface kernels coupling array variables that "
+                  "belong to different nonlinear systems"
+    design = 'InterfaceKernels/index.md Problem/index.md'
+    issues = '#26268'
+    [solution]
+      type = CSVDiff
+      input = 'array_multisystem.i'
+      csvdiff = 'array_multisystem_out.csv'
+      detail = 'and converge to the coupled solution with fixed point iterations between the '
+               'systems, and'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'array_multisystem.i'
+      run_sim = True
+      cli_args = '-u_sys_snes_test_jacobian -v_sys_snes_test_jacobian Outputs/csv=false'
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'compute correct Jacobians for both systems.'
+    []
+  []
   [ad_multisystem_jacobian]
     type = PetscJacobianTester
     input = 'ad_multisystem.i'
