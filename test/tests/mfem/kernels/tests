@@ -390,6 +390,97 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
+  [MFEMThermalExpansion]
+    type = CSVDiff
+    input = thermal_expansion.i
+    csvdiff = 'OutputData/ThermalExpansion_centreline_0001.csv'
+    design = 'MFEMVectorDivergenceKernel.md MFEMVectorDomainLFGradKernel.md'
+    requirement = 'The system shall have the ability to solve a coupled thermomechanical problem for '
+                  'the thermal bending of a cantilever beam in three dimensions using MFEM.'
+    capabilities = 'mfem'
+    recover = false
+  []
+  [MFEMVectorDomainLFGrad]
+    design = 'MFEMVectorDomainLFGradKernel.md'
+    requirement = 'The system shall be able to add the linear form for the inner product of a matrix '
+                  'coefficient with the gradient of a vector test function to an MFEM problem'
+    [matrix_coefficient]
+      type = CSVDiff
+      input = vector_domain_lf_grad.i
+      csvdiff = 'OutputData/VectorDomainLFGrad_samples_0001.csv'
+      capabilities = 'mfem'
+      recover = false
+      detail = 'from a constant non-symmetric matrix coefficient,'
+    []
+    [boundary_traction]
+      type = CSVDiff
+      input = vector_domain_lf_grad.i
+      csvdiff = 'OutputData/VectorDomainLFGrad_samples_0001.csv'
+      cli_args = 'Kernels/active=elasticity '
+                 'BCs/active="clamped right_traction back_traction front_traction top_traction '
+                 'bottom_traction"'
+      prereq = 'MFEMVectorDomainLFGrad/matrix_coefficient'
+      capabilities = 'mfem'
+      recover = false
+      detail = 'giving the same solution as the equivalent boundary tractions, and'
+    []
+    [both_coefficients]
+      type = RunException
+      input = vector_domain_lf_grad.i
+      cli_args = 'Kernels/tensor_source/coefficient=2'
+      expect_err = "Only one of 'coefficient' and 'matrix_coefficient' may be set by the user."
+      capabilities = 'mfem'
+      detail = 'reporting an error if both a scalar and a matrix coefficient are provided,'
+    []
+    [wrong_matrix_size]
+      type = RunException
+      input = vector_domain_lf_grad.i
+      cli_args = 'Kernels/tensor_source/matrix_coefficient="1 2; 3 4"'
+      expect_err = "must be a 3 x 3 matrix to match the spatial dimension, but is 2 x 2."
+      capabilities = 'mfem'
+      detail = 'reporting an error if the matrix coefficient does not match the spatial '
+               'dimension, and'
+    []
+    [scalar_variable]
+      type = RunException
+      input = vector_domain_lf_grad.i
+      cli_args = 'FESpaces/H1VectorFESpace/range_dim=1'
+      expect_err = "must be a vector variable with one component per spatial dimension"
+      capabilities = 'mfem'
+      detail = 'reporting an error if the test variable does not have one scalar component per '
+               'spatial dimension.'
+    []
+  []
+  [MFEMVectorDivergence]
+    design = 'MFEMVectorDivergenceKernel.md'
+    requirement = 'The system shall be able to add the mixed bilinear form for the divergence of a '
+                  'vector variable tested against a scalar test function to an MFEM problem'
+    [divergence]
+      type = CSVDiff
+      input = vector_divergence.i
+      csvdiff = 'OutputData/VectorDivergence.csv'
+      capabilities = 'mfem'
+      recover = false
+      detail = 'reproducing the exact divergence of a known vector field,'
+    []
+    [transposed_scalar_test]
+      type = RunException
+      input = vector_divergence.i
+      cli_args = 'Kernels/divergence/transpose=true'
+      expect_err = "must be a vector variable with one component per spatial dimension \(3\), "
+                   "each in a scalar finite element space such as H1, since 'transpose' is true."
+      capabilities = 'mfem'
+      detail = 'reporting an error if the transposed form has a scalar test variable, and'
+    []
+    [vector_test]
+      type = RunException
+      input = vector_divergence.i
+      cli_args = 'Kernels/divergence/variable=u'
+      expect_err = "must be a scalar variable."
+      capabilities = 'mfem'
+      detail = 'reporting an error if the untransposed form has a vector test variable.'
+    []
+  []
   [MFEMDiffusionEigenproblem]
     type = CSVDiff
     input = diffusion_eigenproblem.i
