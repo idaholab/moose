@@ -57,6 +57,25 @@
       detail = 'and give results independent of the reference of the specific enthalpy.'
     []
   []
+  [pressure_flux_inlet]
+    type = CSVDiff
+    input = heated_channel.i
+    # The boundary density at the solved pressure reads the boundary pressure, which this
+    # boundary condition reconstructs from a flux that contains the same boundary density
+    cli_args = 'density_pressure=pressure '
+               'LinearFVBCs/inlet_pressure_flux/type=LinearFVPressureFluxBC '
+               'LinearFVBCs/inlet_pressure_flux/boundary=left '
+               'LinearFVBCs/inlet_pressure_flux/variable=pressure '
+               'LinearFVBCs/inlet_pressure_flux/HbyA_flux=HbyA '
+               'LinearFVBCs/inlet_pressure_flux/Ainv=Ainv '
+               'LinearFVBCs/inlet_pressure_flux/rho=rho '
+               'LinearFVBCs/inlet_pressure_flux/u=vel_x '
+               'Outputs/file_base=heated_channel_pressure_flux_inlet'
+    csvdiff = heated_channel_pressure_flux_inlet.csv
+    abs_zero = 1e-7
+    design = 'LinearFVPressureFluxBC.md'
+    requirement = 'The system shall conserve mass and energy in a heated weakly-compressible ideal-gas channel with a density evaluated at the solved pressure and an inlet pressure reconstructed from the prescribed inlet mass flux.'
+  []
   [closed_cavity]
     type = CSVDiff
     input = closed_cavity.i
