@@ -44,6 +44,21 @@ StackGenerator::validParams()
   params.addParam<BoundaryName>("front_boundary", "front", "name of the front (z) boundary");
   params.addParam<BoundaryName>("back_boundary", "back", "name of the back (z) boundary");
 
+  params.addParam<std::vector<BoundaryName>>(
+      "interface_boundaries",
+      "Names of the boundaries to create on the interfaces between consecutive inputs, one for "
+      "each pair (the number of inputs minus one). The same name may be given more than once to "
+      "put several interfaces in one boundary. The interface faces are tagged on the side of the "
+      "lower input.");
+  params.addParam<BoundaryName>(
+      "new_top_boundary",
+      "New name of the boundary at the top of the stack (the last input's 'top_boundary', or "
+      "'front_boundary' in 3D)");
+  params.addParam<BoundaryName>(
+      "new_bottom_boundary",
+      "New name of the boundary at the bottom of the stack (the first input's 'bottom_boundary', "
+      "or 'back_boundary' in 3D)");
+
   params.addClassDescription("Use the supplied meshes and stitch them on top of each other");
 
   return params;
@@ -110,6 +125,13 @@ StackGenerator::generate()
 
   boundary_id_type first = ids[0], second = ids[1];
 
+  if (isParamValid("interface_boundaries") &&
+      getParam<std::vector<BoundaryName>>("interface_boundaries").size() != _input_names.size() - 1)
+    paramError("interface_boundaries",
+               "Must have one entry per pair of consecutive inputs (",
+               _input_names.size() - 1,
+               ")");
+
   // Getting the width of each mesh
   std::vector<Real> heights;
   heights.push_back(computeWidth(*mesh, _dim) + _bottom_height);
@@ -139,8 +161,46 @@ StackGenerator::generate()
         MeshTools::Modification::translate(*meshes[i], 0, 0, heights[i]);
         break;
     }
+    // Faces of the stack so far that are about to become the interface with the next mesh
+    std::vector<std::pair<dof_id_type, unsigned short>> interface_sides;
+    if (isParamValid("interface_boundaries"))
+      for (const auto * elem : mesh->active_element_ptr_range())
+        for (const auto side : elem->side_index_range())
+          if (mesh->get_boundary_info().has_boundary_id(elem, side, first))
+            interface_sides.emplace_back(elem->id(), side);
+
+    // stitch_meshes() keeps the subdomain ids of the stitched mesh but not their names
+    const auto stitched_subdomain_names = meshes[i]->get_subdomain_name_map();
     mesh->stitch_meshes(*meshes[i], first, second, TOLERANCE, /*clear_stitched_boundary_ids=*/true);
+
+    if (isParamValid("interface_boundaries"))
+    {
+      const auto & name = getParam<std::vector<BoundaryName>>("interface_boundaries")[i];
+      const auto interface_id = MooseMeshUtils::getBoundaryIDs(*mesh, {name}, true)[0];
+      auto & boundary_info = mesh->get_boundary_info();
+      for (const auto & [elem_id, side] : interface_sides)
+        boundary_info.add_side(mesh->elem_ptr(elem_id), side, interface_id);
+      boundary_info.sideset_name(interface_id) = name;
+    }
+
+    // Keep the names of the stitched mesh's subdomains, except where the stack already names that
+    // subdomain id
+    auto & subdomain_names = mesh->set_subdomain_name_map();
+    for (const auto & [id, subdomain_name] : stitched_subdomain_names)
+      subdomain_names.emplace(id, subdomain_name);
   }
+
+  // Rename the boundaries at the ends of the stack
+  auto & boundary_info = mesh->get_boundary_info();
+  for (const auto & [param, id] :
+       {std::make_pair("new_top_boundary", first), std::make_pair("new_bottom_boundary", second)})
+    if (isParamValid(param))
+    {
+      const auto & new_name = getParam<BoundaryName>(param);
+      boundary_info.sideset_name(id) = new_name;
+      if (boundary_info.get_nodeset_name_map().count(id))
+        boundary_info.nodeset_name(id) = new_name;
+    }
 
   return dynamic_pointer_cast<MeshBase>(mesh);
 }

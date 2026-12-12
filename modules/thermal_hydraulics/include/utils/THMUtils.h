@@ -15,6 +15,7 @@
 
 class MooseApp;
 class MooseBase;
+class MooseMesh;
 
 namespace THM
 {
@@ -108,4 +109,27 @@ void connectComponentControllableParam(const MooseBase & component,
                                        const std::string & object_type,
                                        const std::string & object_name,
                                        const std::string & object_param = "");
+
+/// An element on a connection boundary, and the processor that owns it
+struct ConnectedElement
+{
+  /// ID of the element
+  dof_id_type _elem_id;
+  /// ID of the processor that owns the element
+  processor_id_type _processor_id;
+};
+
+/**
+ * Finds an element on each connection boundary of an ActionComponent, such as a junction, and the
+ * processor that owns it. This must be called on all processors, since they agree on the results
+ * with parallel communication. The mesh may be distributed.
+ *
+ * @param[in] mesh  The mesh
+ * @param[in] connections  The boundaries to find an element on
+ * @param[in] component  The ActionComponent, used in error messages
+ * @return The element on each boundary, in the order of \p connections
+ */
+std::vector<ConnectedElement> findConnectedElements(MooseMesh & mesh,
+                                                    const std::vector<BoundaryName> & connections,
+                                                    const MooseBase & component);
 }

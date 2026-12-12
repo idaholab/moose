@@ -10,7 +10,10 @@
 #include "ADExternalAppConvectionHeatTransferBC.h"
 #include "Function.h"
 
-registerMooseObject("ThermalHydraulicsApp", ADExternalAppConvectionHeatTransferBC);
+registerMooseObjectReplaced("ThermalHydraulicsApp",
+                            ADExternalAppConvectionHeatTransferBC,
+                            "06/01/2027 00:00",
+                            ADConvectionHeatTransferBC);
 
 InputParameters
 ADExternalAppConvectionHeatTransferBC::validParams()

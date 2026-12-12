@@ -62,19 +62,26 @@ HSBoundaryExternalAppConvection::addMooseObjects()
   const bool is_cylindrical = hs_cyl != nullptr;
 
   {
-    const std::string class_name = is_cylindrical ? "ADExternalAppConvectionHeatTransferRZBC"
-                                                  : "ADExternalAppConvectionHeatTransferBC";
+    const std::string class_name =
+        is_cylindrical ? "ADExternalAppConvectionHeatTransferRZBC" : "ADConvectionHeatTransferBC";
     InputParameters pars = _factory.getValidParams(class_name);
     pars.set<NonlinearVariableName>("variable") = HeatConductionModel::TEMPERATURE;
     pars.set<std::vector<BoundaryName>>("boundary") = _boundary;
-    pars.set<std::vector<VariableName>>("T_ext") = {_T_ext_var_name};
-    pars.set<std::vector<VariableName>>("htc_ext") = {_htc_ext_var_name};
     if (is_cylindrical)
     {
+      pars.set<std::vector<VariableName>>("T_ext") = {_T_ext_var_name};
+      pars.set<std::vector<VariableName>>("htc_ext") = {_htc_ext_var_name};
       pars.set<Point>("axis_point") = hs_cyl->getPosition();
       pars.set<RealVectorValue>("axis_dir") = hs_cyl->getDirection();
+      pars.set<FunctionName>("scale") = getParam<FunctionName>("scale");
     }
-    pars.set<FunctionName>("scale") = getParam<FunctionName>("scale");
+    else
+    {
+      // The transferred variables are used as functors
+      pars.set<MooseFunctorName>("T_ambient") = _T_ext_var_name;
+      pars.set<MooseFunctorName>("htc_ambient") = _htc_ext_var_name;
+      pars.set<MooseFunctorName>("scale") = getParam<FunctionName>("scale");
+    }
 
     getTHMProblem().addBoundaryCondition(class_name, genName(name(), "bc"), pars);
   }
