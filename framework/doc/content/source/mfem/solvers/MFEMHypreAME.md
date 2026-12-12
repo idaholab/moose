@@ -7,7 +7,7 @@
 Defines and builds an `mfem::HypreAME` eigensolver to compute the lowest eigenmodes of a
 generalized eigenvalue problem using the MFEM finite element library. AME (Auxiliary-space Maxwell
 Eigensolver) is designed specifically for Maxwell eigenproblems discretized with Nédélec (edge)
-elements in $H(\mathrm{curl})$ spaces, and should be used in conjunction with an
+elements in $H(\mathrm{curl})$ spaces, and must be used in conjunction with an
 [MFEMHypreAMS](solvers/MFEMHypreAMS.md) preconditioner.
 
 When solving a Maxwell eigenproblem, the
