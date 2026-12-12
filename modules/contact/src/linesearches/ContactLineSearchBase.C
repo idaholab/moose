@@ -27,7 +27,6 @@ ContactLineSearchBase::validParams()
   params.addRequiredParam<bool>("affect_ltol",
                                 "Whether to change the linear tolerance from the default value "
                                 "when the contact set is changing");
-  MooseEnum line_search_package("petsc moose");
   return params;
 }
 
