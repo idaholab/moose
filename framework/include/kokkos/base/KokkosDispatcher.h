@@ -11,6 +11,7 @@
 
 #include "KokkosHeader.h"
 #include "KokkosThread.h"
+#include "KokkosPrecomputeHookTraits.h"
 
 #include <typeindex>
 #include <type_traits>
@@ -451,14 +452,16 @@ registerResidualObjectDispatchers(const std::string & objectname)
 
   if constexpr (Object::uses_precompute_hooks)
   {
-    DispatcherRegistry::hasUserMethod<typename Object::JacobianLoop>(
-        objectname,
-        &Object::template precomputeQpJacobian<Object> !=
-            Object::template defaultJacobian<Object>());
+    static_assert(has_residual_hook<Object>,
+                  "A Kokkos kernel or integrated BC must define at least one of "
+                  "precomputeQpResidualValue(), precomputeQpResidualGrad(), or "
+                  "precomputeQpResidualCurl() with the signature documented in "
+                  "KokkosPrecomputeHookTraits.h.");
+
+    DispatcherRegistry::hasUserMethod<typename Object::JacobianLoop>(objectname,
+                                                                     has_jacobian_hook<Object>);
     DispatcherRegistry::hasUserMethod<typename Object::OffDiagJacobianLoop>(
-        objectname,
-        &Object::template precomputeQpOffDiagJacobian<Object> !=
-            Object::template defaultOffDiagJacobian<Object>());
+        objectname, has_offdiag_jacobian_hook<Object>);
   }
   else
   {
@@ -476,9 +479,7 @@ registerResidualObjectDispatchers(const std::string & objectname)
     DispatcherRegistry::addDispatcher<typename Object::OffDiagJacobianScalarLoop, Object>(
         objectname);
     DispatcherRegistry::hasUserMethod<typename Object::OffDiagJacobianScalarLoop>(
-        objectname,
-        &Object::template computeQpOffDiagJacobianScalar<Object> !=
-            Object::template defaultOffDiagJacobianScalar<Object>());
+        objectname, has_offdiag_jacobian_scalar_hook<Object>);
   }
 }
 

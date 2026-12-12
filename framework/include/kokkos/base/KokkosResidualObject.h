@@ -31,10 +31,10 @@ class ResidualObject : public ::ResidualObject,
 public:
   static InputParameters validParams();
 
-  /// Whether this object's hooks factor out the test function
+  /// Whether this object assembles the products of precompute hooks with the test functions
   static constexpr bool uses_precompute_hooks = false;
 
-  /// Whether this object has computeQpOffDiagJacobianScalar() hook
+  /// Whether this object assembles off-diagonal Jacobian contributions of scalar variables
   static constexpr bool supports_scalar_jacobian = false;
 
   /**

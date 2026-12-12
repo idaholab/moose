@@ -82,7 +82,7 @@ public:
    */
   KOKKOS_FUNCTION Real3 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
   {
-    return datum.J(qp) * reference(datum, i, qp);
+    return datum.dxi_dx(qp) * reference(datum, i, qp);
   }
 };
 
@@ -156,7 +156,7 @@ public:
    */
   KOKKOS_FUNCTION Real33 operator()(AssemblyDatum & datum, unsigned int i, unsigned int qp) const
   {
-    return reference(datum, i, qp) * datum.J(qp).transpose();
+    return reference(datum, i, qp) * datum.dxi_dx(qp).transpose();
   }
 };
 
@@ -197,7 +197,8 @@ public:
             ? datum.assembly().getVectorGradPhi(elem.subdomain, elem.type, fe)(i, qp)
             : datum.assembly().getVectorGradPhiFace(elem.subdomain, elem.type, fe)(side)(i, qp);
 
-    return curlFromVectorGradient(grad * datum.J(qp).transpose(), datum.assembly().getDimension());
+    return curlFromVectorGradient(grad * datum.dxi_dx(qp).transpose(),
+                                  datum.assembly().getDimension());
   }
 };
 
@@ -636,18 +637,24 @@ VariableGradientTempl<is_ad>::get(Datum & datum,
       grad =
           side == libMesh::invalid_uint
               ? datum.system(_var.sys(comp))
-                    .getVectorQpADGrad(
-                        elem, datum.J(qp), datum.qpOffset(), qp, _var.var(comp), _var.tag(), seed)
+                    .getVectorQpADGrad(elem,
+                                       datum.dxi_dx(qp),
+                                       datum.qpOffset(),
+                                       qp,
+                                       _var.var(comp),
+                                       _var.tag(),
+                                       seed)
               : datum.system(_var.sys(comp))
                     .getVectorQpADGradFace(
-                        elem, side, datum.J(qp), qp, _var.var(comp), _var.tag(), seed);
+                        elem, side, datum.dxi_dx(qp), qp, _var.var(comp), _var.tag(), seed);
     else
       grad =
           side == libMesh::invalid_uint
               ? datum.system(_var.sys(comp))
                     .getVectorQpGrad(elem, datum.qpOffset() + qp, _var.var(comp), _var.tag())
               : datum.system(_var.sys(comp))
-                    .getVectorQpGradFace(elem, side, datum.J(qp), qp, _var.var(comp), _var.tag());
+                    .getVectorQpGradFace(
+                        elem, side, datum.dxi_dx(qp), qp, _var.var(comp), _var.tag());
   }
 
   return grad;
@@ -903,7 +910,7 @@ VectorVariableGradient::operator()(AssemblyDatum & datum, unsigned int qp, unsig
     if (side == libMesh::invalid_uint)
       grad = sys.getVectorQpVectorGrad(elem, datum.qpOffset() + qp, var, tag);
     else
-      grad = sys.getVectorQpVectorGradFace(elem, side, datum.J(qp), qp, var, tag);
+      grad = sys.getVectorQpVectorGradFace(elem, side, datum.dxi_dx(qp), qp, var, tag);
   }
 
   return grad;
@@ -933,7 +940,7 @@ VectorVariableCurl::operator()(AssemblyDatum & datum, unsigned int qp, unsigned 
       auto fe = sys.getFETypeID(var);
       auto n_dofs = datum.assembly().getNumDofs(elem.type, fe);
       auto & grad_phi = datum.assembly().getVectorGradPhiFace(elem.subdomain, elem.type, fe)(side);
-      auto jacobian = datum.J(qp);
+      auto jacobian = datum.dxi_dx(qp);
       auto jacobian_transpose = jacobian.transpose();
       Real33 grad = 0;
 
