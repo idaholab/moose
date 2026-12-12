@@ -5,7 +5,8 @@
   [create_cartesian]
     type = GoogleTest
     unit_test = CSGLatticeTest.testCreateCartLatticeValid
-    requirement = 'The system shall create a Cartesian constructive solid geometry (CSG) lattice from a pitch, with an optional universe map and an optional outer fill that is a universe or a material, and shall otherwise use a void outer fill.'
+    issues = '#29095 #31889 #34532'
+    requirement = 'The system shall create a Cartesian constructive solid geometry (CSG) lattice from a pitch, with an optional universe map and an optional outer fill that is a universe or a material given by name or integer material ID, and shall otherwise use a void outer fill.'
   []
   [create_cartesian_invalid]
     type = GoogleTest

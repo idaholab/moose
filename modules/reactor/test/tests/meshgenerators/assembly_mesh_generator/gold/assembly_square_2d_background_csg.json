@@ -59,7 +59,9 @@
       ]
     },
     "pin1_ducted_pin_unit_cell_radial_1": {
-      "fill": "rgmb_region_5",
+      "fill": {
+        "id": 5
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -89,7 +91,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_1",
+      "fill": {
+        "id": 1
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-pin1_ducted_pin_unit_pin_unit_radial_ring_0"
@@ -100,7 +104,9 @@
       ]
     },
     "pin1_ducted_pin_unit_pin_unit_cell_radial_1": {
-      "fill": "rgmb_region_2",
+      "fill": {
+        "id": 2
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "~",
@@ -115,7 +121,9 @@
       ]
     },
     "pin2_ducted_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_3",
+      "fill": {
+        "id": 3
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -128,7 +136,9 @@
         "nrow": 2,
         "pitch": 1.25
       },
-      "outer": "rgmb_region_6",
+      "outer": {
+        "id": 6
+      },
       "outertype": "CSG_MATERIAL",
       "type": "CSG::CSGCartesianLattice",
       "universes": [

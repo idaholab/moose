@@ -28,13 +28,17 @@
       "region_postfix": []
     },
     "pin1_ducted_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_2",
+      "fill": {
+        "id": 2
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
     },
     "pin2_ducted_pin_unit_cell_radial_0": {
-      "fill": "rgmb_region_2",
+      "fill": {
+        "id": 2
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []

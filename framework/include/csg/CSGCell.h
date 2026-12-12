@@ -15,6 +15,9 @@
 
 #include "CSGRegion.h"
 #include "CSGTransformationHelper.h"
+#include "CSGMaterial.h"
+
+#include <optional>
 
 namespace CSG
 {
@@ -39,6 +42,15 @@ public:
 
   /**
    * Constructor for Material Cell
+   *
+   * @param name name of cell
+   * @param material CSG material (not a MOOSE material) to use as the cell fill
+   * @param region cell region
+   */
+  CSGCell(const std::string & name, const CSGMaterial & material, const CSGRegion & region);
+
+  /**
+   * Constructor for Material Cell with a material given by name
    *
    * @param name name of cell
    * @param mat_name name of the CSG material (not a MOOSE material) to use as the cell fill
@@ -84,11 +96,11 @@ public:
   const CSGUniverse & getFillUniverse() const;
 
   /**
-   * @brief Get the cell fill material name if fill fype is CSG_MATERIAL
+   * @brief Get the cell fill material if fill fype is CSG_MATERIAL
    *
-   * @return name of the cell's CSG material fill
+   * @return the cell's CSG material fill
    */
-  const std::string & getFillMaterial() const;
+  const CSGMaterial & getFillMaterial() const;
 
   /**
    * @brief Get the cell fill if fill type is LATTICE
@@ -98,11 +110,12 @@ public:
   const CSGLattice & getFillLattice() const;
 
   /**
-   * @brief Get the name of the fill, regardless of its type
+   * @brief Get the name of the fill, regardless of its type. For a CSG_MATERIAL fill without a
+   * material name, this is the material ID as a string. For a VOID fill, this is empty.
    *
    * @return std::string fill name
    */
-  const std::string & getFillName() const;
+  std::string getFillName() const;
 
   /**
    * @brief Get the cell name
@@ -151,7 +164,14 @@ protected:
   void updateRegion(const CSGRegion & region) { _region = region; }
 
   /**
-   * @brief Set the cell fill to a material name
+   * @brief Set the cell fill to a material
+   *
+   * @param material material fill
+   */
+  void updateCellFill(const CSGMaterial & material);
+
+  /**
+   * @brief Set the cell fill to a material given by name
    *
    * @param mat_name name of material fill
    */
@@ -186,8 +206,8 @@ protected:
   /// An enum for type of fill for cell region
   MooseEnum _fill_type{"VOID CSG_MATERIAL UNIVERSE LATTICE"};
 
-  /// name of the fill object for CSG_MATERIAL fills
-  std::string _fill_name;
+  /// Fill object if fill is CSG_MATERIAL
+  std::optional<CSGMaterial> _fill_material;
 
   /// Cell region, represented as a CSGRegion object
   CSGRegion _region;

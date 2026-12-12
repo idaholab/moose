@@ -169,6 +169,77 @@
       detail = 'with a warning when CSG-only mode is overridden by another command line execution mode.'
     []
   []
+  [material_names]
+    requirement = "The system shall support Constructive Solid Geometry (CSG) material fills given by integer material IDs, with material names assigned to them from the input file, "
+    design = 'CSGAction.md syntax/ConstructiveSolidGeometry/index.md'
+    issues = '#34532'
+    [material_id]
+      type = 'JSONDiff'
+      input = 'csg_material_map.i'
+      cli_args = 'ConstructiveSolidGeometry/output_file=csg_material_id_out_csg.json'
+      jsondiff = 'csg_material_id_out_csg.json'
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'writing only the material ID when no material names are provided,'
+    []
+    [material_map]
+      type = 'JSONDiff'
+      input = 'csg_material_map.i'
+      cli_args = 'ConstructiveSolidGeometry/material_ids=1 ConstructiveSolidGeometry/material_names=UO2 ConstructiveSolidGeometry/output_file=csg_material_map_out_csg.json'
+      jsondiff = 'csg_material_map_out_csg.json'
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'writing both the material ID and the material name when a name is provided for the ID,'
+    []
+    [unmapped_material_id]
+      type = 'RunApp'
+      input = 'csg_material_map.i'
+      cli_args = 'ConstructiveSolidGeometry/material_ids=2 ConstructiveSolidGeometry/material_names=water ConstructiveSolidGeometry/output_file=csg_material_unmapped_out_csg.json'
+      expect_out = 'CSG material ID\(s\) 1 have no entry in material_ids and are output with an ID only.'
+      allow_warnings = true
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'with a warning listing the CSG material IDs that have no provided material name, and'
+    []
+    [verbose_material_names]
+      type = 'RunApp'
+      input = 'csg_material_map.i'
+      cli_args = "ConstructiveSolidGeometry/material_ids='1 2 3' ConstructiveSolidGeometry/material_names='UO2 water water' ConstructiveSolidGeometry/verbose=true ConstructiveSolidGeometry/output_file=csg_material_verbose_out_csg.json"
+      expect_out = "CSG material names:\n  ID 1 -> UO2\n  ID 2 -> water \(unused in this geometry\)\n  ID 3 -> water \(unused in this geometry\)\nMaterial name 'water' is assigned to multiple material IDs: 2, 3\n"
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'with the provided material names, marking the material IDs that are unused in the geometry and noting material names assigned to more than one material ID, printed when verbose output is requested.'
+    []
+  []
+  [material_name_errors]
+    requirement = 'The system shall report an error when the CSG material IDs and names provided in the input file '
+    design = 'CSGAction.md syntax/ConstructiveSolidGeometry/index.md'
+    issues = '#34532'
+    [ids_without_names]
+      type = 'RunException'
+      input = 'csg_material_map.i'
+      cli_args = 'ConstructiveSolidGeometry/material_ids=1'
+      expect_err = "Parameters 'material_ids' and 'material_names' must be either both set or both not set."
+      mesh_mode = REPLICATED
+      detail = 'include material IDs without material names,'
+    []
+    [size_mismatch]
+      type = 'RunException'
+      input = 'csg_material_map.i'
+      cli_args = "ConstructiveSolidGeometry/material_ids='1 2' ConstructiveSolidGeometry/material_names=UO2"
+      expect_err = "Vector parameters 'material_ids' \(size 2\) and 'material_names' \(size 1\) must be the same size"
+      mesh_mode = REPLICATED
+      detail = 'have different numbers of material IDs and names, or'
+    []
+    [duplicate_id]
+      type = 'RunException'
+      input = 'csg_material_map.i'
+      cli_args = "ConstructiveSolidGeometry/material_ids='1 1' ConstructiveSolidGeometry/material_names='UO2 water'"
+      expect_err = 'Material ID 1 is listed more than once.'
+      mesh_mode = REPLICATED
+      detail = 'list a material ID more than once.'
+    []
+  []
   [errors]
     design = 'CSGBase.md CSGAction.md'
     issues = '#29095 #34321'

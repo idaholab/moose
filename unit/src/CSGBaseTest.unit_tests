@@ -58,7 +58,8 @@
   [update_cell_fill]
     type = GoogleTest
     unit_test = CSGBaseTest.testUpdateCellFill
-    requirement = 'The system shall change the fill of a cell of a CSG object to a material, a universe, or a lattice and reset it to void.'
+    issues = '#29095 #34532'
+    requirement = 'The system shall change the fill of a cell of a CSG object to a material given by name or integer material ID, a universe, or a lattice and reset it to void.'
   []
   [delete_cell]
     type = GoogleTest
@@ -102,8 +103,8 @@
   [lattice_outer]
     type = GoogleTest
     unit_test = CSGBaseTest.testLatticeOuter
-    issues = '#29095 #31889'
-    requirement = 'The system shall set the outer fill of a lattice of a CSG object to a material or universe and reset it to void, and report an error if the outer universe is not in the CSG object.'
+    issues = '#29095 #31889 #34532'
+    requirement = 'The system shall set the outer fill of a lattice of a CSG object to a material given by name or integer material ID or to a universe and reset it to void, and report an error if the outer universe is not in the CSG object.'
   []
   [add_lattice]
     type = GoogleTest
@@ -344,6 +345,19 @@
     design = 'CSGBase.md CSGEngUnit.md'
     issues = '#29095 #33104'
     requirement = 'The system shall expand all engineering units of a CSG object without error when the expansion creates multiple units of one type that do not depend on each other cyclically.'
+  []
+  [apply_material_names]
+    type = GoogleTest
+    unit_test = CSGBaseTest.testApplyMaterialNames
+    issues = '#34532'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID; report the map IDs that match no material and the material IDs that have no entry in the map; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
+  []
+  [apply_material_names_eng_unit]
+    type = GoogleTest
+    unit_test = CSGBaseTest.testApplyMaterialNamesEngUnit
+    design = 'CSGBase.md CSGEngUnit.md'
+    issues = '#34532'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the materials of the engineering units of a CSG object, and the cells created by expanding those units shall carry the material IDs and names.'
   []
   [surface_bad_expansion]
     type = GoogleTest

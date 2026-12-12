@@ -77,13 +77,19 @@ TEST(CSGLatticeTest, testCreateCartLatticeValid)
     // initialize without universe map but set outer to a material
     auto cart_lattice = CSGCartesianLattice("cartlat", 1.0, "outer_mat");
     ASSERT_EQ(cart_lattice.getOuterType(), "CSG_MATERIAL");
-    ASSERT_EQ(cart_lattice.getOuterMaterial(), "outer_mat");
+    ASSERT_EQ(cart_lattice.getOuterMaterial(), CSGMaterial("outer_mat"));
   }
   {
     // initialize with universe map but set outer material
     auto cart_lattice = CSGCartesianLattice("cartlat", 1.0, univ_map, "outer_mat");
     ASSERT_EQ(cart_lattice.getOuterType(), "CSG_MATERIAL");
-    ASSERT_EQ(cart_lattice.getOuterMaterial(), "outer_mat");
+    ASSERT_EQ(cart_lattice.getOuterMaterial(), CSGMaterial("outer_mat"));
+  }
+  {
+    // initialize without universe map but set outer to a material ID
+    auto cart_lattice = CSGCartesianLattice("cartlat", 1.0, CSGMaterial(4));
+    ASSERT_EQ(cart_lattice.getOuterType(), "CSG_MATERIAL");
+    ASSERT_EQ(cart_lattice.getOuterMaterial(), CSGMaterial(4));
   }
 }
 
@@ -164,13 +170,13 @@ TEST(CSGLatticeTest, testCreateHexLatticeValid)
     // initialize without universe map but set outer material
     auto hex_lat = CSGHexagonalLattice("hexlat", 1.0, "outer_mat");
     ASSERT_EQ(hex_lat.getOuterType(), "CSG_MATERIAL");
-    ASSERT_EQ(hex_lat.getOuterMaterial(), "outer_mat");
+    ASSERT_EQ(hex_lat.getOuterMaterial(), CSGMaterial("outer_mat"));
   }
   {
     // initialize with universe map but set outer material
     auto hex_lat = CSGHexagonalLattice("hexlat", 1.0, univ_map, "outer_mat");
     ASSERT_EQ(hex_lat.getOuterType(), "CSG_MATERIAL");
-    ASSERT_EQ(hex_lat.getOuterMaterial(), "outer_mat");
+    ASSERT_EQ(hex_lat.getOuterMaterial(), CSGMaterial("outer_mat"));
   }
 }
 
@@ -548,6 +554,11 @@ TEST(CSGLatticeTest, testCartLatticeEquality)
   // differs by transformation
   auto l12 = CSGCartesianLattice("cartlat", 1.0, univ_map1);
   l12.addTransformation(TransformationType::TRANSLATION, {1.0, 0.0, 0.0});
+  // differs by outer material ID - material outer
+  auto l13 = CSGCartesianLattice("cartlat", 1.0, univ_map1);
+  l13.updateOuter(CSGMaterial(1));
+  auto l14 = CSGCartesianLattice("cartlat", 1.0, univ_map1);
+  l14.updateOuter(CSGMaterial(2));
 
   // check equality
   {
@@ -555,8 +566,9 @@ TEST(CSGLatticeTest, testCartLatticeEquality)
   }
   // check inequality
   {
-    // all lattices 2-7 should differ from each other in some way
-    std::vector<CSGCartesianLattice> diff_compare = {l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12};
+    // all lattices 2-14 should differ from each other in some way
+    std::vector<CSGCartesianLattice> diff_compare = {
+        l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14};
     for (std::size_t i = 0; i < diff_compare.size(); i++)
     {
       for (std::size_t j = i + 1; j < diff_compare.size(); ++j)
@@ -791,7 +803,7 @@ TEST(CSGLatticeTest, testUpdateOuter)
     // change outer type to a material name
     cart_lattice.updateOuter("material");
     ASSERT_EQ(cart_lattice.getOuterType(), "CSG_MATERIAL");
-    ASSERT_EQ(cart_lattice.getOuterMaterial(), "material");
+    ASSERT_EQ(cart_lattice.getOuterMaterial(), CSGMaterial("material"));
     // try to get universe outer - should raise error because type is CSG_MATERIAL
     Moose::UnitUtils::assertThrows([&cart_lattice]() { cart_lattice.getOuterUniverse(); },
                                    "Lattice 'cartlat' has CSG_MATERIAL outer, not UNIVERSE.");

@@ -18,6 +18,9 @@
 #include "CSGEngUnitList.h"
 #include "nlohmann/json.h"
 
+#include <map>
+#include <set>
+
 #ifdef MOOSE_UNIT_TEST
 #include "gtest/gtest.h"
 #endif
@@ -134,6 +137,21 @@ public:
    * @brief Create a Material Cell object
    *
    * @param name unique cell name
+   * @param material material fill
+   * @param region cell region
+   * @param add_to_univ (optional) universe to which this cell will be added (default is root
+   * universe)
+   * @return reference to CSGCell that is created
+   */
+  const CSGCell & createCell(const std::string & name,
+                             const CSGMaterial & material,
+                             const CSGRegion & region,
+                             const CSGUniverse * add_to_univ = nullptr);
+
+  /**
+   * @brief Create a Material Cell object with a material given by name
+   *
+   * @param name unique cell name
    * @param mat_name material name
    * @param region cell region
    * @param add_to_univ (optional) universe to which this cell will be added (default is root
@@ -247,6 +265,14 @@ public:
 
   /**
    * @brief change the fill of the specified cell to a material fill
+   *
+   * @param cell cell to update the fill for
+   * @param material material fill
+   */
+  void updateCellFill(const CSGCell & cell, const CSGMaterial & material);
+
+  /**
+   * @brief change the fill of the specified cell to a material fill given by name
    *
    * @param cell cell to update the fill for
    * @param mat_name name of material fill
@@ -459,8 +485,17 @@ public:
   }
 
   /**
-   * @brief Set the outer fill for the lattice to the material name provided. This will set the
+   * @brief Set the outer fill for the lattice to the material provided. This will set the
    * outer type to CSG_MATERIAL regardless of its previous outer type.
+   *
+   * @param lattice lattice to update
+   * @param outer_material material to use as outer fill between lattice elements
+   */
+  void setLatticeOuter(const CSGLattice & lattice, const CSGMaterial & outer_material);
+
+  /**
+   * @brief Set the outer fill for the lattice to the material with the name provided. This will set
+   * the outer type to CSG_MATERIAL regardless of its previous outer type.
    *
    * @param lattice lattice to update
    * @param outer_name name of material to use as outer fill between lattice elements
@@ -713,6 +748,19 @@ public:
    * engineering unit list is empty.
    */
   void expandAllEngUnits();
+
+  /**
+   * @brief Assign names to all ID-based CSG materials (cell fills, lattice outers, and engineering
+   * unit materials) from the provided map of material ID to material name. Each material keeps its
+   * ID, and materials without an ID are left unchanged. Must be called before engineering units
+   * are expanded so that the objects created by the expansion inherit the names.
+   *
+   * @param id_to_name map of material ID to material name
+   * @return pair of (IDs in the map that matched no material, material IDs with no entry in the
+   * map)
+   */
+  std::pair<std::set<unsigned int>, std::set<unsigned int>>
+  applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name);
 
   /**
    * @brief Check whether all universes, cells, and surfaces in this CSGBase are reachable from the

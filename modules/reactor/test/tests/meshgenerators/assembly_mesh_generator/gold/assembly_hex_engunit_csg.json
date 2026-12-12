@@ -16,7 +16,9 @@
       ]
     },
     "amg_duct_radial_0_axial_0": {
-      "fill": "rgmb_region_7",
+      "fill": {
+        "id": 7
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -27,7 +29,9 @@
       ]
     },
     "amg_duct_radial_0_axial_1": {
-      "fill": "rgmb_region_17",
+      "fill": {
+        "id": 17
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"
@@ -49,7 +53,9 @@
       ]
     },
     "amg_lattice_outer_axial_0": {
-      "fill": "rgmb_region_6",
+      "fill": {
+        "id": 6
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-rgmb_axial_plane_0"
@@ -60,7 +66,9 @@
       ]
     },
     "amg_lattice_outer_axial_1": {
-      "fill": "rgmb_region_16",
+      "fill": {
+        "id": 16
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+rgmb_axial_plane_0"
@@ -183,19 +191,31 @@
         "duct_apothems": [
           0.68
         ],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_5"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 5
+            }
           ],
           [
-            "rgmb_region_11",
-            "rgmb_region_12",
-            "rgmb_region_15"
+            {
+              "id": 11
+            },
+            {
+              "id": 12
+            },
+            {
+              "id": 15
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": [
           0.2
         ]
@@ -209,15 +229,19 @@
           1.0
         ],
         "duct_apothems": [],
-        "geometry_type": "Hex",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_3"
+            {
+              "id": 3
+            }
           ],
           [
-            "rgmb_region_13"
+            {
+              "id": 13
+            }
           ]
         ],
+        "geometry_type": "Hex",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",

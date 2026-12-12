@@ -22,7 +22,9 @@
       ]
     },
     "amg2_duct_radial_0_axial_0": {
-      "fill": "rgmb_region_7",
+      "fill": {
+        "id": 7
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -39,7 +41,9 @@
       ]
     },
     "amg2_lattice_outer_axial_0": {
-      "fill": "rgmb_region_6",
+      "fill": {
+        "id": 6
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [],
       "region_postfix": []
@@ -175,14 +179,20 @@
         "duct_apothems": [
           0.38
         ],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_5"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 5
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": [
           0.2
         ]
@@ -193,12 +203,14 @@
     "pin2_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_2"
+            {
+              "id": 2
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": []
       },
       "behavior": "UNIVERSE",
@@ -207,13 +219,17 @@
     "pin3_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_3",
-            "rgmb_region_4"
+            {
+              "id": 3
+            },
+            {
+              "id": 4
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": [
           0.3818
         ]

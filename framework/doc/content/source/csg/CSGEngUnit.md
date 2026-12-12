@@ -45,8 +45,15 @@ These attributes are what get returned in a map using the `getAttributes()` meth
 !alert! note title=Attributes Data Type
 
 The `getAttributes()` method returns a map of `AttributeVariant` data types (`std::unordered_map<std::string, AttributeVariant>`) to support flexibility in the type of data that might need to be defined. The `AttributeVariant` is a `std::variant` that can hold any of the following types: `int`, `unsigned int`, `std::string`, `Real`, `bool`, and vectors of these types (`std::vector<int>`, `std::vector<unsigned int>`, `std::vector<std::string>`, `std::vector<Real>`, `std::vector<bool>`).
+Attributes that hold [!ac](CSG) materials use `CSGMaterial`, `std::vector<CSGMaterial>`, or `std::vector<std::vector<CSGMaterial>>`.
 
 !alert-end!
+
+### Unit Materials
+
+Engineering units that are filled with [!ac](CSG) materials, such as the radial regions of a pin, should store those materials as `CSGMaterial` objects and override the `getMaterials()` method to return references to all of them, including any that are returned by `getAttributes()`.
+`CSGBase::applyMaterialNames()` uses `getMaterials()` to assign names to the materials of the unit that are given by ID (see [source/csg/CSGBase.md#material-names]); materials that are not returned are not named.
+The `expandUnit()` method should create the cells of the unit from these `CSGMaterial` objects so that the expanded cells keep both the material ID and the name.
 
 ## CSGSurfaceEngUnit
 

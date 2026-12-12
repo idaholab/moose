@@ -728,14 +728,11 @@ PinMeshGenerator::generateCSG()
 
   auto csg_obj = std::make_unique<CSG::CSGBase>();
 
-  // Convert region IDs to actual region names that will be stored as material fills.
-  std::vector<std::vector<std::string>> region_names(_region_ids.size());
+  // Region IDs are used as the material IDs of the CSG material fills
+  std::vector<std::vector<CSG::CSGMaterial>> fill_mats(_region_ids.size());
   for (const auto i : index_range(_region_ids))
-  {
-    region_names[i].resize(_region_ids[i].size());
-    for (const auto j : index_range(_region_ids[i]))
-      region_names[i][j] = "rgmb_region_" + std::to_string(_region_ids[i][j]);
-  }
+    for (const auto region_id : _region_ids[i])
+      fill_mats[i].emplace_back(region_id);
 
   std::vector<Real> axial_plane_levels;
   std::vector<std::string> axial_plane_names;
@@ -762,7 +759,7 @@ PinMeshGenerator::generateCSG()
                                               _mesh_geometry,
                                               _ring_radii,
                                               _duct_halfpitch,
-                                              region_names,
+                                              fill_mats,
                                               axial_plane_levels,
                                               axial_plane_names);
   auto & pin_unit = csg_obj->addEngUnit(std::move(pin_ptr));
