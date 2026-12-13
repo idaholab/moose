@@ -36,9 +36,9 @@ public:
   }
 
 protected:
+  std::unique_ptr<MooseMesh> _mesh;
   std::shared_ptr<MooseApp> _app;
   Factory & _factory;
-  std::unique_ptr<MooseMesh> _mesh;
   std::shared_ptr<FEProblem> _problem;
 };
 
