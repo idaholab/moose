@@ -33,9 +33,10 @@ _grad_test_neighbor(_var.gradPhiFaceNeighbor())
 ### Per-point precomputation
 
 `computeQpResidual` is called once for every test function at each quadrature point. A derived
-class can override `precomputeQpResidual(type)`, which is called once per quadrature point before
+class can override `initQpResidual(type)`, which is called once per quadrature point before
 the loop over the test functions, to compute quantities that do not depend on the test function (a
-numerical face flux, for example) once per point.
+numerical face flux, for example) once per point. This is the same hook as in
+[ArrayDGKernel](/ArrayDGKernel.md).
 
 ### Saving the residual and the Jacobian
 

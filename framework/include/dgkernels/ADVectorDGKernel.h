@@ -59,7 +59,7 @@ protected:
    * once per point rather than once per test function; computeQpResidual is then called for each
    * test function at the same point.
    */
-  virtual void precomputeQpResidual(Moose::DGResidualType /*type*/) {}
+  virtual void initQpResidual(Moose::DGResidualType /*type*/) {}
 
   /// Variable this kernel operates on
   VectorMooseVariable & _var;

@@ -55,7 +55,7 @@ ADVectorDGKernel::computeSideResiduals(Moose::DGResidualType type,
   {
     _qp = qp;
     const Real weight = _JxW[_qp] * _coord[_qp];
-    precomputeQpResidual(type);
+    initQpResidual(type);
     for (const auto i : index_range(test_space))
     {
       _i = i;
