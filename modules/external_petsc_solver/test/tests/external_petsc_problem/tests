@@ -145,8 +145,9 @@
   [petsc_as_parent_mat_type]
     type = RunApp
     input = 'petsc_transient_as_parent.i'
+    # A separate file base keeps its recover checkpoints apart from those of petsc_as_parent
     cli_args = "MultiApps/active='' Transfers/active='' Outputs/active='' "
-               "Executioner/num_steps=1 -mat_type aij"
+               "Outputs/file_base=petsc_as_parent_mat_type_out Executioner/num_steps=1 -mat_type aij"
     capabilities = 'petsc>=3.8.0'
     max_parallel = 1
     issues = '#34619'
