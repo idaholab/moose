@@ -58,18 +58,16 @@ MFEMTransient::takeStep(Real input_dt)
 
   _time_stepper->preSolve();
 
-  // Unfortunately, time needs to be temporarily incremented so we get
-  // meaningful console output in timestepSetup(). We decrement it back
-  // immediately after so step() below behaves as expected.
-  _time += _dt;
+  // Increment time. Every fixed point iteration of the step solves from the start of the step, at
+  // _time_old, to this time.
+  _time = _time_old + _dt;
+
   _problem.timestepSetup();
-  _time -= _dt;
 
   _problem.onTimestepBegin();
 
-  // Advance time step of the MFEM problem. Time is also updated here, and
-  // _problem_operator->SetTime is called inside the ode_solver->Step method to
-  // update the time used by time dependent (function) coefficients.
+  // Advance time step of the MFEM problem. _problem_operator->SetTime is called inside the
+  // ode_solver->Step method to update the time used by time dependent (function) coefficients.
   _time_stepper->step();
 
   // Continue with usual TransientBase::takeStep() finalisation

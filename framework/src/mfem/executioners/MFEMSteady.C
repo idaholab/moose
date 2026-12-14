@@ -38,6 +38,7 @@ MFEMSteady::init()
 {
   _mfem_problem.execute(EXEC_PRE_MULTIAPP_SETUP);
   _mfem_problem.initialSetup();
+  _fixed_point_solve->initialSetup();
 }
 
 #endif

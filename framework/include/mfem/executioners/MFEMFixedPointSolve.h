@@ -17,11 +17,9 @@
 class MFEMFixedPointSolve : public FixedPointSolve
 {
 public:
-  MFEMFixedPointSolve(Executioner & ex) : FixedPointSolve(ex){};
+  MFEMFixedPointSolve(Executioner & ex);
 
   virtual ~MFEMFixedPointSolve() = default;
-
-  virtual void initialSetup() override{};
 
   /**
    * Allocate storage for the fixed point algorithm.
@@ -31,18 +29,18 @@ public:
    * @param primary Whether this routine is to allocate storage for the primary transformed
    *                quantities (as main app) or the secondary ones (as a subapp)
    */
-  virtual void allocateStorage(const bool /*primary*/) override{};
+  virtual void allocateStorage(const bool /*primary*/) override {};
 
   /// Print the convergence history of the coupling, at every fixed point iteration
   virtual void printFixedPointConvergenceHistory(
       Real /*initial_norm*/,
       const std::vector<Real> & /*timestep_begin_norms*/,
-      const std::vector<Real> & /*timestep_end_norms*/) const override{};
+      const std::vector<Real> & /*timestep_end_norms*/) const override {};
 
 protected:
   virtual void
   updateVariableDoFsForTransform(const std::vector<std::string> & /*transformed_var_names*/,
-                                 const bool /*primary*/) override{};
+                                 const bool /*primary*/) override {};
 
   /**
    * Saves the current values of the variables, and update the old(er) vectors.
@@ -50,7 +48,7 @@ protected:
    * @param primary Whether this routine is to save the variables for the primary transformed
    *                quantities (as main app) or the secondary ones (as a subapp)
    */
-  virtual void saveVariableValues(const bool /*primary*/) override{};
+  virtual void saveVariableValues(const bool /*primary*/) override {};
 
   /**
    * Saves the current values of the postprocessors, and update the old(er) vectors.
@@ -58,10 +56,10 @@ protected:
    * @param primary Whether this routine is to save the variables for the primary transformed
    *                quantities (as main app) or the secondary ones (as a subapp)
    */
-  virtual void savePostprocessorValues(const bool /*primary*/) override{};
+  virtual void savePostprocessorValues(const bool /*primary*/) override {};
 
   /// Save both the variable and postprocessor values
-  virtual void saveAllValues(const bool /*primary*/) override{};
+  virtual void saveAllValues(const bool /*primary*/) override {};
 
   /**
    * Use the fixed point algorithm transform instead of simply using the Picard update
@@ -76,7 +74,7 @@ protected:
     return false;
   }
 
-  virtual void copyPreviousFixedPointSolutions() override{};
+  virtual void copyPreviousFixedPointSolutions() override {};
 
   /**
    * Use the fixed point algorithm to transform the postprocessors.
@@ -86,7 +84,7 @@ protected:
    * @param primary Whether this routine is to save the variables for the primary transformed
    *                quantities (as main app) or the secondary ones (as a subapp)
    */
-  virtual void transformPostprocessors(const bool /*primary*/) override{};
+  virtual void transformPostprocessors(const bool /*primary*/) override {};
 
   /**
    * Use the fixed point algorithm to transform the variables.
@@ -96,5 +94,5 @@ protected:
    * @param primary Whether this routine is to save the variables for the primary transformed
    *                quantities (as main app) or the secondary ones (as a subapp)
    */
-  virtual void transformVariables(const bool /*primary*/) override{};
+  virtual void transformVariables(const bool /*primary*/) override {};
 };

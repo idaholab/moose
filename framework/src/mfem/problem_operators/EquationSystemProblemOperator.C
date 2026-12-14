@@ -49,10 +49,20 @@ EquationSystemProblemOperator::Solve()
 mfem::real_t
 EquationSystemProblemOperator::computeResidualL2Norm()
 {
-  mfem::Vector residual;
+  // A system without trial variables, such as one without kernels, has an empty residual
+  if (_trial_var_names.empty())
+    return 0.0;
+
+  // Assemble from the current grid functions and coupled data, so the residual measures how far the
+  // current solution is from satisfying the system after the latest transfers. _true_x then holds
+  // the current solution with its essential constraints applied, which is also what Mult writes
+  // back to the trial variables of a nonlinear system.
+  FormEquationSystemOperator();
+
+  mfem::Vector residual(_true_rhs.Size());
   GetEquationSystem()->Mult(_true_x, residual);
   residual -= _true_rhs;
-  return residual.Norml2();
+  return std::sqrt(mfem::InnerProduct(_problem_data.comm, residual, residual));
 }
 
 void

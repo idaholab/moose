@@ -351,13 +351,21 @@ public:
   }
 
   /**
-   * Computes the residual using whatever is sitting in the current solution vector then returns the
-   * L2 norm.
+   * Computes the residual of each problem operator's system at the current solution, assembled
+   * with the current coupled data, and returns the L2 norm of all of them together.
    */
   virtual Real computeResidualL2Norm() override;
 
   /**
-   * Displace the mesh, if mesh displacement is enabled.
+   * Starts a new time step: the problem operators store the current solution as the state that
+   * the solves of the step start from, and mesh displacements applied so far are kept.
+   */
+  virtual void advanceState() override;
+
+  /**
+   * Displace the mesh, if mesh displacement is enabled. Displacements from successive time steps
+   * accumulate in the mesh nodes, while a repeated displacement within one time step (e.g. from a
+   * fixed point iteration or a retried step) replaces the one applied earlier in that step.
    */
   void displaceMesh();
 
@@ -500,6 +508,10 @@ protected:
    * even if no MFEM executioner is in use.
    */
   mfem::AssemblyLevel _assembly_level{mfem::AssemblyLevel::LEGACY};
+
+  /// Mesh displacement applied so far in the current time step, so that repeated solves within
+  /// the step replace it instead of adding to it. Reset by advanceState().
+  mfem::ParGridFunction _step_mesh_displacement;
 };
 
 template <typename T>

@@ -30,8 +30,9 @@ public:
   virtual void Init() override;
   virtual void ImplicitSolve(const mfem::real_t, const mfem::Vector &, mfem::Vector &) override;
   virtual void Solve() override;
+  virtual void advanceState() override;
   virtual mfem::real_t computeResidualL2Norm() override;
-  
+
   [[nodiscard]] virtual Moose::MFEM::TimeDependentEquationSystem *
   GetEquationSystem() const override
   {
@@ -45,7 +46,17 @@ protected:
   void FormEquationSystemOperator(mfem::real_t dt);
 
 private:
+  /// Copy the true DoFs of the trial variables into true_dofs. Reads the grid functions rather
+  /// than the true vector aliasing them, which is stale after anything that writes the grid
+  /// functions directly, such as restoring a MultiApp backup.
+  void GetTrialTrueDofs(mfem::BlockVector & true_dofs) const;
+
   std::shared_ptr<Moose::MFEM::TimeDependentEquationSystem> _equation_system{nullptr};
+
+  /// True DoFs of the trial variables at the start of the current time step. Every solve of the
+  /// step starts from them, so that solving the step again, as in fixed point iterations or after a
+  /// rejected step, does not advance the solution further.
+  mfem::BlockVector _old_true_solution;
 };
 
 } // namespace Moose::MFEM

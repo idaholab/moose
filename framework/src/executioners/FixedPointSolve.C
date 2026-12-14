@@ -252,6 +252,23 @@ FixedPointSolve::solve()
   updateVariableDoFsForTransform(_transformed_vars, true);
   // Prepare to relax variables as a subapp
   updateVariableDoFsForTransform(_secondary_transformed_variables, false);
+  if (_secondary_relaxation_factor != 1.0 || !dynamic_cast<PicardSolve *>(this))
+  {
+    // To detect a new time step
+    if (_old_entering_time == _problem.time() &&
+        _fixed_point_status != MooseFixedPointConvergenceReason::UNSOLVED)
+    {
+      // Keep track of the iteration number of the main app
+      _main_fixed_point_it++;
+
+      // Save variable values before the solve. Solving will provide new values
+      if (!_app.isUltimateMaster() && !_secondary_transformed_variables.empty())
+        saveVariableValues(/*is parent app of this iteration=*/false);
+    }
+    else
+      _main_fixed_point_it = 0;
+  }
+
   if (_has_fixed_point_its)
   {
     auto & convergence = _problem.getConvergence(_problem.getMultiAppFixedPointConvergenceName());

@@ -65,7 +65,19 @@ public:
   virtual void SetTrialVariablesFromTrueVectors();
   virtual void Init();
   virtual void Solve() = 0;
-  virtual mfem::real_t computeResidualL2Norm() {return 0.0;}
+
+  /**
+   * Store the current solution as the state that the solves of the next time step start from.
+   * Called by MFEMProblem::advanceState() at the start of each time step.
+   */
+  virtual void advanceState() {}
+
+  /**
+   * Global L2 norm of the residual of this operator's system at the current solution, assembled
+   * with the current coupled data, used by the MultiApp fixed point convergence check. Errors by
+   * default, for operators that cannot evaluate a residual.
+   */
+  virtual mfem::real_t computeResidualL2Norm();
 
   mfem::Array<int> _block_true_offsets_test;
   mfem::Array<int> _block_true_offsets_trial;
