@@ -10,6 +10,7 @@
 #include "WCNSFVFlowPhysicsBase.h"
 #include "WCNSLinearFVFlowPhysics.h"
 #include "WCNSFVTurbulencePhysics.h"
+#include "WCNSFVFluidHeatTransferPhysics.h"
 #include "NSFVBase.h"
 #include "MapConversionUtils.h"
 #include "NS.h"
@@ -362,6 +363,12 @@ WCNSFVFlowPhysicsBase::addFluidPropertiesFunctorMaterial()
 
   params.set<MooseFunctorName>(NS::pressure) = _pressure_name;
   params.set<MooseFunctorName>(NS::T_fluid) = _fluid_temperature_name;
+  // When solving for the specific enthalpy, the fluid temperature is a functor material property
+  // and its time derivative is a separate functor material property
+  for (const auto heat_physics : getCoupledPhysics<const WCNSFVFluidHeatTransferPhysics>(true))
+    if (heat_physics->getCoupledFlowPhysics() == this && heat_physics->hasEnergyEquation() &&
+        heat_physics->solveForEnthalpy())
+      params.set<MooseFunctorName>("T_fluid_dot") = NS::time_deriv(_fluid_temperature_name);
   params.set<MooseFunctorName>(NS::speed) = NS::speed;
   params.applySpecificParameters(parameters(), {NS::fluid, NS::density, "mu_rampdown"});
   if (!MooseUtils::parsesToReal(_density_name))
