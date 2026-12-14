@@ -18,8 +18,8 @@ For the `mortar` and `mortar_penalty` formulations,
 [!param](/Contact/ContactAction/segment_geometry_derivatives) is forwarded to every generated
 mortar constraint and user object. It adds the dependence of the mortar segment geometry on the
 displacements to the contact Jacobian, see
-[AutomaticMortarGeneration.md#segment-geometry-derivatives]. It requires `use_dual = false`,
-because ContactAction uses dual bases by default.
+[AutomaticMortarGeneration.md#segment-geometry-derivatives]. With `mortar_penalty`, it requires
+`use_dual = false`, because the dual penalty traction bases are not supported.
 
 For the `mortar` formulation, [!param](/Contact/ContactAction/use_nodal_scaling) is forwarded to the
 generated Lagrange-multiplier user object to improve the conditioning of partially covered

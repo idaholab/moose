@@ -124,7 +124,7 @@ MortarConsumerInterface::validParams()
       "the displacements: the segment end points or vertices, the quadrature point locations on "
       "the primary and secondary faces, and the mortar segment Jacobian. The Jacobian of AD "
       "mortar constraints on displaced meshes is then consistent with the residual while the "
-      "segmentation does not change. It requires standard (not dual) Lagrange multiplier bases.");
+      "segmentation does not change.");
 
   params.addParam<bool>(
       "ghost_higher_d_neighbors",
