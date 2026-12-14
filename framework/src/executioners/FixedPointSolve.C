@@ -12,7 +12,6 @@
 #include "FEProblem.h"
 #include "Executioner.h"
 #include "NonlinearSystem.h"
-#include "AuxiliarySystem.h"
 #include "Console.h"
 #include "EigenExecutionerBase.h"
 #include "Convergence.h"

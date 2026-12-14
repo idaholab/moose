@@ -50,6 +50,7 @@
   []
   [MFEMFixedPointIterations]
     requirement = "The system shall support MultiApp fixed point iterations in MFEM problems:"
+    design = 'MFEMSteady.md MFEMTransient.md'
     issues = '#33201'
     [steady_residual_convergence]
       type = CSVDiff
@@ -59,6 +60,15 @@
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
+      restep = false
+    []
+    [transient_residual_convergence]
+      type = CSVDiff
+      input = 'fixed_point_transient_residual.i'
+      csvdiff = 'fixed_point_transient_residual_out.csv'
+      detail = "converging on the residual of a transient problem, assembled for the current time step with the data transferred from a sub-application,"
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
       restep = false
     []
     [transient]

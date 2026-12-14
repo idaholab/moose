@@ -28,17 +28,10 @@ public:
 
   virtual ~MFEMFixedPointSolve() = default;
 
-  /**
-   * Allocate storage for the fixed point algorithm.
-   * This creates the system vector of old (older, pre/post solve) variable values and the
-   * array of old (older, pre/post solve) postprocessor values.
-   *
-   * @param primary Whether this routine is to allocate storage for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// Nothing is transformed, so no storage is allocated
   virtual void allocateStorage(const bool /*primary*/) override {};
 
-  /// Print the convergence history of the coupling, at every fixed point iteration
+  /// The convergence history of the coupling is not printed for MFEM problems
   virtual void printFixedPointConvergenceHistory(
       Real /*initial_norm*/,
       const std::vector<Real> & /*timestep_begin_norms*/,
@@ -48,62 +41,33 @@ public:
   virtual void copyPreviousFixedPointSolutionForSystem(SystemBase * sys) override;
 
 protected:
+  /// No variables are transformed, so there are no degrees of freedom to find
   virtual void
   updateVariableDoFsForTransform(const std::vector<std::string> & /*transformed_var_names*/,
                                  const bool /*primary*/) override {};
 
-  /**
-   * Saves the current values of the variables, and update the old(er) vectors.
-   *
-   * @param primary Whether this routine is to save the variables for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// No variables are transformed, so their values are not saved
   virtual void saveVariableValues(const bool /*primary*/) override {};
 
-  /**
-   * Saves the current values of the postprocessors, and update the old(er) vectors.
-   *
-   * @param primary Whether this routine is to save the variables for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// No postprocessors are transformed, so their values are not saved
   virtual void savePostprocessorValues(const bool /*primary*/) override {};
 
-  /// Save both the variable and postprocessor values
+  /// Nothing is transformed, so no values are saved
   virtual void saveAllValues(const bool /*primary*/) override {};
 
-  /**
-   * Use the fixed point algorithm transform instead of simply using the Picard update
-   * This routine can be used to alternate Picard iterations and fixed point algorithm
-   * updates based on the values of the variables before and after a solve / a Picard iteration.
-   *
-   * @param primary Whether this routine is used for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// Every update is a plain Picard update
   virtual bool useFixedPointAlgorithmUpdateInsteadOfPicard(const bool /*primary*/) override
   {
     return false;
   }
 
+  /// No previous fixed point solutions are kept, so none are copied
   virtual void copyPreviousFixedPointSolutions() override {};
 
-  /**
-   * Use the fixed point algorithm to transform the postprocessors.
-   * If this routine is not called, the next value of the postprocessors will just be from
-   * the unrelaxed Picard fixed point algorithm.
-   *
-   * @param primary Whether this routine is to save the variables for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// No postprocessors are transformed
   virtual void transformPostprocessors(const bool /*primary*/) override {};
 
-  /**
-   * Use the fixed point algorithm to transform the variables.
-   * If this routine is not called, the next value of the variables will just be from
-   * the unrelaxed Picard fixed point algorithm.
-   *
-   * @param primary Whether this routine is to save the variables for the primary transformed
-   *                quantities (as main app) or the secondary ones (as a subapp)
-   */
+  /// No variables are transformed
   virtual void transformVariables(const bool /*primary*/) override {};
 };
 
