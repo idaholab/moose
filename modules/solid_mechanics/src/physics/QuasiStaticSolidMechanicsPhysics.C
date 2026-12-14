@@ -1320,7 +1320,17 @@ QuasiStaticSolidMechanicsPhysics::eigenstrainDerivativeVariables() const
   // subdomains of the kernel is an error, so a variable is coupled only if each derivative is
   // declared on all subdomains or nowhere, and at least one is declared
   std::vector<VariableName> vars;
-  const auto & sys = _problem->getSystemBase(_problem->systemNumForVariable(_displacements[0]));
+
+  // The kernels act on the in-plane displacements, the out-of-plane one may be an auxiliary
+  // variable, and they only take off-diagonal Jacobian terms for variables of their own system
+  const auto in_plane =
+      std::find_if(_displacements.begin(),
+                   _displacements.end(),
+                   [&](const auto & disp) { return _problem->hasSolverVariable(disp); });
+  if (in_plane == _displacements.end())
+    return vars;
+  const auto & sys = _problem->getSystemBase(_problem->systemNumForVariable(*in_plane));
+
   for (const auto & var : sys.getVariableNames())
   {
     if (skip.count(var) || !sys.hasVariable(var))
