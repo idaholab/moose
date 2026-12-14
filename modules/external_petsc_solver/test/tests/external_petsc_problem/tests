@@ -141,4 +141,16 @@
     executable_pattern = 'external_petsc_solver*'
     requirement = "The system shall pass the PETSc options of the executioner to the solver of an external problem."
   []
+
+  [petsc_as_parent_mat_type]
+    type = RunApp
+    input = 'petsc_transient_as_parent.i'
+    cli_args = "MultiApps/active='' Transfers/active='' Outputs/active='' "
+               "Executioner/num_steps=1 -mat_type aij"
+    capabilities = 'petsc>=3.8.0'
+    max_parallel = 1
+    issues = '#34619'
+    executable_pattern = 'external_petsc_solver*'
+    requirement = "The system shall accept an unprefixed PETSc matrix type option for the solver of an external problem."
+  []
 []
