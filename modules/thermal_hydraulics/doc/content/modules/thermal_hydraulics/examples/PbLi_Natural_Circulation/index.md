@@ -17,7 +17,7 @@ The ORNL TCL is a rectangular loop fabricated entirely from APMT (Fe-21Cr-5Al-3M
 !media plot_pbli_comparison.py
   image_name=PbLi_Loop.png
   id=fig:loop_schematic
-  caption=MOOSE transient temperature predictions at the top and bottom of the hot and cold legs of the PbLi natural circulation loop as the system evolves from the uniform initial condition toward the steady state summarized in [#results].
+  caption=Transient temperature predictions at the top and bottom of the hot and cold legs of the PbLi natural circulation loop as the system evolves from the uniform initial condition toward the steady state summarized in [#results].
   style=width:70%;margin-bottom:2%;margin-left:auto;margin-right:auto;
 
 [!cite](meehan2022relap53d) built a RELAP5-3D model of this same ORNL loop as part of a broader validation effort for transient thermal-hydraulic analysis of DCLL fusion blankets. [tab:loop_params] lists the loop geometry and the heater, loss, and ambient heat transfer inputs used in the MOOSE model below. The geometry follows [!cite](meehan2022relap53d); the heater powers, forms loss coefficient, and ambient heat transfer coefficient are tuned inputs.
