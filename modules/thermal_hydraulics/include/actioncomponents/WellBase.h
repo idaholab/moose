@@ -20,6 +20,9 @@ public:
   static InputParameters validParams();
   WellBase(const InputParameters & params);
 
+  /// A well is built from THM components, it does not mesh a geometry of its own
+  virtual bool hasMesh() const override { return false; }
+
 protected:
   virtual void addClosures() override;
 

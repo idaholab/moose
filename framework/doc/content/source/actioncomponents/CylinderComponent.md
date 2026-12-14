@@ -7,8 +7,10 @@ the mesh. The user selects the dimensionality of the cylinder using the [!param]
 
 - 0D is currently unsupported
 - 1D makes the cylinder a simple 1D line, with attributes to keep track of its true radius and volume
-- 2D makes the cylinder a rectangle within a local 2D RZ frame of reference
-- 3D is not implemented, and would create a 3D cylindrical mesh.
+- 2D makes the cylinder a rectangle, spanning the `(-R, R)` diameter in XY coordinates. With
+  [!param](/ActionComponents/CylinderComponent/use_RZ_coordinates), it instead spans the `(0, R)`
+  radius within a local 2D RZ frame of reference. This parameter is only supported in 2D
+- 3D creates a 3D cylindrical mesh
 
 
 [Physics](Physics/index.md) can be created on this component using the [!param](/ActionComponents/CylinderComponent/physics)

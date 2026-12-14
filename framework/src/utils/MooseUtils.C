@@ -217,18 +217,40 @@ replaceAll(std::string str, const std::string & from, const std::string & to)
 }
 
 std::string
-convertLatestCheckpoint(std::string orig)
+convertLatestCheckpoint(std::string orig, const std::string & context)
 {
   auto slash_pos = orig.find_last_of("/");
-  auto path = orig.substr(0, slash_pos);
-  auto file = orig.substr(slash_pos + 1);
+  // No directory component means "look in the current directory"
+  auto path = slash_pos == std::string::npos ? "." : orig.substr(0, slash_pos);
+  auto file = slash_pos == std::string::npos ? orig : orig.substr(slash_pos + 1);
   if (file != "LATEST")
     return orig;
 
   auto converted = MooseUtils::getLatestCheckpointFilePrefix(MooseUtils::listDir(path));
 
   if (converted.empty())
-    mooseError("Unable to find suitable recovery file!");
+  {
+    // List directories too: checkpoints are '*.rd' directories, and an incomplete one is what
+    // distinguishes "no checkpoint written" from "checkpoint missing its header or data"
+    std::string existing_files;
+    for (const auto & existing_file : MooseUtils::listDir(path))
+    {
+      const auto name = existing_file.substr(existing_file.find_last_of("/") + 1);
+      if (name != "." && name != "..")
+        existing_files += (existing_files.empty() ? "" : ", ") + existing_file;
+    }
+    if (existing_files.empty())
+      existing_files = "(no files found)";
+
+    mooseError("Unable to find a suitable ",
+               context,
+               " file: no complete checkpoint ('*.rd' with header and data) exists in directory '",
+               path,
+               "' (searched because of the 'LATEST' setting in '",
+               orig,
+               "').\nFiles found in that directory: ",
+               existing_files);
+  }
 
   return converted;
 }
@@ -940,10 +962,7 @@ getLatestCheckpointFilePrefix(const std::list<std::string> & checkpoint_files)
     }
   }
 
-  // Error if nothing was located
-  if (max_file_num == -1)
-    mooseError("No checkpoint file found!");
-
+  // Empty if nothing was located; callers report the error with their own context
   return max_prefix;
 }
 

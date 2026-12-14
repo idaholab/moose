@@ -77,16 +77,16 @@ SCMInletConductionHeatRatePostprocessor::execute()
     return fp->k_from_p_T(p, T) / fp->cp_from_p_T(p, T);
   };
 
-  // The conduction flux of the first cell, with the same face interpolation the enthalpy assembly
-  // uses. A positive value leaves the assembly, since the first node is hotter than the prescribed
-  // inlet.
+  // The conduction flux of the first cell, with the diffusivity interpolation and the exact cell
+  // average of the flow area that the enthalpy assembly uses. A positive value leaves the assembly,
+  // since the first node is hotter than the prescribed inlet.
   Real heat_rate = 0.0;
   for (const auto i_ch : make_range(n_channels))
   {
     const auto * node_in = _mesh.getChannelNode(i_ch, 0);
     const auto * node_out = _mesh.getChannelNode(i_ch, 1);
     const Real dz = z_grid[1] - z_grid[0];
-    const Real S_face = scm_problem->interpolateFaceValue(S_soln(node_out), S_soln(node_in));
+    const Real S_face = 0.5 * (S_soln(node_in) + S_soln(node_out));
     const Real diff_face =
         scm_problem->interpolateFaceValue(diffusivity(node_out), diffusivity(node_in));
     heat_rate += diff_face * S_face * (h_soln(node_out) - h_soln(node_in)) / dz;

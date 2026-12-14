@@ -160,7 +160,7 @@ area = '${fparse 3.14159* ${R}^2}'
   []
   [h]
     type = ParsedPostprocessor
-    expression = '0.023 * Re^0.8 * Pr^0.4'
+    expression = '0.023 * Re^0.8 * Pr^0.4 * ${k} / (2 * ${R})'
     pp_names = 'Re Pr'
     execute_on = 'TIMESTEP_END'
   []

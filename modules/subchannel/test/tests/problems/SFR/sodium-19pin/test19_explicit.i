@@ -33,6 +33,8 @@ P_out = 2.0e5 # Pa
 
 [SubChannel]
   type = TriSubChannel1PhaseProblem
+  # Its crossflow solve does not converge with upwind
+  interpolation_scheme = central_difference
   fp = sodium
   n_blocks = 1
   P_out = 2.0e5

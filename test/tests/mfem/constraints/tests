@@ -311,4 +311,27 @@
       capabilities = 'mfem'
     []
   []
+  [MFEMDuplicateEssentialTrueDofs]
+    design = 'MFEMConstraint.md MFEMEssentialBC.md'
+    issues = '#34597'
+    requirement = 'The system shall warn if an essential constraint in an MFEM problem fixes true degrees of freedom already fixed by an essential boundary condition on the same variable, for'
+    [real]
+      type = RunApp
+      input = subdomain_constraint_source.i
+      cli_args = 'Constraints/circle_interior/block=air Outputs/csv=false'
+      expect_out = "Duplicate essential true degrees of freedom for variable 'temperature'"
+      allow_warnings = true
+      detail = 'a real variable, and'
+      capabilities = 'mfem'
+    []
+    [complex]
+      type = RunApp
+      input = complex_subdomain_constraint_source.i
+      cli_args = 'Constraints/circle_interior/block=air Outputs/csv=false'
+      expect_out = "Duplicate essential true degrees of freedom for variable 'temperature'"
+      allow_warnings = true
+      detail = 'a complex variable.'
+      capabilities = 'mfem'
+    []
+  []
 []

@@ -31,6 +31,8 @@ P_out = 155e+5 # Pa
 
 [SubChannel]
   type = QuadSubChannel1PhaseProblem
+  # Upwind is the marching solve in mass and axial momentum
+  interpolation_scheme = upwind
   fp = water
   n_blocks = 1
   P_tol = 1e-6

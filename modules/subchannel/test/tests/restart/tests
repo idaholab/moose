@@ -15,10 +15,11 @@
     # sum of several comparable, opposite-sign crossflows into a channel, is itself near zero from
     # that cancellation (its smallest values run from about 7e-6 to 1e-4 kg/s). The size of that
     # floor is itself build-dependent, so the margin above it needs to hold across platforms, not
-    # just the one a tolerance happens to be set against; 5e-4 relative with a 1e-5 floor keeps
-    # several times that margin while still catching a crossflow error of that size, which is far
-    # below the 1.1e-5 to 1.3e-2 kg/s crossflows this column otherwise reports
-    abs_zero = 1e-5
+    # just the one a tolerance happens to be set against. SumWij values of 1e-5 to 3e-5 kg/s differ
+    # by up to 1.4e-3 relative between macOS and CIVET Linux builds, so values below 5e-5 kg/s are
+    # treated as zero; 5e-4 relative above that floor still catches a crossflow error far below
+    # the 1.1e-5 to 1.3e-2 kg/s crossflows this column otherwise reports
+    abs_zero = 5e-5
     rel_err = 5e-4
     max_threads = 1
     requirement = 'The system shall be able to restart after a steady state solution, including '
@@ -32,7 +33,7 @@
                transient_out_fluid_0001.csv transient_out_fluid_0002.csv'
     prereq = 'steady'
     # Same cancellation-driven noise in SumWij as 'steady' above
-    abs_zero = 1e-5
+    abs_zero = 5e-5
     rel_err = 5e-4
     max_threads = 1
     requirement = 'The system shall be able to restart a transient from a steady state solution, '

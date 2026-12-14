@@ -52,9 +52,6 @@ n_cells = 100
   [P]
     block = subchannel
   []
-  [DP]
-    block = subchannel
-  []
   [h]
     block = subchannel
   []
@@ -99,7 +96,7 @@ n_cells = 100
   # Ordering the samples by z-coordinate is consistent in parallel
   [sample_channel_center]
     type = LineValueSampler
-    variable = 'mdot SumWij P DP h T rho mu S w_perim'
+    variable = 'mdot SumWij P h T rho mu S w_perim'
     sort_by = 'z'
     # n_nodes is n_elems + 1
     num_points = ${fparse n_cells + 1}
@@ -108,7 +105,7 @@ n_cells = 100
   []
   [sample_channel_edge]
     type = LineValueSampler
-    variable = 'mdot SumWij P DP h T rho mu S w_perim'
+    variable = 'mdot SumWij P h T rho mu S w_perim'
     sort_by = 'z'
     num_points = ${fparse n_cells + 1}
     # the offset places the sample inside the channel
@@ -117,7 +114,7 @@ n_cells = 100
   []
   [sample_channel_corner]
     type = LineValueSampler
-    variable = 'mdot SumWij P DP h T rho mu S w_perim'
+    variable = 'mdot SumWij P h T rho mu S w_perim'
     sort_by = 'z'
     num_points = ${fparse n_cells + 1}
     start_point = '${fparse (n_rings - 0.5) * fuel_pin_pitch} 0 0'

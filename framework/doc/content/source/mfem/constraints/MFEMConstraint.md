@@ -36,7 +36,7 @@ an empty `block` covers every subdomain. Constraints sharing a subdomain are rep
 error, since the degrees of freedom they fix together would depend on the order they are
 applied in, most notably for [MFEMTreeCotreeGaugeEssentialConstraint.md].
 Since, even when the sets of subdomains are disjoint, the subdomains themselves might only
-be interior-disjoint, an error is also reported if a constraint fixes a true degree of freedom
+be interior-disjoint, a warning is also reported if a constraint fixes a true degree of freedom
 already fixed by another constraint or an essential boundary condition on the same variable.
 
 !if-end!

@@ -64,7 +64,8 @@ P_out = 2.0e5 # Pa
   implicit = true
   segregated = false
   verbose_subchannel = true
-  interpolation_scheme = exponential
+  # The monolithic solve does not converge with the exponential scheme in this blockage
+  interpolation_scheme = central_difference
   pin_HTC_closure = 'Dittus-Boelter'
   # friction model
   friction_closure = 'Chen'
