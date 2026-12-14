@@ -136,10 +136,12 @@ class NavigationExtension(Extension):
         if self.getConfig(page, "sections"):
             self._addSections(col, page)
 
-        # Activate scrollspy only for pages with at least one level-2 heading
-        if self.getConfig(page, "scrollspy") and moosetree.find(
-            col, lambda n: n.get("data-section-level", None) == 2
-        ):
+        # Activate scrollspy only for pages with at least two level-2 headings,
+        # since a single entry gives nothing to navigate between
+        level_2_sections = list(
+            moosetree.findall(col, lambda n: n.get("data-section-level", None) == 2)
+        )
+        if self.getConfig(page, "scrollspy") and len(level_2_sections) > 1:
             col.addClass("col", "s12", "m12", "l10")
             toc = html.Tag(row, "div", class_="col hide-on-med-and-down l2")
             self._addContents(toc, col, page)
