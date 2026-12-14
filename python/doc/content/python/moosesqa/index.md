@@ -73,3 +73,29 @@ Type "help", "copyright", "credits" or "license" for more information.
 >>>         print(r.getReport())
 >>>
 ```
+
+### Application Syntax Checks
+
+The `SQAMooseAppReport` performs the checks listed below. Each check is controlled by an option
+in the application entry of `sqa_reports.yml` that sets its log level to `CRITICAL`, `ERROR`,
+`WARNING`, or `NONE`. Messages at the `WARNING` level are shown with
+`./moosedocs.py check --show-warnings`. With `NONE`, the count is still reported, but the
+messages are not shown and do not affect the report status. Unless noted otherwise, an option
+defaults to the value of `log_default`, which is `ERROR`.
+
+- +`log_missing_markdown`+\\
+  An object or syntax does not have a markdown page tracked by git.
+- +`log_stub_files`+\\
+  A markdown page is a stub: it is empty, consists only of a stub template load, or contains
+  the `!alert construction title=Undocumented` marker.
+- +`log_deprecated_stub_marker`+\\
+  A markdown page uses the legacy `!! MOOSE Documentation Stub` marker.
+- +`log_missing_description`+\\
+  An object does not have a class description.
+- +`log_duplicate_files`+\\
+  More than one markdown file matches the expected page location.
+- +`log_missing_doc_unit`+\\
+  An object has input parameters of a type likely to carry a unit (e.g., `Real`,
+  `FunctionName`, `VariableName`) that do not have a unit set with
+  `InputParameters::setDocUnit`. Deprecated parameters are skipped. This option defaults to
+  `NONE`, so it must be set explicitly to enable the check.
