@@ -183,16 +183,16 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
   _k_grid.resize(_n_channels, std::vector<Real>(_n_cells + 1));
 
   // Summing the spacer resistance to the 1D grid resistance array
-  for (unsigned int index = 0; index < spacer_cell.size(); index++)
+  for (const auto index : index_range(spacer_cell))
     kgrid[spacer_cell[index]] += _spacer_k[index];
 
   // Creating the 2D grid resistance array
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
     _k_grid[i] = kgrid;
 
   // Add blockage resistance to the 2D grid resistance array
   const Real dz = L / _n_cells;
-  for (unsigned int i = 0; i < _n_cells + 1; i++)
+  for (const auto i : make_range(_n_cells + 1))
     if ((dz * i >= _z_blockage.front() && dz * i <= _z_blockage.back()))
     {
       unsigned int index = 0;
@@ -214,14 +214,14 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
   _gij_map.resize(_n_cells + 1);
   _subchannel_position.resize(_n_channels);
 
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     _subchannel_position[i].reserve(3);
-    for (unsigned int j = 0; j < 3; j++)
+    for ([[maybe_unused]] const auto j : make_range(3u))
       _subchannel_position.at(i).push_back(0.0);
   }
 
-  for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(_n_cells + 1))
     _gij_map[iz].reserve(_n_gaps);
 
   // Defining the signs for positive and negative flows
@@ -230,8 +230,8 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
 
   // Defining the subchannel types
   _subch_type.resize(_n_channels);
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx))
     {
       const unsigned int i_ch = _nx * iy + ix;
       const bool is_corner = (ix == 0 && iy == 0) || (ix == _nx - 1 && iy == 0) ||
@@ -265,8 +265,8 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
    * full pin-to-pin gap width.
    */
   unsigned int i_gap = 0;
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx - 1; ix++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx - 1))
     {
       const unsigned int i_ch = _nx * iy + ix;
       const unsigned int j_ch = _nx * iy + (ix + 1);
@@ -286,8 +286,8 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
     }
 
   // Index the north-south gaps.
-  for (unsigned int iy = 0; iy < _ny - 1; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
+  for (const auto iy : make_range(_ny - 1))
+    for (const auto ix : make_range(_nx))
     {
       const unsigned int i_ch = _nx * iy + ix;
       const unsigned int j_ch = _nx * (iy + 1) + ix;
@@ -306,12 +306,12 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
       ++i_gap;
     }
 
-  for (unsigned int iz = 1; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(1u, _n_cells + 1))
     _gij_map[iz] = _gij_map[0];
 
   // Make pin to channel map.
-  for (unsigned int iy = 0; iy < _ny - 1; iy++)
-    for (unsigned int ix = 0; ix < _nx - 1; ix++)
+  for (const auto iy : make_range(_ny - 1))
+    for (const auto ix : make_range(_nx - 1))
     {
       const unsigned int i_pin = (_nx - 1) * iy + ix;
       const unsigned int i_chan_1 = _nx * iy + ix;
@@ -326,8 +326,8 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
     }
 
   // Set the subchannel positions so that the center of the assembly is the zero point.
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx))
     {
       const unsigned int i_ch = _nx * iy + ix;
       const Real offset_x = (_nx - 1) * _pitch / 2.0;
@@ -339,8 +339,8 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
   if (_n_pins > 0)
   {
     // Make channel to pin map.
-    for (unsigned int iy = 0; iy < _ny; iy++) // row
-      for (unsigned int ix = 0; ix < _nx; ix++)
+    for (const auto iy : make_range(_ny)) // row
+      for (const auto ix : make_range(_nx))
       {
         const unsigned int i_ch = _nx * iy + ix;
 
@@ -385,7 +385,7 @@ SCMQuadAssemblyMeshGenerator::initializeChannelData()
       }
 
     // Make gap to pin map.
-    for (unsigned int ig = 0; ig < _n_gaps; ig++)
+    for (const auto ig : make_range(_n_gaps))
     {
       const auto i_ch = _gap_to_chan_map[ig].first;
       const auto j_ch = _gap_to_chan_map[ig].second;
@@ -439,13 +439,13 @@ SCMQuadAssemblyMeshGenerator::buildSubchannelMesh(MeshBase & mesh_base,
   // spacing of `pitch` between points. The grid along z is irregular to account for pin spacers.
   // Store pointers in the _nodes array so we can keep track of which points are in which channels.
   dof_id_type node_id = mesh_base.n_nodes();
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx))
     {
       const unsigned int i_ch = _nx * iy + ix;
       _nodes[i_ch].reserve(_n_cells + 1);
 
-      for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+      for (const auto iz : make_range(_n_cells + 1))
         _nodes[i_ch].push_back(mesh_base.add_point(
             Point(_pitch * ix - offset_x, _pitch * iy - offset_y, _z_grid[iz]), node_id++));
     }
@@ -453,9 +453,9 @@ SCMQuadAssemblyMeshGenerator::buildSubchannelMesh(MeshBase & mesh_base,
   // Add the elements which in this case are 2-node edges that link each subchannel's nodes
   // vertically.
   dof_id_type elem_id = mesh_base.n_elem();
-  for (unsigned int iy = 0; iy < _ny; iy++)
-    for (unsigned int ix = 0; ix < _nx; ix++)
-      for (unsigned int iz = 0; iz < _n_cells; iz++)
+  for (const auto iy : make_range(_ny))
+    for (const auto ix : make_range(_nx))
+      for (const auto iz : make_range(_n_cells))
       {
         Elem * elem = mesh_base.add_elem(std::make_unique<Edge2>());
         elem->subdomain_id() = _subchannel_block_id;
@@ -489,22 +489,22 @@ SCMQuadAssemblyMeshGenerator::buildPinMesh(MeshBase & mesh_base)
   const Real offset_y = (_ny - 2) * _pitch / 2.0;
 
   dof_id_type node_id = mesh_base.n_nodes();
-  for (unsigned int iy = 0; iy < _ny - 1; iy++)
-    for (unsigned int ix = 0; ix < _nx - 1; ix++)
+  for (const auto iy : make_range(_ny - 1))
+    for (const auto ix : make_range(_nx - 1))
     {
       const unsigned int i_pin = (_nx - 1) * iy + ix;
       _pin_nodes[i_pin].reserve(_n_cells + 1);
 
-      for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+      for (const auto iz : make_range(_n_cells + 1))
         _pin_nodes[i_pin].push_back(mesh_base.add_point(
             Point(_pitch * ix - offset_x, _pitch * iy - offset_y, _z_grid[iz]), node_id++));
     }
 
   // Add the elements which in this case are 2-node edges that link each pin's nodes vertically.
   dof_id_type elem_id = mesh_base.n_elem();
-  for (unsigned int iy = 0; iy < _ny - 1; iy++)
-    for (unsigned int ix = 0; ix < _nx - 1; ix++)
-      for (unsigned int iz = 0; iz < _n_cells; iz++)
+  for (const auto iy : make_range(_ny - 1))
+    for (const auto ix : make_range(_nx - 1))
+      for (const auto iz : make_range(_n_cells))
       {
         Elem * elem = mesh_base.add_elem(std::make_unique<Edge2>());
         elem->subdomain_id() = _pin_block_id;
@@ -583,6 +583,7 @@ SCMQuadAssemblyMeshGenerator::generate()
 
   auto & sch_mesh = cast_ref<QuadSubChannelMesh &>(*_mesh);
   transferMetadata(sch_mesh);
+  sch_mesh.computeGapCenterDistances();
   sch_mesh.computeAssemblyHydraulicParameters();
 
   return mesh_base;

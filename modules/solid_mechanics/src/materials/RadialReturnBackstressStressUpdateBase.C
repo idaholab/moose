@@ -47,6 +47,20 @@ RadialReturnBackstressStressUpdateBaseTempl<is_ad>::propagateQpStatefulPropertie
 
 template <bool is_ad>
 void
+RadialReturnBackstressStressUpdateBaseTempl<is_ad>::computeStressInitialize(
+    const GenericReal<is_ad> & effective_trial_stress,
+    const GenericRankFourTensor<is_ad> & elasticity_tensor)
+{
+  RadialReturnStressUpdateTempl<is_ad>::computeStressInitialize(effective_trial_stress,
+                                                                elasticity_tensor);
+
+  // Start each update from the old backstress, as for other stateful properties, so the result
+  // does not depend on how many times this model is evaluated
+  _backstress[_qp] = _backstress_old[_qp];
+}
+
+template <bool is_ad>
+void
 RadialReturnBackstressStressUpdateBaseTempl<is_ad>::updateState(
     GenericRankTwoTensor<is_ad> & strain_increment,
     GenericRankTwoTensor<is_ad> & inelastic_strain_increment,

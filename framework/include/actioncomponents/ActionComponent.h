@@ -9,7 +9,6 @@
 
 #pragma once
 
-// MOOSE includes
 #include "Action.h"
 #include "ActionWarehouse.h"
 #include "InputParametersChecksUtils.h"
@@ -19,6 +18,11 @@ class FEProblemBase;
 
 #define registerActionComponent(app_name, component_name)                                          \
   registerMooseAction(app_name, component_name, "list_component")
+
+/// Register an ActionComponent under an alternate alias/name (quoted string) instead of the
+/// classname.
+#define registerActionComponentAliased(app_name, component_name, alias)                            \
+  registerMooseActionAliased(app_name, component_name, alias, "list_component")
 
 /**
  * Base class for components that are defined using an action
@@ -45,6 +49,18 @@ public:
   {
     _top_mg_name = mg_name;
   }
+  /// Whether this component has a mesh of its own, which getOwnMeshMeshGeneratorName() names.
+  /// We do not make this pure virtual because it would make ActionComponent an abstract class,
+  /// making all the helper classes virtually inheriting from ActionComponent also abstract classes
+  /// which confuses GCC -Wuninitialized, and we don't want to sprinkle the code
+  /// with #pragma GCC diagnostic ignored "-Wuninitialized".
+  virtual bool hasMesh() const { mooseError("hasMesh() must be implemented"); }
+  /// Return the name of the mesh generator that gives the mesh for this component
+  /// This will likely be one of the mesh generators of the component.
+  virtual MeshGeneratorName getOwnMeshMeshGeneratorName() const
+  {
+    mooseError("Component '", name(), "' does not generate a mesh of its own");
+  }
 
   /// Returns the subdomains for the component mesh, if any
   const std::vector<SubdomainName> & blocks() const { return _blocks; }
@@ -63,6 +79,14 @@ public:
 
   /// Return the dimension of the component
   unsigned int dimension() const { return _dimension; }
+
+  /// Names of UserObjects that must be constructed before this component's own 'add_user_object'
+  /// task, for a dependency that this component cannot express through a UserObjectName-typed
+  /// parameter of its own (e.g. because the referenced UserObject's name is only known once looked
+  /// up from another, already-built component - such as a boundary condition component finding
+  /// the numerical flux UserObject built by the Physics of the flow channel it connects to).
+  /// Default empty. See ActionWarehouse::sortUserObjectActions.
+  virtual std::vector<UserObjectName> dependsOnUserObjects() const { return {}; }
 
   /// Merge another component's group into this component's group. The group is shared
   /// (via a shared_ptr) by every component in it, so a single call connects both sides.

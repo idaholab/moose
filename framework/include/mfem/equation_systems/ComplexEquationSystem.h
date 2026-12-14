@@ -18,6 +18,7 @@
 #include "MFEMComplexKernel.h"
 #include "MFEMComplexIntegratedBC.h"
 #include "MFEMComplexEssentialBC.h"
+#include "MFEMComplexEssentialConstraint.h"
 #include "MFEMMixedBilinearFormKernel.h"
 
 namespace Moose::MFEM
@@ -49,13 +50,15 @@ public:
   /// Build mixed bilinear forms (off-diagonal Jacobian contributions)
   virtual void BuildMixedBilinearForms() override;
 
-  /// Update all essentially constrained true DoF markers and values on boundaries
-  virtual void ApplyEssentialBCs() override;
+  /// Update essential boundary markers and all constrained true DoF lists and values
+  virtual void ApplyEssentialConstraints() override;
 
-  /// Applies complex BCs to a single trial variable
-  virtual void ApplyComplexEssentialBC(const std::string & var_name,
-                                       mfem::ParComplexGridFunction & trial_gf,
-                                       mfem::Array<int> & global_ess_markers);
+  /// Apply essential constraints associated with var_name to set true DoFs of trial_gf, and update
+  /// markers of all essential boundaries
+  virtual void ApplyComplexEssentialConstraint(const std::string & var_name,
+                                               mfem::ParComplexGridFunction & trial_gf,
+                                               mfem::Array<int> & global_bdr_markers,
+                                               mfem::Array<int> & global_ess_tdofs);
 
   /// Add complex kernels
   void AddComplexKernel(std::shared_ptr<MFEMComplexKernel> kernel);
@@ -66,6 +69,11 @@ public:
   /// Add complex essential BCs
   void AddComplexEssentialBCs(std::shared_ptr<MFEMComplexEssentialBC> bc);
 
+  /// Add complex essential (volumetric) constraints
+  void AddComplexEssentialConstraint(std::shared_ptr<MFEMComplexEssentialConstraint> constraint);
+
+  bool HasEssentialConstraints(const std::string & var_name) const override;
+
   /// Perform trivial eliminations of coupled variables lacking corresponding test variables
   void EliminateCoupledVariables() override;
 
@@ -75,11 +83,21 @@ public:
                                   mfem::BlockVector & trueX,
                                   mfem::BlockVector & trueRHS) override;
 
-  /// Form matrix representation of system operator as a HypreParMatrix.
+  /// Form matrix representation of system operator, either as the real-valued HypreParMatrix
+  /// equivalent to the complex system or, if SetAssembleComplexBlocks(true) has been called, as a
+  /// BlockOperator of ComplexHypreParMatrix blocks.
   /// Used when EquationSystem assembly level is set to 'LEGACY'.
   virtual void FormSystemMatrix(mfem::OperatorHandle & op,
                                 mfem::BlockVector & trueX,
                                 mfem::BlockVector & trueRHS) override;
+
+  /// Set whether FormSystemMatrix() keeps each block of the system as a ComplexHypreParMatrix, as
+  /// required by solvers working in complex arithmetic, instead of converting the system to its
+  /// equivalent real-valued HypreParMatrix.
+  void SetAssembleComplexBlocks(bool assemble_complex_blocks)
+  {
+    _assemble_complex_blocks = assemble_complex_blocks;
+  }
 
   /// Update variable from solution vector after solve
   virtual void SetTrialVariablesFromTrueVectors(const mfem::BlockVector & trueX) const override;
@@ -133,6 +151,10 @@ protected:
   // Complex essential BCs
   NamedFieldsMap<std::vector<std::shared_ptr<MFEMComplexEssentialBC>>> _cmplx_essential_bc_map;
 
+  // Complex essential (volumetric) constraints
+  NamedFieldsMap<std::vector<std::shared_ptr<MFEMComplexEssentialConstraint>>>
+      _cmplx_essential_constraint_map;
+
   /// Pointers to coupled variables not part of the reduced ComplexEquationSystem.
   ComplexGridFunctions _cmplx_eliminated_variables;
 
@@ -141,6 +163,10 @@ protected:
 
   // Pointer to complex GridFunctions to enable updates during nonlinear iterations
   Moose::MFEM::ComplexGridFunctions * _complex_gfuncs;
+
+  /// Whether FormSystemMatrix() forms a BlockOperator of ComplexHypreParMatrix blocks. Block i of
+  /// its domain and range is the [real; imaginary] true vector of trial/test variable i.
+  bool _assemble_complex_blocks = false;
 };
 
 template <class FormType>

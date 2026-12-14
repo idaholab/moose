@@ -165,7 +165,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   kgrid.resize(_n_cells + 1, 0.0);
 
   // Summing the spacer resistance to the grid resistance array
-  for (unsigned int index = 0; index < spacer_cell.size(); index++)
+  for (const auto index : index_range(spacer_cell))
     kgrid[spacer_cell[index]] += _spacer_k[index];
 
   //  compute the hex mesh variables
@@ -206,14 +206,14 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   unsigned int k = 0; // initialize the fuel Pin counter index
   _pins_in_rings.resize(_n_rings);
   _pins_in_rings[0].push_back(k++);
-  for (unsigned int i = 1; i < _n_rings; i++)
-    for (unsigned int j = 0; j < i * 6; j++)
+  for (const auto i : make_range(1u, _n_rings))
+    for ([[maybe_unused]] const auto j : make_range(i * 6))
       _pins_in_rings[i].push_back(k++);
   //  Given the number of pins and number of fuel Pin rings, the number of subchannels can be
   //  computed as follows:
   unsigned int chancount = 0.0;
   // Summing internal channels
-  for (unsigned int j = 0; j < _n_rings - 1; j++)
+  for (const auto j : make_range(_n_rings - 1))
     chancount += j * 6;
   // Adding external channels to the total count
   _n_channels = chancount + _npins - 1 + (_n_rings - 1) * 6 + 6;
@@ -230,12 +230,12 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
 
   // Defining the 2D array for axial resistances
   _k_grid.resize(_n_channels, std::vector<Real>(_n_cells + 1));
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
     _k_grid[i] = kgrid;
 
   // Add blockage resistance to the 2D grid resistane array
   Real dz = L / _n_cells;
-  for (unsigned int i = 0; i < _n_cells + 1; i++)
+  for (const auto i : make_range(_n_cells + 1))
   {
     if ((dz * i >= _z_blockage.front() && dz * i <= _z_blockage.back()))
     {
@@ -263,25 +263,25 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   _gap_type.resize(_n_gaps);
   _subchannel_position.resize(_n_channels);
 
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     _chan_to_pin_map[i].reserve(3);
     _chan_to_gap_map[i].reserve(3);
     _sign_id_crossflow_map[i].reserve(3);
     _subchannel_position[i].reserve(3);
-    for (unsigned int j = 0; j < 3; j++)
+    for ([[maybe_unused]] const auto j : make_range(3u))
     {
       _sign_id_crossflow_map.at(i).push_back(positive_flow);
       _subchannel_position.at(i).push_back(0.0);
     }
   }
 
-  for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(_n_cells + 1))
   {
     _gij_map[iz].reserve(_n_gaps);
   }
 
-  for (unsigned int i = 0; i < _npins; i++)
+  for (const auto i : make_range(_npins))
     _pin_to_chan_map[i].reserve(6);
 
   // create the subchannels
@@ -289,10 +289,10 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   kgap = 0;
   // for each ring we trace the subchannels by pairing up to neighbor pins and looking for the third
   // Pin at inner or outer ring compared to the current ring.
-  for (unsigned int i = 1; i < _n_rings; i++)
+  for (const auto i : make_range(1u, _n_rings))
   {
     // find the closest Pin at back ring
-    for (unsigned int j = 0; j < _pins_in_rings[i].size(); j++)
+    for (const auto j : index_range(_pins_in_rings[i]))
     {
       if (j == _pins_in_rings[i].size() - 1)
       {
@@ -326,7 +326,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
       _chan_to_pin_map[k].push_back(_pins_in_rings[i - 1][0]);
       unsigned int l0 = 0;
 
-      for (unsigned int l = 0; l < _pins_in_rings[i - 1].size(); l++)
+      for (const auto l : index_range(_pins_in_rings[i - 1]))
       {
         dist = std::sqrt(pow(_pin_position[_pins_in_rings[i - 1][l]](0) - avg_coor_x, 2) +
                          pow(_pin_position[_pins_in_rings[i - 1][l]](1) - avg_coor_y, 2));
@@ -348,7 +348,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     } // for j
 
     // find the closest Pin at front ring
-    for (unsigned int j = 0; j < _pins_in_rings[i].size(); j++)
+    for (const auto j : index_range(_pins_in_rings[i]))
     {
       if (j == _pins_in_rings[i].size() - 1)
       {
@@ -404,7 +404,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
         dist0 = 1.0e+5;
         unsigned int l0 = 0;
         _chan_to_pin_map[k].push_back(_pins_in_rings[i + 1][0]);
-        for (unsigned int l = 0; l < _pins_in_rings[i + 1].size(); l++)
+        for (const auto l : index_range(_pins_in_rings[i + 1]))
         {
           dist = std::sqrt(pow(_pin_position[_pins_in_rings[i + 1][l]](0) - avg_coor_x, 2) +
                            pow(_pin_position[_pins_in_rings[i + 1][l]](1) - avg_coor_y, 2));
@@ -427,9 +427,9 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   } // for i
 
   // Constructing pins to channels mao
-  for (unsigned int loc_rod = 0; loc_rod < _npins; loc_rod++)
+  for (const auto loc_rod : make_range(_npins))
   {
-    for (unsigned int i = 0; i < _n_channels; i++)
+    for (const auto i : make_range(_n_channels))
     {
       bool rod_in_sc = false;
       for (unsigned int j : _chan_to_pin_map[i])
@@ -456,11 +456,11 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
    * entries, matching _sign_id_crossflow_map and the reverse _gap_to_chan_map construction below,
    * so the second corner lookup is skipped once those three entries are already present.
    */
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     if (_subch_type[i] == EChannelType::CENTER)
     {
-      for (unsigned int j = 0; j < _n_gaps; j++)
+      for (const auto j : make_range(_n_gaps))
       {
         if (_gap_type[j] == EChannelType::CENTER)
         {
@@ -492,7 +492,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     }
     else if (_subch_type[i] == EChannelType::EDGE)
     {
-      for (unsigned int j = 0; j < _n_gaps; j++)
+      for (const auto j : make_range(_n_gaps))
       {
         if (_gap_type[j] == EChannelType::CENTER)
         {
@@ -507,7 +507,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
       }
 
       icorner = 0;
-      for (unsigned int k = 0; k < _n_channels; k++)
+      for (const auto k : make_range(_n_channels))
       {
         if (_subch_type[k] == EChannelType::CORNER &&
             _chan_to_pin_map[i][1] == _chan_to_pin_map[k][0])
@@ -522,7 +522,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
       // is only needed while the edge channel still needs another perimeter gap.
       if (_chan_to_gap_map[i].size() < 3)
       {
-        for (unsigned int k = 0; k < _n_channels; k++)
+        for (const auto k : make_range(_n_channels))
         {
           if (_subch_type[k] == EChannelType::CORNER &&
               _chan_to_pin_map[i][0] == _chan_to_pin_map[k][0])
@@ -542,9 +542,9 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   }
 
   // find gap_to_chan_map pair
-  for (unsigned int j = 0; j < _n_gaps; j++)
+  for (const auto j : make_range(_n_gaps))
   {
-    for (unsigned int i = 0; i < _n_channels; i++)
+    for (const auto i : make_range(_n_channels))
     {
       if (_subch_type[i] == EChannelType::CENTER || _subch_type[i] == EChannelType::EDGE)
       {
@@ -588,7 +588,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     } // i
   } // j
 
-  for (unsigned int k = 0; k < _n_channels; k++)
+  for (const auto k : make_range(_n_channels))
   {
     if (_subch_type[k] == EChannelType::EDGE)
     {
@@ -643,9 +643,9 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   }
 
   // set the _gij_map
-  for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(_n_cells + 1))
   {
-    for (unsigned int i_gap = 0; i_gap < _n_gaps; i_gap++)
+    for (const auto i_gap : make_range(_n_gaps))
     {
       if (_gap_type[i_gap] == EChannelType::CENTER)
       {
@@ -658,13 +658,13 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     }
   }
 
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     if (_subch_type[i] == EChannelType::CENTER || _subch_type[i] == EChannelType::EDGE)
     {
-      for (unsigned int k = 0; k < 3; k++)
+      for (const auto k : make_range(3u))
       {
-        for (unsigned int j = 0; j < _n_gaps; j++)
+        for (const auto j : make_range(_n_gaps))
         {
           if (_chan_to_gap_map[i][k] == j && i == _gap_to_chan_map[j].first)
           {
@@ -693,9 +693,9 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     }
     else if (_subch_type[i] == EChannelType::CORNER)
     {
-      for (unsigned int k = 0; k < 2; k++)
+      for (const auto k : make_range(2u))
       {
-        for (unsigned int j = 0; j < _n_gaps; j++)
+        for (const auto j : make_range(_n_gaps))
         {
           if (_chan_to_gap_map[i][k] == j && i == _gap_to_chan_map[j].first)
           {
@@ -725,7 +725,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
   } // i
 
   // set the subchannel positions
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     if (_subch_type[i] == EChannelType::CENTER)
     {
@@ -740,7 +740,7 @@ SCMTriAssemblyMeshGenerator::SCMTriAssemblyMeshGenerator(const InputParameters &
     }
     else if (_subch_type[i] == EChannelType::EDGE)
     {
-      for (unsigned int j = 0; j < _n_channels; j++)
+      for (const auto j : make_range(_n_channels))
       {
         if (_subch_type[j] == EChannelType::CENTER &&
             ((_chan_to_pin_map[i][0] == _chan_to_pin_map[j][0] &&
@@ -820,18 +820,18 @@ SCMTriAssemblyMeshGenerator::buildPinMesh(MeshBase & mesh_base)
   // triangular lattice pin positions. The grid along z is also regular. Store pointers in the
   // _pin_nodes array so we can keep track of which points are in which pins.
   unsigned int node_id = node_sub;
-  for (unsigned int i = 0; i < _npins; i++)
+  for (const auto i : make_range(_npins))
   {
     _pin_nodes[i].reserve(_n_cells + 1);
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
       _pin_nodes[i].push_back(mesh_base.add_point(
           Point(_pin_position[i](0), _pin_position[i](1), _z_grid[iz]), node_id++));
   }
 
   // Add the elements which in this case are 2-node edges that link each pin's nodes vertically.
   unsigned int elem_id = elem_sub;
-  for (unsigned int i = 0; i < _npins; i++)
-    for (unsigned int iz = 0; iz < _n_cells; iz++)
+  for (const auto i : make_range(_npins))
+    for (const auto iz : make_range(_n_cells))
     {
       Elem * elem = mesh_base.add_elem(std::make_unique<Edge2>());
       elem->subdomain_id() = _pin_block_id;
@@ -860,10 +860,10 @@ SCMTriAssemblyMeshGenerator::generate()
   // z is irregular to account for Pin spacers.  Store pointers in the _nodes
   // array so we can keep track of which points are in which channels.
   unsigned int node_id = 0;
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
     _nodes[i].reserve(_n_cells + 1);
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
       _nodes[i].push_back(mesh_base->add_point(
           Point(_subchannel_position[i][0], _subchannel_position[i][1], _z_grid[iz]), node_id++));
@@ -873,9 +873,9 @@ SCMTriAssemblyMeshGenerator::generate()
   // Add the elements which in this case are 2-node edges that link each
   // subchannel's nodes vertically.
   unsigned int elem_id = 0;
-  for (unsigned int i = 0; i < _n_channels; i++)
+  for (const auto i : make_range(_n_channels))
   {
-    for (unsigned int iz = 0; iz < _n_cells; iz++)
+    for (const auto iz : make_range(_n_cells))
     {
       Elem * elem = mesh_base->add_elem(std::make_unique<Edge2>());
       elem->subdomain_id() = _subchannel_block_id;
@@ -943,6 +943,7 @@ SCMTriAssemblyMeshGenerator::generate()
   sch_mesh._pin_to_chan_map = _pin_to_chan_map;
   sch_mesh._pin_nodes = _pin_nodes;
   sch_mesh._pin_mesh_exist = (_npins > 0);
+  sch_mesh.computeGapCenterDistances();
   sch_mesh.computeAssemblyHydraulicParameters();
 
   return mesh_base;

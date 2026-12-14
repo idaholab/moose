@@ -93,9 +93,6 @@ Adaptivity::init(const unsigned int steps,
         *_sibling_coupling);
   }
 
-  _mesh_refinement->set_periodic_boundaries_ptr(
-      _fe_problem.getSolverSystem(/*nl_sys=*/0).dofMap().get_periodic_boundaries());
-
   if (_displaced_problem)
   {
     EquationSystems & displaced_es = _displaced_problem->es();
@@ -104,13 +101,6 @@ Adaptivity::init(const unsigned int steps,
     if (!_displaced_mesh_refinement)
       _displaced_mesh_refinement =
           std::make_unique<libMesh::MeshRefinement>(_displaced_problem->mesh());
-
-    // The periodic boundaries pointer allows the MeshRefinement
-    // object to determine elements which are "topological" neighbors,
-    // i.e. neighbors across periodic boundaries, for the purposes of
-    // refinement.
-    _displaced_mesh_refinement->set_periodic_boundaries_ptr(
-        _fe_problem.getSolverSystem(/*nl_sys=*/0).dofMap().get_periodic_boundaries());
 
     // TODO: This is currently an empty function on the DisplacedProblem... could it be removed?
     _displaced_problem->initAdaptivity();

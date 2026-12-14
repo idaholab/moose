@@ -113,7 +113,7 @@ SCMTriPowerIC::initialSetup()
 
   _estimate_power.resize(n_pins, 1);
   _estimate_power.setZero();
-  for (unsigned int iz = 1; iz < nz + 1; iz++)
+  for (const auto iz : make_range(1u, nz + 1))
   {
     // Compute axial location of nodes.
     auto z2 = z_grid[iz];
@@ -122,7 +122,7 @@ SCMTriPowerIC::initialSetup()
         MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
     {
       // cycle through pins
-      for (unsigned int i_pin = 0; i_pin < n_pins; i_pin++)
+      for (const auto i_pin : make_range(n_pins))
       {
         // Evaluate the axial shape at this pin's nodes, where value() assigns q_prime and the
         // solver integrates it, so the correction also holds for shapes that vary between pins
@@ -155,7 +155,7 @@ SCMTriPowerIC::initialSetup()
   // divide by a wrong non-zero number which is not correct but this error doesn't mess things cause
   // _ref_qprime(i_pin) = 0.0
   auto total_power = 0.0;
-  for (unsigned int i_pin = 0; i_pin < n_pins; i_pin++)
+  for (const auto i_pin : make_range(n_pins))
   {
     total_power += _estimate_power(i_pin);
     if (_estimate_power(i_pin) == 0.0)

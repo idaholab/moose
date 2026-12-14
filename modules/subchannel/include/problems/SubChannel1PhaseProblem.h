@@ -45,6 +45,7 @@ public:
   virtual void syncSolutions(Direction direction) override;
   virtual bool solverSystemConverged(const unsigned int) override;
   virtual void initialSetup() override;
+  virtual void advanceState() override;
 
   const SCMHTCClosureBase * getDuctHTCClosure() const { return _duct_HTC_closure; }
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
@@ -107,6 +108,16 @@ public:
   /// Get fluid properties object
   const SinglePhaseFluidProperties * getSinglePhaseFluidProperties() const { return _fp; }
 
+  /// Whether the flow and enthalpy equations are solved implicitly
+  bool isImplicit() const { return _implicit_bool; }
+
+  /// Interpolate a face value from its top and bottom nodes with the configured scheme
+  PetscScalar interpolateFaceValue(PetscScalar topValue, PetscScalar botValue) const
+  {
+    const PetscScalar alpha = computeInterpolationCoefficients();
+    return alpha * botValue + (1.0 - alpha) * topValue;
+  }
+
 protected:
   /// Pure virtual: daughters provide different implementations
   virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const = 0;
@@ -130,11 +141,22 @@ protected:
   void computeDP(int iblock);
   /// Computes Pressure per channel for block iblock
   void computeP(int iblock);
-  /// Computes Enthalpy per channel for block iblock
-  virtual void computeh(int iblock) = 0;
-  /// Computes and relaxes Temperature per channel for block iblock
-  /// @return The normalized norm of (T - T_prev).
+  /// Computes and relaxes Enthalpy per channel for block iblock
+  void computeh(int iblock);
+  /// Solves the enthalpy conservation equation for block iblock
+  virtual void solveh(int iblock) = 0;
+  /// Relaxes the enthalpy of block iblock against its values before the enthalpy update
+  /// @param h_old The block enthalpy before the update, ordered by axial level then channel
+  void relaxh(int iblock, const std::vector<Real> & h_old);
+  /// Computes Temperature per channel for block iblock from the enthalpy
+  /// @return The normalized norm of (T - T_prev) divided by h_relaxation, so that the measure
+  /// approximates the unrelaxed temperature change and h_relaxation does not redefine T_tol
   Real computeT(int iblock);
+  /// Returns the values of a solution field at axial levels first_node to last_node (inclusive),
+  /// ordered by axial level then channel
+  std::vector<Real> saveValues(const SolutionHandle & solution,
+                               unsigned int first_node,
+                               unsigned int last_node) const;
   /// Computes Density per channel for block iblock
   void computeRho(int iblock);
   /// Computes Viscosity per channel for block iblock
@@ -155,6 +177,33 @@ protected:
   /// Computes implicit solve using PetSc
   PetscErrorCode implicitPetscSolve(int iblock);
 
+  /**
+   * Add the pseudo-time damping added_K_ij (Wij - Wij_iter) to the cross-momentum equation of the
+   * monolithic solve, M_ww Wij + M_wp P + added_K_ij (Wij - Wij_iter) = b_w, where Wij is the
+   * crossflow the monolithic solve computes and Wij_iter the crossflow of the current outer
+   * iterate. Each gap is damped by its crossflow inertia over a pseudo-time step, added_K_ij = L_ij
+   * S_ij rho* / dtau, which makes each monolithic solve a step of pseudo-transient continuation: it
+   * keeps the monolithic linear solve well conditioned, and the term vanishes at the fixed point
+   * Wij = Wij_iter, so it does not change the converged solution. The step grows from
+   * crossflow_pseudo_time_step as the cross-momentum residual decreases (switched evolution
+   * relaxation), so the damping vanishes as the outer iteration converges.
+   * @param M_ww          cross-momentum block acting on the crossflow; added_K_ij is added to its
+   *                      diagonal
+   * @param M_wp          cross-momentum block acting on the pressure
+   * @param b_w           cross-momentum right-hand side; added_K_ij Wij_iter is added to it
+   * @param Wij_iter      crossflow at the current outer iterate
+   * @param iblock        axial block
+   * @param inv_dtau      inverse of the pseudo-time step applied
+   */
+  PetscErrorCode addCrossflowDamping(
+      Mat M_ww, Mat M_wp, Vec b_w, Vec Wij_iter, int iblock, PetscScalar & inv_dtau);
+
+  /**
+   * Add the damping of the inverse pseudo-time step inv_dtau to the cross-momentum equation:
+   * inv_dtau L_ij S_ij rho* on the diagonal of M_ww and inv_dtau L_ij S_ij rho* Wij_iter on b_w
+   */
+  PetscErrorCode shiftCrossflowDamping(Mat M_ww, Vec b_w, Vec Wij_iter, PetscScalar inv_dtau);
+
   /// Function to initialize the solution & geometry fields
   virtual void initializeSolution() = 0;
   /// Detects whether pin diameter or duct displacement fields require geometry recalculation
@@ -163,9 +212,12 @@ protected:
   void computeBulkReynoldsNumber();
 
   /// Functions that computes the interpolation scheme given the Peclet number
-  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0);
+  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
   PetscScalar
   computeInterpolatedValue(PetscScalar topValue, PetscScalar botValue, PetscScalar Peclet = 0.0);
+  /// Cell-center interpolation weight of the enthalpy equation in cell iz of channel i_ch, from
+  /// the cell Peclet number mdot Dh cp / (k S) for the exponential scheme
+  PetscScalar computeEnthalpyInterpolationWeight(unsigned int i_ch, unsigned int iz);
 
   /// inline function that is used to define the gravity direction
   Real computeGravityDir(const MooseEnum & dir) const
@@ -198,6 +250,13 @@ protected:
    */
   PetscErrorCode solveAndPopulateEnthalpy(
       Mat A, Vec rhs, unsigned int first_node, unsigned int last_node, const char * ksp_prefix);
+
+  /**
+   * Add the term matrices to a system matrix that was zeroed beforehand. The first call determines
+   * the nonzero pattern of the sum; later calls add into that pattern instead of rebuilding the
+   * matrix, which gives the same entries.
+   */
+  PetscErrorCode addTermMatrices(Mat system, const std::vector<Mat> & terms, bool & pattern_set);
 
   PetscErrorCode cleanUp();
   SubChannelMesh & _subchannel_mesh;
@@ -250,21 +309,21 @@ protected:
   const Real & _T_tol;
   /// Maximum iterations for the inner temperature loop
   const int & _T_maxit;
-  /// Relaxation factor for temperature updates in the inner thermal-hydraulic iteration
-  const Real & _T_relaxation;
+  /// Relaxation factor for enthalpy updates in the inner thermal-hydraulic iteration
+  const Real & _h_relaxation;
   /// Number of enthalpy, temperature, and property updates performed per flow solve
   const unsigned int & _enthalpy_subcycles;
-  /// Equation relaxation factor for mass flow rate in the coupled implicit solve
+  /// Equation relaxation factor for mass flow rate in the monolithic solve
   const Real & _mass_flow_equation_relaxation;
-  /// Equation relaxation factor for pressure in the coupled implicit solve
+  /// Equation relaxation factor for pressure in the monolithic solve
   const Real & _pressure_equation_relaxation;
-  /// Equation relaxation factor for crossflow in the coupled implicit solve
+  /// Equation relaxation factor for crossflow in the monolithic solve
   const Real & _crossflow_equation_relaxation;
-  /// Relaxation factor for mass flow rate updates in the coupled implicit solve
+  /// Relaxation factor for mass flow rate updates in the monolithic solve
   const Real & _mass_flow_relaxation;
-  /// Relaxation factor for pressure updates in the coupled implicit solve
+  /// Relaxation factor for pressure updates in the monolithic solve
   const Real & _pressure_relaxation;
-  /// Relaxation factor for crossflow updates in the coupled implicit solve
+  /// Relaxation factor for crossflow updates in the monolithic solve
   const Real & _crossflow_relaxation;
   /// The relative convergence tolerance, (relative decrease) for the ksp linear solver
   const PetscReal & _rtol;
@@ -273,7 +332,17 @@ protected:
   /// The divergence tolerance for the ksp linear solver
   const PetscReal & _dtol;
   /// The maximum number of iterations to use for the ksp linear solver
-  const PetscInt & _maxit;
+  const PetscInt _maxit;
+  /// Restart length of the FGMRES solver of the monolithic flow system
+  const PetscInt _monolithic_gmres_restart;
+  /// Largest number of FGMRES iterations of a monolithic solve before it is retried with more damping
+  const PetscInt _monolithic_retry_maxit;
+  /// Initial pseudo-time step of the crossflow damping
+  const Real & _crossflow_pseudo_time_step;
+  /// Whether the crossflow of the monolithic solve is damped with a pseudo-time derivative
+  const bool _crossflow_pseudo_time_damping;
+  /// Preconditioner of the monolithic flow system
+  const MooseEnum _monolithic_preconditioner;
   /// The interpolation method used in constructing the systems
   const MooseEnum _interpolation_scheme;
   /// The direction of gravity
@@ -295,24 +364,44 @@ protected:
   const SCMHTCClosureBase * _pin_HTC_closure;
   const SCMHTCClosureBase * _duct_HTC_closure;
 
-  /// Solutions handles and link to TH tables properties
+  /// Solutions handles and link to TH tables properties. All variables are stored on the axial
+  /// nodes, which are the faces of the axial cells: cell k spans nodes k-1 and k. A face value is
+  /// the value at that node; a cell value belongs to cell k and is stored at its top node k
+  /// Mass flow rate, face value [kg/s]
   std::unique_ptr<SolutionHandle> _mdot_soln;
+  /// Net diversion crossflow out of the subchannel, cell value [kg/s]
   std::unique_ptr<SolutionHandle> _SumWij_soln;
+  /// Pressure relative to the outlet pressure P_out, face value [Pa]
   std::unique_ptr<SolutionHandle> _P_soln;
+  /// Axial pressure drop across the cell, cell value [Pa]
   std::unique_ptr<SolutionHandle> _DP_soln;
+  /// Specific enthalpy, face value [J/kg]
   std::unique_ptr<SolutionHandle> _h_soln;
+  /// Temperature, face value [K]
   std::unique_ptr<SolutionHandle> _T_soln;
+  /// Pin surface temperature, face value at the pin node [K]
   std::unique_ptr<SolutionHandle> _Tpin_soln;
+  /// Pin diameter, face value at the pin node [m]
   std::unique_ptr<SolutionHandle> _Dpin_soln;
+  /// Density, face value [kg/m^3]
   std::unique_ptr<SolutionHandle> _rho_soln;
+  /// Dynamic viscosity, face value [Pa s]
   std::unique_ptr<SolutionHandle> _mu_soln;
+  /// Flow area, face value [m^2]
   std::unique_ptr<SolutionHandle> _S_flow_soln;
+  /// Wetted perimeter, face value [m]
   std::unique_ptr<SolutionHandle> _w_perim_soln;
+  /// Linear heat rate of the pin, face value at the pin node [W/m]
   std::unique_ptr<SolutionHandle> _q_prime_soln;
-  std::unique_ptr<SolutionHandle> _duct_heat_flux_soln; // Only used for ducted assemblies
-  std::unique_ptr<SolutionHandle> _Tduct_soln;          // Only used for ducted assemblies
+  /// Duct heat flux, face value at the duct node [W/m^2]. Only used for ducted assemblies
+  std::unique_ptr<SolutionHandle> _duct_heat_flux_soln;
+  /// Duct surface temperature, face value at the duct node [K]. Only used for ducted assemblies
+  std::unique_ptr<SolutionHandle> _Tduct_soln;
+  /// Duct displacement, face value [m]
   std::unique_ptr<SolutionHandle> _displacement_soln;
+  /// Darcy friction factor, cell value [-]
   std::unique_ptr<SolutionHandle> _ff_soln;
+  /// Heat transfer coefficient at the pin surface, face value [W/(m^2 K)]
   std::unique_ptr<SolutionHandle> _HTC_soln;
 
   /// Petsc Functions
@@ -408,6 +497,9 @@ protected:
   /// Cross momentum conservation - advective (Eulerian) derivative
   Mat _cmc_advective_derivative_mat;
   Vec _cmc_advective_derivative_rhs;
+  /// Crossflow inertia L_ij S_ij rho* of each gap of the block, the coefficient of the
+  /// pseudo-time derivative of the crossflow damping
+  Vec _cmc_pseudo_time_inertia;
   /// Cross momentum conservation - friction force
   Mat _cmc_friction_force_mat;
   Vec _cmc_friction_force_rhs;
@@ -434,14 +526,22 @@ protected:
   Mat _hc_sys_h_mat;
   Vec _hc_sys_h_rhs;
 
-  /// Added resistances for monolithic convergence
-  PetscScalar _added_K = 0.0;
-  PetscScalar _added_K_old = 1000.0;
-  PetscScalar _max_sumWij;
-  PetscScalar _max_sumWij_new;
-  PetscScalar _correction_factor = 1.0;
+  /// Whether the nonzero patterns of the assembled system matrices have been established
+  bool _amc_sys_mdot_pattern_set = false;
+  bool _cmc_sys_Wij_pattern_set = false;
+  bool _hc_sys_h_pattern_set = false;
   /// Maximum pressure fixed-point update before solution relaxation over the blocks
   Real _pressure_fixed_point_error = 1.0;
+  /// Per-block largest cross-momentum residual norm of the solve, which scales the crossflow
+  /// damping in the monolithic solve
+  std::vector<Real> _crossflow_residual_ref;
+  /// Per-block factor, raised after monolithic linear-solve failures, that divides the crossflow
+  /// pseudo-time step and so delays its growth
+  std::vector<Real> _crossflow_pseudo_time_step_reduction;
+  /// Number of monolithic linear-solve retries, each halving the crossflow pseudo-time step
+  static constexpr unsigned int _max_crossflow_retries = 8;
+  /// Cap on the pseudo-time step reduction: the reduction one fully retried monolithic solve provides
+  static constexpr Real _max_crossflow_pseudo_time_step_reduction = 1 << _max_crossflow_retries;
 
 public:
   static InputParameters validParams();
@@ -459,10 +559,10 @@ SubChannel1PhaseProblem::populateDenseFromVector(const Vec & x,
 
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       loc_solution(i_l, iz) = xx[iz_ind * cross_dimension + i_l];
     }
@@ -484,10 +584,10 @@ SubChannel1PhaseProblem::populateVectorFromHandle(Vec & x,
 
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       auto * loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
       xx[iz_ind * cross_dimension + i_l] = loc_solution(loc_node);
@@ -509,10 +609,10 @@ SubChannel1PhaseProblem::populateVectorFromDense(Vec & x,
   PetscScalar * xx;
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       xx[iz_ind * cross_dimension + i_l] = loc_solution(i_l, iz);
     }
@@ -533,14 +633,18 @@ SubChannel1PhaseProblem::populateSolutionChan(const Vec & x,
   PetscFunctionBegin;
   LibmeshPetscCall(VecGetArray(x, &xx));
   Node * loc_node;
-  for (unsigned int iz = first_axial_level; iz < last_axial_level + 1; iz++)
+  for (const auto iz : make_range(first_axial_level, last_axial_level + 1))
   {
     unsigned int iz_ind = iz - first_axial_level;
-    for (unsigned int i_l = 0; i_l < cross_dimension; i_l++)
+    for (const auto i_l : make_range(cross_dimension))
     {
       loc_node = _subchannel_mesh.getChannelNode(i_l, iz);
       loc_solution.set(loc_node, xx[iz_ind * cross_dimension + i_l]);
     }
   }
+  // Every VecGetArray needs a matching VecRestoreArray, which advances the object state of x so
+  // that cached values such as norms are recomputed, and for device vector types marks the host
+  // array as the current copy
+  LibmeshPetscCall(VecRestoreArray(x, &xx));
   PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
 }

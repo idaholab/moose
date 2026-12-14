@@ -112,7 +112,7 @@ INSFVMomentumDiffusion::INSFVMomentumDiffusion(const InputParameters & params)
 }
 
 ADReal
-INSFVMomentumDiffusion::computeStrongResidual(const bool populate_a_coeffs)
+INSFVMomentumDiffusion::computeStrongResidual()
 {
   const Moose::StateArg state = determineState();
   const auto dudn = gradUDotNormal(state, _correct_skewness);
@@ -147,24 +147,21 @@ INSFVMomentumDiffusion::computeStrongResidual(const bool populate_a_coeffs)
     face_mu = 0 * face_mu;
   }
 
-  if (populate_a_coeffs)
+  if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
   {
-    if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
-      // A gradient is a linear combination of degrees of freedom so it's safe to straight-up index
-      // into the derivatives vector at the dof we care about
-      _ae = dudn.derivatives()[dof_number];
-      _ae *= -face_mu;
-    }
-    if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
-        _face_type == FaceInfo::VarFaceNeighbors::BOTH)
-    {
-      const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
-      _an = dudn.derivatives()[dof_number];
-      _an *= face_mu;
-    }
+    const auto dof_number = _face_info->elem().dof_number(_sys.number(), _var.number(), 0);
+    // A gradient is a linear combination of degrees of freedom so it's safe to straight-up index
+    // into the derivatives vector at the dof we care about
+    _ae = dudn.derivatives()[dof_number];
+    _ae *= -face_mu;
+  }
+  if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
+      _face_type == FaceInfo::VarFaceNeighbors::BOTH)
+  {
+    const auto dof_number = _face_info->neighbor().dof_number(_sys.number(), _var.number(), 0);
+    _an = dudn.derivatives()[dof_number];
+    _an *= face_mu;
   }
 
   ADReal dudn_transpose = 0.0;
@@ -237,7 +234,7 @@ INSFVMomentumDiffusion::gatherRCData(const FaceInfo & fi)
   _normal = fi.normal();
   _face_type = fi.faceType(std::make_pair(_var.number(), _var.sys().number()));
 
-  addResidualAndJacobian(computeStrongResidual(true) * (fi.faceArea() * fi.faceCoord()));
+  addResidualAndJacobian(computeStrongResidual() * (fi.faceArea() * fi.faceCoord()));
 
   if (_face_type == FaceInfo::VarFaceNeighbors::ELEM ||
       _face_type == FaceInfo::VarFaceNeighbors::BOTH)
@@ -245,10 +242,4 @@ INSFVMomentumDiffusion::gatherRCData(const FaceInfo & fi)
   if (_face_type == FaceInfo::VarFaceNeighbors::NEIGHBOR ||
       _face_type == FaceInfo::VarFaceNeighbors::BOTH)
     _rc_uo.addToA(fi.neighborPtr(), _index, _an * (fi.faceArea() * fi.faceCoord()));
-}
-
-ADReal
-INSFVMomentumDiffusion::computeSegregatedContribution()
-{
-  return computeStrongResidual(false);
 }

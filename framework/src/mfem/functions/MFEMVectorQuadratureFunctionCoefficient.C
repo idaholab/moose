@@ -48,6 +48,14 @@ MFEMVectorQuadratureFunctionCoefficient::Project(mfem::QuadratureFunction & qf)
 }
 
 void
+MFEMVectorQuadratureFunctionCoefficient::Project(mfem::CoefficientVector & vec)
+{
+  if (_dirty)
+    Refresh();
+  mfem::VectorQuadratureFunctionCoefficient::Project(vec);
+}
+
+void
 MFEMVectorQuadratureFunctionCoefficient::Refresh()
 {
   // Equivalent to _source.Project(_qf), except performed with a caller-owned element

@@ -144,6 +144,21 @@
     requirement = 'The system shall be able to extrude a mesh and linearly increase its radial extent as it is being extruded.'
     issues = '#3554 #31112'
   []
+  [radial_growth_specified_start]
+    type = 'Exodiff'
+    input = 'gen_extrude.i'
+    # sqrt(0.5) is the extent the generator measures from the input mesh: the distance from the
+    # centroid of the unit square to a corner. Specifying it reproduces the computed result
+    cli_args = "Mesh/extrude/end_radial_extent='${fparse 2 * sqrt(2)}'
+                Mesh/extrude/start_radial_extent='${fparse sqrt(0.5)}'
+                --mesh-only straight_radial_growth_in.e"
+    exodiff = 'straight_radial_growth_in.e'
+    exodiff_opts = '-pedantic'
+    recover = false
+
+    requirement = 'The system shall be able to extrude a mesh and increase its radial extent from a starting extent specified in the input rather than measured from the mesh.'
+    issues = '#34317'
+  []
   [polygons]
     type = CSVDiff
     input = 'polygons.i'
@@ -338,7 +353,16 @@
       exodiff = 'extrude_along_normals_1d_curved.e'
       cli_args = 'Mesh/gmg/elem_type=EDGE3 --mesh-only extrude_along_normals_1d_curved.e'
       recover = false
-      detail = 'second-order elements.'
+      detail = 'second-order elements, and'
+      mesh_mode = 'REPLICATED'
+    []
+    [closed_loop]
+      type = Exodiff
+      input = 'extrude_along_normals_1d_loop.i'
+      exodiff = 'extrude_along_normals_1d_loop_in.e'
+      cli_args = '--mesh-only'
+      recover = false
+      detail = 'a closed loop, extruded backwards along the node normals with a negative height.'
       mesh_mode = 'REPLICATED'
     []
   []

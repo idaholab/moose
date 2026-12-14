@@ -130,7 +130,7 @@ SCMQuadDuctMeshGenerator::ductCrossSec(std::vector<Point> & cross_sec,
   const Real y0 = -0.5 * (ny - 1) * pitch;
 
   // ---- Bottom edge (y = -half_y): nx points, left -> right ----
-  for (unsigned int i = 0; i < nx; ++i)
+  for (const auto i : make_range(nx))
   {
     Real x;
     if (i == 0)
@@ -151,7 +151,7 @@ SCMQuadDuctMeshGenerator::ductCrossSec(std::vector<Point> & cross_sec,
   }
 
   // ---- Top edge (y = +half_y): nx points, right -> left ----
-  for (unsigned int i = 0; i < nx; ++i)
+  for (const auto i : make_range(nx))
   {
     const unsigned int ii = nx - 1 - i;
 
@@ -183,8 +183,8 @@ SCMQuadDuctMeshGenerator::ductPoints(std::vector<Point> & points,
                                      const std::vector<Real> & z_layers) const
 {
   points.resize(cross_sec.size() * z_layers.size());
-  for (size_t i = 0; i < z_layers.size(); i++)
-    for (size_t j = 0; j < cross_sec.size(); j++)
+  for (const auto i : index_range(z_layers))
+    for (const auto j : index_range(cross_sec))
       points[ductPointIndex(cross_sec.size(), i, j)] =
           Point(cross_sec[j](0), cross_sec[j](1), z_layers[i]);
 }
@@ -195,11 +195,11 @@ SCMQuadDuctMeshGenerator::ductElems(std::vector<std::vector<size_t>> & elem_poin
                                     unsigned int points_per_layer) const
 {
   elem_point_indices.clear();
-  for (unsigned int i = 0; i < n_layers - 1; i++)
+  for (const auto i : make_range(n_layers - 1))
   {
     const unsigned int bottom = i;
     const unsigned int top = i + 1;
-    for (unsigned int j = 0; j < points_per_layer; j++)
+    for (const auto j : make_range(points_per_layer))
     {
       const unsigned int left = j;
       const unsigned int right = (j + 1) % points_per_layer;
@@ -234,7 +234,7 @@ SCMQuadDuctMeshGenerator::buildDuct(std::unique_ptr<MeshBase> & mesh,
     elem->subdomain_id() = block;
 
     // Set the 4 nodes of the QUAD4
-    for (unsigned int i = 0; i < 4; ++i)
+    for (const auto i : make_range(4u))
     {
       const auto idx = elem_indices[i];
       mooseAssert(idx < duct_nodes.size(), "Element node index out of range.");

@@ -42,12 +42,11 @@ ElementDeletionGeneratorBase::generate()
 {
   std::unique_ptr<MeshBase> mesh = std::move(_input);
 
-  // Make sure that the mesh is prepared.  We'll just do a full
-  // prepare_for_use() here, since we expect to be able to use
+  // Make sure that the mesh is prepared.  We expect to be able to use
   // neighbor pointers, multiple caches, *and* on distributed meshes a
-  // load-balanced partitioning.
+  // load-balanced partitioning. Only the preparation that is needed is done.
   if (!mesh->is_prepared())
-    mesh->prepare_for_use();
+    mesh->complete_preparation();
 
   // Elements that the deleter will remove
   std::set<Elem *> deleteable_elems;
@@ -260,7 +259,23 @@ ElementDeletionGeneratorBase::generate()
    * Action that we need to re-prepare the mesh.
    */
   mesh->contract();
-  mesh->prepare_for_use();
+
+  // The neighbors of the remaining elements are still valid: the neighbors of the deleted elements
+  // were set to nullptr above, so the neighbor flag is left set. The following are not, and are
+  // prepared again by the consumer of this mesh.
+  mesh->unset_is_partitioned();
+  mesh->unset_has_synched_id_counts();
+  mesh->unset_has_removed_orphaned_nodes();
+  mesh->unset_has_cached_elem_data();
+  mesh->unset_has_boundary_id_sets();
+  mesh->unset_has_reinit_ghosting_functors();
+
+#ifdef LIBMESH_ENABLE_PERIODIC
+  // The neighbors across disjoint neighbor boundary pairs are only linked when the neighbors are
+  // found, which is also where deleting the elements on only one side of a pair is diagnosed
+  if (mesh->get_disjoint_neighbor_boundary_pairs())
+    mesh->unset_has_neighbor_ptrs();
+#endif
 
   return dynamic_pointer_cast<MeshBase>(mesh);
 }

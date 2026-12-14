@@ -1,0 +1,95 @@
+{
+    "reporters": {
+        "mesh_info": {
+            "type": "MeshInfo",
+            "values": {
+                "sidesets": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<short, std::pair<unsigned long long, unsigned int>>, MeshInfo::DomainInfoItems>"
+                },
+                "subdomains": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<unsigned short, unsigned long long>, MeshInfo::DomainInfoItems>"
+                }
+            }
+        }
+    },
+    "time_steps": [
+        {
+            "mesh_info": {
+                "sidesets": null,
+                "subdomains": null
+            },
+            "time": 0.0,
+            "time_step": 0
+        },
+        {
+            "mesh_info": {
+                "sidesets": [
+                    {
+                        "id": 1,
+                        "name": "cyl_1_outer",
+                        "volume": 25.812024827570358
+                    },
+                    {
+                        "id": 2,
+                        "name": "cyl_1_bottom_boundary",
+                        "volume": 3.1415926535897927
+                    },
+                    {
+                        "id": 3,
+                        "name": "cyl_1_top_boundary",
+                        "volume": 3.1415926535897927
+                    },
+                    {
+                        "id": 4,
+                        "name": "cavity_outer",
+                        "volume": 376.0
+                    },
+                    {
+                        "id": 5,
+                        "name": "hole_bdy_cyl_1_translated",
+                        "volume": 32.09521013474994
+                    },
+                    {
+                        "id": 6,
+                        "name": "hole_bdy_cyl_2_translated",
+                        "volume": 32.09521013474993
+                    },
+                    {
+                        "id": 9,
+                        "name": "cyl_2_outer",
+                        "volume": 25.812024827570358
+                    },
+                    {
+                        "id": 10,
+                        "name": "cyl_2_bottom_boundary",
+                        "volume": 3.1415926535897927
+                    },
+                    {
+                        "id": 11,
+                        "name": "cyl_2_top_boundary",
+                        "volume": 3.1415926535897927
+                    }
+                ],
+                "subdomains": [
+                    {
+                        "id": 3,
+                        "name": "cyl_1_to_tet",
+                        "volume": 12.56637061435917
+                    },
+                    {
+                        "id": 4,
+                        "name": "cavity",
+                        "volume": 454.8672587712812
+                    },
+                    {
+                        "id": 5,
+                        "name": "cyl_2_to_tet",
+                        "volume": 12.56637061435917
+                    }
+                ]
+            },
+            "time": 1.0,
+            "time_step": 1
+        }
+    ]
+}

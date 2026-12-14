@@ -43,9 +43,9 @@ QuadSubChannel1PhaseProblem::initializeSolution()
     auto z_blockage = _subchannel_mesh.getZBlockage();
     auto index_blockage = _subchannel_mesh.getIndexBlockage();
     auto reduction_blockage = _subchannel_mesh.getReductionBlockage();
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
         auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
@@ -139,9 +139,9 @@ QuadSubChannel1PhaseProblem::initializeSolution()
       }
     }
     /// update map of gap between pins (gij) based on: Dpin, displacement
-    for (unsigned int iz = 0; iz < _n_cells + 1; iz++)
+    for (const auto iz : make_range(_n_cells + 1))
     {
-      for (unsigned int i_gap = 0; i_gap < _n_gaps; i_gap++)
+      for (const auto i_gap : make_range(_n_gaps))
       {
         auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
         auto pin_1 = gap_pins.first;
@@ -178,9 +178,9 @@ QuadSubChannel1PhaseProblem::initializeSolution()
     }
   }
 
-  for (unsigned int iz = 1; iz < _n_cells + 1; iz++)
+  for (const auto iz : make_range(1u, _n_cells + 1))
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
       auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -240,13 +240,13 @@ QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch)
 }
 
 void
-QuadSubChannel1PhaseProblem::computeh(int iblock)
+QuadSubChannel1PhaseProblem::solveh(int iblock)
 {
   unsigned int last_node = (iblock + 1) * _block_size;
   unsigned int first_node = iblock * _block_size + 1;
   if (iblock == 0)
   {
-    for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+    for (const auto i_ch : make_range(_n_channels))
     {
       auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
       auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
@@ -261,21 +261,43 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
 
   if (!_implicit_bool)
   {
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
         auto mdot_in = (*_mdot_soln)(node_in);
         auto h_in = (*_h_soln)(node_in); // J/kg
-        auto volume = dz * (*_S_flow_soln)(node_in);
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
         auto mdot_out = (*_mdot_soln)(node_out);
-        auto h_out = 0.0;
-        Real sumWijh = 0.0;
-        Real sumWijPrimeDhij = 0.0;
-        Real added_enthalpy = computeAddedHeatPin(i_ch, iz);
+        // Weight of the inlet node in the cell-center values
+        const auto alpha = computeEnthalpyInterpolationWeight(i_ch, iz);
+
+        // Solve the row of the implicit system for the outlet enthalpy of this channel. Its own
+        // outlet-node coefficients go to the diagonal; the outlet-node enthalpies of the other
+        // channels are taken from _h_soln, which already holds the new values of the channels
+        // solved before this one. For alpha < 1 this is a Gauss-Seidel sweep over the channels of
+        // the level, converged by the outer iterations; with upwind (alpha = 1) the outlet-node
+        // enthalpies of the other channels drop out and the level is marched exactly
+        Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
+        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
+                   _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
+        // Adds coef times the cell-center enthalpy of channel ch, alpha h_in + (1 - alpha) h_out
+        // with alpha the interpolation weight of the inlet enthalpy, to the left-hand side of this
+        // row. Only the outlet enthalpy of this channel is an unknown of the row, so its
+        // coefficient goes to the diagonal; the inlet enthalpies and the outlet enthalpies of the
+        // other channels are known values and go to the right-hand side
+        const auto add_term = [&](Real coef, unsigned int ch)
+        {
+          rhs -= coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1));
+          if (ch == i_ch)
+            diagonal += coef * (1.0 - alpha);
+          else
+            rhs -= coef * (1.0 - alpha) * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz));
+        };
         // Calculate sum of crossflow into channel i from channels j around i
         unsigned int counter = 0;
         for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
@@ -284,23 +306,19 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
           unsigned int ii_ch = chans.first;
           // i is always the smallest and first index in the mapping
           unsigned int jj_ch = chans.second;
-          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1);
-          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1);
-          // Define donor enthalpy
-          Real h_star = 0.0;
-          if (_Wij(i_gap, iz) > 0.0)
-            h_star = (*_h_soln)(node_in_i);
-          else if (_Wij(i_gap, iz) < 0.0)
-            h_star = (*_h_soln)(node_in_j);
+          // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
-          sumWijh += _subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz) * h_star;
-          sumWijPrimeDhij += _WijPrime(i_gap, iz) * (2 * (*_h_soln)(node_in) -
-                                                     (*_h_soln)(node_in_j) - (*_h_soln)(node_in_i));
+          if (_Wij(i_gap, iz) > 0.0)
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), ii_ch);
+          else if (_Wij(i_gap, iz) < 0.0)
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), jj_ch);
+          // Turbulent mixing
+          add_term(2.0 * _WijPrime(i_gap, iz), i_ch);
+          add_term(-_WijPrime(i_gap, iz), jj_ch);
+          add_term(-_WijPrime(i_gap, iz), ii_ch);
           counter++;
         }
-        h_out = (mdot_in * h_in - sumWijh - sumWijPrimeDhij + added_enthalpy +
-                 _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt) /
-                (mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt);
+        const auto h_out = rhs / diagonal;
         if (h_out < 0)
         {
           mooseError(name(),
@@ -324,40 +342,21 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(VecZeroEntries(_hc_added_heat_rhs));
     LibmeshPetscCall(MatZeroEntries(_hc_sys_h_mat));
     LibmeshPetscCall(VecZeroEntries(_hc_sys_h_rhs));
-    for (unsigned int iz = first_node; iz < last_node + 1; iz++)
+    for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
       auto iz_ind = iz - first_node;
-      for (unsigned int i_ch = 0; i_ch < _n_channels; i_ch++)
+      for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
         auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
-        auto S_interp = computeInterpolatedValue(S_out, S_in, 0.5);
-        auto volume = dz * S_interp;
+        // Exact volume of the cell, whose flow area varies linearly between its two faces
+        auto volume = 0.5 * dz * (S_in + S_out);
 
         // interpolation weight coefficient
-        PetscScalar Pe = 0.5;
-        if (_interpolation_scheme == 3)
-        {
-          // Compute the cell Peclet number
-          auto w_perim_in = (*_w_perim_soln)(node_in);
-          auto w_perim_out = (*_w_perim_soln)(node_out);
-          auto w_perim_interp = this->computeInterpolatedValue(w_perim_out, w_perim_in, 0.5);
-          auto K_in = _fp->k_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto K_out = _fp->k_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
-          auto K = this->computeInterpolatedValue(K_out, K_in, 0.5);
-          auto cp_in = _fp->cp_from_p_T((*_P_soln)(node_in) + _P_out, (*_T_soln)(node_in));
-          auto cp_out = _fp->cp_from_p_T((*_P_soln)(node_out) + _P_out, (*_T_soln)(node_out));
-          auto cp = this->computeInterpolatedValue(cp_out, cp_in, 0.5);
-          auto mdot_loc =
-              this->computeInterpolatedValue((*_mdot_soln)(node_out), (*_mdot_soln)(node_in), 0.5);
-          // hydraulic diameter in the i direction
-          auto Dh_i = 4.0 * S_interp / w_perim_interp;
-          Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
-        }
-        auto alpha = computeInterpolationCoefficients(Pe);
+        auto alpha = computeEnthalpyInterpolationWeight(i_ch, iz);
 
         // Keep temporal storage independent of the spatial interpolation scheme. Applying the
         // upwind coefficient to this term puts the storage on the upstream node and makes the
@@ -537,30 +536,10 @@ QuadSubChannel1PhaseProblem::computeh(int iblock)
     LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
     LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
     // Matrix
-#if !PETSC_VERSION_LESS_THAN(3, 15, 0)
-    LibmeshPetscCall(MatAXPY(_hc_sys_h_mat, 1.0, _hc_time_derivative_mat, UNKNOWN_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_advective_derivative_mat, UNKNOWN_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_cross_derivative_mat, UNKNOWN_NONZERO_PATTERN));
-#else
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_time_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_advective_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(
-        MatAXPY(_hc_sys_h_mat, 1.0, _hc_cross_derivative_mat, DIFFERENT_NONZERO_PATTERN));
-#endif
-    LibmeshPetscCall(MatAssemblyBegin(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
-    LibmeshPetscCall(MatAssemblyEnd(_hc_sys_h_mat, MAT_FINAL_ASSEMBLY));
+    LibmeshPetscCall(addTermMatrices(
+        _hc_sys_h_mat,
+        {_hc_time_derivative_mat, _hc_advective_derivative_mat, _hc_cross_derivative_mat},
+        _hc_sys_h_pattern_set));
     if (_verbose_subchannel)
       _console << "Block: " << iblock << " - Enthalpy conservation matrix assembled" << std::endl;
     // RHS

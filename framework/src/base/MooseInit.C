@@ -34,6 +34,8 @@
 
 #ifdef PETSC_HAVE_CUDA
 #include "cuda_runtime.h"
+#elif defined(PETSC_HAVE_HIP)
+#include "hip/hip_runtime.h"
 #endif
 
 void
@@ -82,12 +84,22 @@ getLocalRank()
   return 0;
 }
 
-#ifdef PETSC_HAVE_CUDA
-void
-initializeCuda()
+std::optional<int>
+MooseDeviceInit::deviceID()
 {
-  int local_rank = getLocalRank();
+  int num_gpus = 0;
 
+#ifdef PETSC_HAVE_CUDA
+  cudaGetDeviceCount(&num_gpus);
+#elif defined(PETSC_HAVE_HIP)
+  hipGetDeviceCount(&num_gpus);
+#endif
+
+  return num_gpus ? std::optional<int>{getLocalRank() % num_gpus} : std::nullopt;
+}
+
+MooseDeviceInit::MooseDeviceInit()
+{
   /**
    * NOTE: Some GPU-aware MPI implementations initialize accelerator-related resources during
    * MPI_Init() and may associate those resources with the device that is current at that time.
@@ -102,27 +114,15 @@ initializeCuda()
    * MPICH does not appear to require early device selection, but initializing the GPU runtime
    * before MPI_Init() is expected to be harmless.
    *
-   * The mapping used here (local_rank % num_gpus) is intended to establish the device used by
-   * Kokkos. It is not yet known whether this mapping is appropriate for other GPU packages
-   * supported by MOOSE.
-   *
-   * TODO: Add HIP and SYCL device selection if needed.
+   * TODO: Add SYCL device selection if needed.
    */
-  int num_gpus = 0;
-  cudaGetDeviceCount(&num_gpus);
 
-  if (num_gpus)
-  {
-    int device = local_rank % num_gpus;
-    cudaSetDevice(device);
-  }
-}
-#endif
-
-MooseDeviceInit::MooseDeviceInit()
-{
 #ifdef PETSC_HAVE_CUDA
-  initializeCuda();
+  if (const auto device_id = deviceID())
+    cudaSetDevice(*device_id);
+#elif defined(PETSC_HAVE_HIP)
+  if (const auto device_id = deviceID())
+    hipSetDevice(*device_id);
 #endif
 }
 

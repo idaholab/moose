@@ -20,6 +20,7 @@ MFEMHypreAME::validParams()
   InputParameters params = Moose::MFEM::EigensolverBase::validParams();
   params.addClassDescription("Hypre auxiliary-space Maxwell eigensolver to compute the lowest "
                              "eigenmodes of a generalized eigenvalue problem.");
+  params.addRequiredParam<MFEMSolverName>("preconditioner", "MFEMHypreAMS preconditioner to use.");
 
   return params;
 }
@@ -44,10 +45,10 @@ MFEMHypreAME::ConstructSolver()
 void
 MFEMHypreAME::SetPreconditionerImpl()
 {
-  if (auto * prec = dynamic_cast<mfem::HypreSolver *>(&_preconditioner->GetSolver()))
+  if (auto * prec = dynamic_cast<mfem::HypreAMS *>(&_preconditioner->GetSolver()))
     _eigensolver->SetPreconditioner(*prec);
   else
-    paramError("preconditioner", "MFEMHypreAME requires a hypre solver as its preconditioner");
+    paramError("preconditioner", "MFEMHypreAME requires an MFEMHypreAMS preconditioner");
 }
 
 #endif

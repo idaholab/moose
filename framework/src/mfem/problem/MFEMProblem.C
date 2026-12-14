@@ -20,6 +20,7 @@
 #include "Postprocessor.h"
 #include "VectorPostprocessor.h"
 #include "MFEMNonlinearSolverBase.h"
+#include "MFEMConstraint.h"
 #include "DependencyResolver.h"
 #include "MooseUtils.h"
 #include "DataIO.h"
@@ -76,7 +77,14 @@ MFEMProblem::MFEMProblem(const InputParameters & params)
     _solution_state_data(declareRestartableDataWithContext<Moose::MFEM::SolutionState>(
         "mfem_solution_state", &_problem_data))
 {
-  // Initialise Hypre for all MFEM problems.
+  // Initialize a dummy PETSc hypre PC to consume options such as -hypre_umpire_device_pool_size.
+  {
+    PC pc;
+    PetscCallAbort(PETSC_COMM_WORLD, PCCreate(PETSC_COMM_SELF, &pc));
+    PetscCallAbort(PETSC_COMM_WORLD, PCSetType(pc, PCHYPRE));
+    PetscCallAbort(PETSC_COMM_WORLD, PCDestroy(&pc));
+  }
+  // Initialize Hypre for all MFEM problems.
   mfem::Hypre::Init();
   setMesh();
 }
@@ -387,6 +395,15 @@ MFEMProblem::addAuxKernel(const std::string & kernel_name,
 }
 
 void
+MFEMProblem::addConstraint(const std::string & constraint_name,
+                           const std::string & name,
+                           InputParameters & parameters)
+{
+  auto constraint = addObject<MFEMConstraint>(constraint_name, name, parameters).front();
+  _problem_data.constraints.Register(name, constraint);
+}
+
+void
 MFEMProblem::addKernel(const std::string & kernel_name,
                        const std::string & name,
                        InputParameters & parameters)
@@ -614,6 +631,7 @@ const std::vector<std::string> SCALAR_FUNCS = {"Axisymmetric2D3DSolutionFunction
                                                "TimeRampFunction"},
                                VECTOR_FUNCS = {"ParsedVectorFunction", "LevelSetOlssonVortex"},
                                MFEM_FUNCS = {"MFEMParsedFunction",
+                                             "MFEMMatrixCoefficientFunction",
                                              "MFEMCoordinateTransformations",
                                              "MFEMScalarQuadratureFunction",
                                              "MFEMVectorQuadratureFunction"};

@@ -1,0 +1,95 @@
+{
+    "reporters": {
+        "mesh_info": {
+            "type": "MeshInfo",
+            "values": {
+                "sidesets": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<short, std::pair<unsigned long long, unsigned int>>, MeshInfo::DomainInfoItems>"
+                },
+                "subdomains": {
+                    "type": "MeshInfo::InfoMap<MeshInfo::DomainInfo<unsigned short, unsigned long long>, MeshInfo::DomainInfoItems>"
+                }
+            }
+        }
+    },
+    "time_steps": [
+        {
+            "mesh_info": {
+                "sidesets": null,
+                "subdomains": null
+            },
+            "time": 0.0,
+            "time_step": 0
+        },
+        {
+            "mesh_info": {
+                "sidesets": [
+                    {
+                        "id": 1,
+                        "name": "cyl_outer",
+                        "volume": 25.81202482757038
+                    },
+                    {
+                        "id": 2,
+                        "name": "cyl_bottom_boundary",
+                        "volume": 3.1415926535897927
+                    },
+                    {
+                        "id": 3,
+                        "name": "cyl_top_boundary",
+                        "volume": 3.141592653589793
+                    },
+                    {
+                        "id": 4,
+                        "name": "cyl_translated_fused_outer_bdy",
+                        "volume": 32.09521013474997
+                    },
+                    {
+                        "id": 5,
+                        "name": "cavity_base_layer",
+                        "volume": 32.09521013474996
+                    },
+                    {
+                        "id": 6,
+                        "name": "cavity_boundary_layers",
+                        "volume": 109.0729987446247
+                    },
+                    {
+                        "id": 7,
+                        "name": "cavity_outer",
+                        "volume": 264.0
+                    }
+                ],
+                "subdomains": [
+                    {
+                        "id": 1,
+                        "name": "cyl",
+                        "volume": 12.566370614359165
+                    },
+                    {
+                        "id": 2,
+                        "name": "cavity_transition_layer",
+                        "volume": 8.143092693781723
+                    },
+                    {
+                        "id": 3,
+                        "name": "cavity",
+                        "volume": 256.7121422335687
+                    },
+                    {
+                        "id": 5,
+                        "name": "cavity_transition_layer_to_tet",
+                        "volume": 1.9065656836711338
+                    },
+                    {
+                        "id": 8,
+                        "name": "cavity_transition_layer_to_pyramid",
+                        "volume": 8.671828774619282
+                    }
+                ]
+            },
+            "time": 1.0,
+            "time_step": 1
+        }
+    ]
+}

@@ -247,7 +247,7 @@ Please refer to the [syntax page for FunctorMaterials](FunctorMaterials/index.md
 
 ## Advanced Topics
 
-### Evaluation of Material Properties on Element Faces
+### Evaluation of Material Properties on Element Faces id=evaluation-of-material-properties-on-element-faces
 
 MOOSE creates three copies of a *non-boundary restricted* material for evaluations on quadrature points of elements, element faces on both the current element side and the neighboring element side.
 The name of the element interior material is the material name from the input file, while the name of the element face material is the material name appended with `_face` and the name of the neighbor face material is the material name appended with `_neighbor`.
@@ -256,7 +256,7 @@ The other two copies have `_bnd=true`.
 The element face material and neighbor face material differentiate with each other by the value of another member variable `_neighbor`.
 If a material declares multiple material properties and some of them are not needed on element faces, users can switch off their declaration and evaluation based on member variable `_bnd`.
 
-### Interface Material Objects
+### Interface Material Objects id=interface-material-objects
 
 MOOSE allows a material to be defined on an internal boundary of a mesh with a specific material type `InterfaceMaterial`.
 Material properties declared in interface materials are available on both sides of the boundary.

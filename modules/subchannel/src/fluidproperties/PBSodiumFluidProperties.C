@@ -272,7 +272,7 @@ PBSodiumFluidProperties::T_from_p_h(Real /*pressure*/, Real enthalpy) const
   }
   else
   {
-    for (unsigned int i = 0; i < _e_vec.size() - 1; i++)
+    for (const auto i : make_range(_e_vec.size() - 1))
     {
       if (enthalpy > _e_vec[i] && enthalpy <= _e_vec[i + 1])
       {

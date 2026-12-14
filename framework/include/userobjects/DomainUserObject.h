@@ -71,6 +71,14 @@ public:
   virtual void executeOnInternalSide() {}
 
   /**
+   * Whether this object runs \p executeOnInternalSide. Defaults to true for backward
+   * compatibility. Objects that do not use internal sides should override this to return false:
+   * the user object loop then skips the neighbor reinitialization on every internal side, and no
+   * internal-side materials are prepared for this object.
+   */
+  virtual bool executesOnInternalSides() const { return true; }
+
+  /**
    * execute method that is called during ComputeUserObjects::onExternalSide
    */
   virtual void executeOnExternalSide(const Elem * /*elem*/, unsigned int /*side*/) {}

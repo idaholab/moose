@@ -3682,7 +3682,7 @@ MooseApp::setMFEMDevice(const std::string & executioner_device, const bool & gpu
 
   if (!mfem::Device::IsConfigured())
   {
-    device.Configure(selected_device);
+    device.Configure(selected_device, MooseDeviceInit::deviceID().value_or(0));
     device.SetGPUAwareMPI(mfem::GetEnv("MFEM_GPU_AWARE_MPI") ? true : gpu_aware_mpi);
     device.Print(Moose::out);
     configured_device = selected_device;

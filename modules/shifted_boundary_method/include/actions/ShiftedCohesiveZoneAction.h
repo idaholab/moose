@@ -53,6 +53,16 @@ protected:
   /// Returns the generated single-mesh interface manager name.
   UserObjectName interfaceManagerName() const;
 
+  /**
+   * Map a stress or tangent name consumed by SCZM to the property it is computed from.
+   *
+   * When ComputeLagrangianCauchyCustomStress wraps a Cauchy stress and tangent, for example from
+   * NEML2, "pk1_stress" and "stress" map to the property named by custom_cauchy_stress, while
+   * "pk1_jacobian" and "Jacobian_mult" map to the property named by custom_cauchy_jacobian. If no
+   * ComputeLagrangianCauchyCustomStress material provides the mapping, this returns the input name.
+   */
+  MaterialPropertyName resolveTransferredProperty(const MaterialPropertyName & property_name) const;
+
   /// Sets SCZM-specific parameters on each generated interface kernel.
   void customizeCZMInterfaceKernelParameters(InputParameters & params) const override;
 

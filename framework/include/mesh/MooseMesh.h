@@ -828,14 +828,14 @@ public:
    */
   void buildPeriodicNodeMap(std::multimap<dof_id_type, dof_id_type> & periodic_node_map,
                             unsigned int var_number,
-                            libMesh::PeriodicBoundaries * pbs) const;
+                            const libMesh::PeriodicBoundaries * pbs) const;
 
   /**
    * This routine builds a datastructure of node ids organized by periodic boundary ids
    */
   void buildPeriodicNodeSets(std::map<BoundaryID, std::set<dof_id_type>> & periodic_node_sets,
                              unsigned int var_number,
-                             libMesh::PeriodicBoundaries * pbs) const;
+                             const libMesh::PeriodicBoundaries * pbs) const;
 
   /**
    * Returns the width of the requested dimension
@@ -1119,6 +1119,14 @@ public:
    * false otherwise.
    */
   bool isBoundaryNode(dof_id_type node_id, BoundaryID bnd_id) const;
+
+  /**
+   * Returns true if \p elem is a surface element without an interior parent, e.g. of a rigid
+   * surface mesh, and all of its nodes are on the nodeset \p bnd_id, in which case the element is
+   * its own face on that boundary. Always false if \p bnd_id is a sideset, so any contact boundary
+   * may be passed.
+   */
+  bool isSurfaceElemOnNodeset(const Elem & elem, BoundaryID bnd_id) const;
 
   /**
    * Returns true if the requested element is in the list of boundary elements, false otherwise.
