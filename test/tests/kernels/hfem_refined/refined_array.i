@@ -48,14 +48,12 @@
     type = ArrayDiffusion
     variable = u
     diffusion_coefficient = dc
-    block = '0 1'
   []
   [source]
     type = ArrayCoupledForce
     variable = u
     v = v
     coef = '1 2'
-    block = '0 1'
   []
 []
 

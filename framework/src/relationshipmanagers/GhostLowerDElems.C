@@ -57,8 +57,9 @@ GhostLowerDElems::operator()(const MeshBase::const_element_iterator & range_begi
   for (const Elem * const elem : as_range(range_begin, range_end))
     for (const auto s : elem->side_index_range())
     {
-      // The lower-d element of an interior face is attached to only one of its two sides; on a
-      // coarse/fine face it is the coarse side, whatever the element ids
+      // The lower-d element of an interior face is attached to only one of its two sides: the
+      // coarse side of a coarse/fine face, else the side with the lower id (see
+      // MooseMesh::buildLowerDMesh)
       const Elem * lower_d_elem = _moose_mesh->getLowerDElem(elem, s);
       const Elem * const neighbor = elem->neighbor_ptr(s);
       if (!lower_d_elem && neighbor && neighbor != remote_elem && neighbor->active())

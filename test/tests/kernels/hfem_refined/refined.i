@@ -37,13 +37,11 @@
     type = MatDiffusion
     variable = u
     diffusivity = 1
-    block = '0 1'
   []
   [source]
     type = BodyForce
     variable = u
     value = 1
-    block = '0 1'
   []
 []
 
