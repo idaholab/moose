@@ -8,6 +8,8 @@
 # https://www.gnu.org/licenses/lgpl-2.1.html
 import re
 
+from .MooseException import MooseException
+
 
 def apply_template_arguments(content, **template_args):
     """
@@ -23,9 +25,9 @@ def apply_template_arguments(content, **template_args):
 def _sub(match, template_args):
     key = match.group("key")
     arg = template_args.get(key, None)
-    if key is None:
+    if arg is None:
         msg = (
             "The template argument '{}' was not defined in the !template load command."
         )
-        raise exceptions.MooseDocsException(msg, key)
+        raise MooseException(msg, key)
     return arg
