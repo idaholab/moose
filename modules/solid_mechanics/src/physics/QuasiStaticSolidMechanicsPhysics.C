@@ -1287,7 +1287,13 @@ QuasiStaticSolidMechanicsPhysics::getKernelParameters(std::string type)
       params.set<MooseEnum>("F_bar_mode") = "incremental";
   }
   else
+  {
     params.set<bool>("use_displaced_mesh") = _use_displaced_mesh;
+    // The kernels take the eigenstrain derivatives for the off-diagonal Jacobian from the same
+    // eigenstrains as the strain calculator, including those collected automatically
+    if (params.have_parameter<std::vector<MaterialPropertyName>>("eigenstrain_names"))
+      params.set<std::vector<MaterialPropertyName>>("eigenstrain_names") = _eigenstrain_names;
+  }
 
   return params;
 }
