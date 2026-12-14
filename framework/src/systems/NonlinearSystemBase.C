@@ -251,9 +251,13 @@ NonlinearSystemBase::addLibmeshDirichletBC(const std::string & bc_name,
                                            const std::string & name,
                                            InputParameters & parameters)
 {
-  auto bc = _factory.create<LibmeshDirichletBCBase>(bc_name, name, parameters);
-  _libmesh_dirichlet_bcs.push_back(bc);
-  _has_time_dependent_libmesh_dirichlet_bcs |= bc->isTimeDependent();
+  // libMesh evaluates the prescribed value on every thread of its constraint loop. So each thread
+  // gets its own copy, as it does for a residual object.
+  std::vector<std::shared_ptr<LibmeshDirichletBCBase>> copies;
+  for (const auto tid : make_range(numThreads()))
+    copies.push_back(_factory.create<LibmeshDirichletBCBase>(bc_name, name, parameters, tid));
+  _has_time_dependent_libmesh_dirichlet_bcs |= copies.front()->isTimeDependent();
+  _libmesh_dirichlet_bcs.push_back(std::move(copies));
 }
 
 void
@@ -262,27 +266,48 @@ NonlinearSystemBase::registerLibmeshDirichletBCs()
   if (_libmesh_dirichlet_bcs.empty())
     return;
 
-  // The DofMap keeps its own copy of each boundary, which calls back into the object through the
-  // value functor, so the objects have to outlive the system; this system holds them for that
-  auto & dof_map = _sys.get_dof_map();
-  for (const auto & bc : _libmesh_dirichlet_bcs)
-    dof_map.add_dirichlet_boundary(libMesh::DirichletBoundary(
-        bc->boundaryIDs(), {bc->variable().number()}, LibmeshDirichletValueFunction(*bc)));
+  // The DofMap keeps its own copy of each boundary, which calls back into the objects through the
+  // value functor. So the objects have to outlive the system, and this system holds them.
+  //
+  // A residual object on the displaced mesh condenses its element contributions with the DofMap of
+  // the displaced system. That DofMap needs the same constraints, as a periodic boundary does.
+  // Condensing reads only the constraint coefficients. The solver imposes the values of this
+  // system's DofMap, which projects them on the undisplaced mesh, and the values of the displaced
+  // DofMap are unused.
+  std::vector<libMesh::System *> systems = {&_sys};
+  if (auto displaced_problem = _fe_problem.getDisplacedProblem())
+    systems.push_back(&displaced_problem->solverSys(number()).system());
 
-  // Adding a constraint changes which degrees of freedom are unknowns, so rebuild the constraints
-  // and the send list now, before anything assembles against them
-  _sys.time = _fe_problem.time();
-  _sys.reinit_constraints();
+  for (auto * const sys : systems)
+  {
+    for (const auto & copies : _libmesh_dirichlet_bcs)
+    {
+      const auto & bc = *copies.front();
+      std::vector<const LibmeshDirichletBCBase *> bcs;
+      for (const auto & copy : copies)
+        bcs.push_back(copy.get());
+      sys->get_dof_map().add_dirichlet_boundary(libMesh::DirichletBoundary(
+          bc.boundaryIDs(), {bc.variable().number()}, LibmeshDirichletValueFunction(bcs)));
+    }
+
+    // Adding a constraint changes which degrees of freedom are unknowns, so rebuild the
+    // constraints and the send list now, before anything assembles against them
+    sys->time = _fe_problem.time();
+    sys->reinit_constraints();
+  }
 }
 
 void
-NonlinearSystemBase::reinitLibmeshDirichletValues()
+NonlinearSystemBase::reinitLibmeshDirichletValues(const bool only_if_time_changed)
 {
   if (!_has_time_dependent_libmesh_dirichlet_bcs)
     return;
 
   // libMesh evaluates a DirichletBoundary at libMesh::System::time, which nothing else in MOOSE
-  // maintains
+  // maintains. The displaced DofMap only condenses element contributions, which reads the
+  // constraint coefficients and not the values, so only this system's values need to follow time.
+  if (only_if_time_changed && _sys.time == _fe_problem.time())
+    return;
   _sys.time = _fe_problem.time();
   _sys.reinit_dirichlet_constraint_values();
 }

@@ -9,9 +9,9 @@ variable's boundary trace space, so what it returns is a coefficient in whatever
 uses.
 
 That projection is what distinguishes this object from [DirichletBC](DirichletBC.md). `DirichletBC`
-assigns $g$ to one degree of freedom per node, as though that degree of freedom were a point value of
-the solution. For an interpolatory family such as LAGRANGE it is, and the two objects agree. For a
-modal family such as HIERARCHIC above first order it is not: a degree of freedom attached to a
+assigns $g$ to one degree of freedom per node, as though that degree of freedom were a point value
+of the solution. For an interpolatory family such as LAGRANGE it is, and the two objects agree. For
+a modal family such as HIERARCHIC above first order it is not: a degree of freedom attached to a
 mid-edge node is the coefficient of an edge mode, a shape function that vanishes at the element
 vertices, and a node may carry several of them while only the first is assigned for a `DirichletBC`.
 
@@ -23,6 +23,10 @@ which degrees of freedom are unknowns. It therefore cannot be enabled or disable
 
 The [!param](/BCs/LibmeshDirichletBC/boundary) parameter has to name sidesets, since the projection
 integrates over element sides.
+
+The variable has to use a finite element family with C0 continuity, such as LAGRANGE or HIERARCHIC.
+Eigenvalue problems do not support this boundary condition. On a displaced mesh, the value is
+projected on the undisplaced mesh, as a nodal `DirichletBC` evaluates it at the undisplaced node.
 
 ## Example Input Syntax
 

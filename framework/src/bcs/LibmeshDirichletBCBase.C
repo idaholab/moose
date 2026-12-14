@@ -48,11 +48,11 @@ LibmeshDirichletBCBase::LibmeshDirichletBCBase(const InputParameters & parameter
                                  Moose::VarFieldType::VAR_FIELD_STANDARD),
     _var(*mooseVariable())
 {
-  // A C1 family's projection needs a gradient functor that a MOOSE boundary condition has no way
-  // to supply; libMesh's ConstrainDirichlet only calls a plain-valued FunctionBase for it
-  if (libMesh::FEInterface::get_continuity(_var.feType()) == libMesh::C_ONE)
+  // libMesh projects onto the boundary trace of a C0 family only. A C1 family also needs a gradient
+  // functor, which a MOOSE boundary condition does not supply. libMesh skips a discontinuous family
+  // and rejects a side-discontinuous one.
+  if (libMesh::FEInterface::get_continuity(_var.feType()) != libMesh::C_ZERO)
     paramError("variable",
                "This boundary condition is imposed by libMesh's Dirichlet constraint machinery, "
-               "which needs the gradient of the prescribed value to project it onto a variable "
-               "whose finite element family has C1 continuity. This is not supported.");
+               "which supports only variables whose finite element family has C0 continuity.");
 }
