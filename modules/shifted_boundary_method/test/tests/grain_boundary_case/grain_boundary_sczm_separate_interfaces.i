@@ -32,7 +32,7 @@ nx = '${fparse ny*3/2}'
   []
 
   [grain_gen]
-    type = SubdomainGrainIDGenerator
+    type = SubdomainsFromBoundaryMeshGenerator
     input = gen
     boundary_mesh = boundary_mesh
     lambda = 1

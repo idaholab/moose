@@ -7,18 +7,27 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
-#include "SubdomainGrainIDGenerator.h"
+#include "SubdomainsFromBoundaryMeshGenerator.h"
 #include "SBMUtils.h"
+#include "SurfaceEdge2.h"
+#include "SurfaceTri3.h"
 
-registerMooseObject("ShiftedBoundaryMethodApp", SubdomainGrainIDGenerator);
+#include "libmesh/string_to_enum.h"
+
+registerMooseObject("ShiftedBoundaryMethodApp", SubdomainsFromBoundaryMeshGenerator);
+registerMooseObjectRenamed("ShiftedBoundaryMethodApp",
+                           SubdomainGrainIDGenerator,
+                           "06/30/2027 24:00",
+                           SubdomainsFromBoundaryMeshGenerator);
 
 InputParameters
-SubdomainGrainIDGenerator::validParams()
+SubdomainsFromBoundaryMeshGenerator::validParams()
 {
   InputParameters params = SBMSubdomainGeneratorBase::validParams();
 
-  params.addRequiredParam<MeshGeneratorName>("boundary_mesh",
-                                             "The boundary mesh to use for identifying grain IDs");
+  params.addRequiredParam<MeshGeneratorName>(
+      "boundary_mesh",
+      "The boundary mesh containing closed boundary regions grouped by subdomain ID.");
 
   // --- Point-In-Polyhedron checks ---
 
@@ -36,20 +45,20 @@ SubdomainGrainIDGenerator::validParams()
       10,
       "leaf_max_size > 0",
       "Maximum number of boundary-element centroids per leaf node in the k-d tree "
-      "used to accelerate ray-casting point-in-grain checks. Tuning this parameter "
+      "used to accelerate ray-casting point-in-region checks. Tuning this parameter "
       "only affects search performance, not the assigned subdomain IDs.");
 
   params.addClassDescription(
-      "Based on the boundary_mesh, which contains distinct grain boundaries as separate "
-      "watertight regions, this generator assigns grain IDs (subdomain IDs) to the volume mesh. "
-      "Even if the mesh does not perfectly align with the grain boundaries, each element is "
-      "assigned the selected grain ID, or retains its input subdomain ID when no grain is "
-      "selected.");
+      "Assigns subdomain IDs and names to the volume mesh from closed watertight regions grouped "
+      "by subdomain ID in boundary_mesh. Even when the volume mesh does not align with the "
+      "boundary surfaces, each element is assigned the selected region's subdomain ID, or retains "
+      "its input subdomain ID when no region is selected.");
 
   return params;
 }
 
-SubdomainGrainIDGenerator::SubdomainGrainIDGenerator(const InputParameters & parameters)
+SubdomainsFromBoundaryMeshGenerator::SubdomainsFromBoundaryMeshGenerator(
+    const InputParameters & parameters)
   : SBMSubdomainGeneratorBase(parameters),
     _boundary_mesh(getMesh("boundary_mesh")),
     _ray_direction(getParam<Point>("ray_direction")),
@@ -59,23 +68,26 @@ SubdomainGrainIDGenerator::SubdomainGrainIDGenerator(const InputParameters & par
 }
 
 std::unique_ptr<libMesh::MeshBase>
-SubdomainGrainIDGenerator::generate()
+SubdomainsFromBoundaryMeshGenerator::generate()
 {
   // Take ownership of the input mesh (already cloned by getMesh()).
   std::unique_ptr<libMesh::MeshBase> mesh = std::move(_input);
 
+  // Gather and group the boundary mesh before reading subdomain IDs and names.
+  buildSubdomainGroupedData();
+
+  // Synchronize subdomain names that may have been assigned on individual ranks.
+  _owned_boundary_mesh->sync_subdomain_name_map();
+
   std::set<SubdomainID> boundary_subdomain_ids;
-  // Bind a const reference so that we call the non-deprecated const subdomain_name() overload.
-  const libMesh::MeshBase & boundary_mesh = *_boundary_mesh;
+  // Use the const overload of subdomain_name().
+  const auto & boundary_mesh = *_owned_boundary_mesh;
   boundary_mesh.subdomain_ids(boundary_subdomain_ids);
   for (const auto subdomain_id : boundary_subdomain_ids)
     mesh->set_subdomain_name(subdomain_id, boundary_mesh.subdomain_name(subdomain_id));
 
-  // (a) read the boundary mesh to be our own data structure
-  buildSubdomainGroupedData();
-
-  // (b) build the point-containment checker for each subdomain
-  buildInOutTesters();
+  // Build the point-containment checker for each boundary subdomain.
+  buildContainmentCheckers();
 
   std::vector<const SubdomainCheckerEntry *> candidate_entries;
   candidate_entries.reserve(_checker_entries.size());
@@ -83,7 +95,7 @@ SubdomainGrainIDGenerator::generate()
   std::vector<SBMUtils::SubdomainOccupancy> candidate_occupancies;
   candidate_occupancies.reserve(_checker_entries.size());
 
-  for (const auto & elem : mesh->active_element_ptr_range() /*gen only run rank = 0*/)
+  for (const auto & elem : mesh->active_element_ptr_range())
   {
     const auto elem_bbox = elem->loose_bounding_box();
     candidate_entries.clear();
@@ -119,7 +131,7 @@ SubdomainGrainIDGenerator::generate()
 }
 
 void
-SubdomainGrainIDGenerator::buildSubdomainGroupedData()
+SubdomainsFromBoundaryMeshGenerator::buildSubdomainGroupedData()
 {
   struct SubdomainBuildBucket
   {
@@ -131,15 +143,16 @@ SubdomainGrainIDGenerator::buildSubdomainGroupedData()
     std::vector<std::unique_ptr<SurfaceElement>> boundary_elements;
   };
 
-  _boundary_owned = std::move(_boundary_mesh);
+  _owned_boundary_mesh = std::move(_boundary_mesh);
   _centroids_by_subdomain.clear();
   _boundary_elements_by_subdomain.clear();
   _bboxes_by_subdomain.clear();
 
-  libMesh::MeshBase * boundary_mesh = _boundary_owned.get();
-  // Each rank assigns the grain IDs of its local and ghost elements, so it needs every grain shell,
-  // not only its partition of a distributed boundary mesh
-  boundary_mesh->allgather();
+  libMesh::MeshBase * boundary_mesh = _owned_boundary_mesh.get();
+  // Each rank assigns subdomain IDs to its local and ghost elements, so it needs every closed
+  // boundary region, not only its partition of a distributed boundary mesh.
+  if (!boundary_mesh->is_serial())
+    boundary_mesh->allgather();
   const auto estimated_subdomains = boundary_mesh->n_subdomains();
 
   std::unordered_map<SubdomainID, std::size_t> bucket_index_by_subdomain;
@@ -186,7 +199,7 @@ SubdomainGrainIDGenerator::buildSubdomainGroupedData()
   for (const auto & elem : boundary_mesh->active_element_ptr_range())
   {
     const auto sid = elem->subdomain_id();
-    auto & bucket = buckets[bucket_index_by_subdomain.at(sid)];
+    auto & bucket = buckets[libmesh_map_find(bucket_index_by_subdomain, sid)];
 
     bucket.centroids.emplace_back(elem->vertex_average());
 
@@ -196,7 +209,13 @@ SubdomainGrainIDGenerator::buildSubdomainGroupedData()
     else if (elem->type() == TRI3)
       bnd_elem = std::make_unique<SurfaceTri3>(elem);
     else
-      mooseError("Unsupported element type in SubdomainGrainIDGenerator");
+      mooseError("Unsupported element type ",
+                 libMesh::Utility::enum_to_string(elem->type()),
+                 " in ",
+                 type(),
+                 " '",
+                 name(),
+                 "'.");
 
     bucket.boundary_elements.emplace_back(std::move(bnd_elem));
   }
@@ -210,10 +229,10 @@ SubdomainGrainIDGenerator::buildSubdomainGroupedData()
 }
 
 void
-SubdomainGrainIDGenerator::buildInOutTesters()
+SubdomainsFromBoundaryMeshGenerator::buildContainmentCheckers()
 {
-  _subdomain_id_checkers.clear();
-  _subdomain_id_checkers.reserve(_boundary_elements_by_subdomain.size());
+  _checkers_by_subdomain.clear();
+  _checkers_by_subdomain.reserve(_boundary_elements_by_subdomain.size());
   _checker_entries.clear();
   _checker_entries.reserve(_boundary_elements_by_subdomain.size());
 
@@ -225,18 +244,23 @@ SubdomainGrainIDGenerator::buildInOutTesters()
   for (const auto & [subdomain_id, elements] : _boundary_elements_by_subdomain)
   {
     auto checker = std::make_unique<AdaptiveRayContainmentCheck>(
-        elements, _centroids_by_subdomain.at(subdomain_id), ray_options, _eps, _leaf_max_size);
+        elements,
+        libmesh_map_find(_centroids_by_subdomain, subdomain_id),
+        ray_options,
+        _eps,
+        _leaf_max_size);
 
     auto * checker_ptr = checker.get();
-    _subdomain_id_checkers[subdomain_id] = std::move(checker);
-    _checker_entries.push_back({subdomain_id, _bboxes_by_subdomain.at(subdomain_id), checker_ptr});
+    _checkers_by_subdomain[subdomain_id] = std::move(checker);
+    _checker_entries.push_back(
+        {subdomain_id, libmesh_map_find(_bboxes_by_subdomain, subdomain_id), checker_ptr});
   }
 }
 
 bool
-SubdomainGrainIDGenerator::boundingBoxesIntersect(const BoundingBox & lhs,
-                                                  const BoundingBox & rhs,
-                                                  const Real tolerance)
+SubdomainsFromBoundaryMeshGenerator::boundingBoxesIntersect(const BoundingBox & lhs,
+                                                            const BoundingBox & rhs,
+                                                            const Real tolerance)
 {
   const Point lhs_min = lhs.min();
   const Point lhs_max = lhs.max();

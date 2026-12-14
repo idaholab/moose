@@ -24,7 +24,7 @@
     recover = false
     requirement = 'The system shall infer the subdomain pair of a shifted cohesive zone interface '
                   'from a boundary name of the form grainX_grainY or blockX_blockY in any letter '
-                  'case, including the BlockX_BlockY names of BreakMeshByBlockGenerator.'
+                  'case.'
   []
   [reversed_interface_pairs]
     type = CSVDiff
