@@ -1,7 +1,8 @@
 # Magnetostatic problem solved on a sector of a closed conductor subject to
 # global loop voltage constraint.
 
-exterior_boundaries = "inside outside top bottom coil_primary_plane vacuum_primary_plane coil_replica_plane vacuum_replica_plane"
+# The primary and replica planes are identified by the rotational symmetry, so carry no BC
+exterior_boundaries = "inside outside top bottom"
 initial_coil_domains = 'coil'
 
 [Problem]
@@ -89,6 +90,8 @@ initial_coil_domains = 'coil'
 []
 
 [Kernels]
+  # Regularizes the curl-curl operator, which vanishes on gradient fields, so that PCG sees a
+  # positive definite system; the coefficient is small enough not to affect b_field
   [mass]
     type = MFEMVectorFEMassKernel
     variable = a_field

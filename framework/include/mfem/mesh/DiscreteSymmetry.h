@@ -48,7 +48,7 @@ public:
   virtual void ApplyTransform(const mfem::Vector & coord_in, mfem::Vector & coord_out) override;
 
 private:
-  const mfem::Vector & _lattice_vector;
+  const mfem::Vector _lattice_vector;
 };
 
 /**
@@ -58,6 +58,10 @@ private:
 class RotationalSymmetry : public DiscreteSymmetry
 {
 public:
+  /**
+   * The rotation axis must have three components and passes through the origin. Coordinates in
+   * 2D are rotated about the origin in the xy-plane, so the axis must then be along z.
+   */
   RotationalSymmetry(const unsigned int rotational_symmetry_order,
                      const mfem::Vector & rotation_axis);
 

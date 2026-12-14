@@ -33,40 +33,62 @@
     []
   []
   [MFEMPeriodicMesh]
-    design = 'syntax/Problem/index.md'
+    design = 'MFEMFileMesh.md'
     issues = '#32075'
     type = CSVDiff
     input = periodic_mesh.i
     csvdiff = 'periodic_mesh_out.csv'
-    requirement = 'The system shall have the ability to solve a problem defined on a 3D rectangular mesh with pre-defined periodic boundaries using MFEM.'
+    requirement = 'The system shall have the ability to solve a problem using MFEM on a 3D torus sector mesh whose periodic boundaries are defined in the mesh file.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
   []
   [MFEMPeriodicTranslation3D]
-    design = 'syntax/Problem/index.md'
+    design = 'MFEMMesh.md'
     issues = '#32075'
     type = CSVDiff
     input = periodic_cube_vector.i
     csvdiff = 'periodic_cube_vector_out.csv'
-    requirement = 'The system shall have the ability to solve a problem with periodic boundaries specified by translation vector using MFEM.'
+    requirement = 'The system shall have the ability to solve a problem using MFEM on a 3D cube mesh with periodic boundaries specified by a translation vector.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
   []
   [MFEMPeriodicTranslation2D]
-    design = 'syntax/Problem/index.md'
+    design = 'MFEMMesh.md'
     issues = '#32075'
     type = CSVDiff
     input = periodic_square_vector.i
     csvdiff = 'periodic_square_vector_out.csv'
-    requirement = 'The system shall have the ability to solve a problem defined on a 2D square mesh with pre-defined periodic boundaries using MFEM.'
+    requirement = 'The system shall have the ability to solve a problem using MFEM on a 2D square mesh with periodic boundaries specified by a translation vector.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
+  [MFEMPeriodicTwoTranslations2D]
+    design = 'MFEMMesh.md'
+    issues = '#32075'
+    type = CSVDiff
+    input = periodic_square_two_vectors.i
+    csvdiff = 'periodic_square_two_vectors_out.csv'
+    requirement = 'The system shall have the ability to solve a problem using MFEM on a 2D square mesh that is periodic in both directions, specified by two translation vectors.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+  []
+  [MFEMPeriodicRotation2D]
+    design = 'MFEMMesh.md'
+    issues = '#32075'
+    type = CSVDiff
+    input = periodic_annulus_rotation.i
+    csvdiff = 'periodic_annulus_rotation_out.csv'
+    requirement = 'The system shall have the ability to solve a problem using MFEM on a 2D annulus sector mesh with periodic boundaries specified by a rotational symmetry.'
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
   []
   [MFEMPeriodicRotation3DMagnetostatic]
-    design = 'syntax/Problem/index.md'
+    design = 'MFEMMesh.md'
     issues = '#32075'
     type = CSVDiff
     input = curlcurl_sector_aform.i
@@ -75,5 +97,110 @@
     capabilities = 'mfem'
     compute_devices = 'cpu cuda'
     recover = false
-  []  
+  []
+  [MFEMPeriodicSymmetryErrors]
+    design = 'MFEMMesh.md'
+    issues = '#32075'
+    requirement = 'The system shall report an error when the periodic symmetries of an MFEM mesh are declared with'
+    [axes_orders_mismatch]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_orders="4 4"'
+      expect_err = 'Give one order of rotational symmetry for each of the 1 rotational_symmetry_axes.'
+      detail = 'a different number of rotational symmetry axes and orders,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [order_below_two]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_orders=1'
+      expect_err = 'Orders of rotational symmetry must be at least 2.'
+      detail = 'an order of rotational symmetry below two,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [zero_axis]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_axes="0 0 0"'
+      expect_err = 'Rotation axis 0 must be a non-zero vector with three components.'
+      detail = 'a zero rotation axis,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [two_component_axis]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_axes="0 1"'
+      expect_err = 'Rotation axis 0 must be a non-zero vector with three components.'
+      detail = 'a rotation axis without three components,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [lattice_vector_dimension]
+      type = RunException
+      input = periodic_square_vector.i
+      cli_args = 'Mesh/lattice_vectors="1 0 0"'
+      expect_err = 'Lattice vector 0 has 3 components, but the mesh has spatial dimension 2.'
+      detail = 'a lattice vector whose number of components differs from the spatial dimension of the mesh,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [axis_not_along_z_in_2d]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_axes="1 0 0"'
+      expect_err = 'Rotation axis 0 is not along z'
+      detail = 'a rotation axis not along z on a mesh of spatial dimension 2,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [unpaired_lattice_vector]
+      type = RunException
+      input = periodic_square_vector.i
+      cli_args = 'Mesh/lattice_vectors="2 0"'
+      expect_err = 'Lattice vector 0 pairs no boundary vertices of the mesh.'
+      detail = 'a lattice vector that pairs no boundary vertices,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [unpaired_rotation]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'Mesh/rotational_symmetry_orders=3'
+      expect_err = 'The rotation about axis 0 pairs no boundary vertices of the mesh.'
+      detail = 'a rotational symmetry that pairs no boundary vertices,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [displacement]
+      type = RunException
+      input = periodic_square_vector.i
+      cli_args = 'Mesh/displacement=concentration'
+      expect_err = 'Mesh displacement is not supported on periodic meshes.'
+      detail = 'mesh displacement,'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+    [vector_h1]
+      type = RunException
+      input = periodic_annulus_rotation.i
+      cli_args = 'FESpaces/VectorH1FESpace/type=MFEMVectorFESpace FESpaces/VectorH1FESpace/fec_type=H1'
+      expect_err = 'Vector H1 finite element spaces are not supported on meshes with rotational symmetry.'
+      detail = 'or a vector H1 finite element space on a mesh with rotational symmetry.'
+      capabilities = 'mfem'
+      compute_devices = 'cpu'
+      recover = false
+    []
+  []
 []

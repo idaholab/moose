@@ -83,8 +83,14 @@ MFEMMesh::buildMesh()
   mfem::Mesh mfem_ser_mesh = buildSerialMFEMMesh();
 
   if (isPeriodic())
+  {
+    // A periodic mesh keeps its node coordinates in a discontinuous space, which the continuous
+    // finite element space of a displacement variable cannot represent
+    if (isParamSetByUser("displacement"))
+      paramError("displacement", "Mesh displacement is not supported on periodic meshes.");
     mfem_ser_mesh = mfem::Mesh::MakePeriodic(mfem_ser_mesh,
                                              CreateTopologicallyEquivalentVertexMap(mfem_ser_mesh));
+  }
 
   if (isParamSetByUser("serial_refine") && isParamSetByUser("uniform_refine"))
     paramError("serial_refine",

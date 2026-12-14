@@ -49,9 +49,24 @@ public:
    */
   bool isPeriodic() const { return _periodic; }
 
+  /**
+   * Return whether any rotational symmetry has been declared for the mesh
+   */
+  bool hasRotationalSymmetry() const { return _rotationally_periodic; }
+
 private:
+  /**
+   * Error out because the symmetry transform with index @a transform_id pairs no boundary
+   * vertices, naming the input parameter that declared it where there is one
+   */
+  [[noreturn]] void ReportUnpairedSymmetry(const std::size_t transform_id) const;
+
+  /// Parameters of the mesh object, used to attribute errors to its symmetry parameters
+  const InputParameters & _topology_params;
   // Stores whether any periodicity has been applied to the mesh
   bool _periodic{false};
+  /// Whether any rotational symmetry has been declared for the mesh
+  bool _rotationally_periodic{false};
   // Vector of translation vectors that pair periodically equivalent vertices
   std::vector<mfem::Vector> _lattice_vectors;
   // Axis of rotational symmetry exhibited by the mesh
@@ -60,7 +75,8 @@ private:
   std::vector<unsigned int> _rotational_symmetry_orders;
   // Container to store set of discrete symmetries added to this object
   std::vector<std::shared_ptr<Moose::MFEM::DiscreteSymmetry>> _symmetry_transforms;
-  // Maximum distance between two coordinates allowed for points to be considered to be co-incident
+  // Maximum distance between two coordinates allowed for points to be considered to be co-incident,
+  // relative to the diagonal of the bounding box of the boundary vertices
   const mfem::real_t _coincidence_tolerance;
 };
 

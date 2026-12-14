@@ -19,6 +19,23 @@ As MOOSE checks for the existence of a libMesh MOOSE mesh at various points duri
 is not the simulation mesh; all MFEM objects should access the `mfem::ParMesh` via the
 `getMFEMParMesh()` accessor as needed.
 
+## Periodic meshes
+
+`MFEMMesh` makes a mesh periodic by identifying boundary vertices that the declared discrete
+symmetries map onto each other, as described in [MFEMTopology.md] and [DiscreteSymmetry.md]. Each
+entry of [!param](/Mesh/MFEMFileMesh/lattice_vectors) declares a translation, with one component per
+spatial dimension of the mesh. Each entry of [!param](/Mesh/MFEMFileMesh/rotational_symmetry_axes)
+declares a rotation by $2\pi/n$ about that axis through the origin, where $n$ is the matching entry
+of [!param](/Mesh/MFEMFileMesh/rotational_symmetry_orders). Axes always have three components; a
+mesh of spatial dimension 2 is rotated in the $xy$-plane, so its axes must be along $z$. Only
+vertices of boundary elements are candidates, so both boundaries of each periodic pair must be
+sidesets of the mesh, and a symmetry that pairs no vertices is an error.
+
+Identifying vertices does not rotate vector components. A rotational symmetry is therefore
+supported for scalar, ND and RT finite element spaces, but not for vector H1 spaces, whose
+Cartesian components would be equated across the periodic boundaries. Mesh displacement is not
+supported on periodic meshes.
+
 !if-end!
 
 !else
