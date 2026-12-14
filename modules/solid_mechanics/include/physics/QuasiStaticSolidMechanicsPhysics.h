@@ -21,6 +21,10 @@ public:
 
   virtual void act();
 
+  /// Eigenstrain names passed to the strain calculator, including those collected by
+  /// automatic_eigenstrain_names once the materials have been added
+  const std::vector<MaterialPropertyName> & eigenstrainNames() const { return _eigenstrain_names; }
+
 protected:
   void actSubdomainChecks();
   void actOutputGeneration();
