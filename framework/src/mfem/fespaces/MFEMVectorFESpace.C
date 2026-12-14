@@ -10,6 +10,7 @@
 #ifdef MOOSE_MFEM_ENABLED
 
 #include "MFEMVectorFESpace.h"
+#include "MFEMProblem.h"
 
 registerMooseObject("MooseApp", MFEMVectorFESpace);
 
@@ -53,6 +54,13 @@ MFEMVectorFESpace::MFEMVectorFESpace(const InputParameters & parameters)
     _fec_type(getParam<MooseEnum>("fec_type")),
     _range_dim(getParam<int>("range_dim"))
 {
+  // Rotational periodicity identifies vertices without rotating vector components, so it would
+  // equate the Cartesian components of continuous vector fields across the periodic boundaries.
+  // L2 degrees of freedom are not shared between elements, so are unaffected.
+  if (_fec_type == "H1" && getVDim() > 1 && getMFEMProblem().mesh().hasRotationalSymmetry())
+    paramError("fec_type",
+               "Vector H1 finite element spaces are not supported on meshes with rotational "
+               "symmetry.");
 }
 
 std::string
