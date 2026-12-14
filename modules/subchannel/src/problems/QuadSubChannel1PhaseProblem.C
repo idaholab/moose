@@ -307,11 +307,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         const auto add_term = [&](Real coef, unsigned int ch)
         {
           const auto alpha = alpha_ch[ch];
-          rhs -= coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1, _scm_assembly));
+          rhs -=
+              coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1, _scm_assembly));
           if (ch == i_ch)
             diagonal += coef * (1.0 - alpha);
           else
-            rhs -= coef * (1.0 - alpha) * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz, _scm_assembly));
+            rhs -= coef * (1.0 - alpha) *
+                   (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz, _scm_assembly));
         };
         // Calculate sum of crossflow into channel i from channels j around i
         unsigned int counter = 0;
@@ -324,9 +326,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
           // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
           if (_Wij(i_gap, iz) > 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) * _Wij(i_gap, iz), ii_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     ii_ch);
           else if (_Wij(i_gap, iz) < 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) * _Wij(i_gap, iz), jj_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     jj_ch);
           // Turbulent mixing
           add_term(2.0 * _WijPrime(i_gap, iz), i_ch);
           add_term(-_WijPrime(i_gap, iz), jj_ch);
@@ -436,18 +442,20 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[ii_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[ii_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
@@ -466,18 +474,20 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[jj_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[jj_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(

@@ -806,7 +806,8 @@ SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, u
     auto K_out = _fp->k_from_p_T((*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out));
     auto K = 0.5 * (K_in + K_out);
     auto cp_in = _fp->cp_from_p_T((*_P_soln)(node_in) + getOutletPressure(), (*_T_soln)(node_in));
-    auto cp_out = _fp->cp_from_p_T((*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out));
+    auto cp_out =
+        _fp->cp_from_p_T((*_P_soln)(node_out) + getOutletPressure(), (*_T_soln)(node_out));
     auto cp = 0.5 * (cp_in + cp_out);
     auto mdot_loc = 0.5 * ((*_mdot_soln)(node_in) + (*_mdot_soln)(node_out));
     // hydraulic diameter in the i direction
@@ -1137,8 +1138,8 @@ SubChannel1PhaseProblem::computeDP(int iblock)
           // the switch cancels in the product and the residual stays continuous at Wij = 0
           const auto u_star = (_Wij(i_gap, iz) > 0.0) ? velocity_c(node_in_i, node_out_i)
                                                       : velocity_c(node_in_j, node_out_j);
-          crossflow_term +=
-              _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) * _Wij(i_gap, iz) * u_star;
+          crossflow_term += _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                            _Wij(i_gap, iz) * u_star;
 
           // Turbulent mixing
           turbulent_term += _WijPrime(i_gap, iz) *
