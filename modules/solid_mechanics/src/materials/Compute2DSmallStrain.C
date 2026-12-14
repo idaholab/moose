@@ -58,6 +58,9 @@ Compute2DSmallStrain::computeProperties()
   Real volumetric_strain = 0.0;
   for (_qp = 0; _qp < _qrule->n_points(); ++_qp)
   {
+    // The out-of-plane shear components are not assigned below, so they have to be zeroed
+    // explicitly
+    _total_strain[_qp].zero();
     _total_strain[_qp](o0, o0) = computeOutOfPlaneStrain();
     _total_strain[_qp](o1, o1) = (*_grad_disp[o1])[_qp](o1);
     _total_strain[_qp](o2, o2) = (*_grad_disp[o2])[_qp](o2);

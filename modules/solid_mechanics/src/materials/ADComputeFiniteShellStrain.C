@@ -100,6 +100,9 @@ ADComputeFiniteShellStrain::computeProperties()
           _strain_vector(temp1) += (*_B[j])[i](temp1, temp2) * _soln_vector(temp2);
       }
 
+      // The through-thickness component (2, 2) is not assigned below, so it has to be zeroed
+      // explicitly
+      (*_strain_increment[j])[i].zero();
       (*_strain_increment[j])[i](0, 0) = _strain_vector(0);
       (*_strain_increment[j])[i](1, 1) = _strain_vector(1);
       (*_strain_increment[j])[i](0, 1) = _strain_vector(2);

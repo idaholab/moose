@@ -29,6 +29,8 @@ Compute1DSmallStrain::computeProperties()
 {
   for (_qp = 0; _qp < _qrule->n_points(); ++_qp)
   {
+    // Only the diagonal is assigned below, so the shear components have to be zeroed explicitly
+    _total_strain[_qp].zero();
     _total_strain[_qp](0, 0) = (*_grad_disp[0])[_qp](0);
     _total_strain[_qp](1, 1) = computeStrainYY();
     _total_strain[_qp](2, 2) = computeStrainZZ();

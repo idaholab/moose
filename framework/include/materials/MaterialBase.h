@@ -108,6 +108,17 @@ public:
   virtual void computeProperties() = 0;
 
   /**
+   * Marks the properties this object declares as not yet computed, at every quadrature point:
+   * NaN for the types that have one, and zero for integral types such as bool, which do not.
+   *
+   * This is called just before computeProperties() so that a property component that
+   * computeQpProperties() fails to assign poisons its consumers instead of silently carrying the
+   * value computed on a previous element. Note that only the NaN carries that far; a zero may be
+   * a legitimate value and so only catches a consumer that checks for it.
+   */
+  virtual void setPropertiesToUncomputed();
+
+  /**
    * Resets the properties at each quadrature point (see resetQpProperties), only called if 'compute
    * = false'.
    *

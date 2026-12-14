@@ -65,11 +65,14 @@ PorousFlowPermeabilityConstFromVarTempl<is_ad>::computeQpProperties()
 
   if (!is_ad)
   {
-    (*_dpermeability_qp_dvar)[_qp].resize(_num_var, RealTensorValue());
+    // The permeability is constant, so all of these derivatives are zero. assign() rather than
+    // resize() because the vectors are reused across elements and resize() would only initialize
+    // entries it grows into, leaving the rest holding the previous element's values.
+    (*_dpermeability_qp_dvar)[_qp].assign(_num_var, RealTensorValue());
     (*_dpermeability_qp_dgradvar)[_qp].resize(LIBMESH_DIM);
 
     for (const auto i : make_range(Moose::dim))
-      (*_dpermeability_qp_dgradvar)[_qp][i].resize(_num_var, RealTensorValue());
+      (*_dpermeability_qp_dgradvar)[_qp][i].assign(_num_var, RealTensorValue());
   }
 }
 
