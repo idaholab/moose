@@ -3076,6 +3076,10 @@ protected:
                                   const MooseArray<ADRealVectorValue> & shift,
                                   std::map<FEType, MooseArray<std::vector<ADReal>>> & ad_phi);
 
+  /// Compute the AD shape function values and AD quadrature points of the current mortar segment
+  /// on the primary element, from its face neighbor reinit
+  void reinitADMortarPrimary();
+
   /// The body of both reinitDual() overloads
   template <bool is_ad>
   void reinitDualImpl(const Elem * elem,

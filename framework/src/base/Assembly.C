@@ -2382,14 +2382,20 @@ Assembly::reinitNeighborFaceRef(const Elem * neighbor,
   _current_q_points_face_neighbor.shallowCopy(
       const_cast<std::vector<Point> &>(_holder_fe_face_neighbor_helper[neighbor_dim]->get_xyz()));
 
-  if (_mortar_segment_geometry_derivatives)
-  {
-    computeADMortarPhis(
-        _fe_shape_data_face_neighbor, _mortar_qp_shift_primary, _ad_mortar_phi_face_neighbor);
-    for (const auto qp : index_range(_ad_q_points_mortar_primary))
-      for (const auto d : make_range(Moose::dim))
-        _ad_q_points_mortar_primary[qp](d).value() = _current_q_points_face_neighbor[qp](d);
-  }
+  reinitADMortarPrimary();
+}
+
+void
+Assembly::reinitADMortarPrimary()
+{
+  if (!_mortar_segment_geometry_derivatives)
+    return;
+
+  computeADMortarPhis(
+      _fe_shape_data_face_neighbor, _mortar_qp_shift_primary, _ad_mortar_phi_face_neighbor);
+  for (const auto qp : index_range(_ad_q_points_mortar_primary))
+    for (const auto d : make_range(Moose::dim))
+      _ad_q_points_mortar_primary[qp](d).value() = _current_q_points_face_neighbor[qp](d);
 }
 
 void
@@ -2407,6 +2413,8 @@ Assembly::reinitNeighborSurfaceElemRef(const Elem * neighbor, const std::vector<
 
   // The neighbor is the face, so the face neighbor FE objects are reinitialized on the element
   reinitFEFaceNeighbor(neighbor, pts);
+
+  reinitADMortarPrimary();
 }
 
 template <bool is_ad>
