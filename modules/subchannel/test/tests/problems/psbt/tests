@@ -75,19 +75,23 @@
   [petsc_prefixes]
     type = RunApp
     input = psbt_implicit.i
-    cli_args = "Outputs/active='' -scm_mdot_ksp_initial_guess_nonzero 0 "
-               "-scm_pressure_ksp_initial_guess_nonzero 0 -scm_enthalpy_ksp_initial_guess_nonzero 0 "
-               "-scm_crossflow_snes_lag_jacobian 1 -options_left"
-    expect_out = 'There are no unused options.'
-    match_literal = true
+    cli_args = "Outputs/active='' "
+               "Executioner/petsc_options_iname='-scm_mdot_ksp_initial_guess_nonzero "
+               "-scm_pressure_ksp_initial_guess_nonzero' Executioner/petsc_options_value='0 0' "
+               "-scm_enthalpy_ksp_initial_guess_nonzero 0 -scm_crossflow_snes_lag_jacobian 1 "
+               "-options_view -options_left"
+    # The executioner options are listed in the options table and then read by the solvers
+    expect_out = '-SCM_MDOT_KSP_INITIAL_GUESS_NONZERO 0 # \(source: code\)\s+'
+                 '-SCM_PRESSURE_KSP_INITIAL_GUESS_NONZERO 0 # \(source: code\).*'
+                 'There are no unused options\.'
     capabilities = 'method!=dbg'
     valgrind = NONE
     recover = false
     max_threads = 1
     # The crossflow solve does not converge in every iteration; remove once #34306 is fixed
     allow_warnings = true
-    issues = '#34513'
-    requirement = 'The system shall read the PETSc options of the segregated mass flow, pressure, and crossflow solves and of the enthalpy solve under a separate prefix for each solve.'
+    issues = '#34513 #34619'
+    requirement = 'The system shall read the PETSc options of the segregated mass flow, pressure, and crossflow solves and of the enthalpy solve under a separate prefix for each solve, from both the executioner and the command line.'
   []
   [monolithic_fieldsplit_lu_override]
     type = RunApp
