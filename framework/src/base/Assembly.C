@@ -2465,10 +2465,9 @@ Assembly::reinitDualImpl(const Elem * elem,
 
     if constexpr (is_ad)
     {
-      // The same construction as libMesh's FEGenericBase<Real>::compute_dual_shape_coeffs(),
-      // evaluated with the displacement derivatives of the points and weights
+      // The libMesh dual coefficients, evaluated with the displacement derivatives of the points
+      // and weights
       const auto n_shapes = FEInterface::n_shape_functions(fe_type, elem);
-      ADDenseMatrix A(n_shapes, n_shapes), D(n_shapes, n_shapes);
       std::vector<std::vector<ADReal>> phi(n_shapes, std::vector<ADReal>(pts.size()));
       for (const auto i : make_range(n_shapes))
         for (const auto qp : index_range(pts))
@@ -2479,45 +2478,15 @@ Assembly::reinitDualImpl(const Elem * elem,
                           (pts[qp](d) - real_pts[qp](d));
         }
 
-      for (const auto i : make_range(n_shapes))
-        for (const auto qp : index_range(pts))
-        {
-          D(i, i) += JxW[qp] * phi[i][qp];
-          for (const auto j : make_range(n_shapes))
-            A(i, j) += JxW[qp] * phi[i][qp] * phi[j][qp];
-        }
-
-      if ((fe_type.family == LAGRANGE || fe_type.family == L2_LAGRANGE) &&
-          (((elem->type() == TRI6 || elem->type() == TRI7) && n_shapes == 6) ||
-           (elem->type() == QUAD8 && n_shapes == 8)))
-      {
-        // Popp et al. (2012), Sec. 4.4.1: transformed quadratic basis with alpha = 1/5.
-        const Real alpha = Real(1) / 5;
-        for (const auto m : make_range(elem->n_vertices(), n_shapes))
-          for (const auto v : make_range(elem->n_second_order_adjacent_vertices(m)))
-          {
-            const auto vertex = elem->second_order_adjacent_vertex(m, v);
-            D(vertex, vertex) += alpha * D(m, m);
-            D(vertex, m) -= alpha * D(m, m);
-          }
-      }
-
       auto & ad_coeff = _ad_mortar_dual_coeff[fe_type];
-      ad_coeff.resize(n_shapes, n_shapes);
+      libMesh::compute_dual_shape_coefficients(
+          JxW, phi, libMesh::dual_shape_transformed_vertices(elem, fe_type, n_shapes), ad_coeff);
+
+      // The libMesh coefficients are the reference values
       const auto & coeff = fe_lower->get_dual_coeff();
-      for (const auto j : make_range(n_shapes))
-      {
-        ADDenseVector Dcol(n_shapes), coeffcol(n_shapes);
-        for (const auto i : make_range(n_shapes))
-          Dcol(i) = D(i, j);
-        A.cholesky_solve(Dcol, coeffcol);
-        for (const auto i : make_range(n_shapes))
-        {
-          ad_coeff(i, j) = coeffcol(i);
-          // The libMesh coefficients are the reference values
+      for (const auto i : make_range(n_shapes))
+        for (const auto j : make_range(n_shapes))
           ad_coeff(i, j).value() = coeff(i, j);
-        }
-      }
     }
   }
 }
