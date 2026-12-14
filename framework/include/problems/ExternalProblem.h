@@ -25,6 +25,12 @@ public:
   };
 
   /**
+   * Also inserts the user PETSc options of the [Executioner] block into the PETSc options database
+   * of the application
+   */
+  virtual void initialSetup() override;
+
+  /**
    * Solve is implemented to providing syncing to/from the "transfer" mesh.
    */
   virtual void solve(unsigned int nl_sys_num = 0) override final;

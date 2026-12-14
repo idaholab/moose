@@ -9,13 +9,16 @@ in the [application development documentation](application_development/moose_wra
 
 ## PETSc options
 
-The PETSc options set in the `[Executioner]` block with `petsc_options`, `petsc_options_iname`,
-and `petsc_options_value` are inserted into the PETSc options database of the application at its
-first external solve, together with the options passed on the command line, and that database is
-active during every external solve, so an external solver that reads PETSc options sees them. Only the options the user sets are inserted; the options MOOSE derives
-for its own nonlinear solve, such as those of the `solve_type`, are not. An external solver that
-reads PETSc options only while it is constructed, before the first solve, sees the command-line
-options alone.
+The PETSc options set in the `[Executioner]` block with
+[!param](/Executioner/Transient/petsc_options),
+[!param](/Executioner/Transient/petsc_options_iname), and
+[!param](/Executioner/Transient/petsc_options_value) are inserted into the PETSc options database
+of the application in `initialSetup`, together with the options passed on the command line. That
+database is active during every external solve, so an external solver that reads PETSc options
+sees them.
+Only the options the user sets are inserted; the options MOOSE uses by default, such as those of
+the `solve_type`, are not. An external solver that reads PETSc options while it is constructed,
+before `initialSetup`, sees the command-line options alone.
 
 ## Examples
 

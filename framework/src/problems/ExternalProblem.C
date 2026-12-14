@@ -61,6 +61,22 @@ ExternalProblem::ExternalProblem(const InputParameters & parameters) : FEProblem
 }
 
 void
+ExternalProblem::initialSetup()
+{
+  FEProblemBase::initialSetup();
+
+  // The PETSc options of the [Executioner] block reach the external solver only through the
+  // options database, so they are inserted here, before any external solver set up in a derived
+  // class initialSetup reads them
+  Moose::PetscSupport::PetscOptionsScope petsc_options_scope(*this);
+  if (!_is_petsc_options_inserted)
+  {
+    Moose::PetscSupport::petscSetUserOptions(_petsc_options, *this);
+    _is_petsc_options_inserted = true;
+  }
+}
+
+void
 ExternalProblem::solve(const unsigned int)
 {
   TIME_SECTION("solve", 1, "Solving", false)
@@ -68,14 +84,8 @@ ExternalProblem::solve(const unsigned int)
   syncSolutions(Direction::TO_EXTERNAL_APP);
   if (shouldSolve())
   {
-    // The PETSc options of the [Executioner] block reach the external solver only through the
-    // options database, so they are inserted here, as FEProblemBase::solve does for its own solve
+    // Make the options database of this application, filled in initialSetup, the active one
     Moose::PetscSupport::PetscOptionsScope petsc_options_scope(*this);
-    if (!_is_petsc_options_inserted)
-    {
-      Moose::PetscSupport::petscSetUserOptions(_petsc_options, *this);
-      _is_petsc_options_inserted = true;
-    }
     externalSolve();
   }
   syncSolutions(Direction::FROM_EXTERNAL_APP);
