@@ -33,8 +33,6 @@ public:
    */
   void initialize(MeshBase & mesh) override;
 
-  virtual bool dependsOnSubdomains() const override { return true; }
-
   /**
    * Checks that all blocks exist and fills _blocks_to_weights for the final mesh
    */

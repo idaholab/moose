@@ -161,18 +161,9 @@ LibmeshPartitioner::prepareBlocksForSubdomainPartitioner(
   }
 }
 
-bool
-LibmeshPartitioner::dependsOnSubdomains() const
-{
-  return _partitioner_name == "subdomain_partitioner";
-}
-
 void
 LibmeshPartitioner::meshPrepared(MeshBase & mesh)
 {
-  if (_partitioner_name != "subdomain_partitioner")
-    return;
-
   // Make sure all of the blocks exist
   std::set<subdomain_id_type> mesh_subdomain_ids;
   mesh.subdomain_ids(mesh_subdomain_ids);

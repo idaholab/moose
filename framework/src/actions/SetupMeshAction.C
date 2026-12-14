@@ -15,7 +15,6 @@
 #include "ActionWarehouse.h"
 #include "Factory.h"
 #include "AddMeshGeneratorAction.h"
-#include "MoosePartitioner.h"
 
 #include <functional>
 #include <algorithm>
@@ -323,11 +322,9 @@ SetupMeshAction::act()
           mooseError("The MooseMesh and libmesh::MeshBase object coming from mesh generators are "
                      "out of sync with respect to whether remote elements can be deleted");
         mooseAssert(mesh_base, "Null mesh");
-        // The generators may have changed subdomain ids after the last partition, so a partition
-        // that depends on them is redone once with the final ids when the mesh is prepared
-        const auto partitioner =
-            dynamic_cast<const MoosePartitioner *>(mesh_base->partitioner().get());
-        if (partitioner && partitioner->dependsOnSubdomains())
+        // The generators may have changed the mesh after the last partition, e.g. its subdomain
+        // ids, so a custom partitioner partitions the final mesh once more when it is prepared
+        if (_mesh->isCustomPartitionerRequested())
           mesh_base->unset_is_partitioned();
         _mesh->setMeshBase(std::move(mesh_base));
       }
