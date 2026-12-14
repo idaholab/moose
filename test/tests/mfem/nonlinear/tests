@@ -12,7 +12,6 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
       recover = false
-      max_parallel = 15 # mfem/mfem#5375
     []
     [MFEMNewtonNonLinearDiffusion]
       type = CSVDiff
@@ -102,7 +101,6 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
       restep = false
-      max_parallel = 10 # stacked_hexes.e has 10 elements; recovered MFEM meshes require a nonempty partition
       cli_args = 'BCs/active="linearized" '
                  'Outputs/CSV/file_base=NLHeatTransferLinearized '
     []
@@ -114,7 +112,6 @@
       capabilities = 'mfem'
       compute_devices = 'cpu'
       restep = false
-      max_parallel = 10 # stacked_hexes.e has 10 elements; recovered MFEM meshes require a nonempty partition
       prereq = 'MFEMNonLinearHeatTransfer/linearized'
     []
   []
