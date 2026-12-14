@@ -18,7 +18,8 @@ Substituting $\bm{u}_k = \bm{u}_m + \bm{u}_{Mk}$ splits it into the mixture term
   + \nabla \cdot \left( \sum_k \alpha_k \rho_k h_k \bm{u}_{Mk} \right) \,.
 \end{equation}
 
-For a single dispersed phase, using $\beta_c \bm{u}_{Mc} = -\beta_d \bm{u}_{Md}$ and
+For a single dispersed phase, with $\beta_d = \alpha_d \rho_d$, $\beta_c = (1 - \alpha_d) \rho_c$ and
+$\rho_m = \beta_d + \beta_c$, using $\beta_c \bm{u}_{Mc} = -\beta_d \bm{u}_{Md}$ and
 $\bm{u}_{Md} = (\beta_c / \rho_m) \bm{u}_{slip,d}$, the remainder collapses onto the slip velocity
 with the same coefficient that carries the diffusion stress,
 
@@ -33,11 +34,10 @@ the left hand side,
 
 \begin{equation}
 + \nabla \cdot \left[ \frac{\beta_d \beta_c}{\rho_m}
-  \left( c_{p,d} - c_{p,c} \right) T\, \bm{u}_{slip,d} \right] \,,
+  \left( c_{p,d} - c_{p,c} \right) T\, \bm{u}_{slip,d} \right] \,.
 \end{equation}
 
-where $\beta_d = \alpha_d \rho_d$, $\beta_c = (1 - \alpha_d) \rho_c$ and $\rho_m = \beta_d +
-\beta_c$. The term is proportional to the difference of the two specific heats and vanishes
+The term is proportional to the difference of the two specific heats and vanishes
 identically when they are equal. It is linear in the advected temperature and is assembled
 implicitly, with the interpolation selected by
 [!param](/LinearFVKernels/LinearWCNSFV2PEnergyDriftFlux/advected_interp_method).

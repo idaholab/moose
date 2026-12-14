@@ -19,7 +19,7 @@ class LinearFVBoundaryCondition;
  * discretization.
  *
  * Summing the phase momentum equations and substituting \f$ u_k = u_m + u_{Mk} \f$, where
- * \f$ u_{Mk} = u_k - u_m \f$ is the diffusion velocity of phase \f$ k \f$, leaves one term
+ * \f$ u_{Mk} = u_k - u_m \f$ is the drift velocity of phase \f$ k \f$, leaves one term
  * beyond the single phase equation,
  *
  * \f[

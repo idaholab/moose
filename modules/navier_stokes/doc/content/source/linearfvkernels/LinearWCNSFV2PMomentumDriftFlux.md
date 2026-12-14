@@ -7,7 +7,7 @@ beyond its single-phase counterpart.
 ## Formulation
 
 Summing the phase momentum equations and substituting $\bm{u}_k = \bm{u}_m + \bm{u}_{Mk}$, where
-$\bm{u}_{Mk} = \bm{u}_k - \bm{u}_m$ is the diffusion velocity of phase $k$, gives
+$\bm{u}_{Mk} = \bm{u}_k - \bm{u}_m$ is the drift velocity of phase $k$, gives
 
 \begin{equation}
 \sum_k \nabla \cdot \left( \alpha_k \rho_k \bm{u}_k \bm{u}_k \right)

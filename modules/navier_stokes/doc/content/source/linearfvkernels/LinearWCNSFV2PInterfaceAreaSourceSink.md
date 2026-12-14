@@ -5,28 +5,28 @@ volume discretization.
 
 ## The transport equation
 
-With $\rho_g$, $\alpha_g$ and $\bm{u}_g$ the density, volume fraction
-and velocity of the dispersed phase and $\dot m_g$ the mass transfer rate into it per unit mixture
+With $\rho_d$, $\alpha_d$ and $\bm{u}_d$ the density, volume fraction
+and velocity of the dispersed phase and $\dot m_d$ the mass transfer rate into it per unit mixture
 volume:
 
 \begin{equation}
-\frac{\partial (\rho_g \xi)}{\partial t}
-  + \nabla \cdot \left(\rho_g \bm{u}_g \xi\right)
-  = \frac{1}{3}\frac{D\rho_g}{Dt}\xi
-  + \frac{2}{3}\frac{\dot m_g}{\alpha_g}\xi
-  + \rho_g\left(S_{RC} + S_{WE} + S_{TI}\right)
+\frac{\partial (\rho_d \xi)}{\partial t}
+  + \nabla \cdot \left(\rho_d \bm{u}_d \xi\right)
+  = \frac{1}{3}\frac{D\rho_d}{Dt}\xi
+  + \frac{2}{3}\frac{\dot m_d}{\alpha_d}\xi
+  + \rho_d\left(S_{RC} + S_{WE} + S_{TI}\right)
 \end{equation}
 
 This object assembles the right hand side only. The two terms on the left are the business of
 [LinearFVTimeDerivative.md], given a [!param](/LinearFVKernels/LinearFVTimeDerivative/factor) of
-$\rho_g$, and of [LinearWCNSFV2PScalarAdvection.md], given a
-[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/density) of $\rho_g$ and the dispersed phase
+$\rho_d$, and of [LinearWCNSFV2PScalarAdvection.md], given a
+[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/density) of $\rho_d$ and the dispersed phase
 velocity
-$\bm{u}_g = \bm{u}_m + \bm{u}_{Md}$. Assembling the equation in any other form, in particular
+$\bm{u}_d = \bm{u}_m + \bm{u}_{Md}$. Assembling the equation in any other form, in particular
 without the density on both, is inconsistent with the sources computed here.
 
 The averaged particle size common to both closure sets is
-$d_b = \psi \alpha_g / \xi$, with $\psi = 6$ for spherical particles.
+$d_b = \psi \alpha_d / \xi$, with $\psi = 6$ for spherical particles.
 
 ## Hibiki and Ishii
 
@@ -34,17 +34,17 @@ From [!cite](hibiki2000interface). There is no wake entrainment model in this fo
 $S_{WE} = 0$. With $\Pi$ the prefactor the two terms share,
 
 \begin{equation}
-\Pi = \left(\frac{\alpha_g}{\xi}\right)^{2}
-      \frac{\epsilon^{1/3}}{d_b^{11/3}\left(\alpha_{g,max}-\alpha_g\right)}
+\Pi = \left(\frac{\alpha_d}{\xi}\right)^{2}
+      \frac{\epsilon^{1/3}}{d_b^{11/3}\left(\alpha_{d,max}-\alpha_d\right)}
 \end{equation}
 
 \begin{equation}
-S_{RC} = -\Pi \Gamma_C \alpha_g^2
+S_{RC} = -\Pi \Gamma_C \alpha_d^2
   \exp\left(-K_C \frac{d_b^{5/6}\rho_c^{1/2}\epsilon^{1/3}}{\sigma^{1/2}}\right)
 \end{equation}
 
 \begin{equation}
-S_{TI} = \Pi \Gamma_B \alpha_g \left(1-\alpha_g\right)
+S_{TI} = \Pi \Gamma_B \alpha_d \left(1-\alpha_d\right)
   \exp\left(-K_B \frac{\sigma}{\rho_c d_b^{5/3}\epsilon^{2/3}}\right)
 \end{equation}
 
@@ -59,30 +59,30 @@ $u_t = \epsilon^{1/3} d_b^{1/3}$ and the Weber number $We = \rho_c u_t^2 d_b / \
 
 \begin{equation}
 S_{RC} = -\frac{1}{3\pi} C_{RC} u_t \xi^2
-  \frac{1}{\alpha_{g,max}^{1/3}\left(\alpha_{g,max}^{1/3}-\alpha_g^{1/3}\right)}
-  \left[1 - \exp\left(-C \frac{\alpha_{g,max}^{1/3}\alpha_g^{1/3}}
-                              {\alpha_{g,max}^{1/3}-\alpha_g^{1/3}}\right)\right]
+  \frac{1}{\alpha_{d,max}^{1/3}\left(\alpha_{d,max}^{1/3}-\alpha_d^{1/3}\right)}
+  \left[1 - \exp\left(-C \frac{\alpha_{d,max}^{1/3}\alpha_d^{1/3}}
+                              {\alpha_{d,max}^{1/3}-\alpha_d^{1/3}}\right)\right]
 \end{equation}
 
 \begin{equation}
 S_{WE} = -\frac{1}{3\pi} C_{WE} u_r \xi^2 C_D^{1/3}
 \qquad
-S_{TI} = \frac{1}{18} C_{TI} u_t \frac{\xi^2}{\alpha_g}
+S_{TI} = \frac{1}{18} C_{TI} u_t \frac{\xi^2}{\alpha_d}
   \left(1-\frac{We_{cr}}{We}\right)^{1/2}\exp\left(-\frac{We_{cr}}{We}\right)
 \end{equation}
 
 with $C_{RC} = 0.004$, $C_{WE} = 0.002$, $C_{TI} = 0.085$, $C = 3.0$, $We_{cr} = 6.0$ and
-$\alpha_{g,max} = 0.75$. As the reference specifies, the breakage rate is zero below the critical
+$\alpha_{d,max} = 0.75$. As the reference specifies, the breakage rate is zero below the critical
 Weber number.
 
 The terminal velocity and the drag coefficient are mutually
-implicit: $u_r$ depends on $C_D$, and $C_D$ on $Re_D = \rho_c u_r d_b (1-\alpha_g)/\mu_c$.
+implicit: $u_r$ depends on $C_D$, and $C_D$ on $Re_D = \rho_c u_r d_b (1-\alpha_d)/\mu_c$.
 Eliminating $C_D$ leaves the scalar equation
 
 !equation
 u_r \left(1 + \frac{1}{10}\left(B u_r\right)^{3/4}\right) = T,
-\qquad B = \frac{\rho_c d_b (1-\alpha_g)}{\mu_c},
-\qquad T = \frac{B}{24}\frac{d_b g \left|\rho_c - \rho_g\right|}{3\rho_c}
+\qquad B = \frac{\rho_c d_b (1-\alpha_d)}{\mu_c},
+\qquad T = \frac{B}{24}\frac{d_b g \left|\rho_c - \rho_d\right|}{3\rho_c}
 
 whose left hand side is zero at the origin and strictly increasing, so the root is unique and lies
 in $[0, T]$ because the bracket factor is at least one. It is solved by a Newton iteration
@@ -95,11 +95,11 @@ Both closure sets are evaluated from the previous iterate of $\xi$. Moving the r
 the left, the kernel contributes a coefficient multiplying $\xi$,
 
 !equation
--\frac{1}{3}\frac{D\rho_g}{Dt}
-  - \frac{2}{3}\frac{\dot m_g}{\alpha_g}
-  - \rho_g \frac{S_{RC}+S_{WE}}{\xi_{old}}
+-\frac{1}{3}\frac{D\rho_d}{Dt}
+  - \frac{2}{3}\frac{\dot m_d}{\alpha_d}
+  - \rho_d \frac{S_{RC}+S_{WE}}{\xi_{old}}
 
-and a remainder $\rho_g S_{TI}$ on the right hand side. The coalescence sinks are non-positive by
+and a remainder $\rho_d S_{TI}$ on the right hand side. The coalescence sinks are non-positive by
 construction, so dividing them by $\xi_{old}$ and putting them on the diagonal contributes a
 non-negative coefficient there, while the non-negative breakage source is left on the right hand
 side. The split is a linearization, not an approximation: at convergence $\xi = \xi_{old}$ and the
@@ -114,12 +114,12 @@ reduce the diagonal.
 
 Four guards are applied, and they are the only departures from the reference.
 
-- $\alpha_g$ is clamped into $[0, \alpha_{g,max}]$ before any use, so the packing factors cannot
+- $\alpha_d$ is clamped into $[0, \alpha_{d,max}]$ before any use, so the packing factors cannot
   change sign.
-- If $\alpha_g = 0$ or $\xi \leq 0$ there is no interface to coalesce or break, and all three
+- If $\alpha_d = 0$ or $\xi \leq 0$ there is no interface to coalesce or break, and all three
   source terms are set to zero.
-- The packing differences $\left(\alpha_{g,max}-\alpha_g\right)$ and
-  $\left(\alpha_{g,max}^{1/3}-\alpha_g^{1/3}\right)$ are floored at $10^{-6}$, capping the
+- The packing differences $\left(\alpha_{d,max}-\alpha_d\right)$ and
+  $\left(\alpha_{d,max}^{1/3}-\alpha_d^{1/3}\right)$ are floored at $10^{-6}$, capping the
   divergence exactly at the packing limit.
 - $C_D$, and with it $S_{WE}$, is set to zero when $Re_D \leq 10^{-6}$.
 
@@ -127,9 +127,9 @@ Four guards are applied, and they are the only departures from the reference.
 The nonlinear counterpart of this kernel, [WCNSFV2PInterfaceAreaSourceSink.md], computes the same
 Hibiki and Ishii sources but does not offer the Ishii and Kim closure. The two kernels also treat
 phase change differently. Below a cutoff void fraction, the nonlinear kernel relaxes the
-interfacial area toward $6\alpha_g/d_p$, the area of spherical bubbles of a prescribed diameter
+interfacial area toward $6\alpha_d/d_p$, the area of spherical bubbles of a prescribed diameter
 $d_p$, so it can create interfacial area where there was none. This kernel uses only the
-$\frac{2}{3}\frac{\dot m_g}{\alpha_g}\xi$ term, which is proportional to $\xi$: it grows the area
+$\frac{2}{3}\frac{\dot m_d}{\alpha_d}\xi$ term, which is proportional to $\xi$: it grows the area
 of the particles already present, but creates no area where $\xi = 0$.
 
 !syntax parameters /LinearFVKernels/LinearWCNSFV2PInterfaceAreaSourceSink

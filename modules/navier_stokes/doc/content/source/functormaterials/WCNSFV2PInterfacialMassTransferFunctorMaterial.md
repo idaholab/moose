@@ -33,7 +33,10 @@ correlation of [!cite](relap5manual),
   \qquad Re_b = \frac{\rho_c d_b \left|\vec{u}_s\right|}{\mu_c} ~,
 \end{equation}
 
-with the Prandtl number dependence dropped, as that reference drops it for bubbly flow. The particle
+where $k_c$, $\rho_c$ and $\mu_c$ are the thermal conductivity, density and dynamic viscosity of the
+continuous phase, $d_b$ the particle diameter, $\psi$ the shape factor, $\alpha$ the dispersed phase
+volume fraction, $Re_b$ the particle Reynolds number and $\vec{u}_s$ the slip velocity. This is the
+correlation with the Prandtl number dependence dropped, as that reference drops it for bubbly flow. The particle
 size inverts the interfacial area concentration through the same relation
 [LinearWCNSFV2PInterfaceAreaSourceSink.md](LinearWCNSFV2PInterfaceAreaSourceSink.md) uses, so both
 describe the same particle population, and

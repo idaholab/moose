@@ -252,8 +252,8 @@ dragFunction(const T & Re_p)
  *
  * Both share the prefactor
  * \f[
- *   \Pi = \left(\frac{\alpha_g}{\chi_p}\right)^{2}
- *         \frac{u_t}{d_b^{11/3}\left(\alpha_{g,max}-\alpha_g\right)}
+ *   \Pi = \left(\frac{\alpha_d}{\chi_p}\right)^{2}
+ *         \frac{u_t}{d_b^{11/3}\left(\alpha_{d,max}-\alpha_d\right)}
  * \f]
  * in which the packing factor divides: both terms grow without bound as the dispersed phase
  * approaches its maximum, which is what crowding does to collision. The reference forms the

@@ -18,21 +18,21 @@
  * The transport equation, in conservative form,
  *
  * \f[
- *   \frac{\partial (\rho_g \chi_p)}{\partial t}
- *     + \nabla \cdot \left( \rho_g \mathbf{u}_g \chi_p \right)
- *   = \frac{1}{3}\frac{D\rho_g}{Dt}\chi_p
- *     + \frac{2}{3}\frac{\dot m_g}{\alpha_g}\chi_p
- *     + \rho_g \left( S_{RC} + S_{WE} + S_{TI} \right) ,
+ *   \frac{\partial (\rho_d \chi_p)}{\partial t}
+ *     + \nabla \cdot \left( \rho_d \mathbf{u}_d \chi_p \right)
+ *   = \frac{1}{3}\frac{D\rho_d}{Dt}\chi_p
+ *     + \frac{2}{3}\frac{\dot m_d}{\alpha_d}\chi_p
+ *     + \rho_d \left( S_{RC} + S_{WE} + S_{TI} \right) ,
  * \f]
  *
- * with \f$ \chi_p \f$ the interfacial area concentration, \f$ \rho_g \f$ and
- * \f$ \alpha_g \f$ the density and volume fraction of the dispersed phase, \f$ \dot m_g \f$ the
+ * with \f$ \chi_p \f$ the interfacial area concentration, \f$ \rho_d \f$ and
+ * \f$ \alpha_d \f$ the density and volume fraction of the dispersed phase, \f$ \dot m_d \f$ the
  * mass transfer rate per unit mixture volume, and \f$ S_{RC} \f$, \f$ S_{WE} \f$,
  * \f$ S_{TI} \f$ the random collision and wake entrainment sinks and the turbulent impact source.
  * This object assembles everything but the time derivative and the advection.
  *
  * Two closure sets are offered, selected by 'model' and sharing the averaged particle size
- * \f$ d_b = \psi \alpha_g / \chi_p \f$: T. Hibiki and M. Ishii, "One-group interfacial area
+ * \f$ d_b = \psi \alpha_d / \chi_p \f$: T. Hibiki and M. Ishii, "One-group interfacial area
  * transport of bubbly flows in vertical round tubes", International Journal of Heat and Mass
  * Transfer 43 (2000) 2711-2726, and M. Ishii and S. Kim, "Micro four-sensor probe measurement of
  * interfacial area transport for bubbly flow in round pipes", Nuclear Engineering and Design 205
@@ -54,7 +54,7 @@ public:
    *
    * \f[
    *   u_r \left(1 + 0.1 \left(B u_r\right)^{3/4}\right) = T ,
-   *   \qquad B = \frac{\rho_c d_b (1-\alpha_g)}{\mu_c} ,
+   *   \qquad B = \frac{\rho_c d_b (1-\alpha_d)}{\mu_c} ,
    *   \qquad T = \frac{B}{24}\,\frac{d_b g \Delta\rho}{3 \rho_c} ,
    * \f]
    *
@@ -84,13 +84,13 @@ protected:
   const Moose::Functor<Real> * const _v_var;
   const Moose::Functor<Real> * const _w_var;
 
-  /// Density of the dispersed phase, rho_g
+  /// Density of the dispersed phase, rho_d
   const Moose::Functor<Real> & _rho_d;
   /// Density of the continuous phase, rho_c
   const Moose::Functor<Real> & _rho_c;
   /// Dynamic viscosity of the continuous phase, only needed by the Ishii and Kim drag coefficient
   const Moose::Functor<Real> * const _mu_c;
-  /// Volume fraction of the dispersed phase, alpha_g
+  /// Volume fraction of the dispersed phase, alpha_d
   const Moose::Functor<Real> & _f_d;
   /// Surface tension between the phases
   const Moose::Functor<Real> & _sigma;

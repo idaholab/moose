@@ -1,7 +1,7 @@
 # WCNSFV2PSlipVelocityFunctorMaterial
 
 This material computes the slip velocity between a dispersed phase and the continuous phase for the
-two-phase mixture model, and optionally the diffusion velocity derived from it. It evaluates the
+two-phase mixture model, and optionally the drift velocity derived from it. It evaluates the
 closure in plain reals, for the velocities of the linear finite volume discretization.
 [ADWCNSFV2PSlipVelocityFunctorMaterial.md] evaluates the same closure, from the same templated
 implementation, with automatic differentiation, for the nonlinear finite volume discretization.
@@ -107,7 +107,8 @@ coefficient grows with size rather than falling with Reynolds number,
 !equation
 C_D = \frac{2}{3} d_d \sqrt{\frac{g \Delta\rho}{\sigma}}
 
-Manninen's closure carries the drag as the linear function $f_{drag} = C_D Re_p / 24$, which
+where $\Delta\rho = \left|\rho_c - \rho_d\right|$ is the density difference between the continuous
+and dispersed phases, $g = |\bm{g}|$ and $\sigma$ the surface tension. Manninen's closure carries the drag as the linear function $f_{drag} = C_D Re_p / 24$, which
 normalises Stokes drag to unity, so that coefficient becomes
 
 !equation

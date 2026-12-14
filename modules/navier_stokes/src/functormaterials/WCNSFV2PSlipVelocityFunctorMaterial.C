@@ -136,7 +136,7 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::validParams()
 {
   InputParameters params = FunctorMaterial::validParams();
   params.addClassDescription(
-      "Computes the slip velocity, and optionally the diffusion (drift) velocity derived from it, "
+      "Computes the slip velocity, and optionally the drift velocity derived from it, "
       "for the two-phase mixture model.");
   params.addRequiredParam<SolverVariableName>("u", "The velocity in the x direction.");
   params.addParam<SolverVariableName>("v", "The velocity in the y direction.");
@@ -220,7 +220,7 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::validParams()
   params.addRequiredParam<MooseFunctorName>("slip_velocity_name", "the name of the slip velocity");
   params.addParam<MooseFunctorName>(
       "drift_velocity_name",
-      "Name of the diffusion (drift) velocity property to declare, the velocity of the dispersed "
+      "Name of the drift velocity property to declare, the velocity of the dispersed "
       "phase relative to the centre of mass of the mixture. Declared only when supplied.");
   params.addParam<MooseFunctorName>(
       "fraction_dispersed",
@@ -518,7 +518,7 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::WCNSFV2PSlipVelocityFunctorMate
         return stokes_prefactor / f_drag * hindrance * acceleration_vec(_index);
       });
 
-  // The diffusion (drift) velocity, the velocity of the dispersed phase relative to the centre of
+  // The drift velocity, the velocity of the dispersed phase relative to the centre of
   // mass of the mixture. This, not the slip velocity, is the velocity that appears in the phase
   // conservation equations; see Manninen, Taivassalo and Kallio, "On the mixture model for
   // multiphase flow", VTT Publications 288 (1996).

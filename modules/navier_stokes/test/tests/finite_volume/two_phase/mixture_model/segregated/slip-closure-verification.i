@@ -1,4 +1,4 @@
-# Verification of the algebraic slip closure and of the diffusion (drift) velocity derived from it,
+# Verification of the algebraic slip closure and of the drift velocity derived from it,
 # against their analytic values.
 #
 # Both manufactured solution studies of this model prescribe the slip velocity, so neither of them

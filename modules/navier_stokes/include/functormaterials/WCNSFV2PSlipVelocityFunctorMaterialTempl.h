@@ -19,10 +19,10 @@ class Function;
 
 /**
  * Templated functor material that computes the slip velocity of the dispersed phase relative to
- * the continuous phase for the two-phase mixture model, and optionally the diffusion (drift)
- * velocity derived from it, \f$ u_{Md} = (1 - c_d) u_s \f$ with \f$ c_d = \alpha \rho_d / \rho_m \f$.
- * The two velocities, and the closures that produce the slip, are described on the documentation
- * page.
+ * the continuous phase for the two-phase mixture model, and optionally the drift
+ * velocity derived from it, \f$ u_{Md} = (1 - c_d) u_s \f$ with \f$ c_d = \alpha \rho_d / \rho_m
+ * \f$. The two velocities, and the closures that produce the slip, are described on the
+ * documentation page.
  */
 template <bool is_ad>
 class WCNSFV2PSlipVelocityFunctorMaterialTempl : public FunctorMaterial
@@ -73,7 +73,7 @@ protected:
   VelocityVariable & getVelocityVariable(const std::string & param_name);
 
   /**
-   * The factor converting the slip velocity into the diffusion velocity, \f$ 1 - c_d \f$, written
+   * The factor converting the slip velocity into the drift velocity, \f$ 1 - c_d \f$, written
    * as \f$ (\rho_m - \alpha \rho_d) / \rho_m \f$. The phase fraction is clamped into [0, 1], as
    * the mixture property material clamps it.
    */
@@ -108,7 +108,7 @@ protected:
   const Moose::Functor<GenericReal<is_ad>> & _mu_c;
 
   /// Volume fraction of the dispersed phase, needed to convert the slip velocity into the
-  /// diffusion velocity
+  /// drift velocity
   const Moose::Functor<GenericReal<is_ad>> & _f_d;
 
   /// Gravity acceleration vector

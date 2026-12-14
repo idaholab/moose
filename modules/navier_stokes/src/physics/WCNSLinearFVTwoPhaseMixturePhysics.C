@@ -825,7 +825,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMaterials()
       params.set<MooseFunctorName>(NS::mu) = _phase_1_viscosity;
       params.set<MooseFunctorName>(NS::dispersed_phase_density) = _phase_2_density;
       params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
-      // The phase equation is advected with the diffusion velocity, which this object derives
+      // The phase equation is advected with the drift velocity, which this object derives
       // from the slip velocity it computes
       params.set<MooseFunctorName>("drift_velocity_name") = "vel_drift_" + NS::directions[dim];
       if (getParam<bool>("add_gravity_term_in_slip_velocity"))

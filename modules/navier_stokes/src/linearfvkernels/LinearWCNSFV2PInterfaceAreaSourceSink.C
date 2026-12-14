@@ -36,7 +36,7 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
   params.addParam<MooseFunctorName>("w", "The dispersed phase velocity in the z direction.");
 
   params.addRequiredParam<MooseFunctorName>(NS::dispersed_phase_density,
-                                            "Density of the dispersed phase, rho_g.");
+                                            "Density of the dispersed phase, rho_d.");
   params.addRequiredParam<MooseFunctorName>(NS::continuous_phase_density,
                                             "Density of the continuous phase.");
   params.addParam<MooseFunctorName>(
@@ -44,14 +44,14 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
       "Dynamic viscosity of the continuous phase. Required by the Ishii and Kim model, which "
       "forms a particle Reynolds number for its drag coefficient.");
   params.addParam<MooseFunctorName>(
-      "fraction_dispersed", 0.0, "Volume fraction of the dispersed phase, alpha_g.");
+      "fraction_dispersed", 0.0, "Volume fraction of the dispersed phase, alpha_d.");
   params.addParam<MooseFunctorName>("sigma", 1.0, "Surface tension between the phases.");
   params.addRequiredParam<MooseFunctorName>("epsilon",
                                             "Turbulent dissipation rate of the continuous phase.");
   params.addParam<MooseFunctorName>(
       "mass_transfer_rate",
       0.0,
-      "Mass transfer rate into the dispersed phase per unit mixture volume, mdot_g.");
+      "Mass transfer rate into the dispersed phase per unit mixture volume, mdot_d.");
 
   params.addParam<Real>(
       "shape_factor", 6.0, "Shape factor psi of the averaged particle size, 6 for spheres.");
