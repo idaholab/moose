@@ -3,7 +3,7 @@
 This object implements the enthalpy carried by the relative motion of the phases of a two-phase
 mixture, in the linear finite volume discretization. It is the energy counterpart of the diffusion
 stress assembled by [LinearWCNSFV2PMomentumDriftFlux.md], and it is the term written
-$q_p = \sum_k \alpha_k \rho_k e_k \bm{u}_k$ by [!cite](manninen1996mixture).
+$q_p = \sum_k \alpha_k \rho_k h_k \bm{u}_k$ by [!cite](manninen1996mixture).
 
 ## Formulation
 

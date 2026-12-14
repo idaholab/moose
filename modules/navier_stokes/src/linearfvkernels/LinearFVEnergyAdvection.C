@@ -26,7 +26,7 @@ LinearFVEnergyAdvection::validParams()
   params.addParam<MooseFunctorName>(
       "cp",
       "Specific heat, only used when advecting the temperature. May be a constant or a "
-      "functor, e.g. the specific heat of a mixture.");
+      "temperature-independent functor, e.g. the specific heat of a mixture.");
   params.addRequiredParam<UserObjectName>(
       "rhie_chow_user_object",
       "The rhie-chow user-object which is used to determine the face velocity.");

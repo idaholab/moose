@@ -32,9 +32,8 @@ private:
   virtual void checkIntegrity() const override;
 
   /**
-   * Sets the velocity at which the phase fraction travels relative to the mixture. This is the
-   * diffusion (drift) velocity, not the slip velocity: see
-   * WCNSFV2PSlipVelocityFunctorMaterial for the distinction. The base class calls this when
+   * Sets the velocity at which the phase fraction travels relative to the mixture. See
+   * WCNSFV2PSlipVelocityFunctorMaterial for how it differs from the slip velocity. The base class calls this when
    * building the scalar advection kernel of the phase transport equation.
    */
   virtual void setDriftVelocityParams(InputParameters & params) const override;

@@ -98,7 +98,8 @@ protected:
   Real _face_flux;
 
   /// The face flux divided by the slip velocity component this kernel acts on, i.e. the diffusion
-  /// stress coefficient times the normal slip velocity. Used as the scale of the implicit surrogate
+  /// stress coefficient times the normal slip velocity. Used as the scale of the artificial
+  /// implicit term
   Real _slip_mass_flux;
 
   /// The exact coefficient of the diffusion stress, beta_d beta_c / rho_m, at the given argument

@@ -246,9 +246,6 @@ cp_d = 10
   type = PIMPLE
   rhie_chow_user_object = 'ins_rhie_chow_interpolator'
 
-  # BDF2 explicitly, not the default. The default is implicit Euler, and the rate at which the
-  # residual drift below vanishes is the rate of the integrator, so leaving it unset would halve
-  # the order and hide what this case is measuring.
   scheme = bdf2
   num_steps = 40
   dt = 0.005

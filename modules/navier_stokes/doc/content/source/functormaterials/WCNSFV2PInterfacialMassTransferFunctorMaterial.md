@@ -1,7 +1,6 @@
 # WCNSFV2PInterfacialMassTransferFunctorMaterial
 
-This material computes the interfacial mass transfer rate of the two-phase mixture model, the
-$\Gamma$ of the dispersed phase mass balance, from the transported interfacial area concentration.
+This material computes the interfacial mass transfer rate of the two-phase mixture model ($\Gamma$ in the dispersed phase mass balance) from the transported interfacial area concentration.
 It exists so that the rate is closed on the solved area rather than supplied, which is what keeps the
 phase equation and the interfacial area transport equation from being driven by two independently
 prescribed rates.
@@ -21,9 +20,7 @@ unit area and $h_{fg}$ the latent heat. Positive generates the dispersed phase.
 The mixture model carries one energy equation and therefore one temperature, so the phases are in
 thermal equilibrium with each other and the driving potential is the departure of that shared
 temperature from saturation, not a difference between phase temperatures. The interface is at
-saturation, so the enthalpy the transfer must supply is $h_{fg}$. This is the driving potential the
-mixture-model phase change closures of the CFD codes use, with the rate coefficient computed from the
-solved area instead of being tuned.
+saturation, so the enthalpy the transfer must supply is $h_{fg}$.
 
 ## The heat transfer coefficient
 

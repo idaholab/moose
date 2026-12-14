@@ -18,15 +18,11 @@
 class Function;
 
 /**
- * Computes the slip velocity of the dispersed phase relative to the continuous phase for the
- * two-phase mixture model, and optionally the diffusion (drift) velocity derived from it,
- * \f$ u_{Md} = (1 - c_d) u_s \f$ with \f$ c_d = \alpha \rho_d / \rho_m \f$. The two velocities, and
- * the closures that produce the slip, are described on the documentation page.
- *
- * One implementation serves both discretizations, in the manner of
- * NSFVMixtureFunctorMaterialTempl: the template parameter selects the scalar type the closure is
- * evaluated in, plain for the linear finite volume systems and automatically differentiated for
- * the nonlinear ones, and with it the velocity variable type.
+ * Templated functor material that computes the slip velocity of the dispersed phase relative to
+ * the continuous phase for the two-phase mixture model, and optionally the diffusion (drift)
+ * velocity derived from it, \f$ u_{Md} = (1 - c_d) u_s \f$ with \f$ c_d = \alpha \rho_d / \rho_m \f$.
+ * The two velocities, and the closures that produce the slip, are described on the documentation
+ * page.
  */
 template <bool is_ad>
 class WCNSFV2PSlipVelocityFunctorMaterialTempl : public FunctorMaterial
@@ -52,7 +48,7 @@ protected:
     /// Whichever of the two resists more, which selects the regime automatically
     AUTOMATIC = 2,
     /// The multi-bubble distorted particle relation of Ishii and Zuber (1979), as written by
-    /// Hibiki and Ishii (2003); both papers are cited in full on ishiiZuberSlipSpeed below
+    /// Hibiki and Ishii (2003)
     ISHII_ZUBER = 3
   };
 

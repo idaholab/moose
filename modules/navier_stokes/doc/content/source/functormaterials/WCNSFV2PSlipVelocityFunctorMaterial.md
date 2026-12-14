@@ -143,7 +143,7 @@ velocities they hold and the type they compute in:
   nonlinear solve.
 
 !alert note
-Porosity is not treated: the velocities are taken to be interstitial.
+Porous medium treatment is not supported at the moment.
 
 !syntax parameters /FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial
 

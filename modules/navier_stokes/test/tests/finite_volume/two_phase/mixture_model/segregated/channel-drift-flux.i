@@ -1,7 +1,5 @@
 mu = 1.0
 rho = 10.0
-# The slip and drag materials carry parameters named 'rho' and 'mu', and MOOSE resolves ${...}
-# against the enclosing block first, so the continuous phase properties need unshadowed names
 rho_continuous = 10.0
 mu_continuous = 1.0
 mu_d = 0.1

@@ -1,9 +1,7 @@
 # LinearWCNSFV2PInterfaceAreaSourceSink
 
 Sources and sinks of the interfacial area concentration transport equation, for the linear finite
-volume discretization. This is the one-group transport equation, assembled in conservative form.
-Both closure sets are implemented and are selected with the
-[!param](/LinearFVKernels/LinearWCNSFV2PInterfaceAreaSourceSink/model) parameter.
+volume discretization.
 
 ## The transport equation
 
@@ -119,9 +117,7 @@ Four guards are applied, and they are the only departures from the reference.
 - $\alpha_g$ is clamped into $[0, \alpha_{g,max}]$ before any use, so the packing factors cannot
   change sign.
 - If $\alpha_g = 0$ or $\xi \leq 0$ there is no interface to coalesce or break, and all three
-  source terms are set to zero. Returning here rather than flooring $d_b$ matters, because
-  $d_b = \psi\alpha_g/\xi$ inverts $\xi$: an additive offset of `libMesh::TOLERANCE`, $10^{-6}$,
-  would bias a millimetre-sized particle by one part in $10^{4}$.
+  source terms are set to zero.
 - The packing differences $\left(\alpha_{g,max}-\alpha_g\right)$ and
   $\left(\alpha_{g,max}^{1/3}-\alpha_g^{1/3}\right)$ are floored at $10^{-6}$, capping the
   divergence exactly at the packing limit.
