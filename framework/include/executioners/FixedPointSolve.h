@@ -121,6 +121,9 @@ public:
                                     const std::vector<Real> & timestep_begin_norms,
                                     const std::vector<Real> & timestep_end_norms) const = 0;
 
+  /// Add to the list of systems that should keep their previous fixed point solutions
+  virtual void copyPreviousFixedPointSolutionForSystem(SystemBase * sys) = 0;
+
 protected:
   /**
    * Returns true if there is relaxation.
@@ -129,6 +132,13 @@ protected:
    */
   bool performingRelaxation(const bool primary) const;
 
+  /**
+   * Update the degrees of freedom that the fixed point algorithm transforms, before a solve.
+   *
+   * @param transformed_var_names The variables whose degrees of freedom are transformed
+   * @param primary Whether these are the primary transformed variables (as main app) or the
+   *                secondary ones (as a subapp)
+   */
   virtual void
   updateVariableDoFsForTransform(const std::vector<std::string> & transformed_var_names,
                                  const bool primary) = 0;
@@ -175,6 +185,8 @@ protected:
    */
   virtual bool solveStep();
 
+  /// Store the current solution of each system that keeps its previous fixed point solution, before
+  /// the solve of the next fixed point iteration replaces it
   virtual void copyPreviousFixedPointSolutions() = 0;
 
   /**

@@ -14,6 +14,11 @@
 // System includes
 #include <string>
 
+/**
+ * Base class for the MultiApp fixed point algorithms of problems whose variables live in libMesh
+ * systems. It holds the system and degrees of freedom that the algorithms transform, which the
+ * backend-agnostic FixedPointSolve does not know about.
+ */
 class LibMeshFixedPointSolve : public FixedPointSolve
 {
 public:
@@ -22,6 +27,8 @@ public:
   virtual ~LibMeshFixedPointSolve() = default;
 
   virtual void initialSetup() override;
+
+  virtual void copyPreviousFixedPointSolutionForSystem(SystemBase * sys) override;
 
 protected:
   virtual void
@@ -37,7 +44,9 @@ protected:
   /// @param primary whether we are looking at transformations as the parent or child app
   void findTransformedSystem(const bool primary);
 
+  /// Local degrees of freedom of the variables transformed as the main app
   std::set<dof_id_type> _transformed_dofs;
+  /// Local degrees of freedom of the variables transformed as a subapp
   std::set<dof_id_type> _secondary_transformed_dofs;
 
   /// System holding the transformed variables

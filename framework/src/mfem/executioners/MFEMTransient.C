@@ -11,7 +11,6 @@
 
 #include "MFEMTransient.h"
 #include "MFEMProblem.h"
-#include "TimeStepper.h"
 
 registerMooseObject("MooseApp", MFEMTransient);
 
@@ -44,50 +43,6 @@ MFEMTransient::init()
     paramError("scheme",
                "Time Integration scheme \"" + stringify(getTimeScheme()) +
                    "\" is not supported by MFEMTransient Executioner.");
-}
-
-void
-MFEMTransient::takeStep(Real input_dt)
-{
-  _dt_old = _dt;
-
-  if (input_dt == -1.0)
-    _dt = computeConstrainedDT();
-  else
-    _dt = input_dt;
-
-  _time_stepper->preSolve();
-
-  // Increment time. Every fixed point iteration of the step solves from the start of the step, at
-  // _time_old, to this time.
-  _time = _time_old + _dt;
-
-  _problem.timestepSetup();
-
-  _problem.onTimestepBegin();
-
-  // Advance time step of the MFEM problem. _problem_operator->SetTime is called inside the
-  // ode_solver->Step method to update the time used by time dependent (function) coefficients.
-  _time_stepper->step();
-
-  // Continue with usual TransientBase::takeStep() finalisation
-  _last_solve_converged = _time_stepper->converged();
-
-  if (!lastSolveConverged())
-  {
-    _console << "Aborting as solve did not converge" << std::endl;
-    return;
-  }
-
-  if (lastSolveConverged())
-    _time_stepper->acceptStep();
-  else
-    _time_stepper->rejectStep();
-
-  // Set time to time old, since final time is updated in TransientBase::endStep()
-  _time = _time_old;
-
-  _time_stepper->postSolve();
 }
 
 #endif

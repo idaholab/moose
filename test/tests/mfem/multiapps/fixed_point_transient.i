@@ -57,6 +57,7 @@
   [main]
     type = MFEMHyprePCG
     preconditioner = boomeramg
+    # Converge the linear solves tightly, so the gold values do not depend on the solver's iterations
     l_tol = 1e-14
   []
 []

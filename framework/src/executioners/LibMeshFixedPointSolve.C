@@ -10,16 +10,10 @@
 #include "LibMeshFixedPointSolve.h"
 
 #include "FEProblem.h"
-#include "Executioner.h"
 #include "MooseMesh.h"
-#include "NonlinearSystem.h"
 #include "AuxiliarySystem.h"
 #include "AllLocalDofIndicesThread.h"
-#include "Console.h"
-#include "EigenExecutionerBase.h"
-#include "Convergence.h"
-#include "ConvergenceIterationTypes.h"
-#include "MooseUtils.h"
+#include "PicardSolve.h"
 
 LibMeshFixedPointSolve::LibMeshFixedPointSolve(Executioner & ex) : FixedPointSolve(ex) {}
 
@@ -34,6 +28,12 @@ LibMeshFixedPointSolve::initialSetup()
       _systems_to_copy_previous_solutions_for.insert(&_problem.getSolverSystem(i));
   if (_problem.needsPreviousMultiAppFixedPointIterationAuxiliary())
     _systems_to_copy_previous_solutions_for.insert(&_aux);
+}
+
+void
+LibMeshFixedPointSolve::copyPreviousFixedPointSolutionForSystem(SystemBase * sys)
+{
+  _systems_to_copy_previous_solutions_for.insert(sys);
 }
 
 void
@@ -56,9 +56,7 @@ void
 LibMeshFixedPointSolve::updateVariableDoFsForTransform(
     const std::vector<std::string> & transformed_var_names, const bool primary)
 {
-  const Real relax_factor = primary ? _relax_factor : _secondary_relaxation_factor;
-
-  if ((relax_factor != 1.0 || !dynamic_cast<PicardSolve *>(this)) &&
+  if ((performingRelaxation(primary) || !dynamic_cast<PicardSolve *>(this)) &&
       transformed_var_names.size() > 0)
   {
     // Snag all of the local dof indices for all of these variables

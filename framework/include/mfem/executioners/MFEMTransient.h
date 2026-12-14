@@ -23,9 +23,6 @@ public:
 
   virtual void init() override;
 
-  /// Do whatever is necessary to advance one step.
-  virtual void takeStep(Real input_dt = -1.0) override;
-
   /// Not supported for MFEM problems, so error if called.
   virtual Real relativeSolutionDifferenceNorm(bool /*check_aux*/) const override
   {

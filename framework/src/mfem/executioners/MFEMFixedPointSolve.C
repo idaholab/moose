@@ -33,4 +33,11 @@ MFEMFixedPointSolve::MFEMFixedPointSolve(Executioner & ex) : FixedPointSolve(ex)
                "'transformed_postprocessors' from the parent application's MultiApp.");
 }
 
+void
+MFEMFixedPointSolve::copyPreviousFixedPointSolutionForSystem(SystemBase * /*sys*/)
+{
+  mooseError("Keeping the previous MultiApp fixed point iteration solution of a system is not "
+             "supported for MFEM problems.");
+}
+
 #endif

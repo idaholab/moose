@@ -53,6 +53,7 @@
   [main]
     type = MFEMHyprePCG
     preconditioner = boomeramg
+    # Far below the fixed point tolerance, so the residual measures the coupling error alone
     l_tol = 1e-14
   []
 []
@@ -108,6 +109,7 @@
 [Executioner]
   type = MFEMSteady
   fixed_point_max_its = 20
+  # Tight enough to take several iterations, so convergence is decided by the residual
   fixed_point_rel_tol = 1e-8
 []
 

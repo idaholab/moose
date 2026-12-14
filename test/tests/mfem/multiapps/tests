@@ -30,7 +30,7 @@
       type = CSVDiff
       input = 'full_solve.i'
       csvdiff = 'full_solve_parent.csv full_solve_sub.csv'
-      detail = "with a transient problem running in the parent app."
+      detail = "with a transient problem running in the parent app,"
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
@@ -40,7 +40,7 @@
       type = CSVDiff
       input = 'full_solve_fixed_point_steady.i'
       csvdiff = 'full_solve_fixed_point_steady_out.csv'
-      detail = "with the MFEM parent and sub-application both using MFEMSteady while iterating on a fixed-point coupling."
+      detail = "and with the MFEM parent and sub-application both using MFEMSteady while iterating on a fixed-point coupling."
       issues = '#33201'
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
@@ -49,7 +49,7 @@
     []
   []
   [MFEMFixedPointIterations]
-    requirement = "The system shall support MultiApp fixed point iterations in MFEM problems"
+    requirement = "The system shall support MultiApp fixed point iterations in MFEM problems:"
     issues = '#33201'
     [steady_residual_convergence]
       type = CSVDiff
@@ -84,6 +84,22 @@
       cli_args = 'Executioner/transformed_postprocessors=from_sub'
       expect_err = 'Transforming postprocessors in fixed point iterations is not supported for MFEM problems.'
       detail = "if postprocessors are to be transformed in the iterations,"
+      capabilities = 'mfem'
+    []
+    [unsupported_variable_transformation]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'Executioner/transformed_variables=u'
+      expect_err = 'Transforming variables in fixed point iterations is not supported for MFEM problems.'
+      detail = "if variables are to be transformed in the iterations,"
+      capabilities = 'mfem'
+    []
+    [unsupported_sub_app_transformation]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'MultiApps/sub/transformed_postprocessors=from_parent'
+      expect_err = 'Transforming variables or postprocessors in fixed point iterations is not supported for MFEM sub-applications.'
+      detail = "if quantities of an MFEM sub-application are to be transformed in the iterations of its parent,"
       capabilities = 'mfem'
     []
     [unsupported_residual]

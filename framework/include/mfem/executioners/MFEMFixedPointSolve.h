@@ -7,6 +7,8 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
+#ifdef MOOSE_MFEM_ENABLED
+
 #pragma once
 
 #include "FixedPointSolve.h"
@@ -14,6 +16,11 @@
 // System includes
 #include <string>
 
+/**
+ * MultiApp fixed point iteration for MFEM problems. Only plain Picard iteration is supported, so
+ * the hooks that store and transform variables and postprocessors are no-ops, and the constructor
+ * rejects the settings that would need them.
+ */
 class MFEMFixedPointSolve : public FixedPointSolve
 {
 public:
@@ -36,6 +43,9 @@ public:
       Real /*initial_norm*/,
       const std::vector<Real> & /*timestep_begin_norms*/,
       const std::vector<Real> & /*timestep_end_norms*/) const override {};
+
+  /// MFEM problems keep no previous fixed point solutions of libMesh systems, so error if called
+  virtual void copyPreviousFixedPointSolutionForSystem(SystemBase * sys) override;
 
 protected:
   virtual void
@@ -96,3 +106,5 @@ protected:
    */
   virtual void transformVariables(const bool /*primary*/) override {};
 };
+
+#endif
