@@ -432,7 +432,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         // with any scheme, this is a Gauss-Seidel sweep converged by the outer iterations
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
         // Calculate added enthalpy from heatflux (Pin, Duct)
-        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz, _scm_assembly) + computeAddedHeatDuct(i_ch, iz, _scm_assembly) +
+        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz, _scm_assembly) +
+                   computeAddedHeatDuct(i_ch, iz, _scm_assembly) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
         // Adds coef times the cell-center enthalpy of channel ch, a h_in + (1 - a) h_out with a the
         // interpolation weight of the inlet enthalpy of channel ch, to the left-hand side of this
@@ -448,7 +449,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           if (ch == i_ch)
             diagonal += coef * (1.0 - a);
           else
-            rhs -= coef * (1.0 - a) * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz, _scm_assembly));
+            rhs -= coef * (1.0 - a) *
+                   (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz, _scm_assembly));
         };
 
         // Calculate net sum of enthalpy into/out-of channel i from channels j around i
@@ -466,9 +468,13 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
           if (_Wij(i_gap, iz) > 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) * _Wij(i_gap, iz), ii_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     ii_ch);
           else if (_Wij(i_gap, iz) < 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) * _Wij(i_gap, iz), jj_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     jj_ch);
           counter++;
           // SWEEP FLOW is calculated if i_gap is located in the periphery
           // and we have a wire-wrap (if i_gap is in the periphery then i_ch is in the periphery)
@@ -508,7 +514,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           const auto harm_A = 2.0 * A_i * A_j / (A_i + A_j);
           auto shape_factor =
               0.66 * (pitch / pin_diameter) *
-              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly) / pin_diameter), -0.3);
+              std::pow((_subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly) / pin_diameter),
+                       -0.3);
           const auto conductance = harm_A * Sij * shape_factor / dist_ij;
           add_term(conductance, i_ch);
           add_term(-conductance, other_ch);
@@ -809,18 +816,20 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[ii_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[ii_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
@@ -839,18 +848,20 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[jj_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[jj_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
