@@ -216,7 +216,7 @@ SCMCoreMeshGeneratorBase::generate()
     for (const auto k : index_range(_assemblies))
       if (sch_mesh->assemblyData(k).gap_center_distance.size() !=
               sch_mesh->getNumOfGapsPerLayer(k) ||
-          !(sch_mesh->getAssemblyHydraulicDiameter(k) > 0))
+          !(sch_mesh->getAssemblyWettedPerimeter(k) > 0))
         mooseError("The derived geometry of assembly ", k, " was not computed.");
 
   mesh->unset_is_prepared();
