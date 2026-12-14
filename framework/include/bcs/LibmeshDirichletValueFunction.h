@@ -17,15 +17,19 @@
  * Adapts a LibmeshDirichletBCBase's prescribed value to libMesh's FunctionBase interface, so that
  * libMesh's own Dirichlet constraint machinery can source the boundary data it projects from a
  * MOOSE boundary condition.
+ *
+ * libMesh evaluates one DirichletBoundary on every thread of its threaded constraint loop. A MOOSE
+ * object such as a Function is not safe to evaluate concurrently. So this function holds one copy
+ * of the boundary condition per thread, and it evaluates the copy of the calling thread.
  */
 class LibmeshDirichletValueFunction : public libMesh::FunctionBase<Number>
 {
 public:
   /**
    * Constructor
-   * @param bc The boundary condition to source the value from
+   * @param bcs The copies of the boundary condition to source the value from, indexed by thread
    */
-  LibmeshDirichletValueFunction(const LibmeshDirichletBCBase & bc);
+  LibmeshDirichletValueFunction(std::vector<const LibmeshDirichletBCBase *> bcs);
 
   virtual std::unique_ptr<libMesh::FunctionBase<Number>> clone() const override;
 
@@ -42,6 +46,9 @@ public:
   virtual Number component(unsigned int i, const libMesh::Point & p, Real time = 0) override;
 
 private:
-  /// The boundary condition this function sources its value from
-  const LibmeshDirichletBCBase & _bc;
+  /// Evaluate the copy of the boundary condition that belongs to the calling thread
+  Real value(const libMesh::Point & p, Real time) const;
+
+  /// The copies of the boundary condition this function sources its value from, indexed by thread
+  const std::vector<const LibmeshDirichletBCBase *> _bcs;
 };

@@ -13,6 +13,7 @@
 
 #include "FEProblemBase.h"
 #include "LibmeshDirichletBCBase.h"
+#include "EigenProblem.h"
 #include "AuxiliarySystem.h"
 #include "MaterialPropertyStorage.h"
 #include "MooseEnum.h"
@@ -3543,6 +3544,14 @@ FEProblemBase::addBoundaryCondition(const std::string & bc_name,
   // residual object, so it takes neither a displaced mesh nor a place in the residual warehouses
   if (parameters.isParamValid(LibmeshDirichletBCBase::marker_param))
   {
+    // The eigen solvers condense constrained degrees of freedom out of their operators. That path
+    // does not support Dirichlet constraints.
+    if (dynamic_cast<EigenProblem *>(this))
+      mooseError("The boundary condition '",
+                 name,
+                 "' of type ",
+                 bc_name,
+                 " is imposed through libMesh's DofMap, which eigenvalue problems do not support.");
     parameters.set<SubProblem *>("_subproblem") = this;
     parameters.set<SystemBase *>("_sys") = _nl[nl_sys_num].get();
     logAdd("BoundaryCondition", name, bc_name, parameters);

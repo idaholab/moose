@@ -320,17 +320,17 @@ public:
   /**
    * Reproject the values of every time-dependent LibmeshDirichletBCBase on this system at the
    * current time, reusing every constraint that does not depend on time
+   * @param only_if_time_changed Whether to skip the reprojection on a system whose values are
+   * already projected at the current time
    */
-  void reinitLibmeshDirichletValues();
+  void reinitLibmeshDirichletValues(bool only_if_time_changed = false);
 
-protected:
-  /**
-   * Register every LibmeshDirichletBCBase on this system with libMesh's DofMap as a
-   * DirichletBoundary, and rebuild the constraints
-   */
-  void registerLibmeshDirichletBCs();
+  /// Whether any LibmeshDirichletBCBase on this system depends on time
+  bool hasTimeDependentLibmeshDirichletBCs() const
+  {
+    return _has_time_dependent_libmesh_dirichlet_bcs;
+  }
 
-public:
 #ifdef MOOSE_KOKKOS_ENABLED
   void setKokkosInitialSolution();
 #endif
@@ -811,6 +811,12 @@ public:
 
 protected:
   /**
+   * Register every LibmeshDirichletBCBase on this system with libMesh's DofMap as a
+   * DirichletBoundary, and rebuild the constraints
+   */
+  void registerLibmeshDirichletBCs();
+
+  /**
    * Compute the residual for a given tag
    * @param tags The tags of kernels for which the residual is to be computed.
    */
@@ -994,7 +1000,8 @@ protected:
 
   /// Essential boundary conditions imposed through libMesh's DofMap. libMesh's DirichletBoundary
   /// copies call back into them for their values, so this system keeps them alive.
-  std::vector<std::shared_ptr<LibmeshDirichletBCBase>> _libmesh_dirichlet_bcs;
+  /// The outer index is the boundary condition, and the inner index is the thread.
+  std::vector<std::vector<std::shared_ptr<LibmeshDirichletBCBase>>> _libmesh_dirichlet_bcs;
 
   /// Whether any of _libmesh_dirichlet_bcs depends on time
   bool _has_time_dependent_libmesh_dirichlet_bcs = false;

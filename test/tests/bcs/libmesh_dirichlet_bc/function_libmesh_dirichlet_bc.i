@@ -3,8 +3,8 @@
 # hierarchic basis. Over the unit square the average is then exactly t + 0.5, and the L2 error
 # against the exact solution is zero to round-off, for any family and order.
 #
-# The time dependence is the point: the prescribed values are reprojected once per solve, at MOOSE's
-# current time, so a wrong time here would show up directly in both postprocessors.
+# The time dependence is the point. The prescribed values are reprojected before each solve, at
+# MOOSE's current time. A wrong time here shows up directly in both postprocessors.
 
 [Mesh]
   [square]

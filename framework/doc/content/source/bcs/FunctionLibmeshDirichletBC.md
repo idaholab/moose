@@ -10,8 +10,14 @@ freedom on the boundary from libMesh's Dirichlet constraint machinery. See
 assigning a nodal value, which is the distinction between this object and
 [FunctionDirichletBC](FunctionDirichletBC.md).
 
-The prescribed values are reprojected once per solve, at the current time, so a function that depends
-on time is imposed at the time the solve is taken at.
+The prescribed values are reprojected before each solve, at the current time, so a function that
+depends on time is imposed at the time the solve is taken at. This includes each nonlinear stage
+solve of a multi-stage time integrator. A time integrator that bypasses the nonlinear solver, such
+as [ExplicitSSPRungeKutta](ExplicitSSPRungeKutta.md), imposes the value at the end of the time step
+in every stage, as it does for a nodal boundary condition.
+
+The projection runs on several threads, and each thread evaluates its own copy of the
+[!param](/BCs/FunctionLibmeshDirichletBC/function).
 
 The [!param](/BCs/FunctionLibmeshDirichletBC/boundary) parameter has to name sidesets, since the
 projection integrates over element sides.
