@@ -34,6 +34,11 @@ integrated.  See [Kinematics](solid_mechanics/Kinematics.md),
 [Stabilization](solid_mechanics/Stabilization.md), and
 [Generalized Midpoint Rule](solid_mechanics/GeneralizedMidpointRule.md).
 
+When an eigenstrain material provides the derivatives of its eigenstrain with respect to a nonlinear
+variable, such as a phase-field order parameter, the stress divergence kernels are coupled to that
+variable so that the Jacobian includes those terms. This requires each such derivative to be
+provided on all subdomains of the physics block or on none of them.
+
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/strain)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/volumetric_locking_correction)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/volumetric_locking_correction_mode)

@@ -1293,7 +1293,53 @@ QuasiStaticSolidMechanicsPhysics::getKernelParameters(std::string type)
     // eigenstrains as the strain calculator, including those collected automatically
     if (params.have_parameter<std::vector<MaterialPropertyName>>("eigenstrain_names"))
       params.set<std::vector<MaterialPropertyName>>("eigenstrain_names") = _eigenstrain_names;
+
+    // Couple the variables the eigenstrains depend on, so that the kernels assemble those
+    // off-diagonal Jacobian blocks
+    if (params.have_parameter<std::vector<VariableName>>("coupled_variables"))
+      params.set<std::vector<VariableName>>("coupled_variables") = eigenstrainDerivativeVariables();
   }
 
   return params;
+}
+
+std::vector<VariableName>
+QuasiStaticSolidMechanicsPhysics::eigenstrainDerivativeVariables() const
+{
+  const auto & subdomains =
+      _subdomain_ids.empty() ? _problem->mesh().meshSubdomains() : _subdomain_ids;
+
+  // The displacements and the temperature are coupled through their own kernel parameters
+  std::set<VariableName> skip(_coupled_displacements.begin(), _coupled_displacements.end());
+  if (isParamValid("temperature"))
+    for (const auto & temperature : getParam<std::vector<VariableName>>("temperature"))
+      skip.insert(temperature);
+
+  // A kernel coupled to a variable takes the derivative of every eigenstrain with respect to it.
+  // A derivative that no material declares is taken as zero, but one that is not declared on all
+  // subdomains of the kernel is an error, so a variable is coupled only if each derivative is
+  // declared on all subdomains or nowhere, and at least one is declared
+  std::vector<VariableName> vars;
+  const auto & sys = _problem->getSystemBase(_problem->systemNumForVariable(_displacements[0]));
+  for (const auto & var : sys.getVariableNames())
+  {
+    if (skip.count(var) || !sys.hasVariable(var))
+      continue;
+
+    bool declared = false;
+    bool consistent = true;
+    for (const auto & eigenstrain : _eigenstrain_names)
+    {
+      const auto blocks = _problem->getMaterialPropertyBlocks("d" + eigenstrain + "/d" + var);
+      if (std::includes(blocks.begin(), blocks.end(), subdomains.begin(), subdomains.end()))
+        declared = true;
+      else if (!blocks.empty())
+        consistent = false;
+    }
+
+    if (declared && consistent)
+      vars.push_back(var);
+  }
+
+  return vars;
 }

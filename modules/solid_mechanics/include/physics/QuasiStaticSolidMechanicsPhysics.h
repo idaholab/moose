@@ -38,6 +38,10 @@ protected:
   virtual std::string getKernelType();
   virtual InputParameters getKernelParameters(std::string type);
 
+  /// Variables of the displacement system, other than the displacements and the temperature, with
+  /// respect to which the eigenstrain derivatives are declared on all subdomains of this physics
+  std::vector<VariableName> eigenstrainDerivativeVariables() const;
+
   /// Apply `compatibility_mode` remapping to a property name pulled from the `_rank_two_*`
   /// output tables: in compat mode the NEW pipeline writes Cauchy stress + rotated mechanical
   /// strain under different names than the OLD pipeline. Outside compat mode this is the identity.

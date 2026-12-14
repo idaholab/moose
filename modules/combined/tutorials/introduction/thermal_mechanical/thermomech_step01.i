@@ -50,7 +50,6 @@
   [all]
     add_variables = true
     strain = FINITE
-    temperature = T
     automatic_eigenstrain_names = true
     generate_output = 'vonmises_stress'
   []
