@@ -100,6 +100,9 @@ LinearNodalConstraint::computeQpJacobian(Moose::ConstraintJacobianType type)
     case Moose::PrimarySecondary:
       return -_penalty / primary_size;
     case Moose::SecondarySecondary:
+      // Accumulated once per primary node (see NodalConstraint::computeJacobian), matching the
+      // secondary residual, which is split the same way. The sum over the primary nodes is the
+      // penalty.
       return _penalty / primary_size;
     case Moose::SecondaryPrimary:
       return -_penalty * _weights[_j];
