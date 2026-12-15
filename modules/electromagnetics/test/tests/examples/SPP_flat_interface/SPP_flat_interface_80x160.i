@@ -42,24 +42,33 @@ coeff_real_mag = 0.628318530718
     paired_block = '2'
     new_boundary = 'primary_interface'
   []
+  [break_ports]
+    type = BreakBoundaryOnSubdomainGenerator
+    input = interface
+    boundaries = 'left right'
+  []
 []
 
 [Variables]
   [E_real_lower]
     order = FIRST
     family = LAGRANGE
+    block = 1
   []
   [E_real_upper]
     order = FIRST
     family = LAGRANGE
+    block = 2
   []
   [E_imag_lower]
     order = FIRST
     family = LAGRANGE
+    block = 1
   []
   [E_imag_upper]
     order = FIRST
     family = LAGRANGE
+    block = 2
   []
 []
 
@@ -146,7 +155,7 @@ coeff_real_mag = 0.628318530718
     sign = positive
     coeff_real = ${fparse -coeff_real_mag}
     coeff_imag = 0.0
-    boundary = left
+    boundary = left_to_2
     field_real = E_real_upper
     field_imaginary = E_imag_upper
   []
@@ -158,7 +167,7 @@ coeff_real_mag = 0.628318530718
     sign = negative
     coeff_real = ${coeff_real_mag}
     coeff_imag = 0.0
-    boundary = right
+    boundary = right_to_2
     field_real = E_real_upper
     field_imaginary = E_imag_upper
   []
@@ -171,7 +180,7 @@ coeff_real_mag = 0.628318530718
     sign = positive
     coeff_real = ${fparse -coeff_real_mag}
     coeff_imag = 0.0
-    boundary = left
+    boundary = left_to_1
     field_real = E_real_lower
     field_imaginary = E_imag_lower
   []
@@ -183,7 +192,7 @@ coeff_real_mag = 0.628318530718
     sign = negative
     coeff_real = ${coeff_real_mag}
     coeff_imag = 0.0
-    boundary = right
+    boundary = right_to_1
     field_real = E_real_lower
     field_imaginary = E_imag_lower
   []
@@ -196,7 +205,7 @@ coeff_real_mag = 0.628318530718
     sign = positive
     coeff_real = ${fparse -coeff_real_mag}
     coeff_imag = 0.0
-    boundary = left
+    boundary = left_to_2
     field_real = E_real_upper
     field_imaginary = E_imag_upper
   []
@@ -208,7 +217,7 @@ coeff_real_mag = 0.628318530718
     sign = negative
     coeff_real = ${coeff_real_mag}
     coeff_imag = 0.0
-    boundary = right
+    boundary = right_to_2
     field_real = E_real_upper
     field_imaginary = E_imag_upper
   []
@@ -221,7 +230,7 @@ coeff_real_mag = 0.628318530718
     sign = positive
     coeff_real = ${fparse -coeff_real_mag}
     coeff_imag = 0.0
-    boundary = left
+    boundary = left_to_1
     field_real = E_real_lower
     field_imaginary = E_imag_lower
   []
@@ -233,7 +242,7 @@ coeff_real_mag = 0.628318530718
     sign = negative
     coeff_real = ${coeff_real_mag}
     coeff_imag = 0.0
-    boundary = right
+    boundary = right_to_1
     field_real = E_real_lower
     field_imaginary = E_imag_lower
   []
@@ -289,15 +298,39 @@ coeff_real_mag = 0.628318530718
     end_point = '20 5 0'
     num_points = 641
     sort_by = id
-    variable = 'E_real_lower E_real_upper E_imag_lower E_imag_upper'
+    variable = 'E_real_upper E_imag_upper'
+  []
+  [Ex_out_metal]
+    type = LineValueSampler
+    start_point = '0 -5 0'
+    end_point = '20 -5 0'
+    num_points = 641
+    sort_by = id
+    variable = 'E_real_lower E_imag_lower'
+  []
+  [Ey_out]
+  type = LineValueSampler
+  start_point = '10 -10 0'
+  end_point = '10 10 0'
+  num_points = 641      # use 641 for 160x320 and 1281 for 320x640
+  sort_by = id
+  variable = 'E_real_lower E_real_upper E_imag_lower E_imag_upper'
   []
 []
 
 [Executioner]
   type = Steady
   solve_type = 'NEWTON'
-  petsc_options_iname = '-pc_type -pc_factor_shift_type'
-  petsc_options_value = 'lu NONZERO'
+  #petsc_options_iname = '-pc_type -pc_factor_shift_type'
+  #petsc_options_value = 'lu NONZERO'
+  #petsc_options_iname = '-pc_type -pc_factor_mat_solver_type -mat_mumps_icntl_24 -mat_mumps_icntl_25'
+  #petsc_options_value = 'lu mumps 1 0'
+  #petsc_options_iname = '-pc_type  -pc_factor_mat_solver_type'
+  #petsc_options_value = 'lu mumps'
+  petsc_options_iname = '-pc_type'
+  petsc_options_value = 'lu'
+  #petsc_options_iname = '-pc_type -pc_factor_shift_type -pc_factor_mat_solver_package'
+  #petsc_options_value = 'lu NONZERO superlu_dist'
   nl_max_its = 30
   l_max_its = 30
   l_tol = 1e-4

@@ -1,9 +1,24 @@
 [Tests]
-  issue = '#34243'
-  [spp_flat_interface]
+  issues = '#34243'
+  design = 'SPP_flat_interface.md'
+
+  [spp_flat_interface_80x160]
     type = CSVDiff
-    input = SPP_flat_interface.i
-    csvdiff = SPP_flat_interface_out_Ex_out_0001.csv
-    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface, matching the analytical solution to within a reasonable RMS error.'
+    input = SPP_flat_interface_80x160.i
+    csvdiff = SPP_flat_interface_80x160_out_Ex_out_0001.csv
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on an 80x160 mesh.'
+  []
+  [spp_flat_interface_160x320]
+    type = CSVDiff
+    input = SPP_flat_interface_160x320.i
+    csvdiff = SPP_flat_interface_160x320_out_Ex_out_0001.csv
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on a 160x320 mesh.'
+  []
+  [spp_flat_interface_320x640]
+    type = CSVDiff
+    input = SPP_flat_interface_320x640.i
+    csvdiff = SPP_flat_interface_320x640_out_Ex_out_0001.csv
+    heavy = true
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on a 320x640 mesh.'
   []
 []
