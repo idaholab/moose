@@ -267,9 +267,10 @@ NodalConstraint::computeResidual(const NumericVector<Number> & residual)
           neighbor_re(_i) += computeQpResidual(Moose::Secondary) * _var_secondary.scalingFactor();
           break;
         case Moose::Kinematic:
-          // Transfer the current residual of the secondary node to the primary nodes
+          // Transfer the current residual of the secondary node to the primary nodes. The
+          // residual carries the secondary scaling factor, so it is rescaled to the primary one.
           Real res = residual(secondarydof[_i]);
-          re(_j) += res * _weights[_j];
+          re(_j) += res * _weights[_j] * _var.scalingFactor() / _var_secondary.scalingFactor();
           neighbor_re(_i) += -res / _primary_node_vector.size() +
                              computeQpResidual(Moose::Secondary) * _var_secondary.scalingFactor();
           break;
@@ -335,7 +336,9 @@ NodalConstraint::computeJacobian(const SparseMatrix<Number> & jacobian)
     // The residual of a secondary node is shared among its primary nodes by weight and replaced
     // by the constraint (see computeResidual). The Jacobian follows the same two steps: every
     // entry of the secondary row is added to each primary row, times the weight, and removed
-    // from the secondary row, which is then left with the constraint alone.
+    // from the secondary row, which is then left with the constraint alone. The secondary row
+    // carries the secondary scaling factor, so the primary rows rescale it to the primary one.
+    const Real scaling_ratio = _var.scalingFactor() / _var_secondary.scalingFactor();
     std::vector<numeric_index_type> row_columns;
     std::vector<Number> row_values;
     for (_i = 0; _i < secondarydof.size(); ++_i)
@@ -349,7 +352,7 @@ NodalConstraint::computeJacobian(const SparseMatrix<Number> & jacobian)
 
         for (_j = 0; _j < primarydof.size(); ++_j)
           addJacobianElement(_assembly,
-                             row_values[entry] * _weights[_j],
+                             row_values[entry] * _weights[_j] * scaling_ratio,
                              primarydof[_j],
                              row_columns[entry],
                              /*scaling_factor=*/1);

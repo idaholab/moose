@@ -81,6 +81,24 @@
     requirement = "The system shall support the ability to constrain nodal values of different variables."
   []
 
+  [different_variable_scaling]
+    issues = '#27955'
+    design = 'LinearNodalConstraint.md'
+    requirement = "The system shall support a kinematic linear nodal constraint between variables "
+                  "with different scaling factors:"
+    [solution]
+      type = 'CSVDiff'
+      input = 'linear_nodal_constraint_different_scaling.i'
+      csvdiff = 'linear_nodal_constraint_different_scaling_out.csv'
+      detail = "and compute the solution of the unscaled problem; and"
+    []
+    [jacobian]
+      type = 'PetscJacobianTester'
+      input = 'linear_nodal_constraint_different_scaling.i'
+      detail = "compute a Jacobian that is consistent with the residual."
+    []
+  []
+
   [linear_nodal_multiple_primaries]
     type = 'CSVDiff'
     input = 'linear_nodal_constraint_multiple_primaries.i'
