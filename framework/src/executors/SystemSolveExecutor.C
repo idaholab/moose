@@ -41,9 +41,11 @@ SystemSolveExecutor::validParams()
   // The label of the status line includes the system name. The default is true if the problem
   // has more than one solver system.
   params.addPrivateParam<bool>("_print_system_name");
-  // If true, a solver object that created this executor sets problem-wide linear solver
-  // tolerances. The executor then sets on its system only the tolerances that the user set.
-  params.addPrivateParam<bool>("_problem_wide_linear_tolerances", false);
+  // If false, the solver object that created this executor sets the linear solver tolerances of
+  // all systems on the EquationSystems, and the executor sets none on its system. Objects such as
+  // the eigen executioners change the EquationSystems tolerances during a solve, and a system
+  // tolerance would override them.
+  params.addPrivateParam<bool>("_set_individual_sys_linear_solver_params", true);
 
   params.addParamNamesToGroup("l_tol l_abs_tol l_max_its", "Linear Solver");
   return params;
@@ -88,15 +90,14 @@ SystemSolveExecutor::SystemSolveExecutor(const InputParameters & parameters)
 
   // Linear solver tolerances on the system take precedence over the EquationSystems ones, see
   // libMesh::ImplicitSystem::get_linear_solve_parameters
-  const bool problem_wide_tolerances = getParam<bool>("_problem_wide_linear_tolerances");
-  auto & sys_params = _sys.system().parameters;
-  if (!problem_wide_tolerances || isParamSetByUser("l_tol"))
+  if (getParam<bool>("_set_individual_sys_linear_solver_params"))
+  {
+    auto & sys_params = _sys.system().parameters;
     sys_params.set<Real>("linear solver tolerance") = getParam<Real>("l_tol");
-  if (!problem_wide_tolerances || isParamSetByUser("l_abs_tol"))
     sys_params.set<Real>("linear solver absolute tolerance") = getParam<Real>("l_abs_tol");
-  if (!problem_wide_tolerances || isParamSetByUser("l_max_its"))
     sys_params.set<unsigned int>("linear solver maximum iterations") =
         getParam<unsigned int>("l_max_its");
+  }
 
   // Set the Convergence object of the system
   if (_is_nonlinear)

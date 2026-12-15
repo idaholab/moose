@@ -367,12 +367,12 @@ FEProblemSolve::addExecutors()
   };
 
   // The executor parameters that come from this object. A linear system gets only the PETSc flags
-  // and name/value pairs.
-  const auto linear_params = Moose::PetscSupport::flagAndPairOptions().getParametersList();
-  const std::vector<std::string> linear_forwarded(linear_params.begin(), linear_params.end());
-  const auto nonlinear_params = Moose::PetscSupport::getPetscValidParams().getParametersList();
-  const std::vector<std::string> nonlinear_forwarded(nonlinear_params.begin(),
-                                                     nonlinear_params.end());
+  // and name/value pairs. A nonlinear system also gets the solve type and the line search.
+  auto params_list = Moose::PetscSupport::flagAndPairOptions().getParametersList();
+  const std::vector<std::string> linear_forwarded(params_list.begin(), params_list.end());
+  params_list.merge(Moose::PetscSupport::newtonJacobianParams().getParametersList());
+  params_list.merge(Moose::PetscSupport::lineSearchParams().getParametersList());
+  const std::vector<std::string> nonlinear_forwarded(params_list.begin(), params_list.end());
 
   std::vector<ExecutorName> system_executors;
   for (const auto i : index_range(_systems))
@@ -386,8 +386,12 @@ FEProblemSolve::addExecutors()
     params.set<SolverSystemName>("system") = sys.name();
     params.set<Real>("relaxation_factor") = _multi_sys_fp_relax_factors[i];
     params.set<bool>("_print_system_name") = _systems.size() > 1;
-    // This object sets the linear solver tolerances on the EquationSystems
-    params.set<bool>("_problem_wide_linear_tolerances") = true;
+    // The legacy behavior of driving multiple systems without explicit executors in the input file,
+    // using this single FEProblemSolve object, is to uniformly set the linear solver tolerances of
+    // all systems through EquationSystems parameters. Indeed since we only offer singleton
+    // parameters, e.g. a single linear tolerance as opposed to a vector of linear tolerances, in
+    // the Executioner it doesn't make sense to do otherwise.
+    params.set<bool>("_set_individual_sys_linear_solver_params") = false;
 
     system_executors.push_back("_moose_solve_" + sys.name());
     _app.addExecutor("SystemSolveExecutor", system_executors.back(), params);
