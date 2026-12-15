@@ -34,12 +34,6 @@ integrated.  See [Kinematics](solid_mechanics/Kinematics.md),
 [Stabilization](solid_mechanics/Stabilization.md), and
 [Generalized Midpoint Rule](solid_mechanics/GeneralizedMidpointRule.md).
 
-When an eigenstrain material provides the derivatives of its eigenstrain with respect to a nonlinear
-variable, such as a phase-field order parameter, the stress divergence kernels are coupled to that
-variable so that the Jacobian includes those terms. A variable is not coupled if one of these
-derivatives is provided on only some of the subdomains of the physics block; split the physics
-block by subdomain in that case.
-
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/strain)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/volumetric_locking_correction)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/volumetric_locking_correction_mode)
@@ -48,6 +42,12 @@ block by subdomain in that case.
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/eigenstrain_names)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/automatic_eigenstrain_names)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/strain_base_name)
+
+When an eigenstrain material provides the derivatives of its eigenstrain with respect to a nonlinear
+variable, such as a phase-field order parameter, the stress divergence kernels are coupled to that
+variable so that the Jacobian includes those terms. A variable is not coupled if one of these
+derivatives is provided on only some of the subdomains of the physics block; split the physics
+block by subdomain in that case.
 
 ## Lagrangian Formulation id=lagrangian-formulation
 
