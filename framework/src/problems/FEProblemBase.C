@@ -9798,8 +9798,7 @@ FEProblemBase::checkDisplacementNodes()
   {
     const auto & var = getVariable(
         /*tid=*/0, var_name, Moose::VarKindType::VAR_ANY, Moose::VarFieldType::VAR_FIELD_STANDARD);
-    if (var.feType().family == LAGRANGE)
-      continue;
+    const bool lagrange = var.feType().family == LAGRANGE;
     const auto sys_num = var.sys().number();
     const auto & dof_map_var = var.sys().dofMap().variable(var.number());
     bool has_nodes_without_dofs = false;
@@ -9817,11 +9816,23 @@ FEProblemBase::checkDisplacementNodes()
 
     // We checked our local elements, so take the max over all processors.
     _mesh.comm().max(has_nodes_without_dofs);
-    if (has_nodes_without_dofs)
+    if (!has_nodes_without_dofs)
+      continue;
+    if (!lagrange)
       mooseError("The displacement variable '",
                  var_name,
                  "' has no degrees of freedom on some mesh nodes, so the displaced mesh cannot be "
                  "updated at those nodes. Use a LAGRANGE displacement variable.");
+    // A displacement order below the order of the mesh is usually an input error, but it is
+    // supported, so users are only made aware of it
+    mooseWarning("The displacement variable '",
+                 var_name,
+                 "' has a lower order (",
+                 Utility::enum_to_string<Order>(var.order()),
+                 ") than the mesh, so some mesh nodes have no displacement degrees of freedom. "
+                 "These nodes are displaced by the displacement interpolated from the other nodes "
+                 "of their elements. If this is not intended, use displacement variables of the "
+                 "mesh order.");
   }
 }
 
