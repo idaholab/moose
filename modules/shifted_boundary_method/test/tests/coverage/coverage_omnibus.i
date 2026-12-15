@@ -13,8 +13,6 @@ nx = 16
   [boundary_mesh]
     type = FileMeshGenerator
     file = '../distance_calc/square_boundary.msh'
-    # Preserve edge order for centroid queries equidistant from two edges of the square.
-    allow_renumbering = false
   []
   [shift_boundary_mesh]
     type = TransformGenerator

@@ -24,11 +24,9 @@
     new_block_id = 100
   []
   [extract]
-    type = BlockDeletionGenerator
+    type = BlockToMeshConverterGenerator
     input = shell
-    block = 100
-    operation = keep
-    delete_exteriors = false
+    target_blocks = '100'
   []
   [sphere_surf]
     type = TransformGenerator

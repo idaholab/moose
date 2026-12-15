@@ -27,11 +27,9 @@
     new_block_id = 100
   []
   [surface_mesh]
-    type = BlockDeletionGenerator
+    type = BlockToMeshConverterGenerator
     input = shell
-    block = 100
-    operation = keep
-    delete_exteriors = false
+    target_blocks = '100'
     save_with_name = 'surface_mesh'
   []
 
