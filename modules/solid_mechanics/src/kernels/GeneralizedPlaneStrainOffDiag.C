@@ -103,11 +103,22 @@ GeneralizedPlaneStrainOffDiag::computeOffDiagJacobianScalar(unsigned int jvar)
     if (_assembly.coordSystem() == Moose::COORD_RZ)
       _scalar_out_of_plane_strain_direction = 1;
 
-    if (_var.number() == _disp_var[0]->number())
-      computeDispOffDiagJacobianScalar(0, jvar);
-    else if (_num_disp_var == 2 && _var.number() == _disp_var[1]->number())
-      computeDispOffDiagJacobianScalar(1, jvar);
-    else if (_temp_var && _var.number() == _temp_var->number())
+    // The variables are compared as objects, not by number, because the out-of-plane displacement
+    // may be an auxiliary variable, which is numbered separately from the nonlinear variables
+    unsigned int in_plane_component = 0;
+    for (const auto i : make_range(_num_disp_var))
+    {
+      // With three displacements, the out-of-plane one is not an in-plane component
+      if (_num_disp_var == 3 && i == _scalar_out_of_plane_strain_direction)
+        continue;
+      if (&_var == _disp_var[i])
+      {
+        computeDispOffDiagJacobianScalar(in_plane_component, jvar);
+        return;
+      }
+      ++in_plane_component;
+    }
+    if (_temp_var && &_var == _temp_var)
       computeTempOffDiagJacobianScalar(jvar);
   }
 }
