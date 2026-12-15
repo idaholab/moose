@@ -133,3 +133,82 @@ following and checking an SCM solve, shown with the `scm_monolithic_` prefix:
 - `-options_left` lists, at the end of the run, the options no solver read. An option with a
   misspelled prefix, or one that belongs to a solver the chosen algorithm does not use, appears
   there and has no effect.
+
+## Common options
+
+[scm-petsc-common-options] lists the options most often changed. Each follows the prefix of the
+solver it applies to, for example `-scm_crossflow_snes_rtol` or `-scm_enthalpy_ksp_type`.
+
+!table id=scm-petsc-common-options caption=Commonly used PETSc options of the SCM solvers.
+| Purpose | Options |
+| - | - |
+| Follow the solve | `ksp_monitor`, `ksp_converged_reason`, `snes_monitor`, `snes_converged_reason` |
+| Confirm the setup | `ksp_view`, `snes_view` |
+| Linear tolerances | `ksp_rtol`, `ksp_atol`, `ksp_max_it` |
+| Nonlinear tolerances of the crossflow solver | `snes_rtol`, `snes_atol`, `snes_max_it` |
+| Line search of the crossflow solver | `snes_linesearch_type` (`bt`, `basic`, `l2`) |
+| Krylov method | `ksp_type` (`gmres`, `fgmres`, `bcgs`), `ksp_gmres_restart` |
+| Preconditioner | `pc_type` (`jacobi`, `ilu`, `lu`), `pc_factor_levels` |
+| Field split of the monolithic solver | `fieldsplit_<n>_pc_type`, `fieldsplit_<n>_pc_factor_levels`, `fieldsplit_<n>_ksp_type` |
+
+The linear tolerances and the restart length are also problem parameters:
+[!param](/Problem/TriSubChannel1PhaseProblem/rtol),
+[!param](/Problem/TriSubChannel1PhaseProblem/atol),
+[!param](/Problem/TriSubChannel1PhaseProblem/maxit), and
+[!param](/Problem/TriSubChannel1PhaseProblem/monolithic_gmres_restart). SCM applies them as
+defaults, so a PETSc option of the same solver overrides them.
+
+## Examples
+
+Tighter linear tolerance and a longer restart for the monolithic solver:
+
+```
+[Executioner]
+  type = Steady
+  petsc_options = '-scm_monolithic_ksp_converged_reason'
+  petsc_options_iname = '-scm_monolithic_ksp_rtol -scm_monolithic_ksp_gmres_restart'
+  petsc_options_value = '1e-8 200'
+[]
+```
+
+An exact factorization of the pressure split and ILU(1) on the crossflow split, with
+`monolithic_preconditioner = fieldsplit_ilu`:
+
+```
+[Executioner]
+  type = Steady
+  petsc_options_iname = '-scm_monolithic_fieldsplit_1_pc_type -scm_monolithic_fieldsplit_2_pc_factor_levels'
+  petsc_options_value = 'lu 1'
+[]
+```
+
+Tolerances, iteration limit, and line search of the crossflow solver of the segregated algorithms:
+
+```
+[Executioner]
+  type = Steady
+  petsc_options = '-scm_crossflow_snes_converged_reason'
+  petsc_options_iname = '-scm_crossflow_snes_rtol -scm_crossflow_snes_max_it -scm_crossflow_snes_linesearch_type'
+  petsc_options_value = '1e-8 50 basic'
+[]
+```
+
+Mass flow, pressure, and enthalpy solvers of the implicit-segregated algorithm:
+
+```
+[Executioner]
+  type = Transient
+  petsc_options_iname = '-scm_mdot_ksp_type -scm_mdot_pc_type -scm_pressure_pc_type -scm_enthalpy_pc_type'
+  petsc_options_value = 'bcgs ilu lu ilu'
+[]
+```
+
+## Limitations
+
+- The crossflow solver is matrix-free, so there is no matrix to build a preconditioner from;
+  `-scm_crossflow_pc_type` must stay `none`.
+- The monolithic matrix is a nested PETSc matrix, which only MUMPS can factor. With
+  `monolithic_preconditioner = lu`, `-scm_monolithic_pc_factor_mat_solver_type` cannot select
+  another solver.
+- `-log_view` is read when PETSc is initialized, before the input file, so it can only be passed
+  on the command line.
