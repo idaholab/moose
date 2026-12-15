@@ -103,8 +103,8 @@ GeneralizedPlaneStrainOffDiag::computeOffDiagJacobianScalar(unsigned int jvar)
     if (_assembly.coordSystem() == Moose::COORD_RZ)
       _scalar_out_of_plane_strain_direction = 1;
 
-    // The variables are compared as objects, not by number, because the out-of-plane displacement
-    // may be an auxiliary variable, which is numbered separately from the nonlinear variables
+    // The out-of-plane displacement and the temperature may be auxiliary variables, which are
+    // numbered separately from the nonlinear variables, so the variables themselves are compared
     unsigned int in_plane_component = 0;
     for (const auto i : make_range(_num_disp_var))
     {
