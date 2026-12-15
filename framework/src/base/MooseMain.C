@@ -58,6 +58,7 @@ createMooseApp(const std::string & default_app_type, int argc, char * argv[])
   auto parser = std::make_unique<Parser>(input_filenames);
   parser->setAppType(default_app_type);
   parser->setCommandLineParams(command_line->buildHitParams());
+  parser->setRemoveParams(command_line->buildRemoveParams());
   parser->parse();
 
   // Search the command line for either --app or Application/type and let the last one win

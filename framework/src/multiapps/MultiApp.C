@@ -1228,6 +1228,7 @@ MultiApp::createApp(unsigned int i, Real start_time)
   // create new parser tree for the application and parse
   auto parser = std::make_unique<Parser>(input_file);
   parser->setCommandLineParams(app_cli->buildHitParams());
+  parser->setRemoveParams(app_cli->buildRemoveParams());
   parser->parse();
 
   // Checks on app type
