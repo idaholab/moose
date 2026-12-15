@@ -1695,6 +1695,10 @@ public:
   const ADVectorVariablePhiDivergence & feADVectorDivPhi(FEType type) const;
   const ADVectorVariablePhiDivergence & feADVectorDivPhiFace(FEType type) const;
 
+  /// Whether the shape functions of a vector family are Piola-mapped (H(curl) and H(div) families),
+  /// rather than mapped like H1 shape functions
+  static bool isPiolaMapped(libMesh::FEFamily family);
+
   /**
    * Request that face reinitialization compute the AD shape function gradients. Variables call this
    * when an object needs their AD gradient or their AD face test function gradients.
@@ -2091,17 +2095,18 @@ private:
   /**
    * Compute the vector shape function values, curls and divergences of \p fe with derivatives with
    * respect to the nonlinear displacement variables, applying the covariant (H(curl)) or
-   * contravariant (H(div)) Piola map with the AD element map. Families mapped like H1 copy their
-   * values from the regular shape data and build their curl and divergence from \p ad_grad_phi,
-   * which must be given for them on a displaced mesh. \p ad_map is the AD element map at the
-   * points of \p fe, used by the Piola-mapped families on a displaced mesh.
+   * contravariant (H(div)) Piola map with the AD element map. Only the quantities whose argument
+   * is not null are computed. Families mapped like H1 copy their values from the regular shape data
+   * and build their curl and divergence from \p ad_grad_phi, which must be given for them on a
+   * displaced mesh. \p ad_map is the AD element map at the points of \p fe, used by the
+   * Piola-mapped families on a displaced mesh.
    */
   void computeADVectorPhi(const Elem * elem,
                           unsigned int n_qp,
                           const FEVectorBase & fe,
                           const VectorFEShapeData & fesd,
                           const ADTemplateVariablePhiGradient<RealVectorValue> * ad_grad_phi,
-                          ADVectorVariablePhiValue & phi,
+                          ADVectorVariablePhiValue * phi,
                           ADVectorVariablePhiCurl * curl_phi,
                           ADVectorVariablePhiDivergence * div_phi,
                           const ADElemMap & ad_map) const;
@@ -2885,15 +2890,19 @@ protected:
   mutable std::map<FEType, ADVectorVariablePhiCurl> _ad_vector_curl_phi_data_face;
   mutable std::map<FEType, ADVectorVariablePhiDivergence> _ad_vector_div_phi_data;
   mutable std::map<FEType, ADVectorVariablePhiDivergence> _ad_vector_div_phi_data_face;
-  /// Vector FE types whose AD shape function values were requested
+  /// Vector FE types whose AD shape function values, curls and divergences were requested on
+  /// elements and on element faces. Each quantity has its own request, because the AD curls and
+  /// divergences do not use the AD values, and the AD requests are kept apart from _need_curl and
+  /// _need_div, which non-AD objects set as well.
   mutable std::set<FEType> _need_ad_vector_phi;
-  /// Vector FE types whose AD shape function curls and divergences were requested. These are kept
-  /// apart from _need_curl and _need_div, which non-AD objects set as well.
+  mutable std::set<FEType> _need_ad_vector_phi_face;
   mutable std::set<FEType> _need_ad_curl;
+  mutable std::set<FEType> _need_ad_curl_face;
   mutable std::set<FEType> _need_ad_div;
-  /// Whether a Piola-mapped vector family needs AD shape functions on elements or on element faces,
-  /// which on a displaced mesh need the AD element map at the element or face quadrature points
-  mutable bool _need_ad_piola_map = false;
+  mutable std::set<FEType> _need_ad_div_face;
+  /// Whether a Piola-mapped vector family needs AD shape functions on element faces, which on a
+  /// displaced mesh need the AD element map at the face quadrature points. On elements such a
+  /// request sets _need_ad_volume_map.
   mutable bool _need_ad_piola_map_face = false;
   /// Whether any object needs the AD face shape function gradients. Computing them on a displaced
   /// mesh propagates the displacement derivatives of the face map into every shape function
@@ -2901,7 +2910,8 @@ protected:
   mutable bool _need_ad_grad_phi_face = false;
   /// Whether any object needs the AD element shape function gradients
   mutable bool _need_ad_grad_phi = false;
-  /// Whether any object needs the AD element JxW, quadrature points or coordinate transformation.
+  /// Whether any object needs the AD element JxW, quadrature points, coordinate transformation or
+  /// Piola-mapped shape functions.
   /// On a displaced mesh their map carries derivatives for every element node displacement. That
   /// costs time even when no object reads them, and it needs an AD derivative size of at least the
   /// element's displacement dofs (81 on a HEX27).

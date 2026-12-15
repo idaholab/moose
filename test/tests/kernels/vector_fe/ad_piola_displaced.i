@@ -83,7 +83,8 @@
   # BCs cannot be preset due to the Jacobian test. The position dependent displacements keep the
   # vertices of every edge apart in both coordinates: libMesh orients the Nedelec and
   # Raviart-Thomas shape functions by comparing vertex coordinates, so vertices with equal x
-  # would let the finite difference perturbation flip an orientation and the Jacobian test fail.
+  # would let the finite difference perturbation flip an orientation and the Jacobian test would
+  # fail.
   [disp_x_left]
     type = FunctionDirichletBC
     preset = false

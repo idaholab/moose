@@ -36,17 +36,6 @@
 
 #include <algorithm>
 
-namespace
-{
-/// Whether the shape functions of a vector family are Piola-mapped (H(curl) and H(div) families),
-/// rather than mapped like H1 shape functions
-bool
-isPiolaMapped(const FEFamily family)
-{
-  return family == NEDELEC_ONE || family == RAVIART_THOMAS || family == L2_RAVIART_THOMAS;
-}
-}
-
 template <typename P, typename C>
 void
 coordTransformFactor(const SubProblem & s,
@@ -864,8 +853,7 @@ Assembly::reinitFE(const Elem * elem)
 
   // The AD map is needed for the AD JxW, quadrature points and coordinate transformation, for the
   // AD shape function gradients, which use its inverse, and for the AD Piola-mapped shape functions
-  if (_subproblem.haveADObjects() &&
-      (_need_ad_volume_map || _need_ad_grad_phi || _need_ad_piola_map))
+  if (_subproblem.haveADObjects() && (_need_ad_volume_map || _need_ad_grad_phi))
   {
     auto n_qp = _current_qrule->n_points();
     resizeADMappingObjects(n_qp, dim, _calculate_xyz, _ad_elem_map);
@@ -940,14 +928,15 @@ Assembly::reinitFE(const Elem * elem)
   // family does
   if (_subproblem.haveADObjects())
     for (const auto & [fe_type, fe] : _vector_fe[dim])
-      if (_need_ad_vector_phi.count(fe_type))
+      if (_need_ad_vector_phi.count(fe_type) || _need_ad_curl.count(fe_type) ||
+          _need_ad_div.count(fe_type))
         computeADVectorPhi(
             elem,
             _current_qrule->n_points(),
             *fe,
             *_vector_fe_shape_data[fe_type],
             _need_ad_grad_phi ? &_ad_vector_grad_phi_data[fe_type] : nullptr,
-            _ad_vector_phi_data[fe_type],
+            _need_ad_vector_phi.count(fe_type) ? &_ad_vector_phi_data[fe_type] : nullptr,
             _need_ad_curl.count(fe_type) ? &_ad_vector_curl_phi_data[fe_type] : nullptr,
             _need_ad_div.count(fe_type) ? &_ad_vector_div_phi_data[fe_type] : nullptr,
             _ad_elem_map);
@@ -1043,13 +1032,19 @@ Assembly::computeGradPhiAD(const Elem * elem,
   }
 }
 
+bool
+Assembly::isPiolaMapped(const FEFamily family)
+{
+  return family == NEDELEC_ONE || family == RAVIART_THOMAS || family == L2_RAVIART_THOMAS;
+}
+
 void
 Assembly::computeADVectorPhi(const Elem * elem,
                              unsigned int n_qp,
                              const FEVectorBase & fe,
                              const VectorFEShapeData & fesd,
                              const ADTemplateVariablePhiGradient<RealVectorValue> * ad_grad_phi,
-                             ADVectorVariablePhiValue & phi,
+                             ADVectorVariablePhiValue * phi,
                              ADVectorVariablePhiCurl * curl_phi,
                              ADVectorVariablePhiDivergence * div_phi,
                              const ADElemMap & ad_map) const
@@ -1064,14 +1059,16 @@ Assembly::computeADVectorPhi(const Elem * elem,
   const auto dim = elem->dim();
   const auto num_shapes = fesd._phi.size();
 
-  phi.resize(num_shapes);
+  if (phi)
+    phi->resize(num_shapes);
   if (curl_phi)
     curl_phi->resize(num_shapes);
   if (div_phi)
     div_phi->resize(num_shapes);
   for (const auto i : make_range(num_shapes))
   {
-    phi[i].resize(n_qp);
+    if (phi)
+      (*phi)[i].resize(n_qp);
     if (curl_phi)
       (*curl_phi)[i].resize(n_qp);
     if (div_phi)
@@ -1084,7 +1081,8 @@ Assembly::computeADVectorPhi(const Elem * elem,
     for (const auto i : make_range(num_shapes))
       for (const auto qp : make_range(n_qp))
       {
-        phi[i][qp] = fesd._phi[i][qp];
+        if (phi)
+          (*phi)[i][qp] = fesd._phi[i][qp];
         if (curl_phi)
           (*curl_phi)[i][qp] = fesd._curl_phi[i][qp];
         if (div_phi)
@@ -1103,7 +1101,8 @@ Assembly::computeADVectorPhi(const Elem * elem,
     for (const auto i : make_range(num_shapes))
       for (const auto qp : make_range(n_qp))
       {
-        phi[i][qp] = fesd._phi[i][qp];
+        if (phi)
+          (*phi)[i][qp] = fesd._phi[i][qp];
         if (!curl_phi && !div_phi)
           continue;
         const auto & g = (*ad_grad_phi)[i][qp];
@@ -1158,13 +1157,16 @@ Assembly::computeADVectorPhi(const Elem * elem,
     for (const auto i : make_range(num_shapes))
     {
       const auto & regular = fesd._phi[i][qp];
-      ADRealVectorValue & ad_phi = phi[i][qp];
-      ad_phi.zero();
       if (covariant)
       {
         // phi = (dx/dxi)^-T phi_ref, so phi_ref_k = (dx/dxi_k) . phi
-        for (const auto k : make_range(dim))
-          ad_phi += (x_xi[k] * regular) * ad_xi_x[k];
+        if (phi)
+        {
+          ADRealVectorValue & ad_phi = (*phi)[i][qp];
+          ad_phi.zero();
+          for (const auto k : make_range(dim))
+            ad_phi += (x_xi[k] * regular) * ad_xi_x[k];
+        }
 
         if (curl_phi)
         {
@@ -1186,9 +1188,14 @@ Assembly::computeADVectorPhi(const Elem * elem,
       else
       {
         // phi = (1/J) (dx/dxi) phi_ref, so phi_ref_k = J (dxi_k/dx) . phi
-        for (const auto k : make_range(dim))
-          ad_phi += (jac[qp] * (xi_x[k] * regular)) * ad_x_xi[k];
-        ad_phi /= ad_map.jac[qp];
+        if (phi)
+        {
+          ADRealVectorValue & ad_phi = (*phi)[i][qp];
+          ad_phi.zero();
+          for (const auto k : make_range(dim))
+            ad_phi += (jac[qp] * (xi_x[k] * regular)) * ad_x_xi[k];
+          ad_phi /= ad_map.jac[qp];
+        }
 
         // div phi = (1/J) div_ref
         if (div_phi)
@@ -2477,16 +2484,17 @@ Assembly::computeADFace(const Elem & elem, const unsigned int side)
     for (const auto & it : _vector_fe_face[dim])
     {
       const auto & fe_type = it.first;
-      if (_need_ad_vector_phi.count(fe_type))
+      if (_need_ad_vector_phi_face.count(fe_type) || _need_ad_curl_face.count(fe_type) ||
+          _need_ad_div_face.count(fe_type))
         computeADVectorPhi(
             &elem,
             n_qp,
             *it.second,
             *_vector_fe_shape_data_face[fe_type],
             _need_ad_grad_phi_face ? &_ad_vector_grad_phi_data_face[fe_type] : nullptr,
-            _ad_vector_phi_data_face[fe_type],
-            _need_ad_curl.count(fe_type) ? &_ad_vector_curl_phi_data_face[fe_type] : nullptr,
-            _need_ad_div.count(fe_type) ? &_ad_vector_div_phi_data_face[fe_type] : nullptr,
+            _need_ad_vector_phi_face.count(fe_type) ? &_ad_vector_phi_data_face[fe_type] : nullptr,
+            _need_ad_curl_face.count(fe_type) ? &_ad_vector_curl_phi_data_face[fe_type] : nullptr,
+            _need_ad_div_face.count(fe_type) ? &_ad_vector_div_phi_data_face[fe_type] : nullptr,
             _ad_elem_map);
     }
   }
@@ -5139,7 +5147,7 @@ Assembly::feADVectorPhi(FEType type) const
 {
   _need_ad_vector_phi.insert(type);
   if (isPiolaMapped(type.family))
-    _need_ad_piola_map = true;
+    _need_ad_volume_map = true;
   buildVectorFE(type);
   return _ad_vector_phi_data[type];
 }
@@ -5147,7 +5155,7 @@ Assembly::feADVectorPhi(FEType type) const
 const ADVectorVariablePhiValue &
 Assembly::feADVectorPhiFace(FEType type) const
 {
-  _need_ad_vector_phi.insert(type);
+  _need_ad_vector_phi_face.insert(type);
   if (isPiolaMapped(type.family))
     _need_ad_piola_map_face = true;
   buildVectorFaceFE(type);
@@ -5157,11 +5165,10 @@ Assembly::feADVectorPhiFace(FEType type) const
 const ADVectorVariablePhiCurl &
 Assembly::feADVectorCurlPhi(FEType type) const
 {
-  _need_ad_vector_phi.insert(type);
   _need_ad_curl.insert(type);
   // H1 vector families build the AD curl and divergence from the AD gradients
   if (isPiolaMapped(type.family))
-    _need_ad_piola_map = true;
+    _need_ad_volume_map = true;
   else
     _need_ad_grad_phi = true;
   feCurlPhi<VectorValue<Real>>(type);
@@ -5171,8 +5178,7 @@ Assembly::feADVectorCurlPhi(FEType type) const
 const ADVectorVariablePhiCurl &
 Assembly::feADVectorCurlPhiFace(FEType type) const
 {
-  _need_ad_vector_phi.insert(type);
-  _need_ad_curl.insert(type);
+  _need_ad_curl_face.insert(type);
   // H1 vector families build the AD face curl and divergence from the AD face gradients
   if (isPiolaMapped(type.family))
     _need_ad_piola_map_face = true;
@@ -5185,11 +5191,10 @@ Assembly::feADVectorCurlPhiFace(FEType type) const
 const ADVectorVariablePhiDivergence &
 Assembly::feADVectorDivPhi(FEType type) const
 {
-  _need_ad_vector_phi.insert(type);
   _need_ad_div.insert(type);
   // H1 vector families build the AD curl and divergence from the AD gradients
   if (isPiolaMapped(type.family))
-    _need_ad_piola_map = true;
+    _need_ad_volume_map = true;
   else
     _need_ad_grad_phi = true;
   feDivPhi<VectorValue<Real>>(type);
@@ -5199,8 +5204,7 @@ Assembly::feADVectorDivPhi(FEType type) const
 const ADVectorVariablePhiDivergence &
 Assembly::feADVectorDivPhiFace(FEType type) const
 {
-  _need_ad_vector_phi.insert(type);
-  _need_ad_div.insert(type);
+  _need_ad_div_face.insert(type);
   // H1 vector families build the AD face curl and divergence from the AD face gradients
   if (isPiolaMapped(type.family))
     _need_ad_piola_map_face = true;

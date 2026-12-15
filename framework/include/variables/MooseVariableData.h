@@ -393,31 +393,8 @@ public:
     return _du_dotdot_du;
   }
 
-  const ADTemplateVariableCurl<OutputType> & adCurlSln() const
-  {
-    _need_ad = _need_ad_volume = _need_ad_curl_u = true;
-    curlPhi();
-    curlPhiFace();
-    if (needsADVectorPhi())
-    {
-      adCurlPhi();
-      adCurlPhiFace();
-    }
-    return _ad_curl_u;
-  }
-
-  const ADTemplateVariableDivergence<OutputType> & adDivSln() const
-  {
-    _need_ad = _need_ad_volume = _need_ad_div_u = true;
-    divPhi();
-    divPhiFace();
-    if (needsADVectorPhi())
-    {
-      adDivPhi();
-      adDivPhiFace();
-    }
-    return _ad_div_u;
-  }
+  const ADTemplateVariableCurl<OutputType> & adCurlSln() const;
+  const ADTemplateVariableDivergence<OutputType> & adDivSln() const;
 
   ///////////////////////// Nodal value getters ///////////////////////////////////////////
 
@@ -525,9 +502,15 @@ private:
   /// Error unless this is the element data of a vector variable
   void checkADVectorPhi() const;
 
-  /// Whether this is the element data of a vector variable on a displaced mesh, whose AD shape
-  /// function values, curls and divergences carry displacement derivatives
+  /// Whether this is the element data of a vector variable on a displaced mesh whose AD shape
+  /// function values carry displacement derivatives, which is the case for Piola-mapped families
   bool needsADVectorPhi() const;
+  /// Same as needsADVectorPhi() for the curls: NEDELEC_ONE and the H1 vector families
+  bool needsADCurlPhi() const;
+  /// Same as needsADVectorPhi() for the divergences: the Raviart-Thomas and H1 vector families
+  bool needsADDivPhi() const;
+  /// Whether this is the element data of a vector variable on a displaced mesh
+  bool isDisplacedVectorElementData() const;
 
   /// Request the AD shape function values when needsADVectorPhi()
   void requestADVectorPhi() const;
@@ -942,13 +925,33 @@ MooseVariableData<OutputType>::adUDotDot() const
 }
 
 template <typename OutputType>
-bool
-MooseVariableData<OutputType>::needsADVectorPhi() const
+const ADTemplateVariableCurl<OutputType> &
+MooseVariableData<OutputType>::adCurlSln() const
 {
-  if constexpr (std::is_same_v<OutputType, RealVectorValue>)
-    return _displaced && _element_type == Moose::ElementType::Element;
-  else
-    return false;
+  _need_ad = _need_ad_volume = _need_ad_curl_u = true;
+  curlPhi();
+  curlPhiFace();
+  if (needsADCurlPhi())
+  {
+    adCurlPhi();
+    adCurlPhiFace();
+  }
+  return _ad_curl_u;
+}
+
+template <typename OutputType>
+const ADTemplateVariableDivergence<OutputType> &
+MooseVariableData<OutputType>::adDivSln() const
+{
+  _need_ad = _need_ad_volume = _need_ad_div_u = true;
+  divPhi();
+  divPhiFace();
+  if (needsADDivPhi())
+  {
+    adDivPhi();
+    adDivPhiFace();
+  }
+  return _ad_div_u;
 }
 
 template <typename OutputType>

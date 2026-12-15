@@ -478,11 +478,15 @@
     requirement = 'The system shall compute exact Jacobians with respect to the mesh displacements for '
                   'automatic differentiation objects on displaced meshes that use the values, curls '
                   'and divergences of Nedelec and Raviart-Thomas variables and their test functions'
-    # The finite difference reference of -snes_test_jacobian is unreliable on more than 2
-    # processes for these small displaced meshes, because the Piola maps and the orientation of
-    # the Nedelec and Raviart-Thomas shape functions read node positions that the perturbation
-    # moves, hence max_parallel = 2 (#34478). The displacements depend on position because the
-    # orientation also flips when the perturbation crosses two equal vertex coordinates.
+    # libMesh reuses the mapped shape functions of Nedelec and Raviart-Thomas elements when the
+    # same element is reinitialized twice in a row with node positions that agree within a relative
+    # tolerance of 1e-6 (FE::matches_cache). A process that owns a single element reinitializes it
+    # in every residual evaluation, and the finite difference perturbation of -snes_test_jacobian
+    # is below that tolerance, so the finite difference Jacobian misses the displacement
+    # derivatives there. These meshes leave a process with one element on more than 2 processes,
+    # hence max_parallel = 2 (#34478). The displacements depend on position because the
+    # orientation of these shape functions flips when the perturbation crosses two equal vertex
+    # coordinates.
     [2d]
       type = PetscJacobianTester
       input = ad_piola_displaced.i
@@ -504,7 +508,7 @@
       ratio_tol = 5e-7
       run_sim = true
       max_parallel = 2
-      detail = 'for the curl of LAGRANGE_VEC variables, which follows from their gradients,'
+      detail = 'for the curl of vector Lagrange variables, which follows from their gradients,'
     []
     [h1_no_ad_face_gradient]
       type = PetscJacobianTester
@@ -520,7 +524,8 @@
       ratio_tol = 5e-7
       run_sim = true
       max_parallel = 2
-      detail = 'for LAGRANGE_VEC variables on faces without objects that need AD face gradients,'
+      detail = 'for vector Lagrange variables on faces without objects that need AD face '
+               'gradients,'
     []
     [h1_div]
       type = PetscJacobianTester
@@ -532,7 +537,16 @@
       ratio_tol = 5e-7
       run_sim = true
       max_parallel = 2
-      detail = 'for the divergence of LAGRANGE_VEC variables,'
+      detail = 'for the divergence of vector Lagrange variables,'
+    []
+    [material]
+      type = PetscJacobianTester
+      input = ad_piola_displaced_material.i
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for Nedelec variables that only a material reads on the displaced mesh, without '
+               'objects that need AD shape function gradients there,'
     []
     [time_derivative]
       type = PetscJacobianTester

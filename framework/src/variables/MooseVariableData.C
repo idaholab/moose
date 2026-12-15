@@ -434,6 +434,40 @@ MooseVariableData<OutputType>::checkADVectorPhi() const
 }
 
 template <typename OutputType>
+bool
+MooseVariableData<OutputType>::isDisplacedVectorElementData() const
+{
+  if constexpr (std::is_same_v<OutputType, RealVectorValue>)
+    return _displaced && _element_type == Moose::ElementType::Element;
+  else
+    return false;
+}
+
+template <typename OutputType>
+bool
+MooseVariableData<OutputType>::needsADVectorPhi() const
+{
+  return isDisplacedVectorElementData() && Assembly::isPiolaMapped(_fe_type.family);
+}
+
+template <typename OutputType>
+bool
+MooseVariableData<OutputType>::needsADCurlPhi() const
+{
+  return isDisplacedVectorElementData() &&
+         (_fe_type.family == NEDELEC_ONE || !Assembly::isPiolaMapped(_fe_type.family));
+}
+
+template <typename OutputType>
+bool
+MooseVariableData<OutputType>::needsADDivPhi() const
+{
+  return isDisplacedVectorElementData() &&
+         (_fe_type.family == RAVIART_THOMAS || _fe_type.family == L2_RAVIART_THOMAS ||
+          !Assembly::isPiolaMapped(_fe_type.family));
+}
+
+template <typename OutputType>
 const ADVectorVariablePhiValue &
 MooseVariableData<OutputType>::adVectorPhi() const
 {
@@ -944,9 +978,11 @@ MooseVariableData<OutputType>::computeAD(const unsigned int num_dofs, const unsi
   fetchADDofValues();
   const auto n_test = num_dofs / _count;
 
-  // The AD shape function values, curls and divergences of vector variables carry the
-  // displacement derivatives of the Piola maps on a displaced mesh
-  const bool ad_vector_phi = _displaced && _current_ad_vector_phi;
+  // On a displaced mesh, the AD shape function values of Piola-mapped families, the AD curls of
+  // H(curl) and H1 vector families and the AD divergences of H(div) and H1 vector families carry
+  // displacement derivatives. AD objects request the AD values of other families too, as AD test
+  // functions, but the variable uses the regular values for them.
+  const bool ad_vector_phi = needsADVectorPhi() && _current_ad_vector_phi;
 
   // Values
   if (_need_ad_u)
@@ -981,7 +1017,7 @@ MooseVariableData<OutputType>::computeAD(const unsigned int num_dofs, const unsi
   // Curl
   if (_need_ad_curl_u)
   {
-    if (_displaced && _current_ad_curl_phi)
+    if (needsADCurlPhi() && _current_ad_curl_phi)
       fillADVector<constant_monomial>(
           _ad_curl_u, _current_ad_curl_phi, _ad_dof_values, nqp, n_test);
     else
@@ -990,7 +1026,7 @@ MooseVariableData<OutputType>::computeAD(const unsigned int num_dofs, const unsi
   // Div
   if (_need_ad_div_u)
   {
-    if (_displaced && _current_ad_div_phi)
+    if (needsADDivPhi() && _current_ad_div_phi)
       fillADVector<constant_monomial>(_ad_div_u, _current_ad_div_phi, _ad_dof_values, nqp, n_test);
     else
       fill<constant_monomial>(_ad_div_u, *_current_div_phi, _ad_dof_values, nqp, n_test);
