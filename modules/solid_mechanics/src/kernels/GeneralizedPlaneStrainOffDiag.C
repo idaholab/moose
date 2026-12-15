@@ -81,7 +81,7 @@ GeneralizedPlaneStrainOffDiag::GeneralizedPlaneStrainOffDiag(const InputParamete
 
   // The eigenstrain derivatives are only needed for the temperature coupling
   if (_temp_var)
-    for (unsigned int i = 0; i < _deigenstrain_dT.size(); ++i)
+    for (const auto i : index_range(_deigenstrain_dT))
       _deigenstrain_dT[i] = &getMaterialPropertyDerivative<RankTwoTensor>(
           _base_name + _eigenstrain_names[i], _temp_var->name());
 

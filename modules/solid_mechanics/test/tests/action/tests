@@ -237,12 +237,10 @@
     issues = "#34690"
     requirement = "The QuasiStatic SolidMechanics Physics shall compute the Jacobian of the stress "
                   "divergence with respect to a nonlinear variable, other than the temperature, "
-                  "that an eigenstrain depends on"
+                  "that an eigenstrain depends on:"
     [xy]
       type = PetscJacobianTester
       input = "eigenstrain_coupled_variable_jacobian.i"
-      ratio_tol = 1e-7
-      difference_tol = 1e-6
       detail = "in the x-y plane and"
     []
     [yz]
@@ -257,8 +255,6 @@
                  "Physics/SolidMechanics/QuasiStatic/all/add_variables=false "
                  "BCs/left_x/variable=disp_y BCs/left_x/boundary=4 BCs/bottom_y/variable=disp_z "
                  "BCs/bottom_y/boundary=4 ICs/eta/function='0.2+0.3*y+0.4*z'"
-      ratio_tol = 1e-7
-      difference_tol = 1e-6
       detail = "in the y-z plane with an auxiliary out-of-plane displacement."
     []
   []
