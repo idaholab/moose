@@ -171,6 +171,28 @@ public:
    */
   void computeBoundaryCoefficients();
 
+  /**
+   * Compute interpolation/gradient coefficients for a face whose neighbor lies across a
+   * periodic boundary. The face is treated as an interior face, but the neighbor centroid is
+   * replaced by its image on this side of the periodic pair.
+   * @param neighbor_info        ElemInfo of the element on the far side of the pair
+   * @param translated_centroid  neighbor centroid mapped back onto this side (x_N')
+   * @param neighbor_side        side of the neighbor coinciding (after mapping) with this face
+   */
+  void computePeriodicCoefficients(const ElemInfo * neighbor_info,
+                                   const Point & translated_centroid,
+                                   unsigned int neighbor_side);
+
+  /// Whether this face couples two elements across a periodic boundary
+  bool isPeriodic() const { return _periodic; }
+
+  /// image = physical + periodicOffset(); zero for non-periodic faces
+  const RealVectorValue & periodicOffset() const { return _periodic_offset; }
+
+  /// Periodic sideset ids this face was built from; deliberately NOT in boundaryIDs()
+  const std::set<BoundaryID> & periodicBoundaryIDs() const { return _periodic_boundary_ids; }
+  std::set<BoundaryID> & periodicBoundaryIDs() { return _periodic_boundary_ids; }
+
 private:
   /// Getter for the face type for every stored variable.
   /// This will be a friend of MooseMesh to make sure we can only access it from there.
@@ -212,8 +234,20 @@ private:
   /// the set of boundary ids that this face is associated with
   std::set<BoundaryID> _boundary_ids;
 
+  /// We use this function to compute the coefficients/gradients from the neighbor elem's centroid
+  void computeCoefficientsFromNeighborCentroid(const Point & neighbor_centroid);
+
+  Point _periodic_neighbor_centroid;
+  Point _skewness_correction_vector;
+  RealVectorValue _periodic_offset;
+  std::set<BoundaryID> _periodic_boundary_ids;
+
   /// Allows access to private members from moose mesh only
   friend MooseMesh;
+
+public:
+  /// This bool variable is used to access whether a face info has periodic boundary 
+  bool _periodic = false;
 };
 
 inline const Elem &
