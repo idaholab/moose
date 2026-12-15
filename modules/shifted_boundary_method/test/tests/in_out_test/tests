@@ -9,7 +9,6 @@
       type = 'Exodiff'
       input = '2D_lambda1.i'
       exodiff = '2D_lambda1_out.e'
-      mesh_mode = REPLICATED # SBMSurfaceMeshBuilder requires a serial mesh for its In-Out test
       recover = false
       detail = 'in 2D with lambda = 1.'
     []
@@ -33,7 +32,7 @@
       type = 'Exodiff'
       input = '3D_lambda1.i'
       exodiff = '3D_lambda1_out.e'
-      mesh_mode = REPLICATED
+      mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
       recover = false
       detail = 'in 3D with lambda = 1.'
     []
@@ -188,7 +187,6 @@
     type = Exodiff
     input = '2D_triangle_clip.i'
     exodiff = '2D_triangle_clip_out.e'
-    mesh_mode = REPLICATED
     recover = false
     requirement = 'The system shall apply the occupied-ratio in-out classification to a polygonal '
                   'surface with sharp corners on a refined mesh, marking an element whose nodes all '

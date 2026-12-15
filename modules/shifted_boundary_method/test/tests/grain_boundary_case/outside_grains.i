@@ -19,11 +19,13 @@
     subdomain_ids = 10
   []
   [grains]
-    type = SubdomainGrainIDGenerator
+    type = SubdomainsFromBoundaryMeshGenerator
     input = background_mesh
     boundary_mesh = boundary_mesh
   []
   final_generator = grains
+  # Keep element IDs independent of distributed partitioning for ElementIDAux exodiff
+  allow_renumbering = false
 []
 
 [AuxVariables]

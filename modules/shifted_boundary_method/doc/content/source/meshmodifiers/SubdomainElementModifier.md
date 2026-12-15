@@ -22,8 +22,7 @@ For each element the modifier:
 Set `subdomain_id_tester` to a `PointInSubdomainCheckUO`. Use `lambda` to control how much
 of an intercepted element must fall inside a surface before it is reassigned, and set
 `mark_intercepted` together with `subdomain_id_intercepted` to place every intercepted
-element into a single dedicated subdomain instead. Because the underlying in-out test
-requires a replicated surface mesh, run these tests with `mesh_mode = REPLICATED`.
+element into a single dedicated subdomain instead.
 
 !syntax description /MeshModifiers/SubdomainElementModifier
 
