@@ -2,8 +2,8 @@
   [square]
     type = GeneratedMeshGenerator
     dim = 2
-    nx = 8
-    ny = 8
+    nx = 4
+    ny = 2
   []
   [split]
     type = SubdomainsFromPartitionerGenerator

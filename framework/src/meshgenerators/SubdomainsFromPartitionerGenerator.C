@@ -73,15 +73,14 @@ SubdomainsFromPartitionerGenerator::generate()
   // Extract the mesh
   auto block_mesh = buildMeshBaseObject();
   if (has_restriction)
-  {
     MooseMeshUtils::convertBlockToMesh(
         *mesh, *block_mesh, getParam<std::vector<SubdomainName>>("included_subdomains"));
-    // Partitioners that use the element graph need the neighbors of the extracted elements
-    if (!block_mesh->preparation().has_neighbor_ptrs)
-      block_mesh->find_neighbors();
-  }
   else
     block_mesh = mesh->clone();
+
+  // Partitioners that use the element graph need the neighbors of the elements
+  if (!block_mesh->preparation().has_neighbor_ptrs)
+    block_mesh->find_neighbors();
 
   // Get the partitioner
   const auto & partitioner = mesh->partitioner();
