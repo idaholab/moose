@@ -3985,34 +3985,36 @@ NonlinearSystemBase::checkPeriodicNodalBCs() const
   if (!pbs || pbs->empty())
     return;
 
-  std::vector<const ResidualObject *> nodal_bcs;
+  // Each nodal BC with each of its variables, and the boundaries with a nodal BC for each variable
+  std::vector<std::pair<const ResidualObject *, const MooseVariableBase *>> bc_vars;
+  std::map<unsigned int, std::set<BoundaryID>> var_bnd_ids;
+  const auto add_bc = [&bc_vars, &var_bnd_ids](const ResidualObject & bc)
+  {
+    const auto & bnd_ids = dynamic_cast<const BoundaryRestrictable &>(bc).boundaryIDs();
+    for (const auto * const var : bc.variables())
+    {
+      bc_vars.emplace_back(&bc, var);
+      var_bnd_ids[var->number()].insert(bnd_ids.begin(), bnd_ids.end());
+    }
+  };
   for (const auto & bc : _nodal_bcs.getObjects())
-    nodal_bcs.push_back(bc.get());
+    add_bc(*bc);
 #ifdef MOOSE_KOKKOS_ENABLED
   for (const auto & bc : _kokkos_nodal_bcs.getObjects())
-    nodal_bcs.push_back(bc.get());
+    add_bc(*bc);
 #endif
-  if (nodal_bcs.empty())
+  if (bc_vars.empty())
     return;
-
-  // Boundaries with a nodal boundary condition, for each variable
-  std::map<unsigned int, std::set<BoundaryID>> var_bnd_ids;
-  for (const auto * const bc : nodal_bcs)
-  {
-    const auto & bnd_ids = dynamic_cast<const BoundaryRestrictable &>(*bc).boundaryIDs();
-    var_bnd_ids[bc->variable().number()].insert(bnd_ids.begin(), bnd_ids.end());
-  }
 
   const auto & boundary_info = _mesh.getMesh().get_boundary_info();
   // Matches nodes within a tolerance relative to the element size, so any mesh scale works
   const auto point_locator = _mesh.getPointLocator();
   std::vector<BoundaryID> node_bnd_ids;
 
-  for (const auto * const bc : nodal_bcs)
+  for (const auto & [bc, var] : bc_vars)
   {
-    const auto & var = bc->variable();
     const auto & bnd_ids = dynamic_cast<const BoundaryRestrictable &>(*bc).boundaryIDs();
-    const auto & var_ids = libmesh_map_find(var_bnd_ids, var.number());
+    const auto & var_ids = libmesh_map_find(var_bnd_ids, var->number());
     const auto has_nodal_bc = [&boundary_info, &var_ids](const Node & node)
     {
       return std::any_of(var_ids.begin(),
@@ -4020,28 +4022,29 @@ NonlinearSystemBase::checkPeriodicNodalBCs() const
                          [&](const auto id) { return boundary_info.has_boundary_id(&node, id); });
     };
 
-    // The range holds the local and ghosted boundary nodes. The elements across the periodic
-    // boundaries of local elements are ghosted, so the periodic images of local nodes are found.
+    // Every process checks the boundary nodes it has, ghosts included. The process that owns an
+    // element with a periodic side through a node has the periodic neighbor of that element, so it
+    // has the periodic image of the node as well.
     for (const auto * const bnd_node : *_mesh.getBoundaryNodeRange())
     {
       const Node & node = *bnd_node->_node;
-      if (!bnd_ids.count(bnd_node->_bnd_id) || !node.n_dofs(number(), var.number()))
+      if (!bnd_ids.count(bnd_node->_bnd_id) || !node.n_dofs(number(), var->number()))
         continue;
 
       boundary_info.boundary_ids(&node, node_bnd_ids);
       for (const auto node_bnd_id : node_bnd_ids)
       {
         const auto * const pb = pbs->boundary(node_bnd_id);
-        if (!pb || !pb->is_my_variable(var.number()))
+        if (!pb || !pb->is_my_variable(var->number()))
           continue;
 
         const Node * const image = point_locator->locate_node(pb->get_corresponding_pos(node));
-        if (image && image->n_dofs(number(), var.number()) && !has_nodal_bc(*image))
+        if (image && image->n_dofs(number(), var->number()) && !has_nodal_bc(*image))
           bc->paramError("boundary",
                          "This nodal boundary condition is applied at the node at ",
                          static_cast<const Point &>(node),
                          ", but no nodal boundary condition for the variable '",
-                         var.name(),
+                         var->name(),
                          "' is applied at its periodic image at ",
                          static_cast<const Point &>(*image),
                          ". The periodic boundary condition replaces the equation of one of the "

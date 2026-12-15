@@ -53,7 +53,7 @@ must therefore be applied at every periodic image of its nodes, for example by l
 the cell in the [!param](/Mesh/ExtraNodesetGenerator/coord) parameter of
 [ExtraNodesetGenerator](ExtraNodesetGenerator.md). The system reports an error if a periodic image
 of such a node has no nodal boundary condition for the same variable. Nodal boundary conditions at
-the periodic images of a node must prescribe the same value.
+the periodic images of a node must also prescribe the same value, which the system does not check.
 
 !syntax list /BCs/Periodic objects=True actions=False subsystems=False
 
