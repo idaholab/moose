@@ -1,0 +1,41 @@
+[Tests]
+  issues = '#19830 #32558'
+  design = 'HSBoundaryHeatFluxAC.md'
+
+  [energy_conservation]
+    requirement = 'The system shall be able to apply a specified heat flux on the boundary of a '
+                  'heat structure action component and show conservation of energy'
+
+    [cylindrical]
+      type = CSVDiff
+      input = 'cylindrical.i'
+      csvdiff = 'cylindrical_out.csv'
+      gold_dir = '../../components/hs_boundary_heat_flux/gold'
+      abs_zero = 1e-6
+      restep = false # Test is prescribed to abort on failed timestep
+      detail = 'for a cylindrical heat structure, with a heat rate post-processor consistent with '
+               'the applied heat flux, and'
+    []
+    [plate]
+      type = CSVDiff
+      input = 'plate.i'
+      csvdiff = 'plate_out.csv'
+      gold_dir = '../../components/hs_boundary_heat_flux/gold'
+      abs_zero = 1e-6
+      restep = false # Test is prescribed to abort on failed timestep
+      detail = 'for a plate heat structure.'
+    []
+  []
+
+  [energy_conservation_from_file_3d]
+    type = 'CSVDiff'
+    input = 'from_file_3d.i'
+    csvdiff = 'from_file_3d_out.csv'
+    gold_dir = '../../components/hs_boundary_heat_flux/gold'
+    abs_zero = 1e-6
+    # because output has execute_on = 'final'
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to apply a heat flux boundary condition on the boundary of a heat structure action component created from a 3D mesh file and show conservation of energy.'
+  []
+[]

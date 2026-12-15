@@ -223,3 +223,54 @@ TEST(MooseCoordTest, testLengthUnit)
 
   EXPECT_TRUE(mesh->lengthUnit() == MooseUnits("1*m"));
 }
+
+// setCoordSystem() and setGeneralAxisymmetricCoordAxes() can be called more than once, each time
+// for different blocks, and only affect the blocks that they are given
+TEST(MooseCoordTest, testCoordSystemMultipleCalls)
+{
+  const char * argv[2] = {"foo", "\0"};
+
+  std::shared_ptr<MooseApp> app = Moose::createMooseApp("MooseUnitApp", 1, (char **)argv);
+  auto * factory = &app->getFactory();
+
+  auto mesh = factory->create<MeshGeneratorMesh>(
+      "MeshGeneratorMesh", "moose_mesh", factory->getValidParams("MeshGeneratorMesh"));
+  app->actionWarehouse().mesh() = mesh;
+
+  {
+    InputParameters params = factory->getValidParams("GeneratedMeshGenerator");
+    params.set<unsigned int>("nx") = 3;
+    params.set<unsigned int>("ny") = 1;
+    params.set<MooseEnum>("dim") = "2";
+    auto mesh_gen =
+        factory->create<GeneratedMeshGenerator>("GeneratedMeshGenerator", "mesh_gen", params);
+    auto lm_mesh = mesh_gen->generate();
+    // One element per subdomain: 0, 1, 2
+    for (auto * elem : lm_mesh->active_element_ptr_range())
+      elem->subdomain_id() = elem->id();
+    mesh->setMeshBase(std::move(lm_mesh));
+  }
+  mesh->prepare();
+
+  const auto rz = MultiMooseEnum("XYZ RZ RSPHERICAL", "RZ");
+  const auto axis = [](const Real y)
+  { return std::vector{std::make_pair(Point(0, y, 0), RealVectorValue(0, 1, 0))}; };
+
+  mesh->setCoordSystem({"0"}, rz);
+  EXPECT_EQ(mesh->getCoordSystem(0), Moose::COORD_RZ);
+  EXPECT_EQ(mesh->getCoordSystem(1), Moose::COORD_XYZ);
+  EXPECT_EQ(mesh->getCoordSystem(2), Moose::COORD_XYZ);
+  mesh->setGeneralAxisymmetricCoordAxes({"0"}, axis(0));
+
+  mesh->setCoordSystem({"2"}, rz);
+  EXPECT_EQ(mesh->getCoordSystem(0), Moose::COORD_RZ);
+  EXPECT_EQ(mesh->getCoordSystem(1), Moose::COORD_XYZ);
+  EXPECT_EQ(mesh->getCoordSystem(2), Moose::COORD_RZ);
+
+  // Block 2 does not have an axis yet
+  EXPECT_THROW(mesh->checkCoordinateSystems(), std::exception);
+  mesh->setGeneralAxisymmetricCoordAxes({"2"}, axis(5));
+  mesh->checkCoordinateSystems();
+  EXPECT_EQ(mesh->getGeneralAxisymmetricCoordAxis(0).first, Point(0, 0, 0));
+  EXPECT_EQ(mesh->getGeneralAxisymmetricCoordAxis(2).first, Point(0, 5, 0));
+}
