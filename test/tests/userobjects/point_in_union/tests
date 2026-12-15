@@ -83,7 +83,6 @@
     type = 'Exodiff'
     input = 'union_mesh_and_stl.i'
     exodiff = 'union_mesh_and_stl_out.e'
-    mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
     recover = false
     requirement = 'The system shall classify a point as contained when it is inside either a '
                   'generator-built closed three-dimensional TRI3 surface mesh or a closed '
