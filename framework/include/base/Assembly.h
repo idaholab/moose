@@ -2025,10 +2025,11 @@ public:
   }
 
   /**
-   * @return The current position of \p node with the derivatives with respect to the
-   * displacement degrees of freedom of this assembly's system
+   * @return The current position of the node with local index \p node_index on the face \p face,
+   * with the derivatives with respect to the displacement degrees of freedom of this assembly's
+   * system, see Moose::Mortar::nodalCoordinate()
    */
-  ADPoint adNodalPoint(const Node & node) const;
+  ADPoint adNodalPoint(const Elem & face, unsigned int node_index) const;
 
   /**
    * Request the AD shape function values of \p type at the mortar segment quadrature points for

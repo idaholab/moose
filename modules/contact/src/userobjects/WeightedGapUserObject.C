@@ -267,8 +267,8 @@ WeightedGapUserObject::contactNormal(const Elem & lower_secondary_elem,
   if (normal_it != _ad_nodal_normals.end())
     return normal_it->second;
 
-  amg().computeADNodalNormals([this](const Node & coordinate_node)
-                              { return nodalCoordinate(coordinate_node); },
+  amg().computeADNodalNormals([this](const Elem & face, const unsigned int node_index)
+                              { return nodalCoordinate(face, node_index); },
                               _ad_nodal_normals);
   return libmesh_map_find(_ad_nodal_normals, node);
 }
@@ -291,14 +291,15 @@ template GenericRealVectorValue<true>
 WeightedGapUserObject::genericContactNormal<true>(const Elem &, unsigned int) const;
 
 ADPoint
-WeightedGapUserObject::nodalCoordinate(const Node & node) const
+WeightedGapUserObject::nodalCoordinate(const Elem & face, const unsigned int node_index) const
 {
   mooseAssert(shouldRecordNodalNormalDerivatives(),
               "AD nodal coordinates should only be requested while recording nodal-normal "
               "derivatives.");
   mooseAssert(Moose::doDerivatives(_subproblem, _sys),
               "AD nodal coordinates require derivative recording.");
-  return Moose::Mortar::nodalCoordinate(node, {{_disp_x_var, _disp_y_var, _disp_z_var}});
+  return Moose::Mortar::nodalCoordinate(
+      face, node_index, {{_disp_x_var, _disp_y_var, _disp_z_var}});
 }
 
 void

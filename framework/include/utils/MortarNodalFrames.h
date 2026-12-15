@@ -28,6 +28,7 @@ class MooseVariableFE;
 typedef MooseVariableFE<Real> MooseVariable;
 namespace libMesh
 {
+class DofMap;
 class Elem;
 class Node;
 }
@@ -37,12 +38,49 @@ namespace Moose
 namespace Mortar
 {
 /**
- * @param node A node of the displaced mesh
- * @param disp_vars The x, y, and z displacement variables; the z entry is null in 2D
- * @return The current coordinates of \p node, carrying a unit derivative with respect to each of
- * its displacement degrees of freedom
+ * Add the derivatives of the position of a node of \p elem in \p direction with respect to the
+ * degrees of freedom of the LAGRANGE displacement variable \p var_num, for a node without a degree
+ * of freedom of that variable, such as a QUAD9 mid-edge node with FIRST order displacements.
+ * DisplacedProblem moves such a node by the nodal_soln of the element degrees of freedom.
+ * @param dof_map The degree of freedom map of the system of \p var_num
+ * @param elem An element with the degrees of freedom of \p var_num that contains the node
+ * @param node_index The local index of the node in \p elem
+ * @param var_num The displacement variable number
+ * @param direction The displacement direction of \p var_num
+ * @param point The position of the node, whose derivatives are augmented
  */
-ADPoint nodalCoordinate(const Node & node, const std::array<const MooseVariable *, 3> & disp_vars);
+void addNodalSolnDerivatives(const libMesh::DofMap & dof_map,
+                             const Elem & elem,
+                             unsigned int node_index,
+                             unsigned int var_num,
+                             unsigned int direction,
+                             ADPoint & point);
+
+/**
+ * @param face A face of the displaced mesh: a lower-dimensional mortar element, or a surface
+ * element without an interior parent
+ * @param node_index The local index of the node in \p face
+ * @param sys The system that holds the displacement variables
+ * @param disp_numbers_and_directions The displacement variable numbers and their directions
+ * @return The current coordinates of the node, with their derivatives with respect to the
+ * displacement degrees of freedom, also when the node has none of its own
+ */
+ADPoint nodalCoordinate(
+    const Elem & face,
+    unsigned int node_index,
+    const SystemBase & sys,
+    const std::vector<std::pair<unsigned int, unsigned short>> & disp_numbers_and_directions);
+
+/**
+ * @param face A face of the displaced mesh, see the overload above
+ * @param node_index The local index of the node in \p face
+ * @param disp_vars The x, y, and z displacement variables; the z entry is null in 2D
+ * @return The current coordinates of the node, with their derivatives with respect to the
+ * displacement degrees of freedom, also when the node has none of its own
+ */
+ADPoint nodalCoordinate(const Elem & face,
+                        unsigned int node_index,
+                        const std::array<const MooseVariable *, 3> & disp_vars);
 
 /**
  * @param disp_vars The x, y, and z displacement variables; the z entry is null in 2D

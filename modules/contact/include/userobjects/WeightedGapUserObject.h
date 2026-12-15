@@ -253,9 +253,10 @@ protected:
   }
 
   /**
-   * Add displacement derivatives to the node's current coordinate.
+   * Add displacement derivatives to the current coordinate of the node with local index
+   * \p node_index on \p face.
    */
-  ADPoint nodalCoordinate(const Node & node) const;
+  ADPoint nodalCoordinate(const Elem & face, unsigned int node_index) const;
 
   /// The base finite element problem
   FEProblemBase & _fe_problem;

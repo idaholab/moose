@@ -2109,7 +2109,7 @@ AutomaticMortarGeneration::computeNodalGeometry()
 
 void
 AutomaticMortarGeneration::computeADNodalNormals(
-    const std::function<ADPoint(const Node &)> & coordinate,
+    const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
     std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals) const
 {
   const auto dim = _mesh.mesh_dimension();
@@ -2182,10 +2182,17 @@ AutomaticMortarGeneration::computeADNodalNormals(
       mooseAssert(n_mapping_shape_functions <= parent_side_elem->n_nodes(),
                   "The mapping basis must not index past the side element's nodes.");
 
+      // The lower-dimensional secondary element shares the nodes of the parent side
       std::vector<ADPoint> side_points;
       side_points.reserve(n_mapping_shape_functions);
       for (const auto side_node_index : make_range(n_mapping_shape_functions))
-        side_points.push_back(coordinate(parent_side_elem->node_ref(side_node_index)));
+      {
+        const auto node_index =
+            secondary_elem->get_node_index(&parent_side_elem->node_ref(side_node_index));
+        mooseAssert(node_index != libMesh::invalid_uint,
+                    "The parent side node must be a node of the secondary element");
+        side_points.push_back(coordinate(*secondary_elem, node_index));
+      }
 
       for (const auto qp : index_range(face_points))
       {
@@ -2251,7 +2258,7 @@ AutomaticMortarGeneration::computeADNodalNormals(
 void
 AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
     const Elem & msm_elem,
-    const std::function<ADPoint(const Node &)> & coordinate,
+    const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
     const std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals,
     const QBase & qrule_msm,
     const std::vector<Point> & secondary_xi,
@@ -2293,7 +2300,7 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
     {
       const auto phi = Moose::fe_lagrange_1D_shape(order, n, xi);
       const auto dphi = Moose::fe_lagrange_1D_shape_deriv(order, n, xi);
-      result.x.add_scaled(coordinate(face.node_ref(n)), phi);
+      result.x.add_scaled(coordinate(face, n), phi);
       result.dx_dxi.add_scaled(face.point(n), dphi);
       if (with_normals)
       {
@@ -2326,19 +2333,18 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
     if (secondary_node)
     {
       // A secondary node projected onto the primary face along its nodal normal
-      const Node & node = secondary_elem.node_ref(xi1 < 0 ? 0 : 1);
-      const auto & normal = libmesh_map_find(nodal_normals, &node);
+      const unsigned int node_index = xi1 < 0 ? 0 : 1;
+      const auto & normal = libmesh_map_find(nodal_normals, secondary_elem.node_ptr(node_index));
       const auto primary_point = evaluate(primary_elem, xi2, false);
-      const ADReal F = cross(primary_point.x - coordinate(node), normal);
+      const ADReal F = cross(primary_point.x - coordinate(secondary_elem, node_index), normal);
       const Real dF_dxi = cross(primary_point.dx_dxi, MetaPhysicL::raw_value(normal));
       dxi2 = -F / dF_dxi;
     }
     else
     {
       // A primary node projected onto the secondary face along the interpolated nodal normal
-      const Node & node = primary_elem.node_ref(xi2 < 0 ? 0 : 1);
       const auto secondary_point = evaluate(secondary_elem, xi1, true);
-      const auto u = secondary_point.x - coordinate(node);
+      const auto u = secondary_point.x - coordinate(primary_elem, xi2 < 0 ? 0 : 1);
       const ADReal F = cross(u, secondary_point.normal);
       const Real dF_dxi =
           cross(secondary_point.dx_dxi, MetaPhysicL::raw_value(secondary_point.normal)) +
@@ -2387,7 +2393,7 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
 void
 AutomaticMortarGeneration::mortarSegmentGeometryDerivatives3d(
     const Elem & msm_elem,
-    const std::function<ADPoint(const Node &)> & coordinate,
+    const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
     const std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals,
     const QBase & qrule_msm,
     const std::vector<Point> & secondary_xi,
@@ -2419,7 +2425,7 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives3d(
     for (const auto n : Moose::Mortar::getMortarSubElementNodeIndices(face, result.sub_elem))
     {
       result.nodes.push_back(face.node_ptr(n));
-      result.points.push_back(coordinate(face.node_ref(n)));
+      result.points.push_back(coordinate(face, n));
     }
     result.type = result.nodes.size() == 3 ? TRI3 : QUAD4;
     return result;

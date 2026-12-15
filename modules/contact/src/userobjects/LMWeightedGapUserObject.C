@@ -365,8 +365,8 @@ LMWeightedGapUserObject::adFullNodalIntegrals(const Elem * const elem)
   _nodal_scaling_fe->reinit(elem);
 
   std::vector<ADPoint> nodes;
-  for (const auto & node : elem->node_ref_range())
-    nodes.push_back(nodalCoordinate(node));
+  for (const auto n : elem->node_index_range())
+    nodes.push_back(nodalCoordinate(*elem, n));
 
   std::vector<ADReal> integrals(phi.size(), 0);
   for (const auto qp : make_range(_nodal_scaling_qrule->n_points()))

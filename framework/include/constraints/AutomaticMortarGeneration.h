@@ -302,11 +302,12 @@ public:
   /**
    * Build the normalized JxW-weighted secondary nodal normals from AD nodal coordinates.
    *
-   * The coordinate functor adds displacement derivatives to each node's current coordinates, so the
-   * stored normal values and their derivatives use the same geometry state.
+   * The coordinate functor returns the current coordinates of a node, given by a face and its local
+   * index on that face, with their displacement derivatives, so the stored normal values and their
+   * derivatives use the same geometry state.
    */
   void
-  computeADNodalNormals(const std::function<ADPoint(const Node &)> & coordinate,
+  computeADNodalNormals(const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
                         std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals) const;
 
   /**
@@ -318,7 +319,8 @@ public:
    * implicit-function-theorem step on each projection equation gives these derivatives without
    * changing the Real geometry.
    * @param msm_elem The mortar segment element
-   * @param coordinate Functor returning the position of a node with its displacement derivatives
+   * @param coordinate Functor returning the position of a node, given by a face and its local index
+   * on that face, with its displacement derivatives
    * @param nodal_normals The secondary nodal normals with their displacement derivatives, as
    * built by computeADNodalNormals()
    * @param qrule_msm The quadrature rule on the mortar segment
@@ -330,7 +332,7 @@ public:
    */
   void mortarSegmentGeometryDerivatives(
       const Elem & msm_elem,
-      const std::function<ADPoint(const Node &)> & coordinate,
+      const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
       const std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals,
       const libMesh::QBase & qrule_msm,
       const std::vector<Point> & secondary_xi,
@@ -529,7 +531,7 @@ private:
   /// The 3D part of mortarSegmentGeometryDerivatives()
   void mortarSegmentGeometryDerivatives3d(
       const Elem & msm_elem,
-      const std::function<ADPoint(const Node &)> & coordinate,
+      const std::function<ADPoint(const Elem &, unsigned int)> & coordinate,
       const std::unordered_map<const Node *, ADRealVectorValue> & nodal_normals,
       const libMesh::QBase & qrule_msm,
       const std::vector<Point> & secondary_xi,

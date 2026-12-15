@@ -134,7 +134,8 @@ loopOverMortarSegments(
   // every mortar segment geometry derivative needs them. Residual-only evaluations use the Real
   // geometry.
   const bool geometry_derivatives = amg.segmentGeometryDerivatives() && ADReal::do_derivatives;
-  const auto ad_coordinate = [&assembly](const Node & node) { return assembly.adNodalPoint(node); };
+  const auto ad_coordinate = [&assembly](const Elem & face, const unsigned int node_index)
+  { return assembly.adNodalPoint(face, node_index); };
   std::unordered_map<const Node *, ADRealVectorValue> ad_nodal_normals;
   if (geometry_derivatives)
     amg.computeADNodalNormals(ad_coordinate, ad_nodal_normals);

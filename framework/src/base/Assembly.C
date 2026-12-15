@@ -20,6 +20,7 @@
 #include "XFEMInterface.h"
 #include "DisplacedSystem.h"
 #include "MooseMeshUtils.h"
+#include "MortarNodalFrames.h"
 
 // libMesh
 #include "libmesh/coupling_matrix.h"
@@ -2649,18 +2650,11 @@ Assembly::reinitNeighborLowerDElem(const Elem * elem)
 }
 
 ADPoint
-Assembly::adNodalPoint(const Node & node) const
+Assembly::adNodalPoint(const Elem & face, const unsigned int node_index) const
 {
-  ADPoint point = node;
-  const auto sys_num = _sys.number();
-  if (ADReal::do_derivatives && sys_num == _subproblem.currentNlSysNum())
-    for (const auto & [disp_num, direction] : _disp_numbers_and_directions)
-      // Enriched elements can have mapping nodes without independent displacement degrees of
-      // freedom
-      if (node.n_dofs(sys_num, disp_num))
-        Moose::derivInsert(
-            point(direction).derivatives(), node.dof_number(sys_num, disp_num, 0), 1.);
-  return point;
+  if (!ADReal::do_derivatives || _sys.number() != _subproblem.currentNlSysNum())
+    return face.point(node_index);
+  return Moose::Mortar::nodalCoordinate(face, node_index, _sys, _disp_numbers_and_directions);
 }
 
 void
@@ -2698,7 +2692,7 @@ Assembly::setMortarSegmentGeometryDerivatives(const Elem & secondary_face,
     }
     for (const auto a : make_range(face.n_nodes()))
     {
-      const auto node_point = adNodalPoint(face.node_ref(a));
+      const auto node_point = adNodalPoint(face, a);
       for (const auto qp : make_range(n_qp))
       {
         const Point xi = MetaPhysicL::raw_value(ad_xi[qp]);
