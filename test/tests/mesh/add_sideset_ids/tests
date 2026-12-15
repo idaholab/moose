@@ -1,6 +1,13 @@
 [Tests]
   issues = '#23557'
   design = MooseMesh.md
+  [automatic_ids]
+    type = RunApp
+    input = automatic_ids.i
+    issues = '#34706'
+    requirement = 'The system shall preserve existing names and assign consistent, unused IDs to '
+                  'new subdomains, sidesets, and nodesets on every processor.'
+  []
   [add_sideset_ids]
     type = CSVDiff
     input = add_sideset_ids.i
