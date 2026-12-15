@@ -9,8 +9,8 @@ rho = 2
     xmax = 1
     ymin = -1
     ymax = 1
-    nx = 2
-    ny = 2
+    nx = 16
+    ny = 16
     elem_type = TRI6
   []
 []
