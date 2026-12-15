@@ -54,7 +54,7 @@
                  'Outputs/file_base=linear_convergence_out'
       csvdiff = linear_convergence_out.csv
       max_threads = 1 # see libmesh issue #3808
-      detail = 'applies its linear convergence object to its system only, and'
+      detail = 'applies its linear convergence object to its system only,'
     []
     [failure]
       type = RunException
@@ -63,27 +63,26 @@
       expect_err = "solve_v\(FAIL\): system 'v_sys' did not converge"
       absent_out = 'System u_sys: Solve'
       max_threads = 1 # see libmesh issue #3808
-      detail = 'fails if its system does not converge.'
+      detail = 'fails if its system does not converge, and'
+    []
+    [relaxation]
+      type = CSVDiff
+      input = executors.i
+      # u starts at zero, so a relaxation factor of 0.5 halves u and, through its source, w
+      cli_args = '--executor Executors/solve_u/relaxation_factor=0.5 '
+                 'Outputs/file_base=relaxation_out'
+      csvdiff = relaxation_out.csv
+      max_threads = 1 # see libmesh issue #3808
+      detail = 'relaxes its solution against the solution before its solve without a multi-system fixed point iteration.'
     []
   []
 
-  [errors]
-    requirement = 'The system shall report an error if an executor that solves one solver system'
-    [nonlinear_parameter]
-      type = RunException
-      input = executors.i
-      cli_args = '--executor Executors/solve_v/solve_type=NEWTON'
-      expect_err = 'Executors/solve_v/solve_type: This parameter applies only to nonlinear systems'
-      detail = 'gets a nonlinear solver parameter for a linear system, or'
-    []
-    [relaxation]
-      type = RunException
-      input = executors.i
-      cli_args = '--executor Executors/solve_u/relaxation_factor=0.5'
-      expect_err = 'Relaxation requires a multi-system fixed point iteration over this executor'
-      max_threads = 1 # see libmesh issue #3808
-      detail = 'gets a relaxation factor without a multi-system fixed point iteration.'
-    []
+  [nonlinear_parameter]
+    type = RunException
+    input = executors.i
+    cli_args = '--executor Executors/solve_v/solve_type=NEWTON'
+    expect_err = 'Executors/solve_v/solve_type: This parameter applies only to nonlinear systems'
+    requirement = 'The system shall report an error if an executor that solves a linear system gets a nonlinear solver parameter.'
   []
 
   [reserved_name]

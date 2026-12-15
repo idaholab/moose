@@ -33,10 +33,10 @@ SystemSolveExecutor::validParams()
       "linear system uses the linear solver tolerances.");
   // Executioner::validParams adds relaxation_factor for the MultiApp fixed point iteration, which
   // relaxes the transformed variables and postprocessors between MultiApp fixed point iterations.
-  // An executor uses it to relax its system solution between multi-system fixed point iterations.
+  // An executor uses it to relax its system solution against the solution before its solve.
   params.setDocString("relaxation_factor",
                       "Fraction of the new solution that a converged solve keeps. The rest comes "
-                      "from the solution of the previous multi-system fixed point iteration.");
+                      "from the solution before the solve.");
 
   // The label of the status line includes the system name. The default is true if the problem
   // has more than one solver system.
@@ -113,21 +113,16 @@ SystemSolveExecutor::SystemSolveExecutor(const InputParameters & parameters)
   }
   else if (isParamValid("convergence"))
     _fe_problem.setLinearConvergence(_sys.name(), getParam<ConvergenceName>("convergence"));
-
-  // Relaxation needs the solution of the previous multi-system fixed point iteration
-  if (!MooseUtils::absoluteFuzzyEqual(_relaxation_factor, 1.0))
-    _fe_problem.needsPreviousMultiSystemFixedPointIterationSolution(true, _sys.number());
 }
 
 void
 SystemSolveExecutor::initialSetup()
 {
-  // Only a multi-system fixed point iteration stores the solution that relaxation needs. All
-  // executors are constructed at this point, so every MultiSystemFixedPointExecutor has marked its
-  // inner executors.
-  if (!MooseUtils::absoluteFuzzyEqual(_relaxation_factor, 1.0) && !_in_fixed_point_iteration)
-    paramError("relaxation_factor",
-               "Relaxation requires a multi-system fixed point iteration over this executor");
+  // The solution has its parallel type only after the problem initial setup. Each run overwrites
+  // the vector, so mesh changes need not project it.
+  if (!MooseUtils::absoluteFuzzyEqual(_relaxation_factor, 1.0))
+    _previous_solution =
+        &_sys.addVector("relaxation_previous_" + name(), false, _sys.solution().type());
 
   // Convergence objects exist only after the executors
   if (isParamValid("convergence"))
@@ -141,6 +136,9 @@ SystemSolveExecutor::run()
 {
   Result & result = newResult();
 
+  if (_previous_solution)
+    *_previous_solution = _sys.solution();
+
   const auto sys_num = _sys.number();
   if (_is_nonlinear)
     _fe_problem.solve(sys_num);
@@ -151,8 +149,8 @@ SystemSolveExecutor::run()
   {
     if (_fe_problem.converged(sys_num))
     {
-      _sys.applyFixedPointRelaxation(_relaxation_factor,
-                                     Moose::SolutionIterationType::MultiSystemFixedPoint);
+      if (_previous_solution)
+        _sys.applyRelaxation(_relaxation_factor, *_previous_solution);
 
       // Store the accepted, possibly relaxed LinearFV solution for nonlinear lagging
       if (!_is_nonlinear)

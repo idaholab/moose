@@ -26,9 +26,6 @@ public:
 
   virtual void initialSetup() override;
 
-  /// Records that a multi-system fixed point iteration runs this executor
-  void setInFixedPointIteration() { _in_fixed_point_iteration = true; }
-
 protected:
   virtual Result run() override;
 
@@ -36,10 +33,10 @@ protected:
   SolverSystem & _sys;
   /// Whether the system is a nonlinear system
   const bool _is_nonlinear;
-  /// The fraction of the new solution that a converged solve keeps, see SolverSystem::applyFixedPointRelaxation
+  /// The fraction of the new solution that a converged solve keeps, see SolverSystem::applyRelaxation
   const Real _relaxation_factor;
   /// The label of the convergence status line
   const std::string _solve_name;
-  /// Whether a multi-system fixed point iteration runs this executor
-  bool _in_fixed_point_iteration = false;
+  /// The solution before the last solve, which relaxation uses. Null without relaxation.
+  NumericVector<Number> * _previous_solution = nullptr;
 };

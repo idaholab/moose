@@ -8,7 +8,6 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "MultiSystemFixedPointExecutor.h"
-#include "SystemSolveExecutor.h"
 #include "FEProblemBase.h"
 #include "SolverSystem.h"
 #include "AuxiliarySystem.h"
@@ -40,12 +39,7 @@ MultiSystemFixedPointExecutor::MultiSystemFixedPointExecutor(const InputParamete
   : Executor(parameters)
 {
   for (const auto & name : getParam<std::vector<ExecutorName>>("inner_executors"))
-  {
-    auto & inner = getExecutorByName<Executor>(name);
-    _sweep.push_back(&inner);
-    if (auto * const system_solve = dynamic_cast<SystemSolveExecutor *>(&inner))
-      system_solve->setInFixedPointIteration();
-  }
+    _sweep.push_back(&getExecutorByName<Executor>(name));
 
   // The backward sweep skips the last executor of the forward sweep, whose inputs have not
   // changed since it ran
@@ -64,7 +58,7 @@ MultiSystemFixedPointExecutor::initialSetup()
     _convergence->checkIterationType(ConvergenceIterationTypes::MULTISYSTEM_FIXED_POINT);
   }
 
-  // Store the previous iteration of every system that needs it, for example for relaxation
+  // Store the previous iteration of every system that needs it
   for (const auto sys_num : make_range(_fe_problem.numSolverSystems()))
     if (_fe_problem.needsPreviousMultiSystemFixedPointIterationSolution(sys_num))
     {
