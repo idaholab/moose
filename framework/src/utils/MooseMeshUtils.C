@@ -1272,6 +1272,16 @@ convertBlockToMesh(MeshBase & source_mesh,
       mooseException("The target_block '", target_blocks[i], "' was not found within the mesh.");
     }
 
+  // A block listed twice, e.g. once by name and once by id, would be copied twice
+  std::map<SubdomainID, SubdomainName> listed_blocks;
+  for (const auto i : index_range(target_block_ids))
+  {
+    const auto [it, inserted] = listed_blocks.emplace(target_block_ids[i], target_blocks[i]);
+    if (!inserted)
+      mooseException(
+          "The blocks '", it->second, "' and '", target_blocks[i], "' are the same block.");
+  }
+
   // know which nodes have already been inserted, by tracking the old mesh's node's ids'
   std::unordered_map<dof_id_type, dof_id_type> old_new_node_map;
 
