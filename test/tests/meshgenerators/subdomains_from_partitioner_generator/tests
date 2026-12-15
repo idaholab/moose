@@ -14,4 +14,30 @@
     # Centroid partitioner returns "not implemented" on distributed mesh
     mesh_mode = replicated
   []
+  [graph_partitioner]
+    requirement = 'The system shall assign compact subdomains from a partitioner that uses the element graph when it splits'
+    issues = '#34705'
+    [all_subdomains]
+      type = CSVDiff
+      input = 'graph_partitioner.i'
+      csvdiff = 'graph_partitioner_out.csv'
+      # The generator warns when num_partitions differs from the number of processes
+      min_parallel = 2
+      max_parallel = 2
+      detail = 'the whole mesh, and'
+    []
+    [included_subdomains]
+      type = CSVDiff
+      input = 'graph_partitioner.i'
+      cli_args = 'Mesh/split/included_subdomains=0'
+      csvdiff = 'graph_partitioner_out.csv'
+      # The generator warns when num_partitions differs from the number of processes
+      min_parallel = 2
+      max_parallel = 2
+      # Extracting the included subdomains is not implemented for distributed meshes
+      mesh_mode = replicated
+      prereq = 'graph_partitioner/all_subdomains'
+      detail = 'only the included subdomains of the mesh.'
+    []
+  []
 []
