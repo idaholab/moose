@@ -20,6 +20,7 @@
   []
   [phy:conservation_inv]
     type = CSVDiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.conservation.i'
     csvdiff = 'phy.conservation.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_3d/gold'

@@ -4,6 +4,7 @@
 
   [hs_boundary]
     type = CSVDiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'hs_boundary.i'
     csvdiff = 'hs_boundary_out.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -56,6 +57,7 @@
   []
   [phy:T_wall_transfer_3eqn_x]
     type = Exodiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.T_wall_transfer_3eqn_x.i'
     exodiff = 'phy.T_wall_transfer_3eqn_x_out.e'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -71,6 +73,7 @@
   []
   [phy:T_wall_transfer_3eqn_y]
     type = Exodiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.T_wall_transfer_3eqn_y.i'
     exodiff = 'phy.T_wall_transfer_3eqn_y_out.e'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -86,6 +89,7 @@
   []
   [phy:T_wall_transfer_3eqn_z]
     type = Exodiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.T_wall_transfer_3eqn_z.i'
     exodiff = 'phy.T_wall_transfer_3eqn_z_out.e'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -136,6 +140,7 @@
   []
   [err:missing_hw]
     type = 'RunException'
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'err.1phase.i'
     expect_err = "hx: The parameter 'Hw' must be provided when using simple closures."
     requirement = 'The system shall report an error if the wall heat transfer coefficient of a heat structure heat transfer ActionComponent is missing when using simple closures.'
@@ -143,6 +148,7 @@
 
   [phy:conservation_1phase_plate]
     type = CSVDiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.conservation_1phase.i'
     csvdiff = 'phy.conservation_1phase_plate_rdg.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -161,6 +167,7 @@
   []
   [phy:conservation_1phase_cylinder]
     type = CSVDiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.conservation_1phase.i'
     csvdiff = 'phy.conservation_1phase_cylinder_rdg.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -180,6 +187,7 @@
 
   [phy:heat_structure_multiple_3eqn]
     type = 'CSVDiff'
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.heat_structure_multiple_3eqn.i'
     csvdiff = 'phy.heat_structure_multiple_3eqn_rdg_out.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
@@ -195,6 +203,7 @@
 
   [phy:T_wall_transfer_3eqn_x_lengths]
     type = Exodiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'phy.T_wall_transfer_3eqn_x.i'
     exodiff = 'phy.T_wall_transfer_3eqn_x_lengths.e'
     # The solution is the same as that of the classic component's gold file; this one differs only in

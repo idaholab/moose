@@ -33,6 +33,7 @@
   []
   [separated]
     type = CSVDiff
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
     input = 'separated.i'
     csvdiff = 'separated_out.csv'
     gold_dir = '../../components/heat_structure_2d_coupler/gold'

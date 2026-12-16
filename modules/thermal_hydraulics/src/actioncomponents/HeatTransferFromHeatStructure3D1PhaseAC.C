@@ -210,7 +210,8 @@ HeatTransferFromHeatStructure3D1PhaseAC::meshAlignment()
   _mesh_alignment->initialize(flow_channel_elem_ids, hs_boundary_info);
 
   // The coupled elements are not adjacent in the mesh, so their coupling must be declared
-  for (const auto fc_elem_id : flow_channel_elem_ids)
+  // (the alignment holds the elements of all processes)
+  for (const auto fc_elem_id : _mesh_alignment->getPrimaryElemIDs())
     if (_mesh_alignment->hasCoupledSecondaryElemIDs(fc_elem_id))
       for (const auto hs_elem_id : _mesh_alignment->getCoupledSecondaryElemIDs(fc_elem_id))
       {
