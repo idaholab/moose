@@ -12,7 +12,7 @@ fi
 # to which we don't yet support Xcode 26.4
 #
 # When updating/bumping these, you should also update
-# conda/mpi/base_build.sh to use the newer versions
+# conda/build/build.sh to use the newer versions
 PRODUCT_VERSION="$(sw_vers -productVersion)"
 IFS='.' read -r OS_MAJOR OS_MINOR _ _ <<< "$PRODUCT_VERSION"
 UNAME="$(uname -m)"
