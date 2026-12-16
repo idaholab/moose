@@ -26,14 +26,6 @@ LinearFVScalarAdvection::validParams()
   params.addRequiredParam<InterpolationMethodName>(
       "advected_interp_method_name",
       "Name of the FVInterpolationMethod to use for the advected quantity.");
-  params.addParam<MooseFunctorName>(
-      "density",
-      "Density multiplying the advective flux, so that the conservative form div(rho phi u) is "
-      "assembled instead of div(phi u). The matching 'factor' must be set on the time derivative "
-      "kernel. A constant density then leaves the solution unchanged, because every term of the "
-      "equation is scaled by the same number; that is only true once every other kernel on this "
-      "variable carries the same factor, so a diffusion or source term left unscaled would "
-      "change the answer.");
   return params;
 }
 
@@ -42,8 +34,6 @@ LinearFVScalarAdvection::LinearFVScalarAdvection(const InputParameters & params)
     FVInterpolationMethodInterface(this),
     _mass_flux_provider(getUserObject<RhieChowMassFlux>("rhie_chow_user_object")),
     _volumetric_face_flux(0.0),
-    _density(isParamValid("density") ? &getFunctor<Real>("density") : nullptr),
-    _face_density(1.0),
     _adv_interp_method(getFVAdvectedInterpolationMethod(
         getParam<InterpolationMethodName>("advected_interp_method_name"))),
     _gradient_field(_adv_interp_method.needsGradients()
@@ -113,17 +103,6 @@ LinearFVScalarAdvection::setupFaceData(const FaceInfo * face_info)
   // Caching the velocity on the face which will be reused in the advection term's matrix and right
   // hand side contributions
   _volumetric_face_flux = _mass_flux_provider.getVolumetricFaceFlux(*face_info);
-
-  // Turn the volumetric flux into a mass flux when a density was supplied. This is applied before
-  // the interpolation below so that the upwind direction is unaffected by it, the density being
-  // positive.
-  if (_density)
-  {
-    const auto face_arg =
-        face_info->neighborPtr() ? makeCDFace(*face_info) : singleSidedFaceArg(face_info);
-    _face_density = (*_density)(face_arg, determineState());
-    _volumetric_face_flux *= _face_density;
-  }
 
   // Only internal faces need advected interpolation results; boundary contributions are handled
   // through the linear FV boundary conditions.

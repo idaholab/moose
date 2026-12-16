@@ -29,6 +29,13 @@ LinearWCNSFV2PScalarAdvection::validParams()
       "Leave it unset and the drift takes the same scheme as the mixture flux. Setting it is what "
       "allows a limiter to act on the drift correction alone, which is the treatment a bounded "
       "phase fraction needs at high dispersed phase fraction.");
+  params.addParam<MooseFunctorName>(
+      "density",
+      "Density multiplying the advective fluxes, so that the conservative form "
+      "div(rho alpha u_d) is assembled instead of div(alpha u_d). For the dispersed phase mass "
+      "balance this is the dispersed phase density, not the mixture density the Rhie-Chow mass "
+      "flux carries. The matching 'factor' must be set on the time derivative kernel, and every "
+      "other kernel on this variable must carry the same density.");
   params.addParam<std::vector<BoundaryName>>(
       "slip_boundaries",
       {},
@@ -56,6 +63,8 @@ LinearWCNSFV2PScalarAdvection::LinearWCNSFV2PScalarAdvection(const InputParamete
         _drift_adv_interp_method.needsGradients()
             ? &_var.requestCellGradients(_drift_adv_interp_method.gradientMethodName())
             : nullptr),
+    _density(isParamValid("density") ? &getFunctor<Real>("density") : nullptr),
+    _face_density(1.0),
     _drift_face_flux(0.0),
     _u_drift(getFunctor<ADReal>("u_drift")),
     _v_drift(isParamValid("v_drift") ? &getFunctor<ADReal>("v_drift") : nullptr),
@@ -98,6 +107,16 @@ void
 LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
 {
   LinearFVScalarAdvection::setupFaceData(face_info);
+
+  // Turn the volumetric mixture flux into a mass flux. The advected interpolation only uses the
+  // sign of the flux, so scaling it after the base class has interpolated leaves that unchanged.
+  if (_density)
+  {
+    const auto face_arg =
+        face_info->neighborPtr() ? makeCDFace(*face_info) : singleSidedFaceArg(face_info);
+    _face_density = (*_density)(face_arg, determineState());
+    _volumetric_face_flux *= _face_density;
+  }
 
   _drift_face_flux = 0.0;
 

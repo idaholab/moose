@@ -52,14 +52,6 @@ protected:
   /// matrix and right hand side contribution
   Real _volumetric_face_flux;
 
-  /// Optional density multiplying the advective flux, so that the conservative form
-  /// div(rho phi u) is assembled rather than div(phi u). Null when absent. The matching 'factor'
-  /// must be set on the time derivative kernel for the pair to be consistent.
-  const Moose::Functor<Real> * const _density;
-
-  /// The density on the current face, set in setupFaceData when a density was supplied
-  Real _face_density;
-
 private:
   /// The interpolation method to use for the advected quantity
   const FVAdvectedInterpolationMethod & _adv_interp_method;

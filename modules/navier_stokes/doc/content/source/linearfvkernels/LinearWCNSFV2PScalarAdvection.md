@@ -2,8 +2,8 @@
 
 This kernel adds the advection of the dispersed phase fraction of a two-phase mixture to the matrix
 and right hand side of the phase transport equation, for the finite volume SIMPLE segregated solver
-[SIMPLE.md]. It extends [LinearFVScalarAdvection.md], whose mixture flux, interpolation methods and
-conservative form it shares, with the drift of the dispersed phase relative to the mixture. It is
+[SIMPLE.md]. It extends [LinearFVScalarAdvection.md], whose mixture flux and interpolation methods
+it shares, with the drift of the dispersed phase relative to the mixture. It is
 added by [WCNSLinearFVTwoPhaseMixturePhysics.md] for the phase fraction.
 
 ## The drift flux, and how it is assembled
@@ -50,9 +50,15 @@ internal to the mesh, such as the interface with a block the variable is not def
 cannot cross an impermeable wall, and the mixture flux returned by the Rhie-Chow object is already
 zero there, so adding a gravity driven drift would advect the phase straight through it.
 
-When [!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/density) is supplied, the drift flux
-is multiplied by the same density as the mixture flux, so that the density multiplies the whole
-phase velocity.
+## The conservative form
+
+When [!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/density) is supplied, both the mixture
+and the drift fluxes are multiplied by it, so that the dispersed phase mass balance
+$\nabla\cdot\left(\rho_d\,\alpha\,\vec{u}_d\right)$ is assembled rather than
+$\nabla\cdot\left(\alpha\,\vec{u}_d\right)$. This is the dispersed phase density $\rho_d$, so
+the mass flux of the Rhie-Chow object, which carries the mixture density, cannot be used in its
+place. The matching [!param](/LinearFVKernels/LinearFVTimeDerivative/factor) must be set on the time
+derivative kernel, and the same density must reach every other term of the equation.
 
 !syntax parameters /LinearFVKernels/LinearWCNSFV2PScalarAdvection
 

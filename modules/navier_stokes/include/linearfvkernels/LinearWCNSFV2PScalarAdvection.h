@@ -52,6 +52,13 @@ private:
   VectorValue<Real> _drift_elem_grad_storage;
   VectorValue<Real> _drift_neighbor_grad_storage;
 
+  /// Density turning the volumetric fluxes into mass fluxes, so that the dispersed phase mass
+  /// balance div(rho_d alpha u_d) is assembled rather than div(alpha u_d). Null when absent.
+  const Moose::Functor<Real> * const _density;
+
+  /// The density on the current face, set in setupFaceData when a density was supplied
+  Real _face_density;
+
   /// The drift contribution to the face flux. The total flux carried across the face is always
   /// the sum of this and the mixture flux.
   Real _drift_face_flux;
