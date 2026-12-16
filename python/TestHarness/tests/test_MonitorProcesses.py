@@ -290,7 +290,7 @@ class TestMemoryMonitor(unittest.TestCase):
     """Test MemoryMonitor on real processes."""
 
     def testNoSample(self):
-        """Test that a process will not be sampled unless we add it"""
+        """Test that a process will not be sampled unless we add it."""
         monitor = MemoryMonitor(interval=0.05)
         monitor.start()
         try:
