@@ -59,7 +59,6 @@
       type = 'CSVDiff'
       input = 'two_equal_blocks_slide_2d.i'
       csvdiff = 'segment_geometry_derivatives_2d.csv'
-      mesh_mode = 'REPLICATED'
       # A linear elastic bulk response with an exact Jacobian isolates the contact Jacobian. The
       # Newton iterations per step drop from 6 to 2 or 3.
       cli_args = 'Physics/SolidMechanics/QuasiStatic/all/strain=SMALL '
@@ -94,7 +93,6 @@
       type = 'CSVDiff'
       input = 'two_equal_blocks_slide_2d.i'
       csvdiff = 'segment_geometry_derivatives_2d_nodal_scaling.csv'
-      mesh_mode = 'REPLICATED'
       # The Newton iterations per sliding step drop from 6 to 2 or 3
       cli_args = 'Physics/SolidMechanics/QuasiStatic/all/strain=SMALL '
                  'Physics/SolidMechanics/QuasiStatic/all/incremental=false '
@@ -113,7 +111,6 @@
       type = 'CSVDiff'
       input = 'two_equal_blocks_slide_3d.i'
       csvdiff = 'segment_geometry_derivatives_3d.csv'
-      mesh_mode = 'REPLICATED'
       # The Newton iterations per sliding step drop from 6 to 2 or 3
       cli_args = 'Physics/SolidMechanics/QuasiStatic/all/strain=SMALL '
                  'Physics/SolidMechanics/QuasiStatic/all/incremental=false '
