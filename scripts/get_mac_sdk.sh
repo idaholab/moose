@@ -27,6 +27,7 @@ if [ "$OS_MAJOR" == "13" ] && [ "$OS_MINOR" -lt 5 ]; then
     SDK_VERSION="13.3"
 elif [ "$OS_MAJOR" == "13" ]; then
     XCODE_VERSION="15.2"
+    XCODE_SHASUM="04e93680c6ddbec84666531be412de778afc8eac6ab2037f4c2be7290818b59b"
     SDK_VERSION="14.2"
 elif [ "$OS_MAJOR" == "14" ] && [ "$OS_MAJOR" -lt 5 ]; then
     XCODE_VERSION="15.4"
