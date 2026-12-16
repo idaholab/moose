@@ -13,6 +13,7 @@
   [test]
     [conduction_plus_radiation]
       type = Exodiff
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'hs_coupler_2d3d.i'
       cli_args = "ActionComponents/hs_coupler/include_radiation=true ActionComponents/hs_coupler/emissivity_2d=0.4 ActionComponents/hs_coupler/emissivity_3d=0.6 Outputs/file_base=conduction_plus_radiation"
       exodiff = 'conduction_plus_radiation.e'
@@ -22,6 +23,7 @@
     []
     [conduction_only]
       type = Exodiff
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'hs_coupler_2d3d.i'
       cli_args = "Outputs/file_base=conduction_only"
       exodiff = 'conduction_only.e'
@@ -31,6 +33,7 @@
     []
     [convection_only]
       type = Exodiff
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'hs_coupler_2d3d.i'
       cli_args = "ActionComponents/hs_coupler/gap_thermal_conductivity=0 ActionComponents/hs_coupler/gap_htc=100 Outputs/file_base=convection_only"
       exodiff = 'convection_only.e'
@@ -54,6 +57,7 @@
     []
     [quarter_explicit]
       type = Exodiff
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'hs_coupler_2d3d.i'
       cli_args = "ActionComponents/hs3d/file=../../components/hs_coupler_2d3d/mesh/mesh_quarter.e ActionComponents/hs_coupler/symmetry_factor=4 Outputs/file_base=quarter_explicit"
       exodiff = 'quarter_explicit.e'
@@ -101,6 +105,7 @@
     []
     [zero_gap_size]
       type = RunException
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'hs_coupler_2d3d.i'
       cli_args = "ActionComponents/hs_coupler/gap_thickness=0"
       expect_err = "Gap thickness must be > 0."

@@ -5,6 +5,7 @@
   [test]
     [concentric_cylinders]
       type = CSVDiff
+      mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
       input = 'concentric_cylinders.i'
       csvdiff = 'concentric_cylinders.csv'
       gold_dir = '../../components/hs_coupler_2d2d_radiation/gold'

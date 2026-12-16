@@ -10,6 +10,57 @@
 #include "MeshAlignmentBase.h"
 
 #include "libmesh/elem.h"
+#include "libmesh/parallel.h"
+
+#include <set>
+
+namespace
+{
+/// Returns the concatenation of the vectors of all processes, in order of process ID
+template <typename T>
+std::vector<T>
+gatherAll(const Parallel::Communicator & comm, std::vector<T> v)
+{
+  comm.allgather(v, /*identical_buffer_sizes=*/false);
+  return v;
+}
+
+/// Returns the concatenation of the vectors of points of all processes, in order of process ID
+std::vector<Point>
+gatherAll(const Parallel::Communicator & comm, const std::vector<Point> & points)
+{
+  // Points are communicated as their coordinates
+  std::vector<Real> coords;
+  for (const auto & p : points)
+    for (const auto d : make_range(3u))
+      coords.push_back(p(d));
+  comm.allgather(coords, /*identical_buffer_sizes=*/false);
+
+  std::vector<Point> all_points;
+  for (const auto i : make_range(coords.size() / 3))
+    all_points.emplace_back(coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]);
+  return all_points;
+}
+
+/// Replaces the node IDs and points by those of all processes, with each node once
+void
+gatherUniqueNodes(const Parallel::Communicator & comm,
+                  std::vector<dof_id_type> & node_ids,
+                  std::vector<Point> & node_points)
+{
+  const auto all_ids = gatherAll(comm, node_ids);
+  const auto all_points = gatherAll(comm, node_points);
+  node_ids.clear();
+  node_points.clear();
+  std::set<dof_id_type> seen;
+  for (const auto i : index_range(all_ids))
+    if (seen.insert(all_ids[i]).second)
+    {
+      node_ids.push_back(all_ids[i]);
+      node_points.push_back(all_points[i]);
+    }
+}
+}
 
 MeshAlignmentBase::MeshAlignmentBase(const MooseMesh & mesh)
   : _mesh(mesh), _meshes_are_aligned(false)
@@ -17,7 +68,7 @@ MeshAlignmentBase::MeshAlignmentBase(const MooseMesh & mesh)
 }
 
 void
-MeshAlignmentBase::extractFrom1DElements(const std::vector<dof_id_type> & elem_ids,
+MeshAlignmentBase::extractFrom1DElements(std::vector<dof_id_type> & elem_ids,
                                          std::vector<Point> & elem_points,
                                          std::vector<dof_id_type> & node_ids,
                                          std::vector<Point> & node_points) const
@@ -41,6 +92,24 @@ MeshAlignmentBase::extractFrom1DElements(const std::vector<dof_id_type> & elem_i
         node_points.push_back(node);
       }
     }
+  }
+
+  // With a distributed mesh, each process only sees the elements that it owns or ghosts, but the
+  // meshes can only be aligned using all of the elements
+  if (_mesh.comm().size() > 1)
+  {
+    const auto all_elem_ids = gatherAll(_mesh.comm(), elem_ids);
+    const auto all_elem_points = gatherAll(_mesh.comm(), elem_points);
+    elem_ids.clear();
+    elem_points.clear();
+    std::set<dof_id_type> seen;
+    for (const auto i : index_range(all_elem_ids))
+      if (seen.insert(all_elem_ids[i]).second)
+      {
+        elem_ids.push_back(all_elem_ids[i]);
+        elem_points.push_back(all_elem_points[i]);
+      }
+    gatherUniqueNodes(_mesh.comm(), node_ids, node_points);
   }
 }
 
@@ -83,5 +152,26 @@ MeshAlignmentBase::extractFromBoundaryInfo(
       }
     }
     delete side_elem;
+  }
+
+  // With a distributed mesh, each process only sees the elements that it owns or ghosts, but the
+  // meshes can only be aligned using all of the sides
+  if (_mesh.comm().size() > 1)
+  {
+    const auto all_elem_ids = gatherAll(_mesh.comm(), elem_ids);
+    const auto all_side_ids = gatherAll(_mesh.comm(), side_ids);
+    const auto all_side_points = gatherAll(_mesh.comm(), side_points);
+    elem_ids.clear();
+    side_ids.clear();
+    side_points.clear();
+    std::set<std::pair<dof_id_type, unsigned short int>> seen;
+    for (const auto i : index_range(all_elem_ids))
+      if (seen.emplace(all_elem_ids[i], all_side_ids[i]).second)
+      {
+        elem_ids.push_back(all_elem_ids[i]);
+        side_ids.push_back(all_side_ids[i]);
+        side_points.push_back(all_side_points[i]);
+      }
+    gatherUniqueNodes(_mesh.comm(), node_ids, node_points);
   }
 }
