@@ -4,6 +4,7 @@
 
   [cylindrical]
     type = Exodiff
+    mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
     input = 'heat_structure_2d_coupler.i'
     cli_args = "
       ActionComponents/hs3/inner_radius=0.7"
@@ -14,6 +15,7 @@
   []
   [plate]
     type = Exodiff
+    mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
     input = 'heat_structure_2d_coupler.i'
     cli_args = "
       ActionComponents/hs1/type=HeatStructurePlate
@@ -41,6 +43,7 @@
   [error_reporting]
     [missing_boundary]
       type = RunException
+      mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
       input = 'heat_structure_2d_coupler.i'
       cli_args = "ActionComponents/hs3/inner_radius=0.7 ActionComponents/hs_coupling_1_2/secondary_boundary=hs3:inner"
       expect_err = "ActionComponents/hs_coupling_1_2/secondary_boundary: The heat structure 'hs1' does not have the boundary 'hs3:inner'"
@@ -48,6 +51,7 @@
     []
     [type_mismatch]
       type = RunException
+      mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
       input = 'heat_structure_2d_coupler.i'
       cli_args = "ActionComponents/hs3/inner_radius=0.7 ActionComponents/hs1/type=HeatStructurePlate ActionComponents/hs1/depth=1.0"
       expect_err = 'The coupled heat structures must have the same type'
@@ -55,6 +59,7 @@
     []
     [invalid_hs_type]
       type = RunException
+      mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
       input = 'heat_structure_2d_coupler.i'
       cli_args = "ActionComponents/hs3/inner_radius=0.7 ActionComponents/hs4/type=HeatStructureFromFile3D ActionComponents/hs4/file=../../components/heat_structure_from_file_3d/box.e ActionComponents/hs4/position='0 0 0' ActionComponents/hs4/initial_T=300 Materials/mat/type=ADGenericConstantMaterial Materials/mat/block='hs4:brick' Materials/mat/prop_names='density specific_heat thermal_conductivity' Materials/mat/prop_values='1 1 1' ActionComponents/hs_coupling_1_2/primary_heat_structure=hs4"
       expect_err = "The component 'hs4' is not of type 'HeatStructureBase'"
@@ -62,6 +67,7 @@
     []
     [mesh_mismatch]
       type = RunException
+      mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
       input = 'heat_structure_2d_coupler.i'
       cli_args = "ActionComponents/hs1/orientation='1 1 0' ActionComponents/hs3/inner_radius=0.8"
       expect_err = "The primary and secondary boundaries must be aligned"

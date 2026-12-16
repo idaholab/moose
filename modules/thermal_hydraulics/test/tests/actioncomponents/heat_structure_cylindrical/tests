@@ -77,6 +77,7 @@
 
   [components_convergence]
     type = Exodiff
+    mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
     input = 'components_convergence.i'
     exodiff = 'components_convergence.e'
     gold_dir = '../../components/heat_structure_cylindrical/gold'
