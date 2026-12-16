@@ -8,6 +8,8 @@
     expect_err = "The blocks '1' and '1' are the same block"
     # The generator warns when num_partitions differs from the number of processes
     allow_warnings = true
+    # Centroid partitioner returns "not implemented" on distributed mesh
+    mesh_mode = replicated
     requirement = 'The system shall return an error if a block is listed more than once in the blocks to assign subdomains to with the partitioner.'
     issues = '#34716'
   []
