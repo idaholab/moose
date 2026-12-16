@@ -79,6 +79,8 @@ ADNumericalFlux3EqnDGKernel::computeQpResidual(Moose::DGResidualType type)
   for (const auto i : make_range(_n_passives))
     U2[THMVACE1D::N_FLUX_INPUTS + i] = _passives_times_area2[_qp][i];
 
+  // normal from the element to the neighbor dotted with the flow direction; the fluxes are
+  // directed along the flow direction, so they are outward fluxes of the element only if this is +1
   const Real nLR_dot_d = _current_side * 2 - 1.0;
 
   const std::vector<ADReal> & flux_elem =
@@ -90,10 +92,10 @@ ADNumericalFlux3EqnDGKernel::computeQpResidual(Moose::DGResidualType type)
   switch (type)
   {
     case Moose::Element:
-      re = flux_elem[_equation_index] * _test[_i][_qp];
+      re = nLR_dot_d * flux_elem[_equation_index] * _test[_i][_qp];
       break;
     case Moose::Neighbor:
-      re = -flux_neig[_equation_index] * _test_neighbor[_i][_qp];
+      re = -nLR_dot_d * flux_neig[_equation_index] * _test_neighbor[_i][_qp];
       break;
   }
   return re;
