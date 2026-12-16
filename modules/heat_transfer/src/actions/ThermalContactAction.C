@@ -110,6 +110,12 @@ ThermalContactAction::validParams()
       "on the same element (example: when the restricted boundary exists on two or more sides "
       "of an element, such as at a corner of a mesh");
 
+  // Forwarded to the gap heat transfer boundary conditions this action builds, so that the flux
+  // they impose can be collected in a tagged residual vector
+  params.addParam<std::vector<TagName>>(
+      "extra_vector_tags",
+      "The extra tags for the vectors the gap boundary conditions should fill");
+
   params += GapConductance::actionParameters();
   params += GapConductanceConstant::actionParameters();
 
@@ -336,7 +342,8 @@ ThermalContactAction::addDiracKernels()
                                     "normal_smoothing_method",
                                     "order",
                                     "search_method",
-                                    "variable"});
+                                    "variable",
+                                    "extra_vector_tags"});
     params.set<BoundaryName>("boundary") = contact_pair.first;
     params.set<BoundaryName>("secondary") = contact_pair.second;
 
