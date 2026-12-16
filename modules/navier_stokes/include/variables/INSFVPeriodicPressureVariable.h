@@ -24,7 +24,7 @@ class InputParameters;
 class INSFVPeriodicPressureVariable : public INSFVPressureVariable, public ADFunctorInterface
 {
 public:
-  PeriodicPressureVariable(const InputParameters & params);
+  INSFVPeriodicPressureVariable(const InputParameters & params);
 
   static InputParameters validParams();
 
