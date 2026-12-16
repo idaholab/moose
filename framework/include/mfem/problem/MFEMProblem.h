@@ -113,8 +113,8 @@ public:
                    const std::string & name,
                    InputParameters & parameters) override;
   /**
-   * Override of ExternalProblem::addVariable. Sets a
-   * MFEM grid function (and time derivative, for transient problems) to be used in the MFEM solve.
+   * Override of ExternalProblem::addVariable. Sets an MFEM grid function or global scalar
+   * variable (and time derivative, for transient problems) to be used in the MFEM solve.
    */
   virtual void addVariable(const std::string & var_type,
                            const std::string & var_name,
@@ -126,6 +126,14 @@ public:
   void addGridFunction(const std::string & var_type,
                        const std::string & var_name,
                        InputParameters & parameters);
+
+  /**
+   * Adds one MFEM global scalar variable to be used in the MFEM solve, either directly or from a
+   * MOOSE variable of the SCALAR family.
+   */
+  void addGlobalScalarVariable(const std::string & var_type,
+                               const std::string & var_name,
+                               InputParameters & parameters);
 
   using ExternalProblem::addAuxVariable;
   /**
@@ -154,6 +162,14 @@ public:
                  InputParameters & parameters) override;
 
   /**
+   * Override of FEProblemBase::addScalarKernel. Creates an MFEM global scalar kernel contributing
+   * to the equation of an MFEM global scalar variable.
+   */
+  void addScalarKernel(const std::string & kernel_name,
+                       const std::string & name,
+                       InputParameters & parameters) override;
+
+  /**
    * Adds a real component kernel to the parent MFEMComplexKernel.
    */
   void addRealComponentToKernel(const std::string & kernel_name,
@@ -180,6 +196,22 @@ public:
   void addImagComponentToBC(const std::string & kernel_name,
                             const std::string & name,
                             InputParameters & parameters);
+
+  /**
+   * Adds the kernel whose linear form couples the variables of the MFEMGlobalScalarCouplingKernel
+   * named @p coupling_name.
+   */
+  void addLinearFormToGlobalScalarCouplingKernel(const std::string & kernel_name,
+                                                 const std::string & coupling_name,
+                                                 InputParameters & parameters);
+
+  /**
+   * Adds the integrated BC whose linear form couples the variables of the
+   * MFEMGlobalScalarCouplingBC named @p coupling_name.
+   */
+  void addLinearFormToGlobalScalarCouplingBC(const std::string & bc_name,
+                                             const std::string & coupling_name,
+                                             InputParameters & parameters);
 
   /**
    * Add an MFEM WeakForm to the problem.
@@ -406,6 +438,11 @@ public:
   }
 
   /**
+   * @returns a reference to the replicated value of an MFEM global scalar variable
+   */
+  mfem::Vector & getGlobalScalarVariableValue(const std::string & name);
+
+  /**
    * Enumerates the supported numeric representations for MFEM variables and operators.
    */
   enum class NumericType
@@ -450,6 +487,21 @@ protected:
    */
   void validateVariableNumericType(const std::string & var_type,
                                    const std::string & var_name) const;
+
+  /**
+   * Whether the variable with parameters @p parameters is a global scalar variable, which MFEM and
+   * MOOSE variable types alike declare through the SCALAR family.
+   */
+  static bool isGlobalScalarVariable(const InputParameters & parameters);
+
+  /**
+   * Adds the object, of base type T and registered type @p type, whose linear form couples the
+   * variables of @p parent. Errors unless @p parent is an MFEMGlobalScalarCoupling.
+   */
+  template <typename T, typename Parent>
+  void addLinearFormToGlobalScalarCoupling(const std::string & type,
+                                           Parent & parent,
+                                           InputParameters & parameters);
 
   struct MFEMSolverDefinition
   {

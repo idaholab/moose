@@ -19,6 +19,7 @@ namespace Moose::MFEM
 void
 ComplexEquationSystem::Init(GridFunctions & gridfunctions,
                             ComplexGridFunctions & cmplx_gridfunctions,
+                            GlobalScalarVariables & /*global_scalar_variables*/,
                             mfem::AssemblyLevel assembly_level)
 {
   _assembly_level = assembly_level;

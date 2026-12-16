@@ -29,9 +29,15 @@ MFEMBoundaryCondition::validParams()
 }
 
 MFEMBoundaryCondition::MFEMBoundaryCondition(const InputParameters & parameters)
+  : MFEMBoundaryCondition(parameters,
+                          InputParameters::getParamHelper<VariableName>("variable", parameters))
+{
+}
+
+MFEMBoundaryCondition::MFEMBoundaryCondition(const InputParameters & parameters,
+                                             const VariableName & mesh_var_name)
   : MFEMObject(parameters),
-    MFEMBoundaryRestrictable(
-        parameters, getMFEMProblem().getMFEMVariableMesh(getParam<VariableName>("variable"))),
+    MFEMBoundaryRestrictable(parameters, getMFEMProblem().getMFEMVariableMesh(mesh_var_name)),
     _test_var_name(getParam<VariableName>("variable"))
 {
 }

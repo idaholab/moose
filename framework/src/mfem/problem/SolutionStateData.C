@@ -15,12 +15,12 @@
 namespace
 {
 void
-storeGridFunction(std::ostream & stream, mfem::ParGridFunction & gridfunction, void * context)
+storeVector(std::ostream & stream, const mfem::Vector & vector, void * context)
 {
-  const auto size = gridfunction.Size();
+  const auto size = vector.Size();
   dataStore(stream, size, context);
 
-  const auto * values = gridfunction.HostRead();
+  const auto * values = vector.HostRead();
   for (const auto i : make_range(size))
   {
     auto value = values[i];
@@ -29,14 +29,13 @@ storeGridFunction(std::ostream & stream, mfem::ParGridFunction & gridfunction, v
 }
 
 void
-loadGridFunction(std::istream & stream, mfem::ParGridFunction & gridfunction, void * context)
+loadVector(std::istream & stream, mfem::Vector & vector, void * context)
 {
   int size = 0;
   dataLoad(stream, size, context);
-  mooseAssert(size == gridfunction.Size(),
-              "MFEM restartable GridFunction size mismatch during restore.");
+  mooseAssert(size == vector.Size(), "MFEM restartable vector size mismatch during restore.");
 
-  auto * values = gridfunction.HostWrite();
+  auto * values = vector.HostWrite();
   for (const auto i : make_range(size))
     dataLoad(stream, values[i], context);
 }
@@ -54,7 +53,7 @@ dataStore(std::ostream & stream, Moose::MFEM::SolutionState & /*state*/, void * 
   {
     auto stored_name = name;
     dataStore(stream, stored_name, context);
-    storeGridFunction(stream, *gridfunction, context);
+    storeVector(stream, *gridfunction, context);
   }
 
   auto num_complex_gridfunctions = data->cmplx_gridfunctions.size();
@@ -63,8 +62,18 @@ dataStore(std::ostream & stream, Moose::MFEM::SolutionState & /*state*/, void * 
   {
     auto stored_name = name;
     dataStore(stream, stored_name, context);
-    storeGridFunction(stream, gridfunction->real(), context);
-    storeGridFunction(stream, gridfunction->imag(), context);
+    storeVector(stream, gridfunction->real(), context);
+    storeVector(stream, gridfunction->imag(), context);
+  }
+
+  // Each rank stores its own copy of the replicated global scalar variable values
+  auto num_global_scalar_variables = data->global_scalar_variables.size();
+  dataStore(stream, num_global_scalar_variables, context);
+  for (const auto & [name, value] : data->global_scalar_variables)
+  {
+    auto stored_name = name;
+    dataStore(stream, stored_name, context);
+    storeVector(stream, *value, context);
   }
 }
 
@@ -81,7 +90,7 @@ dataLoad(std::istream & stream, Moose::MFEM::SolutionState & /*state*/, void * c
     std::string name;
     dataLoad(stream, name, context);
     auto & gf = data->gridfunctions.GetRef(name);
-    loadGridFunction(stream, gf, context);
+    loadVector(stream, gf, context);
   }
 
   int num_complex_gridfunctions = 0;
@@ -91,8 +100,17 @@ dataLoad(std::istream & stream, Moose::MFEM::SolutionState & /*state*/, void * c
     std::string name;
     dataLoad(stream, name, context);
     auto & gf = data->cmplx_gridfunctions.GetRef(name);
-    loadGridFunction(stream, gf.real(), context);
-    loadGridFunction(stream, gf.imag(), context);
+    loadVector(stream, gf.real(), context);
+    loadVector(stream, gf.imag(), context);
+  }
+
+  int num_global_scalar_variables = 0;
+  dataLoad(stream, num_global_scalar_variables, context);
+  for ([[maybe_unused]] const auto i : make_range(num_global_scalar_variables))
+  {
+    std::string name;
+    dataLoad(stream, name, context);
+    loadVector(stream, data->global_scalar_variables.GetRef(name), context);
   }
 }
 

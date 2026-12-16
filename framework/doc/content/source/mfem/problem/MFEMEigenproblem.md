@@ -20,7 +20,8 @@ be changed via the `mode_separator` parameter when the default would clash with 
 use (for example, names used for components of vector fields). The solver must be an eigensolver
 derived from `MFEMEigensolverBase`, such
 as [MFEMHypreLOBPCG](solvers/MFEMHypreLOBPCG.md) or [MFEMHypreAME](solvers/MFEMHypreAME.md);
-specifying a non-eigensolver will result in an error.
+specifying a non-eigensolver will result in an error. [MFEMGlobalScalarVariable.md] objects cannot
+be used in eigenproblems.
 
 Computed eigenvalues can be exported using
 [MFEMEigenvaluesPostprocessor](vectorpostprocessors/MFEMEigenvaluesPostprocessor.md).
