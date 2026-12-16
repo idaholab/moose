@@ -59,18 +59,6 @@ protected:
   /// not, and would otherwise be handed the derivative view of a variable.
   bool isADObject() const override { return is_ad; }
 
-  /// The velocity variables return a differentiated value whichever discretization they belong
-  /// to. The automatic differentiation instantiation keeps the derivatives; the plain one drops
-  /// them here, which is where the two paths legitimately differ.
-  template <typename T>
-  static auto generic(const T & value)
-  {
-    if constexpr (is_ad)
-      return value;
-    else
-      return MetaPhysicL::raw_value(value);
-  }
-
   /// Retrieve a velocity variable and check that it is of the type this instantiation needs
   VelocityVariable & getVelocityVariable(const std::string & param_name);
 

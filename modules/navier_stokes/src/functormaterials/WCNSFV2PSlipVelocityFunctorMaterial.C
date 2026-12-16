@@ -8,6 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "WCNSFV2PSlipVelocityFunctorMaterialTempl.h"
+#include "ADUtils.h"
 #include "INSFVVelocityVariable.h"
 #include "FEProblemBase.h"
 #include "Function.h"
@@ -378,30 +379,31 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::WCNSFV2PSlipVelocityFunctorMate
         // The time derivative is taken from the variable itself, which routes it through the
         // problem's time integrator, see MooseLinearVariableFV::evaluateDot. It needs a step of
         // non-zero length: the initial evaluation of a transient problem has no history to
-        // difference, and the term is zero there.
+        // difference, and the term is zero there. The velocity variables return a differentiated
+        // value in either discretization; the plain instantiation drops the derivatives.
         if (_subproblem.isTransient() && _dt > 0.0)
         {
-          term_transient(0) = generic(_u_var->dot(r, t));
+          term_transient(0) = Moose::ADToGeneric<is_ad>(_u_var->dot(r, t));
           if (_v_var)
-            term_transient(1) = generic(_v_var->dot(r, t));
+            term_transient(1) = Moose::ADToGeneric<is_ad>(_v_var->dot(r, t));
           if (_w_var)
-            term_transient(2) = generic(_w_var->dot(r, t));
+            term_transient(2) = Moose::ADToGeneric<is_ad>(_w_var->dot(r, t));
         }
 
         // Advective part of the material derivative, u . grad(u)
-        const auto u_velocity = generic((*_u_var)(r, t));
-        const auto u_grad = generic(_u_var->gradient(r, t));
+        const auto u_velocity = Moose::ADToGeneric<is_ad>((*_u_var)(r, t));
+        const auto u_grad = Moose::ADToGeneric<is_ad>(_u_var->gradient(r, t));
         term_advection(0) += u_velocity * u_grad(0);
         if (_v_var)
         {
-          const auto v_velocity = generic((*_v_var)(r, t));
-          const auto v_grad = generic(_v_var->gradient(r, t));
+          const auto v_velocity = Moose::ADToGeneric<is_ad>((*_v_var)(r, t));
+          const auto v_grad = Moose::ADToGeneric<is_ad>(_v_var->gradient(r, t));
           term_advection(0) += v_velocity * u_grad(1);
           term_advection(1) += u_velocity * v_grad(0) + v_velocity * v_grad(1);
           if (_w_var)
           {
-            const auto w_velocity = generic((*_w_var)(r, t));
-            const auto w_grad = generic(_w_var->gradient(r, t));
+            const auto w_velocity = Moose::ADToGeneric<is_ad>((*_w_var)(r, t));
+            const auto w_grad = Moose::ADToGeneric<is_ad>(_w_var->gradient(r, t));
             term_advection(0) += w_velocity * u_grad(2);
             term_advection(1) += w_velocity * v_grad(2);
             term_advection(2) +=
