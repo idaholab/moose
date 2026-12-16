@@ -39,8 +39,14 @@ MortarConstraintBase::validParams()
                                       obj_params.get<SubdomainName>("secondary_subdomain");
                                   rm_params.set<SubdomainName>("primary_subdomain") =
                                       obj_params.get<SubdomainName>("primary_subdomain");
+                                  // The segment geometry depends on the nodal normals, which depend
+                                  // on the point neighbors of the secondary elements. The option
+                                  // requires the displaced mesh, on which the relationship manager
+                                  // of MortarConsumerInterface ghosts the whole interface, so only
+                                  // the coupling is added here.
                                   rm_params.set<bool>("ghost_point_neighbors") =
-                                      obj_params.get<bool>("ghost_point_neighbors");
+                                      obj_params.get<bool>("ghost_point_neighbors") ||
+                                      obj_params.get<bool>("segment_geometry_derivatives");
                                   rm_params.set<bool>("ghost_higher_d_neighbors") =
                                       obj_params.get<bool>("ghost_higher_d_neighbors");
                                 });
