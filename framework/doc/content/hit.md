@@ -91,7 +91,7 @@ Will find all `FunctionDirichletBC`s that are applied to the `right` sideset
 filtering of the results with `grep` may be necessary.
 
 ```
-hit find -i -p formulation=mortar mortar_approach -- Contact/*/model=coulomb **/*.i
+hit find -i -p discretization=mortar mortar_approach -- Contact/*/model=coulomb **/*.i
 ```
 
 Will find all inputs that contain a `Contact` action block with `model = COULOMB`

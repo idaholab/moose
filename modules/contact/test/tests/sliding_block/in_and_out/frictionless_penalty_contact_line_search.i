@@ -197,7 +197,7 @@
     primary = 2
     model = frictionless
     penalty = 1e+7
-    formulation = penalty
+    enforcement = penalty
     normal_smoothing_distance = 0.1
   []
 []

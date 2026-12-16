@@ -150,7 +150,7 @@ offset = -0.19
   [mechanical]
     primary = 20
     secondary = 10
-    formulation = mortar
+    discretization = mortar
     model = frictionless
     c_normal = 1e4
     capture_tolerance = 1.0e-5

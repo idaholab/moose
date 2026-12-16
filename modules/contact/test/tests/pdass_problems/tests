@@ -78,7 +78,7 @@
     input = 'cylinder_friction_penalty_frictional_al_action.i'
     expect_err = "Augmented Lagrange parameter was specified, but the selected problem type does not "
                  "support Augmented Lagrange iterations."
-    cli_args = 'Problem/type=FEProblem'
+    cli_args = 'Problem/type=FEProblem Contact/al_friction/enforcement=penalty'
     requirement = "The contact action shall be alert the user if Augmented Lagrage parameters are "
                   "supplied, but the selected Problem class does not support AL."
   []

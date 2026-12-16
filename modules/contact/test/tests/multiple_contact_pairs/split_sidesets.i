@@ -59,7 +59,7 @@
 
 [Contact]
   [contact_pressure1]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = 3333
     secondary = 1111
@@ -69,7 +69,7 @@
     tangential_tolerance = 0.1
   []
   [contact_pressure2]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = 4444
     secondary = 2222
@@ -79,7 +79,7 @@
     tangential_tolerance = 0.1
   []
   [contact_pressure3]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = 6666
     secondary = 5555

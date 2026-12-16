@@ -155,7 +155,7 @@
     secondary = lb_right
     primary = rb_left
     model = frictionless
-    formulation = mortar
+    discretization = mortar
   []
 []
 

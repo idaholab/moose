@@ -122,7 +122,7 @@ delta = 1e-2
     primary = rigid_surface
     secondary = back
     primary_surface_blocks = surface
-    formulation = mortar
+    discretization = mortar
     model = frictionless
   []
 []

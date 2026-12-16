@@ -120,7 +120,8 @@ name = 'finite_al'
 
 [Contact]
   [al_frictionless]
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = augmented_lagrange
     model = frictionless
     primary = plank_right
     secondary = block_left

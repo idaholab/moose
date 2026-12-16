@@ -45,7 +45,7 @@
   [mechanical]
     primary = 4
     secondary = 5
-    formulation = kinematic
+    enforcement = kinematic
     tangential_tolerance = 1e-1
     penalty = 1e10
   []

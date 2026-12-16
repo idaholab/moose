@@ -199,7 +199,7 @@
     tangential_tolerance = .1
     normal_smoothing_distance = .1
     model = frictionless
-    formulation = kinematic
+    enforcement = kinematic
   []
 []
 

@@ -112,7 +112,7 @@
       type = 'RunApp'
       input = 'frictionless-mortar-3d-action.i'
       capabilities = 'ad_size>=150 & method!=dbg'
-      cli_args = 'starting_point=0 Contact/mortar/formulation=mortar_penalty '
+      cli_args = 'starting_point=0 Contact/mortar/enforcement=penalty '
                  'Contact/mortar/mortar_3d_qp_mapping=reference_interpolation '
                  'Postprocessors/active="num_nl cumulative" '
                  'VectorPostprocessors/inactive=contact-pressure Executioner/end_time=0.5 '
@@ -123,7 +123,7 @@
     [non-mortar-error]
       type = 'RunException'
       input = 'frictionless-mortar-3d-action.i'
-      cli_args = 'Contact/mortar/formulation=kinematic '
+      cli_args = 'Contact/mortar/discretization=node_to_segment Contact/mortar/enforcement=kinematic '
                  'Contact/mortar/mortar_3d_qp_mapping=reference_interpolation'
       expect_err = "The 'mortar_3d_qp_mapping' option can only be used with mortar-based formulations."
       detail = 'by rejecting it for non-mortar contact formulations.'
@@ -152,7 +152,7 @@
       input = 'frictionless-mortar-3d-action.i'
       capabilities = 'ad_size>=150 & method!=dbg'
       exodiff = 'frictionless-mortar-3d-penalty-action-averaged_108_0_displaced_mortar_segment_mesh.e'
-      cli_args = 'Contact/mortar/formulation=mortar_penalty '
+      cli_args = 'Contact/mortar/enforcement=penalty '
                  'Contact/mortar/mortar_3d_subpatch_plane=AVERAGED_NODAL_NORMAL '
                  'Contact/mortar/minimum_projection_angle=35 Contact/mortar/debug_mesh=true '
                  'Executioner/end_time=0 Postprocessors/active="" VectorPostprocessors/active="" '
@@ -167,7 +167,7 @@
     [unsupported-formulation]
       type = 'RunException'
       input = 'frictionless-mortar-3d-action.i'
-      cli_args = 'Contact/mortar/formulation=kinematic '
+      cli_args = 'Contact/mortar/discretization=node_to_segment Contact/mortar/enforcement=kinematic '
                  'Contact/mortar/mortar_3d_subpatch_plane=GEOMETRIC_NORMAL'
       expect_err = "The 'mortar_3d_subpatch_plane' option can only be used with mortar-based formulations"
       detail = 'rejecting the option for a non-mortar formulation,'
@@ -184,7 +184,7 @@
     [penalty-angle-forwarding]
       type = 'RunException'
       input = 'frictionless-mortar-3d-action.i'
-      cli_args = 'Contact/mortar/formulation=mortar_penalty '
+      cli_args = 'Contact/mortar/enforcement=penalty '
                  'Contact/mortar/mortar_3d_subpatch_plane=GEOMETRIC_NORMAL '
                  'Contact/mortar/minimum_projection_angle=-1'
       expect_err = 'Must be between 0 and 90 degrees.*GEOMETRIC_NORMAL'
@@ -205,14 +205,14 @@
     [non-mortar-error]
       type = 'RunException'
       input = 'frictionless-mortar-3d-action.i'
-      cli_args = 'Contact/mortar/formulation=kinematic Contact/mortar/lm_space=LINEAR'
+      cli_args = 'Contact/mortar/discretization=node_to_segment Contact/mortar/enforcement=kinematic Contact/mortar/lm_space=LINEAR'
       expect_err = "The 'lm_space' option can only be used with the 'mortar' formulation"
       detail = 'and by rejecting it for non-mortar contact formulations'
     []
     [mortar-penalty-error]
       type = 'RunException'
       input = 'frictionless-mortar-3d-action.i'
-      cli_args = 'Contact/mortar/formulation=mortar_penalty Contact/mortar/lm_space=LINEAR'
+      cli_args = 'Contact/mortar/enforcement=penalty Contact/mortar/lm_space=LINEAR'
       expect_err = "The 'lm_space' option can only be used with the 'mortar' formulation"
       detail = 'and by rejecting it for mortar penalty contact.'
     []

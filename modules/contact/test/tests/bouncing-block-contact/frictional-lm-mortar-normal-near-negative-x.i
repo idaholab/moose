@@ -79,7 +79,7 @@ sin_angle = ${fparse sin(angle * pi / 180)}
   [frictional]
     primary = 20
     secondary = 10
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     friction_coefficient = 0.1
     c_normal = 1.0e-2

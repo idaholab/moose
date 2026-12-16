@@ -50,7 +50,7 @@ offset = 1e-2
     secondary = 10
     primary = 20
     model = frictionless
-    formulation = kinematic
+    enforcement = kinematic
     penalty = 1e0
   []
 []

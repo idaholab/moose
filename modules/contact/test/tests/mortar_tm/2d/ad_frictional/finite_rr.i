@@ -92,7 +92,7 @@ name = 'finite_rr'
   [frictional]
     primary = plank_right
     secondary = block_left
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     c_normal = 1e7
     c_tangential = 1e9

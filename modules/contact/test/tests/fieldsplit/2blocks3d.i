@@ -102,7 +102,7 @@
     model = frictionless
     penalty = 1e+6
     normalize_penalty = true
-    formulation = kinematic
+    enforcement = kinematic
     normal_smoothing_distance = 0.1
   []
 []

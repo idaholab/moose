@@ -155,7 +155,7 @@ thermal_expansion_coeff = 6.66e-6
     primary = void_pellet_0
     secondary = void_pellet_1
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e6
     correct_edge_dropping = true
   []

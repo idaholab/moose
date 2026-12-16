@@ -66,7 +66,7 @@
 
 [Contact]
   [contact_pressure]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     penalty = 2e+03
     normalize_penalty = true

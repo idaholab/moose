@@ -118,14 +118,14 @@
     primary = middle_left
     secondary = inner_right
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e+0
   []
   [outer_gap]
     primary = outer_left
     secondary = middle_right
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e+0
   []
 []

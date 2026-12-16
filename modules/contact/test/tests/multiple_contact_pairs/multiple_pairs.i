@@ -44,7 +44,7 @@ offset = 1e-2
     primary = '20 20'
     secondary = '10 101'
     penalty = 1e7
-    formulation = penalty
+    enforcement = penalty
     tangential_tolerance = 0.0001
   []
 []

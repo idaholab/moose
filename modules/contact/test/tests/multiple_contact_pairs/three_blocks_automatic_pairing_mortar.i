@@ -87,7 +87,7 @@
     automatic_pairing_method = CENTROID
     automatic_pairing_distance = 0.6
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e6
     # The two vertical faces have equal lengths, so small relative motion of their ends leaves a
     # secondary end element slightly short of full primary coverage. Correct edge dropping keeps

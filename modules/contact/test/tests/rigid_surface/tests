@@ -24,7 +24,7 @@
       type = CSVDiff
       input = rigid_surface_2d.i
       csvdiff = rigid_surface_2d_node_face_out.csv
-      cli_args = "Contact/rigid/formulation=kinematic Contact/rigid/primary_surface_blocks='' "
+      cli_args = "Contact/rigid/discretization=node_to_segment Contact/rigid/enforcement=kinematic Contact/rigid/primary_surface_blocks='' "
                  "Outputs/file_base=rigid_surface_2d_node_face_out"
       detail = 'Frictionless node-face contact against EDGE2 surface elements in 2D.'
     []
@@ -47,7 +47,7 @@
       type = CSVDiff
       input = rigid_surface_3d.i
       csvdiff = rigid_surface_3d_node_face_out.csv
-      cli_args = "Contact/rigid/formulation=kinematic Contact/rigid/primary_surface_blocks='' "
+      cli_args = "Contact/rigid/discretization=node_to_segment Contact/rigid/enforcement=kinematic Contact/rigid/primary_surface_blocks='' "
                  "Outputs/file_base=rigid_surface_3d_node_face_out"
       detail = 'Frictionless node-face contact against QUAD4 surface elements in 3D.'
     []
@@ -69,7 +69,7 @@
   [surface_blocks_node_face_error]
     type = RunException
     input = rigid_surface_2d.i
-    cli_args = 'Contact/rigid/formulation=kinematic'
+    cli_args = 'Contact/rigid/discretization=node_to_segment Contact/rigid/enforcement=kinematic'
     expect_err = 'Primary surface blocks are only used by mortar formulations'
     requirement = 'The system shall report an error if primary surface blocks are given for a '
                   'node-face contact formulation, which does not use them.'

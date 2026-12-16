@@ -213,7 +213,7 @@
     primary = 2
     secondary = 3
     model = frictionless
-    formulation = kinematic
+    enforcement = kinematic
     penalty = 1e12
     normalize_penalty = true
     tangential_tolerance = 1e-3
