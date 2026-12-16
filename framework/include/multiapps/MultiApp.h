@@ -116,6 +116,21 @@ LocalRankConfig rankConfig(processor_id_type rank,
                            processor_id_type max_app_procs,
                            bool batch_mode = false);
 
+/// Same as above, but only the first (lowest) ranks_per_node ranks on each physical compute node
+/// that are not in excluded_ranks are given (sub)apps; the remaining ranks get none. The apps are
+/// partitioned among the eligible ranks exactly as above, so min_app_procs and max_app_procs apply
+/// to the eligible ranks only. rank_hardware_ids holds the hardware (node) ID of every rank, see
+/// RankMap::rankHardwareIds(). excluded_ranks flags each rank that must not be given apps; an
+/// empty vector excludes none.
+LocalRankConfig rankConfig(processor_id_type rank,
+                           const std::vector<unsigned int> & rank_hardware_ids,
+                           processor_id_type ranks_per_node,
+                           dof_id_type napps,
+                           processor_id_type min_app_procs,
+                           processor_id_type max_app_procs,
+                           bool batch_mode = false,
+                           const std::vector<bool> & excluded_ranks = {});
+
 /**
  * Helper class for holding Sub-app backups
  *
@@ -602,6 +617,12 @@ protected:
 
   /// Minimum number of processors to give to each app
   processor_id_type _min_procs_per_app;
+
+  /// Maximum number of ranks on each compute node that are given apps
+  const processor_id_type _ranks_per_node;
+
+  /// Whether to only give apps to ranks that own no app of the preceding MultiApps
+  const bool _non_overlapping_ranks;
 
   /// Whether or not to move the output of the MultiApp into position
   bool _output_in_position;

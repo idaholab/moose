@@ -1,0 +1,38 @@
+[Tests]
+  issues = '#34346'
+  design = 'syntax/MultiApps/index.md'
+
+  [ranks_per_node]
+    type = RunApp
+    input = 'parent.i'
+    # All ranks of a test run share one node, so the sub-app runs on the first rank only instead
+    # of on all ranks
+    expect_out = 'sub0:.*Num Processors:\s+1\n'
+    min_parallel = 2
+    requirement = "The system shall support limiting the sub-applications to a given number of "
+                  "ranks on each compute node."
+  []
+
+  [non_overlapping_ranks]
+    type = RunApp
+    input = 'non_overlapping.i'
+    # 'second' runs on ranks 1 and 2, whose console output is only kept with --keep-cout
+    cli_args = '--keep-cout'
+    # 'first' takes rank 0 only, so 'second' is split over the remaining ranks; with 3 ranks it
+    # runs on 2 instead of 3
+    expect_out = 'second0:.*Num Processors:\s+2\n'
+    min_parallel = 3
+    max_parallel = 3
+    requirement = "The system shall support giving the sub-applications of a MultiApp only the "
+                  "ranks that do not own any sub-application of the MultiApps declared before it."
+  []
+
+  [non_overlapping_ranks_no_free_rank]
+    type = RunException
+    input = 'non_overlapping.i'
+    cli_args = 'MultiApps/first/max_procs_per_app=999'
+    expect_err = 'Every rank already owns an app of a preceding MultiApp'
+    requirement = "The system shall report an error if a MultiApp requested to avoid the ranks of "
+                  "the preceding MultiApps has no rank left."
+  []
+[]
