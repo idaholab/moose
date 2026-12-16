@@ -33,7 +33,7 @@ elif [ "$OS_MAJOR" == "14" ] && [ "$OS_MINOR" -lt 5 ]; then
     XCODE_VERSION="15.4"
     XCODE_SHASUM="82d3d61804ff3f4c7c82085e91dc701037ddaa770e542848b2477e22f4e8aa7a"
     SDK_VERSION="14.5"
-elif [ "$OS_MAJOR" == "14" ] || { [ "$OS_MAJOR" == "15" ] && [ "$OS_MINOR" == "1" ]; }; then
+elif [ "$OS_MAJOR" == "14" ] || { [ "$OS_MAJOR" == "15" ] && [ "$OS_MINOR" -lt 2 ]; }; then
     XCODE_VERSION="16.2"
     XCODE_SHASUM="0e367d06eb7c334ea143bada5e4422f56688aabff571bedf0d2ad9434b7290de"
     SDK_VERSION="15.2"
