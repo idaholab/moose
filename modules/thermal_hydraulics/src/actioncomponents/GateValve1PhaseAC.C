@@ -71,6 +71,7 @@ GateValve1PhaseAC::buildJunctionUserObject()
   params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
   params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
   params.set<std::string>("component_name") = name();
+  params.set<std::vector<processor_id_type>>("processor_ids") = _processor_ids;
   params.set<ExecFlagEnum>("execute_on") = execute_on;
   getProblem().addUserObject(class_name, _junction_uo_name, params);
   THM::connectComponentControllableParam(
