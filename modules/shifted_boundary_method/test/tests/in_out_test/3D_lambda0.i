@@ -28,9 +28,11 @@ cz = 2.05
     new_block_id = 100
   []
   [extract]
-    type = BlockToMeshConverterGenerator
+    type = BlockDeletionGenerator
     input = shell
-    target_blocks = '100'
+    block = 100
+    operation = keep
+    delete_exteriors = false
   []
   [scale]
     type = TransformGenerator
