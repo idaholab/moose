@@ -46,6 +46,15 @@ NodalPatchRecovery::NodalPatchRecovery(const InputParameters & parameters)
   // no need to ghost if this aux is elemental
   if (isNodal())
   {
+    // On removal: delete this class; RankTwoAux and RankTwoScalarAux derive from AuxKernel
+    mooseDeprecated("Nodal patch recovery through ",
+                    type(),
+                    " on a nodal AuxVariable is deprecated and will be removed after March 1, "
+                    "2027. Recover the material property with a "
+                    "NodalPatchRecoveryMaterialProperty UserObject and a NodalPatchRecoveryAux "
+                    "AuxKernel instead; they support block restriction and parallel runs. "
+                    "Elemental (MONOMIAL) AuxVariables are unaffected.");
+
     MeshBase & meshhelper = _mesh.getMesh();
     meshhelper.allow_renumbering(false);
     for (const auto & elem :
