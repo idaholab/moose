@@ -156,8 +156,8 @@ t_end = 2.0
     variable = interface_area
     model = 'hibiki-ishii'
 
-    u = vel_x
-    v = vel_y
+    u_d = vel_x
+    v_d = vel_y
 
     rho_d = ${rho_d}
     rho_c = ${rho}

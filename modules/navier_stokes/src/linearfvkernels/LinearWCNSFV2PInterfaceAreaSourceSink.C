@@ -30,10 +30,12 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
   MooseEnum model("hibiki-ishii ishii-kim", "hibiki-ishii");
   params.addParam<MooseEnum>("model", model, "Which closure set to evaluate.");
 
-  params.addRequiredParam<MooseFunctorName>("u",
+  params.addRequiredParam<MooseFunctorName>(NS::dispersed_velocity_component_params[0],
                                             "The dispersed phase velocity in the x direction.");
-  params.addParam<MooseFunctorName>("v", "The dispersed phase velocity in the y direction.");
-  params.addParam<MooseFunctorName>("w", "The dispersed phase velocity in the z direction.");
+  params.addParam<MooseFunctorName>(NS::dispersed_velocity_component_params[1],
+                                    "The dispersed phase velocity in the y direction.");
+  params.addParam<MooseFunctorName>(NS::dispersed_velocity_component_params[2],
+                                    "The dispersed phase velocity in the z direction.");
 
   params.addRequiredParam<MooseFunctorName>(NS::dispersed_phase_density,
                                             "Density of the dispersed phase, rho_d.");
@@ -85,9 +87,13 @@ LinearWCNSFV2PInterfaceAreaSourceSink::LinearWCNSFV2PInterfaceAreaSourceSink(
   : LinearFVElementalKernel(params),
     _model(getParam<MooseEnum>("model").getEnum<ModelEnum>()),
     _dim(_subproblem.mesh().dimension()),
-    _u_var(getFunctor<Real>("u")),
-    _v_var(isParamValid("v") ? &getFunctor<Real>("v") : nullptr),
-    _w_var(isParamValid("w") ? &getFunctor<Real>("w") : nullptr),
+    _u_var(getFunctor<Real>(NS::dispersed_velocity_component_params[0])),
+    _v_var(isParamValid(NS::dispersed_velocity_component_params[1])
+               ? &getFunctor<Real>(NS::dispersed_velocity_component_params[1])
+               : nullptr),
+    _w_var(isParamValid(NS::dispersed_velocity_component_params[2])
+               ? &getFunctor<Real>(NS::dispersed_velocity_component_params[2])
+               : nullptr),
     _rho_d(getFunctor<Real>(NS::dispersed_phase_density)),
     _rho_c(getFunctor<Real>(NS::continuous_phase_density)),
     _mu_c(isParamValid(NS::continuous_phase_viscosity)
@@ -112,7 +118,12 @@ LinearWCNSFV2PInterfaceAreaSourceSink::LinearWCNSFV2PInterfaceAreaSourceSink(
     _implicit_coefficient(0.0),
     _lagged_source(0.0)
 {
-  NS::checkVectorComponents(*this, _dim, _v_var, _w_var, "v", "w");
+  NS::checkVectorComponents(*this,
+                            _dim,
+                            _v_var,
+                            _w_var,
+                            NS::dispersed_velocity_component_params[1],
+                            NS::dispersed_velocity_component_params[2]);
   if (_model == ModelEnum::ISHII_KIM && !_mu_c)
     paramError(NS::continuous_phase_viscosity,
                "The Ishii and Kim model needs the continuous phase viscosity to form the particle "

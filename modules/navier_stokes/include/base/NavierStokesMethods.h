@@ -145,7 +145,8 @@ diffusionStressCoefficient(const T & fd_in, const T & rho_d, const T & rho_c)
   const auto beta_d = fd * rho_d;
   const auto beta_c = (1.0 - fd) * rho_c;
   const auto rho_m = beta_d + beta_c;
-  return (rho_m > 0.0) ? T(beta_d * beta_c / rho_m) : T(0.0);
+  mooseAssert(rho_m > 0.0, "The mixture density must be positive");
+  return beta_d * beta_c / rho_m;
 }
 
 /**
@@ -174,23 +175,23 @@ slipAllowedOnFace(const FaceInfo & fi,
 }
 
 /**
- * Assembles the slip velocity vector of a dispersed phase from its component functors. The
- * components a lower dimensional mesh does not carry are passed as null and read as zero.
+ * Assembles a vector from its component functors. The components a lower dimensional mesh does not
+ * carry are passed as null and read as zero.
  */
 template <typename T, typename SpaceArg>
 libMesh::VectorValue<T>
-slipVelocityVector(const Moose::Functor<T> & u_slip,
-                   const Moose::Functor<T> * v_slip,
-                   const Moose::Functor<T> * w_slip,
-                   const SpaceArg & arg,
-                   const Moose::StateArg & state)
+vectorFromComponents(const Moose::Functor<T> & x,
+                     const Moose::Functor<T> * y,
+                     const Moose::Functor<T> * z,
+                     const SpaceArg & arg,
+                     const Moose::StateArg & state)
 {
-  libMesh::VectorValue<T> slip(u_slip(arg, state), 0.0, 0.0);
-  if (v_slip)
-    slip(1) = (*v_slip)(arg, state);
-  if (w_slip)
-    slip(2) = (*w_slip)(arg, state);
-  return slip;
+  libMesh::VectorValue<T> vector(x(arg, state), 0.0, 0.0);
+  if (y)
+    vector(1) = (*y)(arg, state);
+  if (z)
+    vector(2) = (*z)(arg, state);
+  return vector;
 }
 
 /**

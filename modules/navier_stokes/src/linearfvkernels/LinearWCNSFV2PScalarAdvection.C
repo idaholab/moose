@@ -122,8 +122,8 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
                             ? makeCDFace(*face_info)
                             : singleSidedFaceArg(face_info);
 
-  const RealVectorValue drift_velocity =
-      MetaPhysicL::raw_value(NS::slipVelocityVector(_u_drift, _v_drift, _w_drift, face_arg, state));
+  const RealVectorValue drift_velocity = MetaPhysicL::raw_value(
+      NS::vectorFromComponents(_u_drift, _v_drift, _w_drift, face_arg, state));
 
   // The drift is held apart from the mixture flux and interpolated on its own terms, so the
   // donor cell it selects is the one the drift itself points away from. Each part is then

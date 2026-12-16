@@ -73,7 +73,7 @@ template <typename SpaceArg>
 RealVectorValue
 LinearWCNSFV2PDriftFluxBase::slipVelocity(const SpaceArg & arg, const Moose::StateArg & state) const
 {
-  return NS::slipVelocityVector(_u_slip, _v_slip, _w_slip, arg, state);
+  return NS::vectorFromComponents(_u_slip, _v_slip, _w_slip, arg, state);
 }
 
 template <typename Coefficient>

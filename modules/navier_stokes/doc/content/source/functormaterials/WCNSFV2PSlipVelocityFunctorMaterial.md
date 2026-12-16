@@ -59,10 +59,10 @@ limit. The viscosity of the relaxation time is that of the continuous phase, sup
 
 ## The drag function
 
-With [!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/use_dispersed_phase_drag_model)
-set to `true` this object evaluates a drag law itself rather than reading one from a functor, and
-[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/drag_model) selects which.
-Three of the four options supply a drag function that closes the force balance; the fourth,
+[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/drag_model) selects the drag law.
+With `custom`, the default, the drag function is read from
+[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/linear_coef_name). The other
+options evaluate a drag law in this object. Three of these four supply a drag function that closes the force balance; the fourth,
 `ishii-zuber`, is the multi-bubble correlation of [!cite](ishiizuber1979drag) in the form given by
 [!cite](hibikiishii2003driftflux), which predicts the relative velocity itself. The rigid sphere
 law is taken first. The particle Reynolds number of the Schiller and Naumann correlation is formed
@@ -87,11 +87,8 @@ no Newton step leaves that interval.
 Solving it here is also what keeps the functor dependency graph acyclic. A drag functor evaluated
 from the definition above depends on the slip velocity, so it cannot simultaneously be an input to
 the slip velocity; that is why
-[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/use_dispersed_phase_drag_model)
-and a prescribed [!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/linear_coef_name)
-are mutually exclusive. Supply
-[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/linear_coef_name) only to
-impose a drag function directly.
+[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/linear_coef_name) is only accepted
+with the `custom` drag model.
 
 [!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/rho_c) is the continuous phase
 density needed for $Re_p$, and is required whenever the drag model is active. It is distinct from
@@ -127,7 +124,9 @@ coefficient. That is Ishii's drift velocity correlation for the bubbly regime, s
 [!cite](hibikiishii2002), reproduced as an identity of the algebra rather than
 approached to within a tolerance.
 
-`automatic` evaluates both single particle laws and takes whichever resists more, which selects the
+The `automatic` option of
+[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/drag_model) evaluates both single
+particle laws and takes whichever resists more, which selects the
 regime by itself where it is not known in advance or varies across the domain.
 
 ## The two versions

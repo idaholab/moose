@@ -29,12 +29,12 @@ protected:
   const unsigned int _dim;
 
   /// x component of the relative velocity added to the mixture velocity
-  const Moose::Functor<ADReal> * const _u_slip;
+  const Moose::Functor<ADReal> * const _u_drift;
   /// y component of the relative velocity added to the mixture velocity
-  const Moose::Functor<ADReal> * const _v_slip;
+  const Moose::Functor<ADReal> * const _v_drift;
   /// z component of the relative velocity added to the mixture velocity
-  const Moose::Functor<ADReal> * const _w_slip;
+  const Moose::Functor<ADReal> * const _w_drift;
 
   /// Whether a relative velocity was supplied
-  bool _add_slip_model;
+  const bool _add_drift;
 };

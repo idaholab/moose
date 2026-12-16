@@ -27,6 +27,8 @@ without the density on both, is inconsistent with the sources computed here.
 
 The averaged particle size common to both closure sets is
 $d_b = \psi \alpha_d / \xi$, with $\psi = 6$ for spherical particles.
+[!param](/LinearFVKernels/LinearWCNSFV2PInterfaceAreaSourceSink/model) selects the closure set for
+the source terms: `hibiki-ishii`, the default, or `ishii-kim`, described below.
 
 ## Hibiki and Ishii
 

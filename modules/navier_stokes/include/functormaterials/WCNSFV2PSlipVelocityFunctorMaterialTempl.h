@@ -49,7 +49,9 @@ protected:
     AUTOMATIC = 2,
     /// The multi-bubble distorted particle relation of Ishii and Zuber (1979), as written by
     /// Hibiki and Ishii (2003)
-    ISHII_ZUBER = 3
+    ISHII_ZUBER = 3,
+    /// A drag function supplied by the user through 'linear_coef_name'
+    CUSTOM = 4
   };
 
   /// Whether the functors this object fetches are evaluated with derivatives, which the scalar
@@ -78,11 +80,10 @@ protected:
    * the mixture property material clamps it.
    */
   template <typename SpaceArg, typename StateArg>
-  GenericReal<is_ad> diffusionVelocityFactor(const SpaceArg & r, const StateArg & t) const
+  GenericReal<is_ad> driftVelocityFactor(const SpaceArg & r, const StateArg & t) const
   {
     const auto rho_m = _rho_mixture(r, t);
-    if (MetaPhysicL::raw_value(rho_m) <= 0.0)
-      return 1.0;
+    mooseAssert(MetaPhysicL::raw_value(rho_m) > 0.0, "The mixture density must be positive");
     const auto fd =
         std::min(std::max(_f_d(r, t), GenericReal<is_ad>(0.0)), GenericReal<is_ad>(1.0));
     return (rho_m - fd * _rho_d(r, t)) / rho_m;

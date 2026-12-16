@@ -18,28 +18,25 @@ INSFVScalarFieldAdvection::validParams()
   auto params = INSFVAdvectionKernel::validParams();
   params.addClassDescription("Advects an arbitrary quantity, the associated nonlinear 'variable'.");
   params.addParam<MooseFunctorName>(
-      "u_slip",
+      "u_drift",
       "The x component of a velocity the advected quantity carries relative to the mixture "
       "velocity, added to it to form the advecting velocity. For the two-phase mixture model "
       "this is the drift velocity of the dispersed phase, not its slip velocity.");
-  params.addParam<MooseFunctorName>("v_slip", "The y component of that relative velocity.");
-  params.addParam<MooseFunctorName>("w_slip", "The z component of that relative velocity.");
-  params.deprecateParam("u_slip", "u_drift", "06/30/2027");
-  params.deprecateParam("v_slip", "v_drift", "06/30/2027");
-  params.deprecateParam("w_slip", "w_drift", "06/30/2027");
+  params.addParam<MooseFunctorName>("v_drift", "The y component of that relative velocity.");
+  params.addParam<MooseFunctorName>("w_drift", "The z component of that relative velocity.");
   return params;
 }
 
 INSFVScalarFieldAdvection::INSFVScalarFieldAdvection(const InputParameters & params)
   : INSFVAdvectionKernel(params),
     _dim(_subproblem.mesh().dimension()),
-    _u_slip(isParamValid("u_drift") ? &getFunctor<ADReal>("u_drift") : nullptr),
-    _v_slip(isParamValid("v_drift") ? &getFunctor<ADReal>("v_drift") : nullptr),
-    _w_slip(isParamValid("w_drift") ? &getFunctor<ADReal>("w_drift") : nullptr),
-    _add_slip_model(isParamValid("u_drift") ? true : false)
+    _u_drift(isParamValid("u_drift") ? &getFunctor<ADReal>("u_drift") : nullptr),
+    _v_drift(isParamValid("v_drift") ? &getFunctor<ADReal>("v_drift") : nullptr),
+    _w_drift(isParamValid("w_drift") ? &getFunctor<ADReal>("w_drift") : nullptr),
+    _add_drift(isParamValid("u_drift"))
 {
-  if (_add_slip_model)
-    NS::checkVectorComponents(*this, _dim, _v_slip, _w_slip, "v_drift", "w_drift");
+  if (_add_drift)
+    NS::checkVectorComponents(*this, _dim, _v_drift, _w_drift, "v_drift", "w_drift");
 }
 
 ADReal
@@ -59,7 +56,7 @@ INSFVScalarFieldAdvection::computeQpResidual()
                              state);
   auto flux = _normal * v * var_face;
 
-  if (_add_slip_model)
+  if (_add_drift)
   {
     Moose::FaceArg face_arg;
     if (onBoundary(*_face_info))
@@ -72,26 +69,25 @@ INSFVScalarFieldAdvection::computeQpResidual()
                                 nullptr,
                                 &limiter_time};
 
-    ADRealVectorValue velocity_slip_vel_vec;
+    ADRealVectorValue drift_velocity;
     if (_dim >= 1)
-      velocity_slip_vel_vec(0) = (*_u_slip)(face_arg, state);
+      drift_velocity(0) = (*_u_drift)(face_arg, state);
     if (_dim >= 2)
-      velocity_slip_vel_vec(1) = (*_v_slip)(face_arg, state);
+      drift_velocity(1) = (*_v_drift)(face_arg, state);
     if (_dim >= 3)
-      velocity_slip_vel_vec(2) = (*_w_slip)(face_arg, state);
+      drift_velocity(2) = (*_w_drift)(face_arg, state);
 
-    // The slip flux is interpolated on its own, with its own donor cell. Summing it with the
+    // The drift flux is interpolated on its own, with its own donor cell. Summing it with the
     // mixture flux and upwinding the sum on the mixture velocity alone hands a face carried by
-    // the slip the wrong donor wherever the mixture velocity is small or opposed to the slip, a
+    // the drift the wrong donor wherever the mixture velocity is small or opposed to the drift, a
     // wall cell for instance, and the advected quantity there drifts out of bounds.
-    const auto var_face_slip =
-        _var(makeFace(*_face_info,
-                      limiterType(_advected_interp_method),
-                      MetaPhysicL::raw_value(velocity_slip_vel_vec) * _normal > 0,
-                      false,
-                      &limiter_time),
-             state);
-    flux += _normal * velocity_slip_vel_vec * var_face_slip;
+    const auto var_face_drift = _var(makeFace(*_face_info,
+                                              limiterType(_advected_interp_method),
+                                              MetaPhysicL::raw_value(drift_velocity) * _normal > 0,
+                                              false,
+                                              &limiter_time),
+                                     state);
+    flux += _normal * drift_velocity * var_face_drift;
   }
 
   return flux;

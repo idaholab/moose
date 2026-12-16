@@ -441,7 +441,7 @@
       type = RunException
       input = 'slip-closure-verification.i'
       cli_args = "FunctorMaterials/slip_drag_x/linear_coef_name=1"
-      expect_err = "A prescribed drag function cannot be combined with 'use_dispersed_phase_drag_model'"
+      expect_err = "A prescribed drag function is only used with the 'custom' drag model."
       detail = 'a drag function is prescribed on the slip closure while the drag model is also asked to compute one, since a drag function formed from the slip velocity cannot also be an input to it.'
       max_threads = 1 # see libmesh issue #3808
     []

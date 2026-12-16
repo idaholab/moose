@@ -478,8 +478,8 @@ WCNSFVTwoPhaseMixturePhysics::addFunctorMaterials()
       // correct way depends on the slip velocity and cannot also be an input to it
       if (getParam<bool>("use_dispersed_phase_drag_model"))
       {
-        params.set<bool>("use_dispersed_phase_drag_model") = true;
         params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
+        params.set<MooseEnum>("drag_model") = "schiller-naumann";
       }
       else if (isParamValid("slip_linear_friction_name"))
         params.set<MooseFunctorName>("linear_coef_name") =

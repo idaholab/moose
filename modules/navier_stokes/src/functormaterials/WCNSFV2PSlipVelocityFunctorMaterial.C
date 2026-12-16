@@ -162,24 +162,18 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::validParams()
       "force_direction", RealVectorValue(1, 0, 0), "Direction of the body force");
   params.addParam<MooseFunctorName>(
       "linear_coef_name",
-      "Prescribed linear drag function. Supply this to impose the drag directly. Leave it unset "
-      "and set 'use_dispersed_phase_drag_model' to have the Schiller and Naumann correlation "
-      "solved together with the force balance instead.");
-  params.addParam<bool>(
-      "use_dispersed_phase_drag_model",
-      false,
-      "Whether to evaluate the drag from the Schiller and Naumann correlation, solved "
-      "self-consistently with the slip velocity so that the particle Reynolds number is formed "
-      "from the slip velocity as its definition requires.");
+      "Prescribed linear drag function, used and required when 'drag_model' is 'custom'.");
   params.addParam<MooseFunctorName>(
       NS::continuous_phase_density,
       "Continuous phase density, used to form the particle Reynolds number.");
-  MooseEnum drag_model("schiller-naumann distorted-particle automatic ishii-zuber",
-                       "schiller-naumann");
+  MooseEnum drag_model("schiller-naumann=0 distorted-particle=1 automatic=2 ishii-zuber=3 custom=4",
+                       "custom");
   params.addParam<MooseEnum>(
       "drag_model",
       drag_model,
-      "Drag law closing the force balance when 'use_dispersed_phase_drag_model' is set. "
+      "Drag law closing the force balance. 'custom' reads the drag function from "
+      "'linear_coef_name'. The others are solved together with the force balance, so that the "
+      "particle Reynolds number is formed from the slip velocity as its definition requires. "
       "'schiller-naumann' is the rigid sphere law and is accurate while the particle stays "
       "spherical. 'distorted-particle' is the deformed bubble law, whose terminal velocity is "
       "independent of the particle size and reproduces Ishii's drift velocity correlation. "
@@ -304,19 +298,16 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::WCNSFV2PSlipVelocityFunctorMate
     _particle_diameter(this->template getFunctor<GenericReal<is_ad>>("particle_diameter")),
     _index(getParam<MooseEnum>("momentum_component"))
 {
-  const bool internal_drag = getParam<bool>("use_dispersed_phase_drag_model");
+  const bool internal_drag = _drag_model != DragModelEnum::CUSTOM;
   if (internal_drag && _linear_friction)
     paramError("linear_coef_name",
-               "A prescribed drag function cannot be combined with "
-               "'use_dispersed_phase_drag_model', which computes the drag internally.");
+               "A prescribed drag function is only used with the 'custom' drag model.");
   if (!internal_drag && !_linear_friction)
-    paramError("linear_coef_name",
-               "Either supply a drag function here, or set 'use_dispersed_phase_drag_model' to "
-               "compute it from the Schiller and Naumann correlation.");
+    paramError("linear_coef_name", "The 'custom' drag model requires a drag function.");
   if (internal_drag && !_rho_c)
-    paramError("use_dispersed_phase_drag_model",
-               "The continuous phase density 'rho_c' is required to form the particle Reynolds "
-               "number of the drag correlation.");
+    paramError(NS::continuous_phase_density,
+               "The continuous phase density is required to form the particle Reynolds number of "
+               "the drag model.");
   if (internal_drag && _drag_model != DragModelEnum::SCHILLER_NAUMANN)
   {
     if (!_sigma)
@@ -526,7 +517,7 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::WCNSFV2PSlipVelocityFunctorMate
     this->template addFunctorProperty<GenericReal<is_ad>>(
         getParam<MooseFunctorName>("drift_velocity_name"),
         [this, &slip_velocity](const auto & r, const auto & t) -> GenericReal<is_ad>
-        { return this->diffusionVelocityFactor(r, t) * slip_velocity(r, t); });
+        { return this->driftVelocityFactor(r, t) * slip_velocity(r, t); });
 }
 
 template <bool is_ad>

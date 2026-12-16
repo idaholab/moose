@@ -50,6 +50,8 @@ static const std::string velocity_z = "vel_z";
 const std::string velocity_vector[3] = {velocity_x, velocity_y, velocity_z};
 /// Parameter names of the velocity components on objects that take them one by one
 const std::string velocity_component_params[3] = {"u", "v", "w"};
+/// Parameter names of the dispersed phase velocity components on objects that take them one by one
+const std::string dispersed_velocity_component_params[3] = {"u_d", "v_d", "w_d"};
 static const std::string superficial_velocity_x = "superficial_vel_x";
 static const std::string superficial_velocity_y = "superficial_vel_y";
 static const std::string superficial_velocity_z = "superficial_vel_z";

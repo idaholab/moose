@@ -834,9 +834,8 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMaterials()
       // Reynolds number, so a drag functor cannot also be an input to it.
       if (getParam<bool>("use_dispersed_phase_drag_model"))
       {
-        params.set<bool>("use_dispersed_phase_drag_model") = true;
         params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
-        params.set<MooseEnum>("drag_model") = getParam<MooseEnum>("slip_drag_model");
+        params.set<MooseEnum>("drag_model") = std::string(getParam<MooseEnum>("slip_drag_model"));
         params.set<Real>("swarm_exponent") = getParam<Real>("slip_swarm_exponent");
         params.set<MooseFunctorName>("friction_pressure_gradient") =
             getParam<MooseFunctorName>("slip_friction_pressure_gradient");
