@@ -55,6 +55,9 @@ elif [ "$OS_MAJOR" == "26" ]; then
         XCODE_SHASUM="cf87232e0419785170edcfa070b750f28808ec00b489ab540c08b7d197c79ae4"
     fi
     SDK_VERSION="26.2"
+else
+    echo "ERROR: Mac OS ${PRODUCT_VERSION} is not supported" >&2
+    exit 1
 fi
 
 # Destination where we're going to unload just the SDK from Xcode,
