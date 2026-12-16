@@ -417,10 +417,12 @@ MooseMesh::prepare()
   if (_moose_mesh_prepared)
     return;
 
-  // Collect (local) subdomain IDs
+  // Collect subdomain IDs across all processors.
   _mesh_subdomains.clear();
   for (const auto & elem : getMesh().element_ptr_range())
     _mesh_subdomains.insert(elem->subdomain_id());
+  if (!getMesh().is_serial())
+    _communicator.set_union(_mesh_subdomains);
 
   // add explicitly requested subdomains
   if (isParamValid("add_subdomain_ids") && !isParamValid("add_subdomain_names"))
@@ -468,7 +470,7 @@ MooseMesh::prepare()
   // Make sure nodesets have been generated
   buildNodeListFromSideList();
 
-  // Collect (local) boundary IDs
+  // Collect boundary IDs across all processors.
   const std::set<BoundaryID> & local_bids = getMesh().get_boundary_info().get_boundary_ids();
   _mesh_boundary_ids.insert(local_bids.begin(), local_bids.end());
 
@@ -479,6 +481,13 @@ MooseMesh::prepare()
   const std::set<BoundaryID> & local_side_bids =
       getMesh().get_boundary_info().get_side_boundary_ids();
   _mesh_sideset_ids.insert(local_side_bids.begin(), local_side_bids.end());
+
+  if (!getMesh().is_serial())
+  {
+    _communicator.set_union(_mesh_boundary_ids);
+    _communicator.set_union(_mesh_nodeset_ids);
+    _communicator.set_union(_mesh_sideset_ids);
+  }
 
   // Add explicitly requested sidesets/nodesets
   // This is done *after* the side boundaries (e.g. "right", ...) have been generated.
@@ -534,15 +543,6 @@ MooseMesh::prepare()
 
   add_sets(true, _mesh_sideset_ids);
   add_sets(false, _mesh_nodeset_ids);
-
-  // Communicate subdomain and boundary IDs if this is a parallel mesh
-  if (!getMesh().is_serial())
-  {
-    _communicator.set_union(_mesh_subdomains);
-    _communicator.set_union(_mesh_boundary_ids);
-    _communicator.set_union(_mesh_nodeset_ids);
-    _communicator.set_union(_mesh_sideset_ids);
-  }
 
   if (!_built_from_other_mesh)
   {
