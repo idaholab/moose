@@ -18,7 +18,7 @@ IFS='.' read -r OS_MAJOR OS_MINOR _ _ <<< "$PRODUCT_VERSION"
 UNAME="$(uname -m)"
 XCODE_DOWNLOAD_SUFFIX=
 if [ "$OS_MAJOR" -le 12 ]; then
-    echo "$ERROR: Mac OS ${PRODUCT_VERESION} is not supported" >&2
+    echo "ERROR: Mac OS ${PRODUCT_VERSION} is not supported" >&2
     exit 1
 fi
 if [ "$OS_MAJOR" == "13" ] && [ "$OS_MINOR" -lt 5 ]; then
