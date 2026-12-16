@@ -82,7 +82,7 @@ LinearFVScalarAdvection::computeBoundaryMatrixContribution(const LinearFVBoundar
 
   // Rhie-Chow fluxes on one-sided boundary faces are already oriented outward from the
   // active cell, even when the active cell is the FaceInfo neighbor.
-  return boundary_value_matrix_contrib * boundaryFaceFlux() * _current_face_area;
+  return boundary_value_matrix_contrib * _volumetric_face_flux * _current_face_area;
 }
 
 Real
@@ -92,7 +92,7 @@ LinearFVScalarAdvection::computeBoundaryRHSContribution(const LinearFVBoundaryCo
   mooseAssert(adv_bc, "This should be a valid BC!");
 
   const auto boundary_value_rhs_contrib = adv_bc->computeBoundaryValueRHSContribution();
-  return -boundary_value_rhs_contrib * boundaryFaceFlux() * _current_face_area;
+  return -boundary_value_rhs_contrib * _volumetric_face_flux * _current_face_area;
 }
 
 void

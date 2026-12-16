@@ -100,7 +100,8 @@ LinearWCNSFV2PEnergyDriftFlux::setupFaceData(const FaceInfo * face_info)
 
   const auto & normal = _current_face_info->normal();
   const auto state = determineState();
-  const auto u_slip_vel_vec = slipVelocity(currentFaceArg(), state);
+  const auto u_slip_vel_vec =
+      NS::vectorFromComponents(_u_slip, _v_slip, _w_slip, currentFaceArg(), state);
   const auto face_coefficient = faceCoefficient([this](const auto & arg, const auto & state)
                                                 { return enthalpyFluxCoefficient(arg, state); },
                                                 state,

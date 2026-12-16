@@ -22,13 +22,6 @@ LinearWCNSFV2PScalarAdvection::validParams()
       "Represents the matrix and right hand side contributions of the advection of the dispersed "
       "phase fraction of a two-phase mixture, carried by the mixture flux and by the drift of the "
       "dispersed phase relative to the mixture.");
-  params.addParam<InterpolationMethodName>(
-      "drift_advected_interp_method_name",
-      "Scheme for the drift flux. The drift is always interpolated separately from the mixture "
-      "flux, each upwinding in its own direction; this chooses which scheme the drift half uses. "
-      "Leave it unset and the drift takes the same scheme as the mixture flux. Setting it is what "
-      "allows a limiter to act on the drift correction alone, which is the treatment a bounded "
-      "phase fraction needs at high dispersed phase fraction.");
   params.addParam<MooseFunctorName>(
       "density",
       "Density multiplying the advective fluxes, so that the conservative form "
@@ -56,9 +49,7 @@ LinearWCNSFV2PScalarAdvection::validParams()
 LinearWCNSFV2PScalarAdvection::LinearWCNSFV2PScalarAdvection(const InputParameters & params)
   : LinearFVScalarAdvection(params),
     _drift_adv_interp_method(getFVAdvectedInterpolationMethod(
-        isParamValid("drift_advected_interp_method_name")
-            ? getParam<InterpolationMethodName>("drift_advected_interp_method_name")
-            : getParam<InterpolationMethodName>("advected_interp_method_name"))),
+        getParam<InterpolationMethodName>("advected_interp_method_name"))),
     _drift_gradient_field(
         _drift_adv_interp_method.needsGradients()
             ? &_var.requestCellGradients(_drift_adv_interp_method.gradientMethodName())
@@ -161,8 +152,8 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
   const auto & elem_info = *_current_face_info->elemInfo();
   const auto & neighbor_info = *_current_face_info->neighborInfo();
 
-  // The drift flux is interpolated on its own terms, against its own scheme. The flux handed over
-  // is the drift alone, so the donor cell it selects is the one the drift itself points away from.
+  // The drift flux is interpolated on its own terms. The flux handed over is the drift alone, so
+  // the donor cell it selects is the one the drift itself points away from.
   if (_drift_adv_interp_method.needsGradients())
   {
     mooseAssert(_drift_gradient_field,
@@ -181,11 +172,31 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
 }
 
 Real
-LinearWCNSFV2PScalarAdvection::boundaryFaceFlux() const
+LinearWCNSFV2PScalarAdvection::outwardDriftFaceFlux() const
 {
-  // The mixture flux is already oriented outward from the active cell, while the drift flux is
-  // taken along the FaceInfo normal and has to be turned outward when the active cell is the
-  // neighbor.
-  const auto factor = (_current_face_type == FaceInfo::VarFaceNeighbors::ELEM) ? 1.0 : -1.0;
-  return _volumetric_face_flux + factor * _drift_face_flux;
+  // The drift flux is taken along the FaceInfo normal, while the boundary contributions need it
+  // oriented outward from the active cell, which may be the FaceInfo neighbor
+  return (_current_face_type == FaceInfo::VarFaceNeighbors::ELEM) ? _drift_face_flux
+                                                                  : -_drift_face_flux;
+}
+
+Real
+LinearWCNSFV2PScalarAdvection::computeBoundaryMatrixContribution(
+    const LinearFVBoundaryCondition & bc)
+{
+  const auto * const adv_bc = cast_ptr<const LinearFVAdvectionDiffusionBC *>(&bc);
+  mooseAssert(adv_bc, "This should be a valid BC!");
+  return LinearFVScalarAdvection::computeBoundaryMatrixContribution(bc) +
+         adv_bc->computeBoundaryValueMatrixContribution() * outwardDriftFaceFlux() *
+             _current_face_area;
+}
+
+Real
+LinearWCNSFV2PScalarAdvection::computeBoundaryRHSContribution(const LinearFVBoundaryCondition & bc)
+{
+  const auto * const adv_bc = cast_ptr<const LinearFVAdvectionDiffusionBC *>(&bc);
+  mooseAssert(adv_bc, "This should be a valid BC!");
+  return LinearFVScalarAdvection::computeBoundaryRHSContribution(bc) -
+         adv_bc->computeBoundaryValueRHSContribution() * outwardDriftFaceFlux() *
+             _current_face_area;
 }

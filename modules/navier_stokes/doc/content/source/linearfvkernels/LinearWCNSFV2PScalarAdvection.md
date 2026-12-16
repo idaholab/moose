@@ -10,11 +10,10 @@ added by [WCNSLinearFVTwoPhaseMixturePhysics.md] for the phase fraction.
 
 The advecting velocity is the dispersed phase velocity
 $\vec{u}_m + \vec{u}_{Md}$ rather than the mixture velocity alone, and the face flux acquires a
-drift contribution. The mixture flux and the drift flux are interpolated separately, each against
-its own scheme and each upwinding in its own direction. The drift uses the scheme named by
-[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/drift_advected_interp_method_name), which
-defaults to the mixture flux's
-[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/advected_interp_method_name):
+drift contribution. The mixture flux and the drift flux are interpolated separately, both with the
+scheme named by
+[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/advected_interp_method_name), each
+upwinding in its own direction:
 
 \begin{equation}
 \int\limits_{V_C}\nabla\cdot\left(\vec{u}\,C_i\right)dV \approx

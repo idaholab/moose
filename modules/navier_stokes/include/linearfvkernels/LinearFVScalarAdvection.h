@@ -41,10 +41,6 @@ public:
   virtual void setupFaceData(const FaceInfo * face_info) override;
 
 protected:
-  /// The flux carried across the current boundary face by the advected quantity, oriented outward
-  /// from the active cell
-  virtual Real boundaryFaceFlux() const { return _volumetric_face_flux; }
-
   /// The Rhie-Chow user object that provides us with the face velocity
   const RhieChowMassFlux & _mass_flux_provider;
 

@@ -30,15 +30,17 @@ public:
 
   virtual Real computeNeighborRightHandSideContribution() override;
 
+  virtual Real computeBoundaryMatrixContribution(const LinearFVBoundaryCondition & bc) override;
+
+  virtual Real computeBoundaryRHSContribution(const LinearFVBoundaryCondition & bc) override;
+
   virtual void setupFaceData(const FaceInfo * face_info) override;
 
-protected:
-  virtual Real boundaryFaceFlux() const override;
-
 private:
-  /// Scheme the drift flux is interpolated against. The split is unconditional; this only chooses
-  /// which scheme the drift half uses, and defaults to the mixture flux's own. Giving the drift a
-  /// scheme of its own is what allows it to be limited independently of the mixture flux.
+  /// The drift flux on the current boundary face, oriented outward from the active cell
+  Real outwardDriftFaceFlux() const;
+
+  /// Scheme the drift flux is interpolated against, the same as the mixture flux's
   const FVAdvectedInterpolationMethod & _drift_adv_interp_method;
 
   /// Gradient field used by the drift interpolation when it requires gradients.
@@ -47,8 +49,7 @@ private:
   /// Cached weights/correction for the drift flux on the current face
   FVAdvectedInterpolationMethod::AdvectedSystemContribution _drift_interp_result;
 
-  /// The gradient storage for the drift half, kept apart from the mixture half because the two
-  /// schemes may differ
+  /// The gradient storage for the drift half
   VectorValue<Real> _drift_elem_grad_storage;
   VectorValue<Real> _drift_neighbor_grad_storage;
 

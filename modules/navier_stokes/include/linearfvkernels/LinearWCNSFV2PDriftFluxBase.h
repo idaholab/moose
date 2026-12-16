@@ -28,19 +28,15 @@ public:
   virtual void setupFaceData(const FaceInfo * face_info) override;
 
 protected:
-  /// The slip velocity vector at the given argument
-  template <typename SpaceArg>
-  RealVectorValue slipVelocity(const SpaceArg & arg, const Moose::StateArg & state) const;
-
   /// The argument the current face is evaluated at: single sided on a boundary face, central
   /// difference on an internal one
   Moose::FaceArg currentFaceArg() const;
 
   /**
    * The value on the current face of a coefficient of the slip flux. A boundary face takes the
-   * single sided value; an internal face interpolates the values of its two cells with `method`,
-   * falling back to the arithmetic average where the two do not share a sign or one vanishes, the
-   * harmonic mean not being defined there.
+   * value on the side of the kernel's blocks; an internal face interpolates the values of its two
+   * cells with `method`, falling back to the arithmetic average where the two do not share a sign
+   * or one vanishes, the harmonic mean not being defined there.
    * @param coefficient callable evaluating the coefficient at a space argument and a state
    */
   template <typename Coefficient>
@@ -69,13 +65,6 @@ protected:
   Real _boundary_normal_factor;
 };
 
-template <typename SpaceArg>
-RealVectorValue
-LinearWCNSFV2PDriftFluxBase::slipVelocity(const SpaceArg & arg, const Moose::StateArg & state) const
-{
-  return NS::vectorFromComponents(_u_slip, _v_slip, _w_slip, arg, state);
-}
-
 template <typename Coefficient>
 Real
 LinearWCNSFV2PDriftFluxBase::faceCoefficient(const Coefficient & coefficient,
@@ -83,7 +72,7 @@ LinearWCNSFV2PDriftFluxBase::faceCoefficient(const Coefficient & coefficient,
                                              Moose::FV::InterpMethod method) const
 {
   if (Moose::FV::onBoundary(*this, *_current_face_info))
-    return coefficient(singleSidedFaceArg(_current_face_info), state);
+    return coefficient(currentFaceArg(), state);
 
   const Real elem_value = coefficient(makeElemArg(_current_face_info->elemPtr()), state);
   const Real neighbor_value = coefficient(makeElemArg(_current_face_info->neighborPtr()), state);

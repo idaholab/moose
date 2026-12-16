@@ -69,14 +69,19 @@ LinearWCNSFV2PMomentumDriftFlux::computeFlux()
 {
   const auto & normal = _current_face_info->normal();
   const auto state = determineState();
-  const auto u_slip_vel_vec = slipVelocity(currentFaceArg(), state);
+  const auto u_slip_vel_vec =
+      NS::vectorFromComponents(_u_slip, _v_slip, _w_slip, currentFaceArg(), state);
   const auto uslipdotn = normal * u_slip_vel_vec;
 
   // The exact diffusion stress coefficient, beta_d beta_c / rho_m, evaluated on the face
-  const auto face_coefficient = faceCoefficient([this](const auto & arg, const auto & state)
-                                                { return diffusionStressCoefficient(arg, state); },
-                                                state,
-                                                _density_interp_method);
+  const auto face_coefficient = faceCoefficient(
+      [this](const auto & arg, const auto & state)
+      {
+        return NS::diffusionStressCoefficient(
+            _f_d(arg, state), _rho_d(arg, state), _rho_c(arg, state));
+      },
+      state,
+      _density_interp_method);
 
   // The term is written as a flux carried by the slip velocity, so that the flux scale can be
   // reused below as the scale of the implicit surrogate.

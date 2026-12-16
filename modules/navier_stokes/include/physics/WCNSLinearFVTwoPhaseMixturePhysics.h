@@ -33,8 +33,8 @@ private:
 
   /**
    * Sets the velocity at which the phase fraction travels relative to the mixture. See
-   * WCNSFV2PSlipVelocityFunctorMaterial for how it differs from the slip velocity. The base class calls this when
-   * building the scalar advection kernel of the phase transport equation.
+   * WCNSFV2PSlipVelocityFunctorMaterial for how it differs from the slip velocity. The base class
+   * calls this when building the scalar advection kernel of the phase transport equation.
    */
   virtual void setDriftVelocityParams(InputParameters & params) const override;
 
@@ -62,9 +62,6 @@ private:
   void addMassDensityTransientTerm();
   /// Builds d(rho_m)/dt once, on demand, and returns the functor name. Several equations need it.
   MooseFunctorName buildMixtureDensityTimeDerivative();
-  /// Builds d(rho_m)/dp at fixed phase fraction, the coefficient the pressure driven part of
-  /// the storage term carries onto the matrix diagonal
-  MooseFunctorName buildMixtureDensityPressureDerivative();
 
   /// Adds the interfacial mass transfer source to the dispersed phase equation
   void addInterfacialMassTransferTerm();
@@ -95,7 +92,6 @@ private:
 
   /// Whether d(rho_m)/dt has already been constructed, so it is built at most once
   bool _built_drho_m_dt = false;
-  bool _built_drho_m_dp = false;
 
   /// Fluid heat transfer physics
   const WCNSLinearFVFluidHeatTransferPhysics * _fluid_energy_physics;

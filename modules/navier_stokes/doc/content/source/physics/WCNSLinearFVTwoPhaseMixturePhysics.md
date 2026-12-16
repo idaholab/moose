@@ -84,13 +84,9 @@ separately, each with its own upwind direction, because they may oppose one anot
 cell of their sum is the wrong donor for whichever of them runs against it. Holding each part in
 donor cell form is what keeps the phase equation matrix an M-matrix and the phase fraction bounded.
 
-The mixture flux takes the scheme named by
-[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_advection_interpolation),
-and so does the drift unless
-[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_drift_advection_interpolation)
-names one for it alone. That is the prerequisite for treating the drift flux differently from the
-mixture flux, for instance by limiting it on its own. See [LinearWCNSFV2PScalarAdvection.md] for the
-assembled form.
+Both take the scheme named by
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_advection_interpolation).
+See [LinearWCNSFV2PScalarAdvection.md] for the assembled form.
 
 ## Mixture fluid properties id=materials
 

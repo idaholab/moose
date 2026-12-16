@@ -129,30 +129,6 @@ WCNSLinearFVTwoPhaseMixturePhysics::validParams()
       "its LinearFVTimeDerivative is assembled in conservative form and takes the whole of "
       "d(rho_d alpha)/dt from the multiplier's own state history. Leaving this unset asserts that "
       "the dispersed phase density does not change in time.");
-  params.addParam<MooseFunctorName>(
-      "phase_2_density_pressure_derivative",
-      "Partial derivative of the dispersed phase density with respect to pressure, at fixed phase "
-      "fraction. Supply this whenever 'phase_2_density_name' is read from the solved pressure. It "
-      "is what lets the pressure driven part of d(rho_m)/dt be assembled implicitly rather than "
-      "lagged. Supply the compressibility of the phase itself: for an isothermal ideal gas it is "
-      "rho_d / p_absolute. The factor of rho_c/rho_d by which the phase equation's conservative "
-      "form amplifies it is applied here rather than asked for. Without this the pressure driven "
-      "part rides on the right hand side, and the outer iteration of the segregated solve stops "
-      "contracting at high void fraction or small time step. Optional: omitted, the term is "
-      "assembled explicitly exactly as before.");
-  params.addParam<MooseFunctorName>(
-      "phase_1_density_pressure_derivative",
-      "Partial derivative of the continuous phase density with respect to pressure. Optional "
-      "counterpart of 'phase_2_density_pressure_derivative'; it is zero for every case reported "
-      "so far, the continuous phase being a liquid.");
-
-  params.addParam<InterpolationMethodName>(
-      "phase_drift_advection_interpolation",
-      "Scheme for the drift flux in the phase transport equation. The drift is always interpolated "
-      "separately from the mixture flux; this chooses which scheme the drift half uses, and "
-      "defaults to 'phase_advection_interpolation'. Setting it is what allows a limiter to act on "
-      "the drift correction alone.");
-  params.addParamNamesToGroup("phase_drift_advection_interpolation", "Numerical scheme");
 
   // This is added to match a nonlinear test result. If the underlying issue is fixed, remove it
   params.addParam<bool>("add_gravity_term_in_slip_velocity",
@@ -386,12 +362,6 @@ WCNSLinearFVTwoPhaseMixturePhysics::scalarConservativeDensity(const VariableName
 void
 WCNSLinearFVTwoPhaseMixturePhysics::setDriftVelocityParams(InputParameters & params) const
 {
-  // Only the phase advection kernel interpolates the drift separately; the momentum and energy
-  // drift terms are kernels of their own already.
-  if (isParamValid("phase_drift_advection_interpolation"))
-    params.set<InterpolationMethodName>("drift_advected_interp_method_name") =
-        getParam<InterpolationMethodName>("phase_drift_advection_interpolation");
-
   params.set<MooseFunctorName>("u_drift") = "vel_drift_x";
   if (dimension() >= 2)
     params.set<MooseFunctorName>("v_drift") = "vel_drift_y";
@@ -481,36 +451,6 @@ WCNSLinearFVTwoPhaseMixturePhysics::buildMixtureDensityTimeDerivative()
   return drho_m_dt;
 }
 
-MooseFunctorName
-WCNSLinearFVTwoPhaseMixturePhysics::buildMixtureDensityPressureDerivative()
-{
-  // The response of the mixture density to pressure at fixed dispersed phase mass, which the phase
-  // equation conserves: d(rho_m)/dp = (alpha rho_c / rho_d) d(rho_d)/dp + (1 - alpha) d(rho_c)/dp.
-  // It goes on the matrix diagonal and is subtracted from the explicit source, so it does not
-  // change the converged answer.
-  const auto drho_m_dp = prefix() + "drho_m_dp";
-  if (_built_drho_m_dp)
-    return drho_m_dp;
-
-  addParsedFunctorMaterial(drho_m_dp + "_mat",
-                           drho_m_dp,
-                           "alpha * rho_c / rho_d * drho_d_dp + (1 - alpha) * drho_c_dp",
-                           {_phase_2_fraction_name,
-                            _phase_1_density,
-                            _phase_2_density,
-                            isParamValid("phase_2_density_pressure_derivative")
-                                ? getParam<MooseFunctorName>("phase_2_density_pressure_derivative")
-                                : MooseFunctorName("0"),
-                            isParamValid("phase_1_density_pressure_derivative")
-                                ? getParam<MooseFunctorName>("phase_1_density_pressure_derivative")
-                                : MooseFunctorName("0")},
-                           {"alpha", "rho_c", "rho_d", "drho_d_dp", "drho_c_dp"},
-                           false);
-
-  _built_drho_m_dp = true;
-  return drho_m_dp;
-}
-
 void
 WCNSLinearFVTwoPhaseMixturePhysics::addInterfacialMassTransferRateMaterial()
 {
@@ -562,62 +502,14 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMassDensityTransientTerm()
   // buildMixtureDensityTimeDerivative().
   const auto drho_m_dt = buildMixtureDensityTimeDerivative();
 
-  // With a supplied phase density pressure derivative, the (d(rho_m)/dp) dp/dt part of the storage
-  // term goes on the matrix, since lagging it stalls the outer iteration at a large
-  // compressibility. The remainder stays an explicit source.
-  const bool implicit_pressure_part = isParamValid("phase_2_density_pressure_derivative") ||
-                                      isParamValid("phase_1_density_pressure_derivative");
-  MooseFunctorName source_density = drho_m_dt;
-
-  if (implicit_pressure_part)
-  {
-    const auto drho_m_dp = buildMixtureDensityPressureDerivative();
-    const auto & pressure_name = _flow_equations_physics->getPressureName();
-
-    // dp/dt, built here rather than taken from the user so that the piece subtracted from the
-    // source is the same discrete operator LinearFVTimeDerivative puts on the matrix.
-    const auto p_dot = prefix() + "pressure_dot";
-    {
-      auto params = getFactory().getValidParams("GenericFunctorTimeDerivativeMaterial");
-      assignBlocks(params, _blocks);
-      params.set<std::vector<std::string>>("prop_names") = {p_dot};
-      params.set<std::vector<MooseFunctorName>>("prop_values") = {pressure_name};
-      getProblem().addMaterial("GenericFunctorTimeDerivativeMaterial", p_dot + "_mat", params);
-    }
-
-    // R = d(rho_m)/dt - (d(rho_m)/dp) dp/dt, the part that is genuinely explicit.
-    source_density = prefix() + "drho_m_dt_explicit";
-    addParsedFunctorMaterial(source_density + "_mat",
-                             source_density,
-                             "drho_m_dt - drho_m_dp * p_dot",
-                             {drho_m_dt, drho_m_dp, p_dot},
-                             {"drho_m_dt", "drho_m_dp", "p_dot"},
-                             false);
-
-    // The pressure driven part, implicit. Non-conservative form: the coefficient is a partial
-    // derivative held outside the time derivative, not a density being transported, so
-    // d(coefficient p)/dt is not what is wanted here.
-    {
-      auto params = getFactory().getValidParams("LinearFVTimeDerivative");
-      assignBlocks(params, _blocks);
-      params.set<LinearVariableName>("variable") = pressure_name;
-      params.set<MooseFunctorName>("factor") = drho_m_dp;
-      params.set<bool>("conservative_form") = false;
-      getProblem().addLinearFVKernel(
-          "LinearFVTimeDerivative", prefix() + "mass_density_transient_implicit", params);
-    }
-  }
-
-  {
-    // The factor is negative: LinearFVDivergence and LinearFVSource use opposite right hand side
-    // sign conventions, and a positive factor doubles the mass imbalance instead of closing it.
-    auto params = getFactory().getValidParams("LinearFVSource");
-    assignBlocks(params, _blocks);
-    params.set<LinearVariableName>("variable") = _flow_equations_physics->getPressureName();
-    params.set<MooseFunctorName>("source_density") = source_density;
-    params.set<MooseFunctorName>("scaling_factor") = "-1";
-    getProblem().addLinearFVKernel("LinearFVSource", prefix() + "mass_density_transient", params);
-  }
+  // The factor is negative: LinearFVDivergence and LinearFVSource use opposite right hand side
+  // sign conventions, and a positive factor doubles the mass imbalance instead of closing it.
+  auto params = getFactory().getValidParams("LinearFVSource");
+  assignBlocks(params, _blocks);
+  params.set<LinearVariableName>("variable") = _flow_equations_physics->getPressureName();
+  params.set<MooseFunctorName>("source_density") = drho_m_dt;
+  params.set<MooseFunctorName>("scaling_factor") = "-1";
+  getProblem().addLinearFVKernel("LinearFVSource", prefix() + "mass_density_transient", params);
 }
 
 void
