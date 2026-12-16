@@ -88,7 +88,7 @@ SCMInletConductionHeatRatePostprocessor::execute()
     const Real dz = z_grid[1] - z_grid[0];
     const Real S_face = 0.5 * (S_soln(node_in) + S_soln(node_out));
     const Real diff_face =
-        scm_problem->interpolateFaceValue(diffusivity(node_out), diffusivity(node_in));
+        scm_problem->interpolateEnthalpyFaceValue(diffusivity(node_out), diffusivity(node_in));
     heat_rate += diff_face * S_face * (h_soln(node_out) - h_soln(node_in)) / dz;
   }
 

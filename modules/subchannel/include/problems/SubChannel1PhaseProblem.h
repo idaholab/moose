@@ -33,7 +33,8 @@ class SCMMixingClosureBase;
  * All variables are face values stored at the axial nodes, except the diversion and turbulent
  * crossflows, the pressure drop DP and the friction factor ff, which are cell values stored at the
  * top node of their cell. Axial fluxes are evaluated from face values; terms that act over a cell
- * use face values interpolated to the cell center with the interpolation_scheme weight.
+ * use face values interpolated to the cell center with the interpolation_scheme weight, or with the
+ * enthalpy_interpolation_scheme weight in the enthalpy equation.
  */
 class SubChannel1PhaseProblem : public ExternalProblem, public PostprocessorInterface
 {
@@ -111,10 +112,11 @@ public:
   /// Whether the flow and enthalpy equations are solved implicitly
   bool isImplicit() const { return _implicit_bool; }
 
-  /// Interpolate a face value from its top and bottom nodes with the configured scheme
-  PetscScalar interpolateFaceValue(PetscScalar topValue, PetscScalar botValue) const
+  /// Interpolate a face value of the enthalpy equation from its top and bottom nodes with the
+  /// enthalpy interpolation scheme
+  PetscScalar interpolateEnthalpyFaceValue(PetscScalar topValue, PetscScalar botValue) const
   {
-    const PetscScalar alpha = computeInterpolationCoefficients();
+    const PetscScalar alpha = computeInterpolationCoefficients(_enthalpy_interpolation_scheme, 0.0);
     return alpha * botValue + (1.0 - alpha) * topValue;
   }
 
@@ -211,8 +213,14 @@ protected:
   /// Computes the assembly bulk Reynolds number from inlet flow conditions
   void computeBulkReynoldsNumber();
 
+  /// Weight of the bottom value in the cell-center value of the given scheme, given the Peclet
+  /// number
+  PetscScalar computeInterpolationCoefficients(const MooseEnum & scheme, PetscScalar Peclet) const;
   /// Functions that computes the interpolation scheme given the Peclet number
-  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
+  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const
+  {
+    return computeInterpolationCoefficients(_interpolation_scheme, Peclet);
+  }
   PetscScalar
   computeInterpolatedValue(PetscScalar topValue, PetscScalar botValue, PetscScalar Peclet = 0.0);
   /// Cell-center interpolation weight of the enthalpy equation in cell iz of channel i_ch, from
@@ -345,6 +353,8 @@ protected:
   const MooseEnum _monolithic_preconditioner;
   /// The interpolation method used in constructing the systems
   const MooseEnum _interpolation_scheme;
+  /// The interpolation method of the enthalpy equation, interpolation_scheme unless set
+  const MooseEnum _enthalpy_interpolation_scheme;
   /// The direction of gravity
   const MooseEnum _gravity_direction;
   const Real _dir_grav;

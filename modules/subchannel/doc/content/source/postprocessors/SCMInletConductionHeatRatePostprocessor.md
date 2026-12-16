@@ -10,7 +10,7 @@ The user needs to specify a subchannel problem, either a [QuadSubChannel1PhasePr
 [TriSubChannel1PhaseProblem.md]. The postprocessor calculates the surface-integrated heat flux that
 axial conduction carries out of the assembly through the inlet, against the flow, [inlet_conduction], where $i$ is
 the subchannel index, $k$ the thermal conductivity, $c_p$ the specific heat, $S$ the flow area and
-$\Delta z$ the height of the first axial cell. Face values use the weight of the interpolation scheme at $Pe = 0$, as
+$\Delta z$ the height of the first axial cell. Face values use the weight of the enthalpy interpolation scheme at $Pe = 0$, as
 in the enthalpy equation.
 
 \begin{equation}

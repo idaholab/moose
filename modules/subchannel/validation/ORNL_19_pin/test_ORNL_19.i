@@ -48,6 +48,10 @@ P_out = 2.0e5 # Pa
   segregated = false
   verbose_multiapps = true
   verbose_subchannel = true
+  interpolation_scheme = upwind
+  # With upwind, radial heat conduction acts on the enthalpies of the level below each cell, like a
+  # forward Euler step in z, and the enthalpy solve diverges at the low flow of this case
+  enthalpy_interpolation_scheme = downwind
   pin_HTC_closure = 'Dittus-Boelter'
   # friction model
   friction_closure = 'Chen'
