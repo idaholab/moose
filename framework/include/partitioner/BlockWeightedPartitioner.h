@@ -33,6 +33,11 @@ public:
    */
   void initialize(MeshBase & mesh) override;
 
+  /**
+   * Checks that all blocks exist and fills _blocks_to_weights for the final mesh
+   */
+  virtual void meshPrepared(MeshBase & mesh) override;
+
 private:
   /// Vector the block names supplied by the user via the input file
   const std::vector<SubdomainName> & _blocks;
