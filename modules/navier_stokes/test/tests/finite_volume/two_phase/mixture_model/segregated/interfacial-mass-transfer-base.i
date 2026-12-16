@@ -1,11 +1,9 @@
 # Common part of the interfacial mass transfer verifications. Not run on its own.
 #
-# A closed, uniform, quiescent box of mixture with equal phase densities and specific heats, in
-# which the interfacial mass transfer generates the dispersed phase and absorbs its latent heat
-# from the energy equation. Every field stays spatially uniform, so each including input reduces to
-# ordinary differential equations with an exact answer. What the including input supplies is the
-# transfer rate: closed on the transported interfacial area, or prescribed as a constant. It sets
-# 'gamma_name' to the functor carrying that rate before including this file.
+# A closed, uniform, quiescent box in which the transfer generates the dispersed phase and absorbs
+# its latent heat from the energy equation. Every field stays uniform, so each including input
+# reduces to ODEs with an exact answer. The including input sets 'gamma_name' to the functor
+# carrying the transfer rate.
 #
 # Continuous phase, liquid
 rho = 1000.0
@@ -13,31 +11,16 @@ mu = 1e-3
 cp = 4000.0
 k = 0.6
 
-# Dispersed phase. Its density and specific heat are deliberately those of the continuous phase,
-# which is what makes this case well posed and what makes it measure one thing.
-#
-# Equal densities. A closed rigid box cannot accommodate a transfer between phases of different
-# density: the mass it holds is fixed, so converting one phase into the other at fixed phase
-# densities would demand a change of volume there is nowhere to take. With the two densities equal
-# the mixture density is constant, mass and volume are both conserved, and the dilatation the
-# relative motion would produce vanishes identically because c_d = alpha.
-#
-# Equal specific heats. The mixture specific heat is then constant in time, so the energy equation
-# needs no time derivative of rho_m cp_m, and the enthalpy the relative motion carries vanishes
-# because it is proportional to the difference of the two. What is left driving the energy equation
-# is the latent heat of the transfer alone.
-#
-# The density is constant in time either way, which is what makes the invariant exact rather than
-# approximate.
+# Dispersed phase. Equal densities keep the mixture density, and so the mass and volume of the
+# closed box, constant. Equal specific heats leave the latent heat as the only term driving the
+# energy equation.
 rho_d = 1000.0
 mu_d = 1e-5
 cp_d = 4000.0
 k_d = 0.03
 
-# Latent heat of the transition. Far smaller than any real one, chosen so that the phase fraction
-# changes by a large factor over a handful of steps: the assertions below are checked against a
-# change large enough to distinguish the right exponent or slope from a neighbouring one, which a
-# physical latent heat would leave at the level of the solver tolerance.
+# Latent heat, far smaller than a real one so that the phase fraction changes by a large factor
+# within a few steps
 h_fg = 1e4
 
 # Initial state. The superheat drives the transfer.

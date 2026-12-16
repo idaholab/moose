@@ -129,18 +129,9 @@ The `automatic` option of
 particle laws and takes whichever resists more, which selects the
 regime by itself where it is not known in advance or varies across the domain.
 
-## The two versions
-
-Both versions evaluate the closure from one templated implementation, and they differ only in the
-velocities they hold and the type they compute in:
-
-- This material holds [MooseLinearVariableFV.md] velocities directly, requests their cell gradients
-  unconditionally, and computes in plain reals, since the linear finite volume discretization
-  assembles a matrix directly and has no use for the derivatives.
-- [ADWCNSFV2PSlipVelocityFunctorMaterial.md] accepts either velocity type, takes the velocity
-  gradients and time derivatives from the functor interface, and computes with automatic
-  differentiation so that the slip velocity carries its derivatives into the Jacobian of a
-  nonlinear solve.
+This material holds [MooseLinearVariableFV.md] velocities and computes without derivatives, for the
+linear finite volume discretization. [ADWCNSFV2PSlipVelocityFunctorMaterial.md] is the automatic
+differentiation version for nonlinear solves.
 
 !alert note
 Porous medium treatment is not supported at the moment.

@@ -19,12 +19,8 @@ components, adds
 so that the net advecting velocity is $\bm{u} + \bm{u}_{r}$, where $\bm{u}$ is the mixture
 velocity and $\bm{u}_{r}$ is the relative velocity supplied.
 
-For the two-phase mixture model the quantity to supply is the *drift* velocity of the dispersed
-phase, $\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, which is the velocity of that phase relative to the
-centre of mass of the mixture and is what its transport equation is advected at. It is not the
-slip velocity $\bm{u}_{slip,d} = \bm{u}_d - \bm{u}_c$, which is measured against the continuous
-phase; the two differ by the dispersed phase mass fraction and agree only in the dilute limit.
-[ADWCNSFV2PSlipVelocityFunctorMaterial.md] declares both, the drift velocity under
+For the two-phase mixture model the relative velocity is the drift velocity of the dispersed phase,
+$\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, declared by [ADWCNSFV2PSlipVelocityFunctorMaterial.md] under
 [!param](/FunctorMaterials/ADWCNSFV2PSlipVelocityFunctorMaterial/drift_velocity_name).
 
 The two halves of the flux are interpolated separately, each upwinded on the sign of its own

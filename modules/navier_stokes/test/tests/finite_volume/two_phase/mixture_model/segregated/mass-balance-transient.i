@@ -1,21 +1,8 @@
 ##########################################################
-# Mass balance of the mixture under a falling outlet pressure.
-#
-# Mixture continuity is d(rho_m)/dt + div(rho_m u_m) = 0. The pressure equation of the segregated
-# algorithm realises the divergence alone, so without the storage term the solver forces the mass
-# flux in to equal the mass flux out at every instant and the domain cannot accumulate or release
-# mass. Here the outlet pressure is ramped down, the gas expands, and the mixture mass held in the
-# pipe genuinely falls: the imbalance is then the whole of the missing term rather than a
-# correction to it.
-#
-# The assertion is
-#
-#   d/dt Int(rho_m dV)  =  mdot_in - mdot_out
-#
-# which 'mass_imbalance' below forms directly, normalised by the inlet mass flow. With the storage
-# term off it is order one. With it on and the sign right it closes to the solver tolerance; with
-# the sign wrong it doubles rather than closing, which is what makes this a test of the sign and
-# not only of the magnitude.
+# Mass balance of the mixture under a falling outlet pressure. The gas expands and the mixture mass
+# held in the pipe falls, so 'mass_imbalance', d/dt Int(rho_m dV) - (mdot_in - mdot_out) normalised
+# by the inlet mass flow, is order one without the mixture mass storage term and closes to the
+# solver tolerance with it.
 ##########################################################
 
 # Air and water at 0.1 MPa
@@ -35,26 +22,9 @@ D = 0.052
 R = '${fparse D / 2}'
 L = 3.9676     # z/D = 22.4 to 98.7
 
-# Flow condition, the first of the low void fraction cases of the reference report
-# Conditions from Pena-Monferrer et al., Sci. Technol. Nucl. Install. 2018, 2153019, Table 1,
-# which is the source of the data Wu et al., Annals of Nuclear Energy 213 (2025) 111179, compare
-# against. Liquid velocity 0.5 m/s throughout.
-#
-#   case      j_g (m/s)   alpha    bubble mean d (mm)   sigma (mm)   Sauter d32 (mm)
-#   PW05002    0.01962    0.0215        2.777             0.602          3.026
-#   PW05003    0.03001    0.0338        2.760             0.643          3.044
-#   PW05004    0.04012    0.0450        2.976             0.577          3.192
-#
-# The bubble size distributions are normal fits over about 500 bubbles per port. The drag law wants
-# a Sauter mean rather than an arithmetic one, so d32 = (mu^3 + 3 mu sigma^2)/(mu^2 + sigma^2) is
-# formed from the reported statistics and used as 'dp'.
-#
-# The reference measures bubbles growing by roughly 30% in volume between the bottom and top ports,
-# by decompression. 'dp' here is held constant at its inlet value, so that growth is not carried.
-# Whether it matters is checked by running the case at the inlet and outlet diameters; the drag law
-# in the distorted particle regime is close to independent of diameter, so it is expected not to.
-#
-# Run the other two cases by overriding alpha_in and dp together.
+# Case PW05002 of Pena-Monferrer et al., Sci. Technol. Nucl. Install. 2018, 2153019, Table 1:
+# j_g = 0.01962 m/s, alpha = 0.0215, liquid velocity 0.5 m/s. 'dp' is the Sauter mean diameter
+# formed from the reported bubble statistics, held at its inlet value.
 alpha_in = 0.0215
 # The reference sets the inlet mixture velocity equal to the inlet liquid velocity of 0.5 m/s,
 # because a drift-flux model solves for the mixture velocity rather than the phase velocities.
@@ -172,8 +142,7 @@ k_g = 1
 []
 
 [Functions]
-  # 2 kPa/s fall, so 20 kPa over the run: about a fifth of the absolute pressure, enough that the
-  # expansion is unmistakable without approaching the floor in the gas density.
+  # 20 kPa over the run, about a fifth of the absolute pressure
   [p_out_ramp]
     type = ParsedFunction
     expression = '-2000 * t'
@@ -181,27 +150,13 @@ k_g = 1
 []
 
 [FunctorMaterials]
-  # Only one of the three density models below is active. They differ solely in where the pressure
-  # that sets the gas density comes from, which is the comparison section 8 of the report makes.
-  # Select one from the command line, e.g.
+  # Only one of the three density models below is active; select another from the command line, e.g.
   #   FunctorMaterials/active='rho_g_imposed c_d j_axial alpha_j alpha_v_gj'
   active = 'rho_g_solved p_dot drho_g_dt c_d j_axial alpha_j alpha_v_gj'
 
-  # Gas density from the solved pressure, isothermal ideal gas: rho_g = rho_g(p_ref) p_abs / p_ref.
-  #
-  # 'pressure' is the total pressure the flow Physics solves, not a dynamic pressure: gravity enters
-  # the momentum equation as a full rho_m g body force (solve_for_dynamic_pressure defaults to
-  # false), so the solved field already carries the hydrostatic head, gauged to zero at the outlet.
-  # The absolute pressure is therefore p_ref + pressure.
-  #
-  # This closes the loop that an imposed rho_g(x) leaves open. The column is weighed by whatever
-  # rho_mixture the solution produces rather than by an assumed constant, so the expansion is
-  # computed rather than prescribed. The flow solver is still incompressible -- the volume created
-  # by the expansion does not accelerate u_m -- but the conservative phase equation carries rho_d,
-  # so dispersed phase mass is conserved and alpha grows as rho_g falls.
-  #
-  # The floor guards the first outer iterations, where the pressure field is still developing from
-  # its zero initial condition and can undershoot; it is inactive in the converged solution.
+  # Gas density from the solved pressure, isothermal ideal gas: rho_g = rho_g(p_ref) p_abs / p_ref,
+  # with p_abs = p_ref + pressure, since the solved pressure carries the hydrostatic head. The floor
+  # only guards the first outer iterations, while the pressure develops from zero.
   [rho_g_solved]
     type = ParsedFunctorMaterial
     property_name = 'rho_g_var'
@@ -209,9 +164,7 @@ k_g = 1
     functor_names = 'pressure'
   []
 
-  # d(rho_d)/dt for the phase equation. rho_d depends on time only through the pressure, so the
-  # chain rule gives d(rho_d)/dt = (d rho_d/dp) dp/dt, and dp/dt comes from the pressure variable's
-  # own time derivative, which is built from the time integrator rather than differenced by hand.
+  # d(rho_d)/dt = (rho_g / p_ref) dp/dt for the phase equation
   [p_dot]
     type = GenericFunctorTimeDerivativeMaterial
     prop_names = 'p_dot'
@@ -224,17 +177,14 @@ k_g = 1
     functor_names = 'p_dot'
   []
 
-  # Gas density from a prescribed hydrostatic column of fixed weight. This presupposes the void
-  # fraction, since rho_m_col is the mixture density the answer is supposed to produce, and it gives
-  # every void fraction the same expansion ratio. Retained for comparison only.
+  # Gas density from a prescribed hydrostatic column, for comparison only
   [rho_g_imposed]
     type = ParsedFunctorMaterial
     property_name = 'rho_g_var'
     expression = '${rho_g} * (${p_ref} + ${rho_m_col} * 9.81 * (${L} - x)) / ${p_ref}'
   []
 
-  # Gas density held at its reference value. The bubbles do not expand, which isolates how much of
-  # the measured interfacial area development the coalescence and breakage terms can supply alone.
+  # Gas density held at its reference value, so the bubbles do not expand
   [rho_g_constant]
     type = ParsedFunctorMaterial
     property_name = 'rho_g_var'

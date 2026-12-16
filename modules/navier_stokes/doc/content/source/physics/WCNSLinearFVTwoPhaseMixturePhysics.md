@@ -45,8 +45,7 @@ mixture. Density and viscosity should be set to their mixture values, see [#mate
 If specified with the
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/add_drift_flux_momentum_terms)
 parameter, the diffusion (drift) stress is added to the momentum equations with the
-[LinearWCNSFV2PMomentumDriftFlux.md] kernels, with its exact coefficient $\beta_d \beta_c /
-\rho_m$ rather than the dilute limit $\alpha_d \rho_d$.
+[LinearWCNSFV2PMomentumDriftFlux.md] kernels, with the coefficient $\beta_d \beta_c / \rho_m$.
 
 When an energy equation is present, the same parameter also adds the enthalpy carried by the
 relative motion of the phases, with the [LinearWCNSFV2PEnergyDriftFlux.md] kernel. That term is

@@ -1,71 +1,18 @@
 ##########################################################
-# Conservation of mixture enthalpy in a closed cavity whose dispersed phase density moves in time.
-#
-# THE TERM UNDER TEST. With a 'factor' of rho_m cp_m, LinearFVTimeDerivative assembles the product
-# d(rho_m cp_m T)/dt, which is what the energy equation of a mixture whose density moves asks for;
-# it does that by taking each multiplier at the same time as the solution state it multiplies.
-# Setting 'conservative_form' to false instead holds the multiplier outside the derivative and
-# assembles rho_m cp_m d(T)/dt. The two differ only where a density moves in time, so this case
-# makes rho_d move. The parameter is written out below even though it is the default, since it is
-# the behaviour under test.
-#
-# THE ASSERTION. The cavity is closed and quiescent, so integrating the energy equation over it
-# leaves no boundary flux and no source: the integral of rho_m cp_m T is invariant. In the
-# conservative form the discrete sum telescopes, so this is exact rather than approximate and the
-# integral holds to round-off, 1.5e-11 relative over a tripling of the dispersed phase density.
-# Turned off, the code solves rho_m cp_m d(T)/dt = 0, so T stays at its initial value while
-# rho_m cp_m triples, and the integral rises by about a factor of three. The failure is therefore
-# order one rather than a small correction, which is what makes this a test of the term rather than
-# of the tolerance it is measured against.
-#
-# The relative linear tolerances are pinned. Telescoping is a property of the assembled system, so
-# it only shows in the answer to the extent that each step's linear solve is converged; at the
-# default 1e-5 the round-off level agreement above is lost in the iteration error.
-#
-# The phase fraction is held fixed as an auxiliary field, as in the sibling test below, so that
-# rho_m cp_m is a known function of time alone and the assertion is exact rather than approximate.
-# That also isolates the energy term: with no phase equation there is no dispersed phase mass
-# balance to satisfy at the same time.
-#
-# Adapted from energy-slip-wall-conservation.i, which asserts the same invariant at constant
-# density and tests the boundary guard on the enthalpy drift flux instead.
-##########################################################
-
-##########################################################
-# Original header of the case this was adapted from:
-# Conservation of mixture enthalpy in a closed cavity carrying an enthalpy drift flux.
-#
-# The energy counterpart of phase-slip-wall-conservation.i, and the test of the boundary guard on
-# LinearWCNSFV2PEnergyDriftFlux. The two phases are given different specific heats so that the
-# enthalpy carried by their relative motion, which is proportional to (cp_d - cp_c), does not
-# vanish, and the phase fraction is stratified so that the coefficient of the term varies in space.
-# The slip velocity is a prescribed uniform constant normal to the top and bottom walls.
-#
-# Integrating the energy equation over a closed domain leaves only boundary fluxes. The mixture
-# advection carries none, because the mixture velocity is zero at a no-slip wall, and there is no
-# conduction kernel, so conduction carries none either. The enthalpy drift flux is the only term
-# that could carry enthalpy through a wall, and it must not: no phase crosses an impermeable wall,
-# so no enthalpy may be carried through one by the relative motion of the phases. The assertion is
-# therefore analytic: the integral of rho_m cp_m T is invariant.
-#
-# The phase fraction is held fixed as an auxiliary field rather than transported. That is what makes
-# the assertion exact rather than approximate: with a transported phase the factor rho_m cp_m in
-# the time derivative moves between outer iterations, and the discrete balance only closes once the
-# segregated coupling has converged. Holding it fixed leaves a wall leak as the only mechanism able
-# to move the integral at all.
-#
-# The temperature is pinned on the top and bottom walls. Without a boundary condition there the
-# flux kernels contribute nothing on those faces and the guard would be untestable.
+# Conservation of mixture enthalpy in a closed, quiescent cavity whose dispersed phase density
+# triples in time. With no boundary flux and no source, the integral of rho_m cp_m T is invariant.
+# The conservative time derivative ('conservative_form', written out below because it is under
+# test) keeps it to round-off; the non-conservative form would let it rise about threefold.
+# The phase fraction is a fixed auxiliary field, so that rho_m cp_m depends on time alone, and the
+# relative linear tolerances are tightened so the iteration error stays below that round-off.
+# Adapted from energy-slip-wall-conservation.i.
 ##########################################################
 
 mu = 1.0
 rho = 1e3
 mu_d = 0.3
-# The dispersed phase density triples over the run. It is prescribed as a function of time rather
-# than taken from the pressure, so that d(rho_d)/dt is known exactly and the assertion does not
-# depend on the flow solution.
-# Comparable to the continuous phase density, so that the dispersed phase actually carries the
-# mixture heat capacity and the term under test is a leading contribution rather than a correction.
+# Prescribed in time, and comparable to the continuous phase density so that the term under test
+# is a leading contribution
 rho_d = 500.0
 rho_d_final_factor = 3.0
 t_end = 0.2   # matches num_steps * dt in the Executioner below
@@ -270,11 +217,8 @@ cp_d = 10
   momentum_l_abs_tol = 1e-13
   pressure_l_abs_tol = 1e-13
   energy_l_abs_tol = 1e-13
-  # The RELATIVE linear tolerances matter here and default to 1e-5, which is far too loose: each
-  # linear solve then stops early and leaves a fixed error per step, which accumulates as the step
-  # is refined. Left at the default the drift falls to 7.8 at dt = 0.0025 and then RISES again, to
-  # 13.9 and 13.4, because the iteration error overtakes the discretisation error. Tightening the
-  # absolute tolerances alone does nothing: the relative criterion binds first.
+  # The default relative linear tolerance of 1e-5 binds before the absolute ones and leaves an
+  # iteration error larger than the round-off this case checks
   momentum_l_tol = 1e-12
   pressure_l_tol = 1e-12
   energy_l_tol = 1e-12

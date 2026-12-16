@@ -1,9 +1,6 @@
 # WCNSFV2PInterfacialMassTransferFunctorMaterial
 
 This material computes the interfacial mass transfer rate of the two-phase mixture model ($\Gamma$ in the dispersed phase mass balance) from the transported interfacial area concentration.
-It exists so that the rate is closed on the solved area rather than supplied, which is what keeps the
-phase equation and the interfacial area transport equation from being driven by two independently
-prescribed rates.
 
 ## Formulation
 
@@ -48,17 +45,11 @@ of $3.6\alpha/d_b$, obtained from a critical Weber number. The transported area 
 that algebraic estimate, and that substitution is the only change made to the reference closure: the
 heat transfer physics is the correlation, the geometry is solved for.
 
-## What this closure does not cover
+## Limitations
 
-Three limitations are worth stating before results are read.
-
-The correlation was assessed against the algebraic area it was published with, so the product of it
-with a transported area is no longer the quantity that reference validated. Comparisons against
-boiling data are needed on their own account rather than inherited.
-
-RELAP5 takes the larger of this correlation and a Plesset-Zwick bubble growth rate, the second
-dominating at strong superheat. Only the Lee-Ryley branch is evaluated here, so rapid flashing is
-outside what this closure has been written for.
+- The correlation was validated with the algebraic interfacial area of RELAP5, not with a
+  transported one.
+- Rapid flashing and boiling at strong superheat are not supported.
 
 ## Use through the mixture Physics
 
