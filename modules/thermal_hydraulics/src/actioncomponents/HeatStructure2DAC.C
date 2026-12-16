@@ -138,14 +138,12 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
 void
 HeatStructure2DAC::addMeshGenerators()
 {
-  // StackGenerator (multiple regions) and ParsedGenerateSideset (axial regions) are not implemented
-  // for distributed meshes
-  if (_awh.getMesh()->isDistributedMesh() && (_region_names.size() > 1 || _has_axial_regions))
+  // StackGenerator (multiple regions) is not implemented for distributed meshes
+  if (_awh.getMesh()->isDistributedMesh() && _region_names.size() > 1)
     mooseError("The heat structure '",
                name(),
-               "' does not support distributed mesh with multiple radial regions or axial "
-               "regions: it requires StackGenerator and ParsedGenerateSideset, which are not "
-               "implemented for distributed meshes.");
+               "' does not support distributed mesh with multiple radial regions: it "
+               "requires StackGenerator, which is not implemented for distributed meshes.");
 
   std::vector<MeshGeneratorName> region_mg_names;
   for (unsigned int i = 0; i < _region_names.size(); i++)

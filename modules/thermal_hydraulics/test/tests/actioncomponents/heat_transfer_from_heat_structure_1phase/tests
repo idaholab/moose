@@ -47,6 +47,7 @@
   []
   [phy.energy_heatstructure_ss_1phase]
     type = 'CSVDiff'
+    mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
     input = 'phy.energy_heatstructure_ss_1phase.i'
     csvdiff = 'phy.energy_heatstructure_ss_1phase_out.csv'
     gold_dir = '../../components/heat_transfer_from_heat_structure_1phase/gold'
