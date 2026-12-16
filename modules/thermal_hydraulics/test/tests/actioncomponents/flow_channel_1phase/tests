@@ -120,6 +120,7 @@
     csvdiff = 'output_vpps_out_pipe_vars_vpp_0002.csv output_vpps_out_pipe_flux_vpp_0002.csv'
     gold_dir = '../../components/flow_channel_1phase/gold'
     rel_err = 1e-6
+    ignore_columns = 'id' # element IDs depend on the mesh distribution
     requirement = 'The system shall be able to simulate a single-phase flow channel ActionComponent and output quantities to a CSV file.'
   []
 
