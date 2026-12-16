@@ -220,7 +220,10 @@ and gravity, use face quantities interpolated to the cell center,
 \end{equation}
 
 where $\alpha$ is the weight of the bottom face, set by
-[!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme), `central_difference` by default:
+[!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme), `central_difference` by default.
+The enthalpy equation uses
+[!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme) instead when it is
+set:
 
 \begin{equation}
 \label{interpolation-weight}
@@ -260,9 +263,11 @@ where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of th
 subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
 The enthalpy and $k/c_p$ of each subchannel are interpolated with the weight $\alpha$ of that
 subchannel, so the heat leaving one subchannel enters the other. The cell-center values follow
-`interpolation_scheme`. With `upwind` radial conduction uses the enthalpies of the inlet face, so
-it is explicit in the axial direction and stable only while the conduction over a cell is small
-compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
+the scheme of the enthalpy equation. With `upwind` radial conduction uses the enthalpies of the inlet
+face, so it is explicit in the axial direction and stable only while the conduction over a cell is
+small compared with the axial advection; `central_difference` and `exponential` keep part of it
+implicit and `downwind` all of it. Setting `enthalpy_interpolation_scheme` to `downwind` keeps
+conduction implicit while the flow equations use `upwind`.
 Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
 to the faces of the cell. The explicit and implicit solvers use the same weight $\alpha$ for these
 terms.
@@ -650,7 +655,7 @@ methods, only the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProbl
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
 
-The explicit solver discretizes the equations as the implicit solver does and honors [!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme). Each cell-center term takes the inlet part, weighted by $\alpha$, from the node below and the outlet part, weighted by $1 - \alpha$, from the outlet node of the current iterate; in the enthalpy equation the outlet coefficients of the subchannel being updated are kept on the left-hand side. With `upwind` the cell-center values are the inlet values and the solver is the traditional marching scheme. Weights that put more of the cell-center values on the outlet node strengthen the coupling to the current iterate, and the explicit crossflow solve may then need more iterations or fail to converge.
+The explicit solver discretizes the equations as the implicit solver does and honors [!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme) and [!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme). Each cell-center term takes the inlet part, weighted by $\alpha$, from the node below and the outlet part, weighted by $1 - \alpha$, from the outlet node of the current iterate; in the enthalpy equation the outlet coefficients of the subchannel being updated are kept on the left-hand side. With `upwind` the cell-center values are the inlet values and the solver is the traditional marching scheme. Weights that put more of the cell-center values on the outlet node strengthen the coupling to the current iterate, and the explicit crossflow solve may then need more iterations or fail to converge.
 
 #### Implicit-Segregated
 
