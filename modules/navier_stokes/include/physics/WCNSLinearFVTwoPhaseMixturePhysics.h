@@ -86,9 +86,6 @@ private:
   /// Adds the enthalpy carried by the relative motion of the phases to the energy equation
   void addPhaseEnergyDriftFluxTerm();
   void addAdvectionSlipTerm();
-  /// Adds the mass-weighted mixture specific heat, the weighting required for rho_m cp_m T to be
-  /// the mixture enthalpy density
-  void addMixtureSpecificHeatMaterial();
 
   /// Whether d(rho_m)/dt has already been constructed, so it is built at most once
   bool _built_drho_m_dt = false;

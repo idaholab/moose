@@ -100,8 +100,8 @@ The specific heat is not. For $\rho_m c_{p,m} T$ to be the mixture enthalpy dens
 !equation
 c_{p,m} = \frac{\alpha_d \rho_d c_{p,d} + (1 - \alpha_d) \rho_c c_{p,c}}{\rho_m}
 
-so `cp_mixture` is created separately with a [ParsedFunctorMaterial.md] using this weighting. The
-two weightings agree only when the two phase densities are equal.
+which the same [NSFVMixtureFunctorMaterial.md] computes through its
+[!param](/FunctorMaterials/NSFVMixtureFunctorMaterial/mass_weighted_prop_names) parameter.
 
 These materials are defined by default by the `WCNSLinearFVTwoPhaseMixturePhysics` unless the
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/use_external_mixture_properties)

@@ -613,25 +613,6 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseEnergyDriftFluxTerm()
 }
 
 void
-WCNSLinearFVTwoPhaseMixturePhysics::addMixtureSpecificHeatMaterial()
-{
-  // Mass weighted, so that rho_m cp_m T is the mixture enthalpy density. The phase fraction is
-  // clamped to match the mixture property material.
-  addParsedFunctorMaterial(
-      prefix() + "mixture_specific_heat",
-      "cp_mixture",
-      "(min(max(fd, 0), 1) * rho_d * cp_d + (1 - min(max(fd, 0), 1)) * rho_c * cp_c) / rho_m",
-      {_phase_2_fraction_name,
-       _phase_2_density,
-       _phase_2_specific_heat,
-       _phase_1_density,
-       _phase_1_specific_heat,
-       "rho_mixture"},
-      {"fd", "rho_d", "cp_d", "rho_c", "cp_c", "rho_m"},
-      getParam<bool>("output_all_properties"));
-}
-
-void
 WCNSLinearFVTwoPhaseMixturePhysics::addAdvectionSlipTerm()
 {
   mooseError("Phase advection slip not implemented at this time for linear finite volume");
@@ -671,25 +652,29 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMaterials()
   {
     auto params = getFactory().getValidParams("WCNSLinearFVMixtureFunctorMaterial");
     assignBlocks(params, _blocks);
-    // The specific heat is mass weighted rather than volume weighted, so it is added by
-    // addMixtureSpecificHeatMaterial instead.
     params.set<std::vector<MooseFunctorName>>("prop_names") = {
-        "rho_mixture", "mu_mixture", "k_mixture"};
+        "rho_mixture", "mu_mixture", "k_mixture", "cp_mixture"};
     // The phase_1 and phase_2 assignments are only local to this object.
     // We use the phase 2 variable to save a functor evaluation as we expect
     // the phase 2 variable to be a nonlinear variable in the phase transport equation
-    params.set<std::vector<MooseFunctorName>>("phase_2_names") = {
-        _phase_1_density, _phase_1_viscosity, _phase_1_thermal_conductivity};
-    params.set<std::vector<MooseFunctorName>>("phase_1_names") = {
-        _phase_2_density, _phase_2_viscosity, _phase_2_thermal_conductivity};
+    params.set<std::vector<MooseFunctorName>>("phase_2_names") = {_phase_1_density,
+                                                                  _phase_1_viscosity,
+                                                                  _phase_1_thermal_conductivity,
+                                                                  _phase_1_specific_heat};
+    params.set<std::vector<MooseFunctorName>>("phase_1_names") = {_phase_2_density,
+                                                                  _phase_2_viscosity,
+                                                                  _phase_2_thermal_conductivity,
+                                                                  _phase_2_specific_heat};
+    // Mass weighted, so that rho_m cp_m T is the mixture enthalpy density
+    params.set<std::vector<MooseFunctorName>>("mass_weighted_prop_names") = {"cp_mixture"};
+    params.set<MooseFunctorName>("phase_1_density") = _phase_2_density;
+    params.set<MooseFunctorName>("phase_2_density") = _phase_1_density;
     params.set<MooseFunctorName>("phase_1_fraction") = _phase_2_fraction_name;
     if (getParam<bool>("output_all_properties"))
       params.set<std::vector<OutputName>>("outputs") = {"all"};
     params.set<bool>("limit_phase_fraction") = true;
     getProblem().addMaterial(
         "WCNSLinearFVMixtureFunctorMaterial", prefix() + "mixture_material", params);
-
-    addMixtureSpecificHeatMaterial();
   }
 
   // Compute slip terms as functors, used by the drift flux kernels. The drag model needs them too,
