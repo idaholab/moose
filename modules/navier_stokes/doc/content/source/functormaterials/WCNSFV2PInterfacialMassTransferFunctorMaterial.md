@@ -41,7 +41,8 @@ describe the same particle population, and
 the value that object is given.
 
 RELAP5 forms its volumetric coefficient as the product of this correlation with an interfacial area
-of $3.6\alpha/d_b$, obtained from a critical Weber number. The transported area takes the place of
+of $3.6\alpha/d_b$, with $d_b$ half the largest bubble that survives breakup, the size at which
+the ratio of inertia to surface tension, the Weber number, reaches 10. The transported area takes the place of
 that algebraic estimate, and that substitution is the only change made to the reference closure: the
 heat transfer physics is the correlation, the geometry is solved for.
 

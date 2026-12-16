@@ -30,12 +30,6 @@ LinearWCNSFV2PEnergyDriftFlux::validParams()
   // left at its default of false: forcing it hands this kernel a null boundary condition on any
   // boundary the temperature is not constrained on.
 
-  MooseEnum coeff_interp_method("average harmonic", "average");
-  params.addParam<MooseEnum>(
-      "coeff_interp_method",
-      coeff_interp_method,
-      "Switch that can select the face interpolation method for the enthalpy flux coefficient.");
-
   params += Moose::FV::advectedInterpolationParameter();
   return params;
 }
@@ -45,8 +39,6 @@ LinearWCNSFV2PEnergyDriftFlux::LinearWCNSFV2PEnergyDriftFlux(const InputParamete
     _rho_c(getFunctor<Real>(NS::continuous_phase_density)),
     _cp_d(getFunctor<Real>("cp_d")),
     _cp_c(getFunctor<Real>("cp_c")),
-    _coeff_interp_method(
-        Moose::FV::selectInterpolationMethod(getParam<MooseEnum>("coeff_interp_method"))),
     _advected_interp_coeffs(std::make_pair<Real, Real>(0, 0)),
     _face_flux(0.0)
 {
@@ -112,7 +104,7 @@ LinearWCNSFV2PEnergyDriftFlux::setupFaceData(const FaceInfo * face_info)
   const auto face_coefficient = faceCoefficient([this](const auto & arg, const auto & state)
                                                 { return enthalpyFluxCoefficient(arg, state); },
                                                 state,
-                                                _coeff_interp_method);
+                                                Moose::FV::InterpMethod::Average);
 
   _face_flux = NS::slipAllowedOnFace(*_current_face_info, _current_face_type, _slip_boundaries)
                    ? face_coefficient * (normal * u_slip_vel_vec)

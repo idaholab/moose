@@ -52,9 +52,6 @@ protected:
   /// Continuous phase specific heat
   const Moose::Functor<Real> & _cp_c;
 
-  /// The face interpolation method for the coefficient
-  const Moose::FV::InterpMethod _coeff_interp_method;
-
   /**
    * The enthalpy flux coefficient on a face or element,
    * beta_d beta_c / rho_m * (cp_d - cp_c), with the phase fraction clamped into [0, 1].

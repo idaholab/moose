@@ -428,13 +428,9 @@ advected_interp_method = 'average'
     variable = vel_y
     functor = exact_v
   []
-  # The pressure needs one Dirichlet boundary. With an extrapolated condition on all four the
-  # pressure system is singular and the field is fixed only up to a constant. The pin does not
-  # rescue it: with a pin value of zero the constraint adds nothing to the right hand side and only
-  # doubles a diagonal, which fixes the constant solely when the discrete system is compatible and
-  # fails silently when it is not. Without this the study reports a pressure wrong by three orders
-  # of magnitude while every other field still converges, because nothing else reads the pressure
-  # itself, only its gradient.
+  # The pressure needs one Dirichlet boundary. The pressure equation carries a manufactured
+  # source, so with extrapolated conditions alone its singular system is incompatible, and a pin
+  # cannot fix it.
   [pressure_dirichlet]
     type = LinearFVAdvectionDiffusionFunctorDirichletBC
     boundary = 'left'
