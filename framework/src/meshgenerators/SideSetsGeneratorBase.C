@@ -352,6 +352,11 @@ SideSetsGeneratorBase::elemSideSatisfiesNonNormalRequirements(const Elem * const
   if (_check_neighbor_subdomains)
   {
     const Elem * const neighbor = elem->neighbor_ptr(side);
+    // The subdomain of a neighbor that was removed from this process of a distributed mesh is not
+    // known
+    if (neighbor == remote_elem)
+      mooseError("The subdomain of a neighbor element that is remote on this process cannot be "
+                 "checked for 'included_neighbors'.");
     // if the neighbor does not exist, then skip this face; we only add sidesets
     // between existing elems if _check_neighbor_subdomains is true
     if (!(neighbor && MeshTraversingUtils::elementSubdomainIdInList(
