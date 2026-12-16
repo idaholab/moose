@@ -9,7 +9,7 @@ fi
 # Determine Xcode and SDK version
 #
 # These requirements come from developer.apple.com/xcode/system-requirements,
-# to which we don't yet support Xcode 26.4
+# to which we don't yet support Xcode newer than 27.3 (26.3 on macOS 26)
 #
 # When updating/bumping these, you should also update
 # conda/build/build.sh to use the newer versions
@@ -55,6 +55,11 @@ elif [ "$OS_MAJOR" == "26" ]; then
         XCODE_SHASUM="cf87232e0419785170edcfa070b750f28808ec00b489ab540c08b7d197c79ae4"
     fi
     SDK_VERSION="26.2"
+elif [ "$OS_MAJOR" == "27" ]; then
+    # Xcode 27 is only distributed for Apple silicon
+    XCODE_VERSION="27.3"
+    XCODE_SHASUM="7307a3ab8971f034b243b66acec488dfa7d783c64338aed7f85bbd4236ee93b0"
+    SDK_VERSION="27.3"
 else
     echo "ERROR: Mac OS ${PRODUCT_VERSION} is not supported" >&2
     exit 1
