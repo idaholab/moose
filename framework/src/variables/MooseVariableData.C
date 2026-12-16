@@ -153,10 +153,10 @@ template <typename OutputType>
 void
 MooseVariableData<OutputType>::needADMortarPhi() const
 {
-  // The dual basis is added on top of these values in Assembly, see Assembly::adMortarPhi()
+  // The dual shape functions are only used on lower-dimensional elements, see the constructor
   if constexpr (std::is_same_v<OutputType, Real>)
-    if (!_use_dual)
-      _assembly.needADMortarPhi(_element_type, _fe_type);
+    _assembly.needADMortarPhi(
+        _element_type, _fe_type, _use_dual && _element_type == Moose::ElementType::Lower);
 }
 
 template <typename OutputType>
@@ -862,8 +862,9 @@ MooseVariableData<OutputType>::computeAD(const unsigned int num_dofs, const unsi
   // Values. At mortar segment quadrature points that move with the displacements, the AD shape
   // function values carry that motion.
   const MooseArray<std::vector<ADReal>> * const ad_mortar_phi =
-      std::is_same_v<OutputType, Real> && !_use_dual
-          ? _assembly.adMortarPhi(_element_type, _fe_type)
+      std::is_same_v<OutputType, Real>
+          ? _assembly.adMortarPhi(
+                _element_type, _fe_type, _use_dual && _element_type == Moose::ElementType::Lower)
           : nullptr;
   const auto fill_value = [this, ad_mortar_phi, nqp, n_test](auto & dest, const auto & dof_values)
   {

@@ -2769,6 +2769,10 @@ Assembly::needADMortarPhi(const Moose::ElementType element_type,
 {
   mooseAssert(!use_dual || element_type == Moose::ElementType::Lower,
               "Dual mortar shape functions are only defined on lower-dimensional elements");
+  // The AD dual shape functions are combinations of the AD standard shape functions of the same
+  // type, see reinitLowerDElem()
+  if (use_dual)
+    buildLowerDFE(type);
   auto & ad_phi = use_dual                                       ? _ad_mortar_phi_dual_lower
                   : element_type == Moose::ElementType::Element  ? _ad_mortar_phi_face
                   : element_type == Moose::ElementType::Neighbor ? _ad_mortar_phi_face_neighbor
