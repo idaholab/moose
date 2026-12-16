@@ -52,7 +52,7 @@ SubdomainsFromPartitionerGenerator::generate()
                  "Partitioner may error with num_partitions != number of MPI processors");
 
   // Process the block restriction, if any
-  std::map<SubdomainID, SubdomainName> restricted_ids;
+  std::set<SubdomainID> restricted_ids;
   bool has_restriction = getParam<std::vector<SubdomainName>>("included_subdomains").size();
   if (has_restriction)
   {
@@ -63,16 +63,11 @@ SubdomainsFromPartitionerGenerator::generate()
       if (!MooseMeshUtils::hasSubdomainName(*mesh, name))
         paramError("included_subdomains", "The block '", name, "' was not found in the mesh");
 
-      const auto [it, inserted] =
-          restricted_ids.emplace(MooseMeshUtils::getSubdomainID(name, *mesh), name);
-      if (!inserted)
-        paramError("included_subdomains",
-                   "The blocks '",
-                   it->second,
-                   "' and '",
-                   name,
-                   "' are the same block");
+      restricted_ids.insert(MooseMeshUtils::getSubdomainID(name, *mesh));
     }
+
+    if (const auto repeated = MooseMeshUtils::findRepeatedSubdomain(*mesh, names))
+      paramError("included_subdomains", MooseMeshUtils::repeatedSubdomainMessage(*repeated));
   }
 
   // Extract the mesh
