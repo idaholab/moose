@@ -107,6 +107,8 @@
 
 [Contact]
   [one]
+    # Deprecated syntax, kept to test that 'mortar_penalty' selects augmented Lagrange enforcement
+    # in an AugmentedLagrangianContactProblem
     formulation = mortar_penalty
     model = frictionless
     primary = a_top

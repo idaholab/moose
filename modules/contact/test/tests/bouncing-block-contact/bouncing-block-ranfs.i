@@ -44,7 +44,7 @@ offset = 1e-2
     primary = 20
 
     model = frictionless
-    formulation = ranfs
+    enforcement = ranfs
   []
 []
 

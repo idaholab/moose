@@ -262,7 +262,7 @@ disp_x_scaling = ${fparse 1 / temp_scaling}
   [frictional]
     model = coulomb
     # model = frictionless
-    formulation = mortar
+    discretization = mortar
     primary = a_right
     secondary = c_left
     friction_coefficient = 0.2

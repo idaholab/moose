@@ -156,7 +156,7 @@ offset = 0.00
   [mortar]
     primary = 'bottom_top'
     secondary = 'top_bottom'
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     friction_coefficient = 0.4
     c_normal = 1e4

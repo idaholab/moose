@@ -89,7 +89,8 @@
   [mortar]
     primary = bottom_front
     secondary = top_back
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = penalty
     model = frictionless
     penalty = 1e2
   []

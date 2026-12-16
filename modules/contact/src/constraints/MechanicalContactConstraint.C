@@ -36,6 +36,8 @@ MechanicalContactConstraint::validParams()
 {
   InputParameters params = NodeFaceConstraint::validParams();
   params += ContactAction::commonParameters();
+  params.addParam<MooseEnum>(
+      "formulation", ContactAction::getFormulationEnum(), "The contact formulation");
 
   params.addRequiredParam<BoundaryName>("boundary", "The primary boundary");
   params.addParam<BoundaryName>("secondary", "The secondary boundary");

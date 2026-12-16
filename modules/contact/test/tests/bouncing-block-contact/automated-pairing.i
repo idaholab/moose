@@ -50,7 +50,7 @@ offset = 1e-2
 
 [Contact]
   [weighted_gap]
-    formulation = mortar
+    discretization = mortar
     model = FRICTIONLESS
     automatic_pairing_boundaries = '10 20'
     automatic_pairing_distance = 1e-1

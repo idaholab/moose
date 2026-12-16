@@ -188,7 +188,7 @@
     primary = 1000
     secondary = 100
     model = coulomb
-    formulation = penalty
+    enforcement = penalty
     normalize_penalty = true
     friction_coefficient = 0.4
     penalty = 8e7

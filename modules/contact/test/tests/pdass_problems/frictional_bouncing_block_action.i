@@ -69,7 +69,7 @@ offset = 1e-2
   [frictional]
     primary = 20
     secondary = 10
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     friction_coefficient = 0.4
     c_normal = 1.0e1

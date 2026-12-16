@@ -131,7 +131,7 @@
     secondary = cube1_top
     primary = cube2_bottom
     model = frictionless
-    formulation = kinematic
+    enforcement = kinematic
     penalty = 1.0e6
     normalize_penalty = true
     tangential_tolerance = 0.1

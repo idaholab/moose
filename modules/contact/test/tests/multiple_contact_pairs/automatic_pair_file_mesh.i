@@ -15,7 +15,7 @@
 
 [Contact]
   [contact_pressure]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     penalty = 2e+03
     automatic_pairing_boundaries = '102 201 301'

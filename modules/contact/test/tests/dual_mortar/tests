@@ -96,7 +96,7 @@
       csvdiff = 'penalty_mortar_force_balance.csv'
       abs_zero = 1e-8
       # Match the penalty scale to the bulk stiffness while retaining robust convergence.
-      cli_args = 'Contact/leftright/formulation=mortar_penalty Contact/leftright/penalty=1e6 '
+      cli_args = 'Contact/leftright/enforcement=penalty Contact/leftright/penalty=1e6 '
                  'Outputs/file_base=penalty_mortar_force_balance'
       detail = 'The forces shall balance with a penalty formulation.'
     []
@@ -108,7 +108,7 @@
     csvdiff = 'augmented_lagrange_mortar_force_balance.csv'
     # The contact force depends on the normal Lagrange multipliers carried between time steps, so
     # it changes on recover if they are not restored.
-    cli_args = 'Contact/leftright/formulation=mortar_penalty Contact/leftright/penalty=1e6 '
+    cli_args = 'Contact/leftright/enforcement=augmented_lagrange Contact/leftright/penalty=1e6 '
                'Problem/type=AugmentedLagrangianContactProblem '
                'Contact/leftright/al_penetration_tolerance=1e-3 Executioner/line_search=none '
                'Executioner/nl_max_its=50 Outputs/comp/show=secondary_force_x '
@@ -131,7 +131,7 @@
       input = 'mortar_mechanical_contact_force_balance_friction.i'
       csvdiff = 'penalty_mortar_force_balance_friction.csv'
       abs_zero = 1e-8
-      cli_args = 'Contact/leftright/formulation=mortar_penalty Contact/leftright/penalty=1e6 '
+      cli_args = 'Contact/leftright/enforcement=penalty Contact/leftright/penalty=1e6 '
                  'Contact/leftright/penalty_friction=1e5 '
                  'Outputs/file_base=penalty_mortar_force_balance_friction'
       detail = 'The normal and frictional forces shall balance with a penalty formulation.'
@@ -144,12 +144,71 @@
     csvdiff = 'penalty_mortar_friction_recover.csv'
     # The contact force depends on the tangential traction carried between time steps, so it
     # changes on recover if that history is not restored.
-    cli_args = 'Contact/leftright/formulation=mortar_penalty Contact/leftright/penalty=1e6 '
+    cli_args = 'Contact/leftright/enforcement=penalty Contact/leftright/penalty=1e6 '
                'Contact/leftright/penalty_friction=1e5 Outputs/comp/show=secondary_force_x '
                'Outputs/file_base=penalty_mortar_friction_recover'
     issues = '#34127'
     design = 'PenaltyFrictionUserObject.md'
     requirement = 'The system shall restore the tangential traction history of a mortar penalty '
                   'frictional contact interface when recovering a transient simulation.'
+  []
+  [discretization_enforcement_errors]
+    requirement = 'The contact system shall report an error if'
+    issues = '#34568'
+    design = 'syntax/Contact/index.md'
+    [formulation_and_discretization]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/formulation=mortar'
+      expect_err = "'formulation' cannot be combined with 'discretization', 'enforcement' or "
+                   "'tangential_enforcement'."
+      detail = 'the deprecated contact formulation is combined with a discretization or '
+               'enforcement,'
+    []
+    [unsupported_pair]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/enforcement=kinematic'
+      expect_err = "The 'kinematic' enforcement is not supported with the 'mortar' discretization. "
+                   "Supported enforcements: lagrange_multiplier, penalty, augmented_lagrange."
+      detail = 'an enforcement is not supported with the selected discretization,'
+    []
+    [tangential_enforcement_without_friction]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/tangential_enforcement=lagrange_multiplier'
+      expect_err = "The tangential enforcement can only be set for the 'coulomb' model."
+      detail = 'a tangential enforcement is set for a contact model without friction,'
+    []
+    [unsupported_tangential_enforcement]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/model=coulomb Contact/leftright/friction_coefficient=0.1 '
+                 'Contact/leftright/tangential_enforcement=penalty'
+      expect_err = "The 'penalty' tangential enforcement is not supported with "
+                   "'lagrange_multiplier' enforcement of the 'mortar' discretization. Supported "
+                   "tangential enforcements: lagrange_multiplier."
+      detail = 'a tangential enforcement is not supported with the selected discretization and '
+               'enforcement,'
+    []
+    [augmented_lagrange_without_problem]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/enforcement=augmented_lagrange'
+      expect_err = 'Augmented Lagrange enforcement of mortar contact requires an '
+                   'AugmentedLagrangianContactProblem.'
+      detail = 'augmented Lagrange enforcement of mortar contact is used without an augmented '
+               'Lagrange problem, or'
+    []
+    [penalty_with_augmented_lagrange_problem]
+      type = 'RunException'
+      input = 'mortar_mechanical_contact_force_balance.i'
+      cli_args = 'Contact/leftright/enforcement=penalty Contact/leftright/penalty=1e6 '
+                 'Problem/type=AugmentedLagrangianContactProblem'
+      expect_err = 'Penalty enforcement of mortar contact cannot be used with an '
+                   'AugmentedLagrangianContactProblem.'
+      detail = 'penalty enforcement of mortar contact is used with an augmented Lagrange '
+               'problem.'
+    []
   []
 []
