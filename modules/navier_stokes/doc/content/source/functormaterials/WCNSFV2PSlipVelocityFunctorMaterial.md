@@ -120,9 +120,12 @@ Evaluating it gives the terminal velocity
 s_\infty = \sqrt{2}\left(\frac{g \sigma \Delta\rho}{\rho_c^2}\right)^{1/4}
 
 independent of the particle diameter, which cancels between the relaxation time and the drag
-coefficient. That is Ishii's drift velocity correlation for the bubbly regime, see
-[!cite](hibikiishii2002), reproduced as an identity of the algebra rather than
-approached to within a tolerance.
+coefficient. This is the relative velocity of an isolated distorted bubble. Ishii's drift
+velocity for the bubbly regime, see [!cite](hibikiishii2002), is measured against the volumetric
+flux rather than the dispersed phase, $V_{gj} = (1-\alpha_d)\,|\bm{u}_{slip,d}|$, and reduces to
+$s_\infty$ in the dilute limit. Its concentration dependence, $V_{gj} = s_\infty (1-\alpha_d)^{1.75}$,
+is recovered by [!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/swarm_exponent)
+$= 0.75$ applied to the slip velocity.
 
 The `automatic` option of
 [!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/drag_model) evaluates both single
