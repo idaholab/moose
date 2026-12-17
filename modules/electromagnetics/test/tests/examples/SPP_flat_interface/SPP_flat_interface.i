@@ -13,8 +13,8 @@ coeff_real_mag = 0.628318530718
 [Mesh]
   [gen]
     type = GeneratedMeshGenerator
-    nx = 80
-    ny = 160
+    nx = 320
+    ny = 640
     dim = 2
     xmin = 0
     xmax = 20
@@ -312,7 +312,7 @@ coeff_real_mag = 0.628318530718
   type = LineValueSampler
   start_point = '10 -10 0'
   end_point = '10 10 0'
-  num_points = 641      # use 641 for 160x320 and 1281 for 320x640
+  num_points = 1281      # use 321 for 80x160 and 641 for 160x320
   sort_by = id
   variable = 'E_real_lower E_real_upper E_imag_lower E_imag_upper'
   []
