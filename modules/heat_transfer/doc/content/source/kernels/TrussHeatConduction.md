@@ -11,6 +11,11 @@ where A is cross-sectional area of the truss element, $k$ is thermal conduction 
 
 This kernel should only be used for 1D line elements, which can be used to model heat conduction through networks of trusses in 1D, 2D, or 3D space. It is important to note that this should not be used for 1D models in 1D space if the intent is to model heat conduction through an infinite medium (in 1D Cartesian coordinates) or through an axisymmetric volume. The standard HeatConduction kernel should be used in those situations.
 
+As for [HeatConduction](HeatConduction.md), the Jacobian includes the derivatives with respect to
+the displacements on the displaced mesh, through the current length and direction of the truss
+element. It does not include derivatives of the cross-sectional area with respect to the
+displacements.
+
 !syntax parameters /Kernels/TrussHeatConduction
 
 !syntax inputs /Kernels/TrussHeatConduction

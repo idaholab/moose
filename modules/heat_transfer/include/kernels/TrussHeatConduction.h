@@ -24,6 +24,8 @@ protected:
 
   virtual Real computeQpJacobian() override;
 
+  virtual Real computeQpOffDiagJacobian(unsigned int jvar) override;
+
   /// Coupled variable for the cross-sectional area of truss element
   const VariableValue & _area;
 };

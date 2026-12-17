@@ -38,3 +38,9 @@ TrussHeatConduction::computeQpJacobian()
 {
   return _area[_qp] * HeatConductionKernel::computeQpJacobian();
 }
+
+Real
+TrussHeatConduction::computeQpOffDiagJacobian(const unsigned int jvar)
+{
+  return _area[_qp] * HeatConductionKernel::computeQpOffDiagJacobian(jvar);
+}
