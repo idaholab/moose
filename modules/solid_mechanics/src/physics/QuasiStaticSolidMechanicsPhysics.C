@@ -1315,10 +1315,9 @@ QuasiStaticSolidMechanicsPhysics::eigenstrainDerivativeVariables() const
     for (const auto & temperature : getParam<std::vector<VariableName>>("temperature"))
       skip.insert(temperature);
 
-  // A kernel coupled to a variable takes the derivative of every eigenstrain with respect to it.
-  // A derivative that no material declares is taken as zero, but one that is not declared on all
-  // subdomains of the kernel is an error, so a variable is coupled only if each derivative is
-  // declared on all subdomains or nowhere, and at least one is declared
+  // A kernel coupled to a variable takes the derivative of every eigenstrain with respect to it on
+  // the subdomains on which a material declares that derivative, so a variable is coupled if one of
+  // these derivatives is declared on a subdomain of the kernel
   std::vector<VariableName> vars;
 
   // The kernels act on the in-plane displacements, the out-of-plane one may be an auxiliary
@@ -1336,18 +1335,13 @@ QuasiStaticSolidMechanicsPhysics::eigenstrainDerivativeVariables() const
     if (skip.count(var) || !sys.hasVariable(var))
       continue;
 
-    bool declared = false;
-    bool consistent = true;
-    for (const auto & eigenstrain : _eigenstrain_names)
+    const auto declared = [&](const auto & eigenstrain)
     {
       const auto blocks = _problem->getMaterialPropertyBlocks("d" + eigenstrain + "/d" + var);
-      if (std::includes(blocks.begin(), blocks.end(), subdomains.begin(), subdomains.end()))
-        declared = true;
-      else if (!blocks.empty())
-        consistent = false;
-    }
-
-    if (declared && consistent)
+      return std::any_of(
+          blocks.begin(), blocks.end(), [&](const auto block) { return subdomains.count(block); });
+    };
+    if (std::any_of(_eigenstrain_names.begin(), _eigenstrain_names.end(), declared))
       vars.push_back(var);
   }
 
