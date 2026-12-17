@@ -105,6 +105,10 @@ delta_t_open = 0.1
   nl_max_its = 20
 
   l_tol = 1e-4
+  # The default ILU preconditioner is sensitive to the DOF ordering, and the linear solve breaks
+  # down at t = 0.71 s for some orderings. LU is robust, and the problem is small.
+  petsc_options_iname = '-pc_type'
+  petsc_options_value = 'lu'
 
   start_time = 0.0
   end_time = 1.0

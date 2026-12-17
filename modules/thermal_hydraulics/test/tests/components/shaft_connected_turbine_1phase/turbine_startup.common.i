@@ -155,6 +155,11 @@ p_out = 1e6
 
   l_tol = 1e-4
   l_max_its = 20
+  # The default ILU preconditioner is sensitive to the DOF ordering, so the startup velocities
+  # (of order 1e-4 m/s, which are set by the nonlinear tolerances) differ between orderings. LU
+  # removes this sensitivity, and the problem is small.
+  petsc_options_iname = '-pc_type'
+  petsc_options_value = 'lu'
   [Quadrature]
     type = GAUSS
     order = SECOND
