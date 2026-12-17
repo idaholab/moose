@@ -122,9 +122,9 @@ LinearFVEnergyAdvection::setupFaceData(const FaceInfo * face_info)
   // linear in the advected variable even when it is a functor such as a mixture specific heat
   if (_cp)
   {
-    const bool on_boundary = Moose::FV::onBoundary(*this, *face_info);
-    const auto face_arg =
-        on_boundary ? singleSidedFaceArg(face_info) : makeCDFace(*_current_face_info);
+    const auto face_arg = (_current_face_type == FaceInfo::VarFaceNeighbors::BOTH)
+                              ? makeCDFace(*_current_face_info)
+                              : singleSidedFaceArg(face_info);
     _face_cp = (*_cp)(face_arg, determineState());
   }
 }

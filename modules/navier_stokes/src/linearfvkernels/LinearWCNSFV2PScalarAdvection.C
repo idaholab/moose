@@ -103,8 +103,9 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
   // sign of the flux, so scaling it after the base class has interpolated leaves that unchanged.
   if (_density)
   {
-    const auto face_arg =
-        face_info->neighborPtr() ? makeCDFace(*face_info) : singleSidedFaceArg(face_info);
+    const auto face_arg = (_current_face_type == FaceInfo::VarFaceNeighbors::BOTH)
+                              ? makeCDFace(*face_info)
+                              : singleSidedFaceArg(face_info);
     _face_density = (*_density)(face_arg, determineState());
     _volumetric_face_flux *= _face_density;
   }
