@@ -45,9 +45,8 @@ integrated.  See [Kinematics](solid_mechanics/Kinematics.md),
 
 When an eigenstrain material provides the derivatives of its eigenstrain with respect to a nonlinear
 variable, such as a phase-field order parameter, the stress divergence kernels are coupled to that
-variable so that the Jacobian includes those terms. A variable is not coupled if one of these
-derivatives is provided on only some of the subdomains of the physics block; split the physics
-block by subdomain in that case.
+variable so that the Jacobian includes those terms. A derivative that is provided on only some of
+the subdomains of the physics block is used on those subdomains.
 
 ## Lagrangian Formulation id=lagrangian-formulation
 
