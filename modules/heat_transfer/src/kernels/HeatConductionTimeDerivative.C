@@ -29,7 +29,9 @@ HeatConductionTimeDerivative::validParams()
   params.addParam<MaterialPropertyName>(
       "specific_heat_dT",
       "Name of the material property for the derivative of the specific heat with respect "
-      "to the variable.");
+      "to the variable. If this parameter is not set, the property named by the specific heat "
+      "property name with '_dT' appended is used if a material declares it on every block of "
+      "this kernel. Set it to 0 to omit the derivative.");
 
   /**
    * We would like to rename this input parameter to 'density' but gratuitous use of
@@ -47,9 +49,21 @@ HeatConductionTimeDerivative::validParams()
 HeatConductionTimeDerivative::HeatConductionTimeDerivative(const InputParameters & parameters)
   : TimeDerivative(parameters),
     _specific_heat(getMaterialProperty<Real>("specific_heat")),
-    _specific_heat_dT(isParamValid("specific_heat_dT")
-                          ? &getMaterialProperty<Real>("specific_heat_dT")
-                          : nullptr),
+    _specific_heat_dT(
+        [this]() -> const MaterialProperty<Real> *
+        {
+          if (isParamValid("specific_heat_dT"))
+            return &getMaterialProperty<Real>("specific_heat_dT");
+          // Materials such as HeatConductionMaterial declare the derivative under this name. Use it
+          // only if it is declared on every block of this kernel, because requesting it on a block
+          // without it is an error.
+          const MaterialPropertyName name = getParam<MaterialPropertyName>("specific_heat") + "_dT";
+          // getMaterialPropertyByName appends prop_getter_suffix, so check for the same name
+          const std::string prop_name =
+              _get_suffix.empty() ? std::string(name) : name + "_" + _get_suffix;
+          return hasBlockMaterialProperty<Real>(prop_name) ? &getMaterialPropertyByName<Real>(name)
+                                                           : nullptr;
+        }()),
     _density(getMaterialProperty<Real>("density_name")),
     _density_dT(isParamValid("density_name_dT") ? &getMaterialProperty<Real>("density_name_dT")
                                                 : nullptr)

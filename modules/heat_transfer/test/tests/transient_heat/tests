@@ -26,4 +26,44 @@
     issues = '#26647'
     design = 'HeatConductionTimeDerivative.md'
   []
+  [specific_heat_derivative]
+    requirement = 'The system shall by default include the temperature derivative of the specific '
+                  'heat computed by the heat conduction material in the Jacobian of the time '
+                  'derivative term of the heat equation.'
+    issues = '#26647'
+    design = 'HeatConductionTimeDerivative.md HeatConductionMaterial.md'
+    [jacobian]
+      type = 'PetscJacobianTester'
+      input = 'specific_heat_derivative.i'
+      detail = 'The Jacobian is exact on blocks with a temperature-dependent and a constant '
+               'specific heat.'
+    []
+    [min_T]
+      type = 'PetscJacobianTester'
+      input = 'specific_heat_derivative.i'
+      cli_args = 'Materials/thermal0/min_T=0.5'
+      detail = 'The Jacobian is exact where the temperature is below the minimum temperature for '
+               'evaluating the material properties.'
+    []
+    [suffix]
+      type = 'PetscJacobianTester'
+      input = 'specific_heat_derivative.i'
+      cli_args = "Kernels/time/prop_getter_suffix=s Materials/density/declare_suffix=s "
+                 "Materials/suffixed/type=HeatConductionMaterial "
+                 "Materials/suffixed/declare_suffix=s Materials/suffixed/temperature=T "
+                 "Materials/suffixed/thermal_conductivity=1 "
+                 "Materials/suffixed/specific_heat_temperature_function='1 + 2 * t'"
+      detail = 'The Jacobian is exact when the kernel retrieves its properties with a name suffix.'
+    []
+    [other_material]
+      type = 'RunApp'
+      input = 'specific_heat_derivative.i'
+      cli_args = "Materials/active='thermal0 density constant' "
+                 "Materials/constant/type=GenericConstantMaterial Materials/constant/block=1 "
+                 "Materials/constant/prop_names='thermal_conductivity thermal_conductivity_dT "
+                 "specific_heat' Materials/constant/prop_values='1 0 1'"
+      detail = 'The kernel runs, without the derivative, if the material of a block does not '
+               'declare it.'
+    []
+  []
 []
