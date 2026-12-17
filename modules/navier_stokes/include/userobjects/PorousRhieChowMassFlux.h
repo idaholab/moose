@@ -114,6 +114,11 @@ public:
   void meshChanged() override;
 
 private:
+  /// Populate the face H/A and 1/A fields, with the H/A flux on baffle faces from the one-sided
+  /// momentum relations.
+  void populateCouplingFunctors(const std::vector<NumericVector<Number> *> & raw_hbya,
+                                const std::vector<NumericVector<Number> *> & raw_Ainv) override;
+
   /// Overwrite the cached cell fluid volumes with cell volume times porosity.
   void setupPorousMeshInformation();
 

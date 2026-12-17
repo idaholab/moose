@@ -58,11 +58,22 @@
     requirement = "The system shall solve a transient PIMPLE problem of porous medium flow through "
                   "pressure baffles on a nonorthogonal mesh with the linear finite volume system, "
                   "and reproduce the solution when recovering from a checkpoint in the middle of the "
-                  "transient"
+                  "transient,"
     design = 'PorousRhieChowMassFlux.md FVReconstructedPressureGradient.md '
              'FVPressureJumpGreenGaussGradient.md FVVelocityJumpGreenGaussGradient.md'
-    # Recovery reproduces the uninterrupted run to roundoff. The transverse velocity passes through
+    # Recovery reproduces the uninterrupted runs to roundoff. The transverse velocity passes through
     # zero, so differences below 1e-12 are accepted regardless of their relative size.
+    [orthogonality_correction]
+      type = CSVDiff
+      input = pimple_baffle.i
+      cli_args = 'Outputs/file_base=pimple_baffle_out'
+      csvdiff = pimple_baffle_out_sample_0008.csv
+      rel_err = 1e-10
+      abs_err = 1e-12
+      detail = "with nonorthogonal correction, which uses the restored Rhie-Chow H/A and 1/A "
+               "fields, and"
+      max_threads = 1 # see libmesh issue #3808
+    []
     [no_orthogonality_correction]
       type = CSVDiff
       input = pimple_baffle.i

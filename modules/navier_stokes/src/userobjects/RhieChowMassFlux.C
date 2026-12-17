@@ -88,6 +88,7 @@ RhieChowMassFlux::RhieChowMassFlux(const InputParameters & params)
     _vel(_dim, nullptr),
     _HbyA_flux(_moose_mesh, blockIDs(), "HbyA_flux"),
     _Ainv(_moose_mesh, blockIDs(), "Ainv"),
+    _coupling_data_ready(declareRestartableData<bool>("coupling_data_ready", false)),
     _face_mass_flux(
         declareRestartableData<FaceCenteredMapFunctor<Real, std::unordered_map<dof_id_type, Real>>>(
             "face_flux", _moose_mesh, blockIDs(), "face_values")),
@@ -115,6 +116,10 @@ RhieChowMassFlux::RhieChowMassFlux(const InputParameters & params)
     if (!_vel[i])
       paramError(vel_names[i], "the velocity must be a MOOSELinearVariableFVReal.");
     checkBlocks(*_vel[i]);
+
+    // System vectors are checkpointed, and must exist before restart data is loaded
+    _HbyA_raw.push_back(&_vel[i]->sys().addVector(name() + "_HbyA", false, libMesh::GHOSTED));
+    _Ainv_raw.push_back(&_vel[i]->sys().addVector(name() + "_Ainv", false, libMesh::GHOSTED));
   }
 
   // Register the elemental/face functors which will be queried in the pressure equation
@@ -376,6 +381,7 @@ RhieChowMassFlux::meshChanged()
 {
   _HbyA_flux.clear();
   _Ainv.clear();
+  _coupling_data_ready = false;
   _face_mass_flux.clear();
   _accepted_face_mass_flux.clear();
   _grad_p_current.clear();
@@ -727,18 +733,18 @@ RhieChowMassFlux::basePressureGradientField() const
   return *_base_pressure_gradient_field;
 }
 
-const std::vector<std::unique_ptr<NumericVector<Number>>> &
+const std::vector<NumericVector<Number> *> &
 RhieChowMassFlux::HbyAComponents() const
 {
-  mooseAssert(!_HbyA_raw.empty(), "HbyA data is not ready.");
+  mooseAssert(_coupling_data_ready, "HbyA data is not ready.");
 
   return _HbyA_raw;
 }
 
-const std::vector<std::unique_ptr<NumericVector<Number>>> &
+const std::vector<NumericVector<Number> *> &
 RhieChowMassFlux::AinvComponents() const
 {
-  mooseAssert(!_Ainv_raw.empty(), "Ainv data is not ready.");
+  mooseAssert(_coupling_data_ready, "Ainv data is not ready.");
 
   return _Ainv_raw;
 }
@@ -889,12 +895,23 @@ RhieChowMassFlux::initCouplingField()
     _Ainv[fi->id()];
     _HbyA_flux[fi->id()];
   }
+
+  // On restart and recovery, the restored cell fields were computed by the last momentum
+  // predictor of the checkpointed run. Boundary conditions read the face fields when the first
+  // pressure gradient of a time step is computed, before they are recomputed.
+  if (_coupling_data_ready)
+  {
+    for (auto * const vector : _HbyA_raw)
+      vector->close();
+    for (auto * const vector : _Ainv_raw)
+      vector->close();
+    populateCouplingFunctors(_HbyA_raw, _Ainv_raw);
+  }
 }
 
 void
-RhieChowMassFlux::populateCouplingFunctors(
-    const std::vector<std::unique_ptr<NumericVector<Number>>> & raw_hbya,
-    const std::vector<std::unique_ptr<NumericVector<Number>>> & raw_Ainv)
+RhieChowMassFlux::populateCouplingFunctors(const std::vector<NumericVector<Number> *> & raw_hbya,
+                                           const std::vector<NumericVector<Number> *> & raw_Ainv)
 {
   // We have the raw H/A and 1/A vectors in a petsc format. This function
   // will create face functors from them
@@ -1036,9 +1053,6 @@ RhieChowMassFlux::computeHbyA(bool verbose)
 
   const auto & coupling_pressure_gradient = _grad_p_current;
 
-  _HbyA_raw.clear();
-  _Ainv_raw.clear();
-
   for (auto system_i : index_range(_momentum_systems))
   {
     LinearImplicitSystem * momentum_system = _momentum_implicit_systems[system_i];
@@ -1058,8 +1072,7 @@ RhieChowMassFlux::computeHbyA(bool verbose)
     }
 
     // First, we extract the diagonal and we will hold on to it for a little while
-    _Ainv_raw.push_back(current_local_solution.zero_clone());
-    NumericVector<Number> & Ainv = *(_Ainv_raw.back());
+    NumericVector<Number> & Ainv = *_Ainv_raw[system_i];
 
     mmat->get_diagonal(Ainv);
 
@@ -1070,8 +1083,7 @@ RhieChowMassFlux::computeHbyA(bool verbose)
     }
 
     // Time to create H(u) = M_{offdiag} * u - b_{nonpressure}
-    _HbyA_raw.push_back(current_local_solution.zero_clone());
-    NumericVector<Number> & HbyA = *(_HbyA_raw.back());
+    NumericVector<Number> & HbyA = *_HbyA_raw[system_i];
 
     // We start with the matrix product part, we will do
     // M*u - A*u for 2 reasons:
@@ -1194,6 +1206,8 @@ RhieChowMassFlux::computeHbyA(bool verbose)
       Ainv.print();
     }
   }
+
+  _coupling_data_ready = true;
 
   // We fill the 1/A and H/A functors
   populateCouplingFunctors(_HbyA_raw, _Ainv_raw);

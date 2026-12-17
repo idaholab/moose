@@ -235,6 +235,14 @@ PorousRhieChowMassFlux::computeHbyA(bool verbose)
     _pressure_system->updateFVGradient(basePressureGradientField());
 
   RhieChowMassFlux::computeHbyA(verbose);
+}
+
+void
+PorousRhieChowMassFlux::populateCouplingFunctors(
+    const std::vector<NumericVector<Number> *> & raw_hbya,
+    const std::vector<NumericVector<Number> *> & raw_Ainv)
+{
+  RhieChowMassFlux::populateCouplingFunctors(raw_hbya, raw_Ainv);
 
   // Each side of a baffle carries its own momentum relation rho_s U_s.n = -h_s + (pressure flux),
   // with h_s = rho_s (H/A)_s.n. Continuity of the mass flux weights the side H/A fluxes with the
@@ -391,7 +399,7 @@ PorousRhieChowMassFlux::cellPressureDiffusionCoefficient(const ElemInfo & elem_i
 bool
 PorousRhieChowMassFlux::pressureDiffusionDataReady() const
 {
-  return _p_diffusion_kernel && _Ainv_raw.size() == dimension() && _HbyA_raw.size() == dimension();
+  return _p_diffusion_kernel && _coupling_data_ready;
 }
 
 bool
