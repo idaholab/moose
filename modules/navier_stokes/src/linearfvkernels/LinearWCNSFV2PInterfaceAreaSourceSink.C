@@ -39,6 +39,13 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
 
   params.addRequiredParam<MooseFunctorName>(NS::dispersed_phase_density,
                                             "Density of the dispersed phase, rho_d.");
+  params.addParam<MooseFunctorName>(
+      "rho_d_dot",
+      0.0,
+      "Time derivative of the dispersed phase density. Supply it, for instance from the dot() of "
+      "an "
+      "auxiliary variable holding rho_d, whenever rho_d changes in time; the default asserts that "
+      "it does not.");
   params.addRequiredParam<MooseFunctorName>(NS::continuous_phase_density,
                                             "Density of the continuous phase.");
   params.addParam<MooseFunctorName>(
@@ -95,6 +102,7 @@ LinearWCNSFV2PInterfaceAreaSourceSink::LinearWCNSFV2PInterfaceAreaSourceSink(
                ? &getFunctor<Real>(NS::dispersed_velocity_component_params[2])
                : nullptr),
     _rho_d(getFunctor<Real>(NS::dispersed_phase_density)),
+    _rho_d_dot(getFunctor<Real>("rho_d_dot")),
     _rho_c(getFunctor<Real>(NS::continuous_phase_density)),
     _mu_c(isParamValid(NS::continuous_phase_viscosity)
               ? &getFunctor<Real>(NS::continuous_phase_viscosity)
@@ -188,8 +196,7 @@ LinearWCNSFV2PInterfaceAreaSourceSink::computeCoefficients()
     material_time_derivative_rho_d += (*_v_var)(elem_arg, state) * rho_d_grad(1);
   if (_w_var)
     material_time_derivative_rho_d += (*_w_var)(elem_arg, state) * rho_d_grad(2);
-  if (_subproblem.isTransient())
-    material_time_derivative_rho_d += (rho_d - _rho_d(elem_arg, Moose::oldState())) / _dt;
+  material_time_derivative_rho_d += _rho_d_dot(elem_arg, state);
 
   // With no dispersed phase, or no interface, every source vanishes. Returning zero rather than
   // flooring the particle size avoids an additive offset on a size that inverts the interfacial

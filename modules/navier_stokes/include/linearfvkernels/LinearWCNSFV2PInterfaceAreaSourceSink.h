@@ -86,6 +86,8 @@ protected:
 
   /// Density of the dispersed phase, rho_d
   const Moose::Functor<Real> & _rho_d;
+  /// Time derivative of the dispersed phase density
+  const Moose::Functor<Real> & _rho_d_dot;
   /// Density of the continuous phase, rho_c
   const Moose::Functor<Real> & _rho_c;
   /// Dynamic viscosity of the continuous phase, only needed by the Ishii and Kim drag coefficient

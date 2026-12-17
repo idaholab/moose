@@ -91,6 +91,14 @@ in $[0, T]$ because the bracket factor is at least one. It is solved by a Newton
 safeguarded by that bracket, in the same way as the algebraic slip closure of
 [WCNSFV2PSlipVelocityFunctorMaterial.md].
 
+The material derivative of the dispersed phase density is
+$\partial\rho_d/\partial t + \bm{u}_d\cdot\nabla\rho_d$. The convective part is formed from the
+gradient of [!param](/LinearFVKernels/LinearWCNSFV2PInterfaceAreaSourceSink/rho_d), and the time
+derivative is supplied through
+[!param](/LinearFVKernels/LinearWCNSFV2PInterfaceAreaSourceSink/rho_d_dot), so that it matches the
+time integrator the equation is assembled with, for instance as the `dot()` of an auxiliary
+variable holding $\rho_d$. Left unset, the dispersed phase density is taken as constant in time.
+
 ## Treatment of the nonlinearity
 
 Both closure sets are evaluated from the previous iterate of $\xi$. Moving the right hand side to
