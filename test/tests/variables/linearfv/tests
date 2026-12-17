@@ -37,7 +37,7 @@
     input = 'time-derivative.i'
     csvdiff = 'time-derivative_out.csv'
     design = 'MooseLinearVariableFV.md LinearFVTimeDerivative.md'
-    issues = '#25722'
+    issues = '#22637'
     requirement = 'The system shall report, through the functor time derivative of a linear finite volume variable, the same discrete operator the linear finite volume time derivative kernel assembles, using the BDF2 time integrator.'
     max_threads = 1 # see libmesh issue #3808
   []
@@ -47,7 +47,7 @@
     cli_args = 'Executioner/scheme=implicit-euler Outputs/file_base=time-derivative-ie'
     csvdiff = 'time-derivative-ie.csv'
     design = 'MooseLinearVariableFV.md LinearFVTimeDerivative.md'
-    issues = '#25722'
+    issues = '#22637'
     requirement = 'The system shall report, through the functor time derivative of a linear finite volume variable, the same discrete operator the linear finite volume time derivative kernel assembles, using the implicit Euler time integrator.'
     max_threads = 1 # see libmesh issue #3808
   []
