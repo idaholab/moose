@@ -61,6 +61,9 @@ LinearWCNSFV2PScalarAdvection::LinearWCNSFV2PScalarAdvection(const InputParamete
     _v_drift(isParamValid("v_drift") ? &getFunctor<ADReal>("v_drift") : nullptr),
     _w_drift(isParamValid("w_drift") ? &getFunctor<ADReal>("w_drift") : nullptr)
 {
+  NS::checkVectorComponents(
+      *this, _subproblem.mesh().dimension(), _v_drift, _w_drift, "v_drift", "w_drift");
+
   const auto slip_ids =
       _mesh.getBoundaryIDs(getParam<std::vector<BoundaryName>>("slip_boundaries"));
   _slip_boundaries.insert(slip_ids.begin(), slip_ids.end());

@@ -74,7 +74,7 @@ Real
 LinearWCNSFV2PEnergyDriftFlux::computeBoundaryMatrixContribution(
     const LinearFVBoundaryCondition & bc)
 {
-  const auto * const adv_bc = static_cast<const LinearFVAdvectionDiffusionBC *>(&bc);
+  const auto * const adv_bc = cast_ptr<const LinearFVAdvectionDiffusionBC *>(&bc);
   mooseAssert(adv_bc, "This should be a valid BC!");
 
   const auto boundary_value_matrix_contrib = adv_bc->computeBoundaryValueMatrixContribution();
@@ -85,7 +85,7 @@ LinearWCNSFV2PEnergyDriftFlux::computeBoundaryMatrixContribution(
 Real
 LinearWCNSFV2PEnergyDriftFlux::computeBoundaryRHSContribution(const LinearFVBoundaryCondition & bc)
 {
-  const auto * const adv_bc = static_cast<const LinearFVAdvectionDiffusionBC *>(&bc);
+  const auto * const adv_bc = cast_ptr<const LinearFVAdvectionDiffusionBC *>(&bc);
   mooseAssert(adv_bc, "This should be a valid BC!");
 
   const auto boundary_value_rhs_contrib = adv_bc->computeBoundaryValueRHSContribution();
