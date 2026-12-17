@@ -161,6 +161,22 @@ TemperatureDependentHardeningStressUpdateTempl<is_ad>::computeHardeningDerivativ
 }
 
 template <bool is_ad>
+Real
+TemperatureDependentHardeningStressUpdateTempl<is_ad>::computeYieldStressTemperatureDerivative(
+    const Real scalar)
+{
+  // The flow stress interpolates linearly in temperature between two hardening functions and is
+  // constant in temperature outside the range of the temperatures
+  if (_hf_index_lo == _hf_index_hi)
+    return 0.0;
+
+  const Real strain = this->_effective_inelastic_strain_old[_qp] + scalar;
+  return (_hardening_functions[_hf_index_hi]->value(strain, Point()) -
+          _hardening_functions[_hf_index_lo]->value(strain, Point())) /
+         (_hf_temperatures[_hf_index_hi] - _hf_temperatures[_hf_index_lo]);
+}
+
+template <bool is_ad>
 void
 TemperatureDependentHardeningStressUpdateTempl<is_ad>::computeYieldStress(
     const GenericRankFourTensor<is_ad> & /*elasticity_tensor*/)

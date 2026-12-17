@@ -8,6 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "GeneralizedPlaneStrainAction.h"
+#include "QuasiStaticSolidMechanicsPhysics.h"
 
 #include "Conversion.h"
 #include "FEProblem.h"
@@ -60,6 +61,11 @@ GeneralizedPlaneStrainAction::validParams()
       "pressure_factor",
       "Scale factor applied to prescribed out-of-plane pressure (both material and function)");
   params.addParam<bool>("use_displaced_mesh", false, "Whether to use displaced mesh");
+  params.addParam<std::vector<MaterialPropertyName>>(
+      "eigenstrain_names",
+      {},
+      "List of eigenstrains used in the strain calculation. Used for computing the derivatives of "
+      "the out-of-plane equation with respect to the temperature.");
   params.addParam<std::string>("base_name", "Material property base name");
   params.addParam<std::vector<SubdomainName>>("block",
                                               "The list of ids of the blocks (subdomain) "
@@ -231,6 +237,13 @@ GeneralizedPlaneStrainAction::act()
       params.applyParameters(parameters(), {"scalar_out_of_plane_strain"});
       params.set<std::vector<VariableName>>("scalar_out_of_plane_strain") = {
           getParam<VariableName>("scalar_out_of_plane_strain")};
+
+      // When this action was built by a QuasiStatic physics block (named "<physics>_gps"), use the
+      // eigenstrains of its strain calculator, which include those collected automatically
+      for (const auto * physics : _awh.getActions<QuasiStaticSolidMechanicsPhysics>())
+        if (physics->name() + "_gps" == name())
+          params.set<std::vector<MaterialPropertyName>>("eigenstrain_names") =
+              physics->eigenstrainNames();
 
       // add off-diagonal jacobian kernels for the displacements
       for (unsigned int i = 0; i < _ndisp; ++i)

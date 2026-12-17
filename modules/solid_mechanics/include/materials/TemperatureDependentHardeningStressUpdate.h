@@ -38,6 +38,7 @@ protected:
   virtual void computeYieldStress(const GenericRankFourTensor<is_ad> & elasticity_tensor) override;
   virtual GenericReal<is_ad> computeHardeningValue(const GenericReal<is_ad> & scalar) override;
   virtual GenericReal<is_ad> computeHardeningDerivative(const GenericReal<is_ad> & scalar) override;
+  virtual Real computeYieldStressTemperatureDerivative(const Real scalar) override;
 
   /**
    * Determines the section of the piecewise temperature dependent hardening

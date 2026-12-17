@@ -56,7 +56,25 @@ public:
   virtual void
   computeStressFinalize(const GenericRankTwoTensor<is_ad> & plastic_strain_increment) override;
 
+  virtual TangentCalculationMethod getTangentCalculationMethod() override
+  {
+    return TangentCalculationMethod::PARTIAL;
+  }
+
+  virtual ScalarInelasticStrainDerivatives
+  computeScalarInelasticStrainDerivatives(const Real effective_trial_stress,
+                                          const Real scalar,
+                                          const bool compute_temperature_derivative) override;
+
 protected:
+  /**
+   * Derivative of the flow stress (yield stress plus hardening) with respect to temperature at
+   * fixed effective plastic strain. This class differentiates yield_stress_function if the yield
+   * stress equals it. Derived classes whose hardening depends on temperature override this method.
+   * @param scalar Effective plastic strain increment
+   */
+  virtual Real computeYieldStressTemperatureDerivative(const Real scalar);
+
   virtual void initQpStatefulProperties() override;
   virtual void propagateQpStatefulProperties() override;
 

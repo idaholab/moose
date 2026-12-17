@@ -22,9 +22,13 @@ CompositeEigenstrain::validParams()
 }
 
 CompositeEigenstrain::CompositeEigenstrain(const InputParameters & parameters)
-  : CompositeTensorBase<RankTwoTensor, ComputeEigenstrainBase>(parameters)
+  : CompositeTensorBase<RankTwoTensor, ComputeEigenstrainBase>(parameters), _deigenstrain(_num_args)
 {
   initializeDerivativeProperties(_base_name + "elastic_strain");
+
+  for (const auto j : make_range(_num_args))
+    _deigenstrain[j] = &declarePropertyDerivative<RankTwoTensor>(
+        _eigenstrain_name, getVar("coupled_variables", j)->name());
 }
 
 void
@@ -32,4 +36,8 @@ CompositeEigenstrain::computeQpEigenstrain()
 {
   // Define Eigenstrain (and fill in the derivatives of elastic strain with a prefactor of -1)
   computeQpTensorProperties(_eigenstrain, -1.0);
+
+  // The eigenstrain derivatives are the elastic strain derivatives with the opposite sign
+  for (const auto j : make_range(_num_args))
+    (*_deigenstrain[j])[_qp] = -(*_dM[j])[_qp];
 }
