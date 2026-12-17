@@ -29,7 +29,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::validParams()
   params.addParam<MooseFunctorName>(
       "T_fluid_dot",
       "Time derivative of the fluid temperature. Defaults to the time derivative of the fluid "
-      "temperature functor, which only exists if the fluid temperature is a variable");
+      "temperature functor, which may not exist unless the fluid temperature is a variable");
   params.addRequiredParam<MooseFunctorName>(NS::speed, "Velocity norm");
   params.addParam<MooseFunctorName>(NS::density, "Density");
   params.addParam<bool>(
