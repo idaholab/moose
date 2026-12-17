@@ -11,6 +11,7 @@
     # unless it is overridden
     cli_args = 'MultiApps/child/input_files=../../actioncomponents/form_loss_from_external_app_1phase/phy.form_loss_1phase.child.i'
     rel_err = 1e-10
+    recover = false
     requirement = 'The system shall be able to compute a form loss in a flow channel action component using coefficients computed by an external application.'
   []
 []

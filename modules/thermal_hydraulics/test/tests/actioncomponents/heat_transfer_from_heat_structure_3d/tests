@@ -26,6 +26,7 @@
     gold_dir = '../../components/heat_transfer_from_heat_structure_3d/gold'
     cli_args = "ActionComponents/fch1/position='0 0 1' ActionComponents/fch1/orientation='0 0 -1'"
     abs_zero = 1e-6
+    prereq = 'phy:conservation' # same output file
     requirement = 'The system shall conserve energy when a flow channel coupled to a boundary of a 3D heat structure action component is oriented opposite to the other flow channels.'
   []
   [jac]

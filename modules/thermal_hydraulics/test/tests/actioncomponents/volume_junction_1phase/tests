@@ -40,6 +40,7 @@
     cli_args = "ActionComponents/junction/volume=1.0 Functions/T0/axis=y ActionComponents/pipe1/orientation='0 1 0' ActionComponents/junction/position='0 1.02 0' ActionComponents/junction/initial_vel_x=0 ActionComponents/junction/initial_vel_y=1 ActionComponents/pipe2/position='0 1.04 0' ActionComponents/pipe2/orientation='0 1 0' Postprocessors/junction_rhou/variable=rhovV"
     csvdiff = 'equal_area_with_junction_out.csv'
     gold_dir = '../../components/volume_junction_1phase/gold'
+    prereq = 'equal_area_x_direction' # same output file
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to model a flow junction action component connecting 2 pipes of equal area not in the x direction.'
   []
@@ -98,6 +99,7 @@
     csvdiff = 'phy.form_loss.csv'
     gold_dir = '../../components/volume_junction_1phase/gold'
     rel_err = 2e-4
+    recover = false
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to model a form loss in a flow junction action component.'
   []
@@ -108,6 +110,7 @@
     csvdiff = 'phy.form_loss_Aref.csv'
     gold_dir = '../../components/volume_junction_1phase/gold'
     rel_err = 2e-4
+    recover = false
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to model a form loss in a flow junction action component with a reference area.'
   []
