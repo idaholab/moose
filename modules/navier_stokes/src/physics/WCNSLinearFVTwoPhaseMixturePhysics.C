@@ -259,7 +259,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
   // actually solves for the temperature. When the energy physics solves for enthalpy instead,
   // the temperature is only an auxiliary variable and the term cannot be assembled as written.
   if (_has_energy_equation && getParam<bool>("add_phase_change_energy_term") &&
-      _fluid_energy_physics->parameters().get<bool>("solve_for_enthalpy"))
+      _fluid_energy_physics->solveForEnthalpy())
     paramError("add_phase_change_energy_term",
                "The phase change energy term is currently only implemented for an energy equation "
                "solved for the temperature. Physics '",
@@ -275,6 +275,15 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
                "an energy equation solved for the temperature. Physics '",
                _fluid_energy_physics->name(),
                "' is solving for the enthalpy instead.");
+  // The enthalpy carried by the relative motion is (h_d - h_c) = (cp_d - cp_c) T, which multiplies
+  // the temperature
+  if (_has_energy_equation && _use_drift_flux && _flow_equations_physics &&
+      _flow_equations_physics->hasFlowEquations() && _fluid_energy_physics->solveForEnthalpy())
+    paramError("add_drift_flux_momentum_terms",
+               "The enthalpy carried by the relative motion of the phases is currently only "
+               "implemented for an energy equation solved for the temperature. Physics '",
+               _fluid_energy_physics->name(),
+               "' is solving for the enthalpy instead.");
   if (_phase_1_fraction_name == _phase_2_fraction_name)
     paramError("phase_1_fraction_name",
                "First phase fraction name should be different from second phase fraction name");
@@ -284,7 +293,14 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
   if (!getParam<bool>("add_drift_flux_momentum_terms"))
     errorDependentParameter("add_drift_flux_momentum_terms", "true", {"density_interp_method"});
   if (!getParam<bool>("use_dispersed_phase_drag_model"))
-    errorDependentParameter("use_dispersed_phase_drag_model", "true", {"particle_diameter"});
+    errorDependentParameter("use_dispersed_phase_drag_model",
+                            "true",
+                            {"particle_diameter",
+                             "slip_drag_model",
+                             "surface_tension",
+                             "slip_swarm_exponent",
+                             "slip_friction_pressure_gradient",
+                             "slip_single_particle_friction_pressure_gradient"});
   if (!getParam<bool>("add_mass_density_transient"))
     errorDependentParameter("add_mass_density_transient",
                             "true",
@@ -573,14 +589,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseChangeEnergySource()
 {
   // The coefficient is lagged to the previous fixed point iterate, so the mushy zone may need
   // tighter fixed point tolerances than the Newton implementation. The term multiplies dT/dt, so an
-  // enthalpy formulation is refused.
-  if (_fluid_energy_physics->solveForEnthalpy())
-    paramError("add_phase_change_energy_term",
-               "The phase change energy source is a coefficient multiplying the time derivative of "
-               "temperature, and the fluid heat transfer Physics is solving for specific enthalpy. "
-               "Expressing it in that variable requires the specific heat as a chain rule factor, "
-               "which is not implemented. Solve for temperature, or leave this term off.");
-
+  // enthalpy formulation is refused in the constructor.
   auto params = getFactory().getValidParams("LinearFVPhaseChangeSource");
   assignBlocks(params, _blocks);
   params.set<LinearVariableName>("variable") = _fluid_energy_physics->getFluidTemperatureName();
@@ -614,15 +623,7 @@ void
 WCNSLinearFVTwoPhaseMixturePhysics::addPhaseEnergyDriftFluxTerm()
 {
   // The term is h_d - h_c = (cp_d - cp_c) T, so it is only assemblable against a temperature
-  // variable. When the energy equation solves for the enthalpy the specific heats are not
-  // available as a difference multiplying the solution variable.
-  if (_fluid_energy_physics->parameters().get<bool>("solve_for_enthalpy"))
-    paramError("add_drift_flux_momentum_terms",
-               "The enthalpy carried by the relative motion of the phases is currently only "
-               "implemented for an energy equation solved for the temperature. Physics '",
-               _fluid_energy_physics->name(),
-               "' is solving for the enthalpy instead.");
-
+  // variable; the enthalpy form is refused in the constructor.
   const auto object_type = "LinearWCNSFV2PEnergyDriftFlux";
   auto params = getFactory().getValidParams(object_type);
   assignBlocks(params, _blocks);

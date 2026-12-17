@@ -172,7 +172,7 @@ WCNSFVTwoPhaseMixturePhysics::renamePassiveScalarToMixtureParams(InputParameters
       "of the phase fraction. The expansion is not limited, so at an outlet it can carry away "
       "more of the phase than a cell holds and drive the fraction negative; it is therefore off "
       "by default for the phase fraction.");
-  params.set<bool>("phase_two_term_bc_expansion") = false;
+  params.set<bool>("phase_two_term_bc_expansion", /*quiet_mode=*/true) = false;
 
   // Numerical system parameters
   params.renameParam("passive_scalar_scaling",
