@@ -43,6 +43,21 @@
     compute_devices = 'cpu'
     restep = false
   []
+  [MFEMDisplacementStateFixedPoint]
+    type = CSVDiff
+    input = displacement_state.i
+    # Repeating each step in fixed point iterations must reproduce the single-solve results
+    csvdiff = 'displacement_state.csv'
+    cli_args = 'Executioner/fixed_point_min_its=3 Executioner/fixed_point_max_its=3 '
+               'Executioner/accept_on_max_fixed_point_iteration=true'
+    # Writes the same output file as MFEMDisplacementState
+    prereq = MFEMDisplacementState
+    issues = '#33201'
+    requirement = 'The system shall displace an MFEM mesh only once per transient time step when the step is solved repeatedly in MultiApp fixed point iterations.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu'
+    restep = false
+  []
   [MFEMDiffusionAltSyntax]
     type = CSVDiff
     input = ../kernels/diffusion.i

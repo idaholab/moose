@@ -782,13 +782,49 @@ MFEMProblem::addMFEMFESpaceFromMOOSEVariable(InputParameters & parameters)
   return variable_params;
 }
 
+Real
+MFEMProblem::computeResidualL2Norm()
+{
+  // Combine the norms of the operators' residuals as the norm of their concatenation
+  Real norm_squared = 0.0;
+  for (const auto & problem_operator : getProblemOperators())
+  {
+    const auto norm = problem_operator->computeResidualL2Norm();
+    norm_squared += norm * norm;
+  }
+  return std::sqrt(norm_squared);
+}
+
+void
+MFEMProblem::advanceState()
+{
+  ExternalProblem::advanceState();
+
+  for (const auto & problem_operator : getProblemOperators())
+    problem_operator->advanceState();
+
+  // Displacements from previous time steps stay in the mesh nodes
+  _step_mesh_displacement = 0.0;
+}
+
 void
 MFEMProblem::displaceMesh()
 {
   // Displace mesh
   if (mesh().shouldDisplace())
   {
-    mesh().displace(cast_ref<mfem::GridFunction const &>(getMeshDisplacementGridFunction()));
+    const auto & displacement = getMeshDisplacementGridFunction();
+    if (!_step_mesh_displacement.ParFESpace())
+    {
+      _step_mesh_displacement.SetSpace(displacement.ParFESpace());
+      _step_mesh_displacement = 0.0;
+    }
+
+    // Move the nodes only by the change since the last displacement in this time step
+    mfem::ParGridFunction increment(displacement);
+    increment -= _step_mesh_displacement;
+    mesh().displace(increment);
+    _step_mesh_displacement = displacement;
     // TODO: update FESpaces GridFunctions etc for transient solves
   }
 }
@@ -822,6 +858,10 @@ MFEMProblem::updateGridFunctions()
 {
   for (const auto & gridfunction_pair : _problem_data.gridfunctions)
     gridfunction_pair.second->Update();
+
+  // Keep the displacement applied in this time step on the same space as the refined mesh nodes
+  if (_step_mesh_displacement.ParFESpace())
+    _step_mesh_displacement.Update();
 }
 
 std::vector<VariableName>
