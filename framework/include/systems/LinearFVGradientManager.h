@@ -51,10 +51,14 @@ public:
   const FVGradientMethod & resolveFVGradientMethod(const GradientMethodName & method_name);
 
   /**
-   * Register a variable for gradient values produced by a method object.
-   * @param variable_number Variable number whose gradient should be stored.
-   * @param method Gradient method that computes the field values.
-   * @param oldest_state Oldest time state that consumers need to read.
+   * Register the gradient of a variable computed by a gradient method, or look up an existing
+   * registration. The gradient storage that restart and recovery restore is created when the owning
+   * system initializes its solution states, so new registrations, and requests for older states
+   * than already registered, must happen before then, e.g. in object constructors.
+   * @param variable_number Number of the variable on the owning system
+   * @param method Gradient method that computes the gradient
+   * @param oldest_state Oldest time state that the caller reads (0 for the current state only)
+   * @return Reader for the gradient states of the variable
    */
   LinearFVGradientReader registerFVGradient(unsigned int variable_number,
                                             const FVGradientMethod & method,

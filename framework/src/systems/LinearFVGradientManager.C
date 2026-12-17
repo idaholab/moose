@@ -95,6 +95,21 @@ LinearFVGradientManager::registerFVGradient(const unsigned int variable_number,
                _sys.name(),
                "', but no field variable with that number exists on the system.");
 
+  // Restart data is loaded into the gradient storage right after it is created with the solution
+  // states. A gradient first registered later would not be restored, so only lookups are allowed.
+  const auto existing_container = _linear_fv_gradient_container_by_method.find(&method);
+  if (_sys.solutionStatesInitialized() &&
+      (existing_container == _linear_fv_gradient_container_by_method.end() ||
+       !existing_container->second.variable_numbers.count(variable_number)))
+    mooseError("Linear FV gradients of variable '",
+               variable->name(),
+               "' using gradient method '",
+               method.name(),
+               "' were requested on system '",
+               _sys.name(),
+               "' after its solution states were initialized. Gradients must be requested during "
+               "setup, for example in object constructors.");
+
   auto [method_container, inserted] = _linear_fv_gradient_container_by_method.try_emplace(&method);
   if (inserted)
     _linear_fv_gradient_methods.push_back(&method);

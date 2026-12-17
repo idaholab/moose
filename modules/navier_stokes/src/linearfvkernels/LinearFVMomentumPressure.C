@@ -65,8 +65,12 @@ LinearFVMomentumPressure::registerPressureGradientField()
           ? _pressure_var.requestCellGradients(getParam<GradientMethodName>("gradient_method"))
           : _pressure_var.requestCellGradients();
 
-  if (dynamic_cast<const FVReconstructedPressureGradient *>(&reader.method()))
+  if (const auto * const reconstructed =
+          dynamic_cast<const FVReconstructedPressureGradient *>(&reader.method()))
+  {
+    reconstructed->requestInputGradients(_pressure_var, _var);
     return _pressure_var.requestCellGradients(reader.method(), 1);
+  }
 
   return reader;
 }

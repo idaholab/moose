@@ -104,6 +104,12 @@ PorousRhieChowMassFlux::PorousRhieChowMassFlux(const InputParameters & params)
                    getParam<MooseFunctorName>(rc_param),
                    "'.");
   }
+
+  // The velocity on each side of a baffle face is extrapolated from the adjacent cell with the
+  // velocity gradients.
+  if (hasPressureBaffles())
+    for (auto * const velocity : _vel)
+      velocity->requestCellGradients();
 }
 
 void

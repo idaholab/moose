@@ -24,6 +24,8 @@ class FaceInfo;
 class FEProblemBase;
 class RhieChowMassFlux;
 class PorousRhieChowMassFlux;
+template <typename>
+class MooseLinearVariableFV;
 
 /**
  * Gradient method that reconstructs and relaxes the pressure gradient used for Rhie-Chow
@@ -50,6 +52,16 @@ public:
   static InputParameters validParams();
 
   FVReconstructedPressureGradient(const InputParameters & params);
+
+  /**
+   * Request the gradients this method reads when it reconstructs the pressure gradient of a flow
+   * system. Call this during setup, e.g. in a constructor, so that restart and recovery can restore
+   * these gradients.
+   * @param pressure Pressure variable whose gradient this method reconstructs
+   * @param velocity One velocity component of the momentum balance coupled to that pressure
+   */
+  void requestInputGradients(MooseLinearVariableFV<Real> & pressure,
+                             MooseLinearVariableFV<Real> & velocity) const;
 
   /// Link this stateful method to one Rhie-Chow flow-system configuration.
   void linkFlowSystem(RhieChowMassFlux & rc, const LinearFVGradientReader & pressure_gradient);

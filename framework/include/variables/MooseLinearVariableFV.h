@@ -105,6 +105,8 @@ public:
 
   /**
    * Register the configured default gradient method with time-state storage.
+   * New gradients must be requested during setup, e.g. in a constructor, so that restart and
+   * recovery can restore them.
    * @param oldest_state Oldest time state that consumers need to read. (0 is the current state
    * only)
    */
@@ -118,6 +120,8 @@ public:
 
   /**
    * Register a named gradient method with time-state storage.
+   * New gradients must be requested during setup, e.g. in a constructor, so that restart and
+   * recovery can restore them.
    * @param method_name Name of the gradient method to register.
    * @param oldest_state Oldest time state that consumers need to read. (0 is the current state)
    */
@@ -126,6 +130,8 @@ public:
 
   /**
    * Register a specific gradient method object with time-state storage.
+   * New gradients must be requested during setup, e.g. in a constructor, so that restart and
+   * recovery can restore them.
    * @param method Gradient method to register.
    * @param oldest_state Oldest time state that consumers need to read. (0 is the current only)
    */
