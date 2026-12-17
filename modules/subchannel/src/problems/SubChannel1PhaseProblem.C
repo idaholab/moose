@@ -687,6 +687,12 @@ SubChannel1PhaseProblem::computeInterpolationCoefficients(const MooseEnum & sche
 }
 
 PetscScalar
+SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) const
+{
+  return computeInterpolationCoefficients(_interpolation_scheme, Peclet);
+}
+
+PetscScalar
 SubChannel1PhaseProblem::computeInterpolatedValue(PetscScalar topValue,
                                                   PetscScalar botValue,
                                                   PetscScalar Peclet)

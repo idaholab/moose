@@ -217,10 +217,7 @@ protected:
   /// number
   PetscScalar computeInterpolationCoefficients(const MooseEnum & scheme, PetscScalar Peclet) const;
   /// Functions that computes the interpolation scheme given the Peclet number
-  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const
-  {
-    return computeInterpolationCoefficients(_interpolation_scheme, Peclet);
-  }
+  PetscScalar computeInterpolationCoefficients(PetscScalar Peclet = 0.0) const;
   PetscScalar
   computeInterpolatedValue(PetscScalar topValue, PetscScalar botValue, PetscScalar Peclet = 0.0);
   /// Cell-center interpolation weight of the enthalpy equation in cell iz of channel i_ch, from
