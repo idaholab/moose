@@ -33,8 +33,7 @@ ExplicitSSPRungeKutta::ExplicitSSPRungeKutta(const InputParameters & parameters)
     _order(getParam<MooseEnum>("order")),
     _stage(0),
     _solution_intermediate_stage(addVector("solution_intermediate_stage", false, GHOSTED)),
-    _tmp_solution(addVector("tmp_solution", false, GHOSTED)),
-    _tmp_mass_solution_product(addVector("tmp_mass_solution_product", false, GHOSTED))
+    _stage_time(0)
 {
   // For SSPRK methods up to order 3, the number of stages equals the order
   _n_stages = _order;
@@ -66,32 +65,22 @@ ExplicitSSPRungeKutta::ExplicitSSPRungeKutta(const InputParameters & parameters)
 void
 ExplicitSSPRungeKutta::computeTimeDerivatives()
 {
-  // Only the Jacobian needs to be computed, since the mass matrix needs it
-  computeDuDotDu();
-}
-
-void
-ExplicitSSPRungeKutta::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                                const dof_id_type & dof,
-                                                ADReal & /*ad_u_dotdot*/) const
-{
-  // Note that if the solution for the current stage is not a nullptr, then neither
-  // are the previous stages.
+  // The stage solutions exist once the first solve starts
   if (_solution_stage[_stage])
   {
+    if (!_sys.solutionUDot())
+      mooseError("ExplicitSSPRungeKutta: Time derivative of solution (`u_dot`) is not stored. "
+                 "Please set uDotRequested() to true in FEProblemBase before requesting `u_dot`.");
+
+    NumericVector<Number> & u_dot = *_sys.solutionUDot();
+    u_dot = *_solution;
+    imposeStageConstraints(u_dot);
     for (unsigned int k = 0; k <= _stage; k++)
-      ad_u_dot -= _a[_stage][k] * (*(_solution_stage[k]))(dof);
-    ad_u_dot *= 1.0 / (_b[_stage] * _dt);
+      u_dot.add(-_a[_stage][k], *(_solution_stage[k]));
+    u_dot *= 1.0 / (_b[_stage] * _dt);
+    u_dot.close();
   }
-  else
-  {
-    // We must be outside the solve loop in order to meet this criterion. In that case are we at
-    // timestep_begin or timestep_end? We don't know, so I don't think it's meaningful to compute
-    // derivatives here. Let's put in a quiet NaN which will only signal if we try to do something
-    // meaningful with it (and then we do want to signal because time derivatives may not be
-    // meaningful right now)
-    ad_u_dot = std::numeric_limits<typename ADReal::value_type>::quiet_NaN();
-  }
+  computeDuDotDu();
 }
 
 void
@@ -145,6 +134,13 @@ ExplicitSSPRungeKutta::solve()
 bool
 ExplicitSSPRungeKutta::solveStage()
 {
+  // The last stage computes the solution at the end of the step. An earlier stage computes the
+  // solution at the time of the next stage.
+  const Real dt = _current_time - _fe_problem.timeOld();
+  _stage_time =
+      _stage + 1 < _n_stages ? _fe_problem.timeOld() + _c[_stage + 1] * dt : _current_time;
+  projectStageDirichletValues(_stage_time);
+
   // Compute the mass matrix
   computeTimeDerivatives();
   auto & mass_matrix = _nonlinear_implicit_system->get_system_matrix();
@@ -183,27 +179,14 @@ ExplicitSSPRungeKutta::solveStage()
 void
 ExplicitSSPRungeKutta::postResidual(NumericVector<Number> & residual)
 {
-  // The time residual is not included in the steady-state residual
+  // The time residual evaluates the stage time derivative element by element. So it includes the
+  // coupling of each degree of freedom to the change in a constrained boundary value.
+  residual += *_Re_time;
   residual += *_Re_non_time;
-
-  // Compute \sum_{k=0}^{s-1} a_{s,k} u^(k) - u^(s-1)
-  _tmp_solution->zero();
-  for (unsigned int k = 0; k <= _stage; k++)
-    _tmp_solution->add(_a[_stage][k], *(_solution_stage[k]));
-  _tmp_solution->add(-1.0, *(_solution_stage[_stage]));
-  _tmp_solution->close();
-
-  // Perform mass matrix product with the above vector
-  auto & mass_matrix = _nonlinear_implicit_system->get_system_matrix();
-  mass_matrix.vector_mult(*_tmp_mass_solution_product, *_tmp_solution);
-
-  // Finish computing residual vector (before modification by nodal BCs)
-  residual -= *_tmp_mass_solution_product;
-
   residual.close();
 
-  // Set time at which to evaluate nodal BCs
-  _fe_problem.time() = _current_time;
+  // Evaluate the nodal BCs at the time of the solution that the stage computes
+  _fe_problem.time() = _stage_time;
 }
 
 Real

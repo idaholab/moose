@@ -65,6 +65,22 @@ protected:
   bool checkLinearConvergence();
 
   /**
+   * Project the libMesh Dirichlet values of an explicit stage
+   * @param stage_time The time of the solution that the stage computes
+   */
+  void projectStageDirichletValues(Real stage_time);
+
+  /**
+   * Impose the DofMap constraints on a copy of the start solution of the stage, with the libMesh
+   * Dirichlet values of the stage. Only the Dirichlet values change the copy. Constraints without
+   * values, such as hanging-node and periodic constraints, already hold for the start solution.
+   * The time derivative of the stage uses this copy, so the change in a Dirichlet value couples
+   * to the other degrees of freedom through the time residual.
+   * @param solution A copy of the start solution of the stage
+   */
+  void imposeStageConstraints(NumericVector<Number> & solution) const;
+
+  /**
    * @returns the mass matrix tag ID
    */
   virtual TagID massMatrixTagID() const { return _Ke_time_tag; }

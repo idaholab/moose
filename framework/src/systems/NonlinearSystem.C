@@ -96,8 +96,7 @@ reinit_libmesh_dirichlet_values(NonlinearImplicitSystem & sys)
 {
   FEProblemBase * p =
       sys.get_equation_systems().parameters.get<FEProblemBase *>("_fe_problem_base");
-  const bool only_if_time_changed = true;
-  p->getNonlinearSystemBase(sys.number()).reinitLibmeshDirichletValues(only_if_time_changed);
+  p->getNonlinearSystemBase(sys.number()).reinitLibmeshDirichletValues();
 }
 } // namespace Moose
 
@@ -163,9 +162,9 @@ NonlinearSystem::solve()
       _fe_problem.needsPreviousNewtonIteration())
     _nl_implicit_sys.nonlinear_solver->postcheck = Moose::compute_postcheck;
 
-  // A multi-stage time integrator takes each stage solve at its own time. libMesh calls this hook
-  // before each nonlinear solve, so the libMesh Dirichlet values follow the stage time.
-  if (hasTimeDependentLibmeshDirichletBCs())
+  // libMesh calls this hook before each nonlinear solve. So the libMesh Dirichlet values follow the
+  // state at each solve, including each stage solve of a multi-stage time integrator.
+  if (hasChangingLibmeshDirichletBCs())
     _nl_implicit_sys.nonlinear_solver->user_presolve = Moose::reinit_libmesh_dirichlet_values;
 
   if (shouldEvaluatePreSMOResidual())

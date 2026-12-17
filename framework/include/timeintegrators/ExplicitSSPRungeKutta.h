@@ -22,9 +22,6 @@ public:
   ExplicitSSPRungeKutta(const InputParameters & parameters);
 
   virtual void computeTimeDerivatives() override;
-  virtual void computeADTimeDerivatives(ADReal & ad_u_dot,
-                                        const dof_id_type & dof,
-                                        ADReal & ad_u_dotdot) const override;
   virtual void solve() override;
   virtual void postResidual(NumericVector<Number> & residual) override;
   virtual int order() override { return _order; }
@@ -58,8 +55,6 @@ protected:
 
   /// Solution vector for intermediate stage
   NumericVector<Number> * _solution_intermediate_stage;
-  /// Temporary solution vector
-  NumericVector<Number> * _tmp_solution;
-  /// Temporary mass-matrix/solution vector product
-  NumericVector<Number> * _tmp_mass_solution_product;
+  /// The time of the solution that the current stage computes
+  Real _stage_time;
 };

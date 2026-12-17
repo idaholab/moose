@@ -296,3 +296,22 @@ ExplicitTimeIntegrator::checkLinearConvergence()
       mooseError("Unknown convergence reason in ExplicitTimeIntegrator.");
   }
 }
+
+void
+ExplicitTimeIntegrator::projectStageDirichletValues(const Real stage_time)
+{
+  // libMesh projects the Dirichlet values at the time of the problem
+  const Real time = _fe_problem.time();
+  _fe_problem.time() = stage_time;
+  _nl->reinitLibmeshDirichletValues();
+  _fe_problem.time() = time;
+}
+
+void
+ExplicitTimeIntegrator::imposeStageConstraints(NumericVector<Number> & solution) const
+{
+  // An integrator of the auxiliary system has no constraints
+  if (_nonlinear_implicit_system)
+    _nonlinear_implicit_system->get_dof_map().enforce_constraints_exactly(
+        *_nonlinear_implicit_system, &solution);
+}

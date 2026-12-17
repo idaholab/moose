@@ -307,8 +307,8 @@ public:
   void setInitialSolution();
 
   /**
-   * Build an essential boundary condition imposed through libMesh's DofMap. It is registered there
-   * as a DirichletBoundary in initialSetup().
+   * Build an essential boundary condition imposed through libMesh's \p DofMap. We register the
+   * constraint, a \p DirichletBoundary, on the \p DofMap during this object's \p initialSetup().
    * @param bc_name The type of the boundary condition
    * @param name The name of the boundary condition
    * @param parameters The parameters of the boundary condition
@@ -318,18 +318,13 @@ public:
                              InputParameters & parameters);
 
   /**
-   * Reproject the values of every time-dependent LibmeshDirichletBCBase on this system at the
-   * current time, reusing every constraint that does not depend on time
-   * @param only_if_time_changed Whether to skip the reprojection on a system whose values are
-   * already projected at the current time
+   * Reproject the values of the libMesh Dirichlet boundaries on this system at the current time, if
+   * any value can change
    */
-  void reinitLibmeshDirichletValues(bool only_if_time_changed = false);
+  void reinitLibmeshDirichletValues();
 
-  /// Whether any LibmeshDirichletBCBase on this system depends on time
-  bool hasTimeDependentLibmeshDirichletBCs() const
-  {
-    return _has_time_dependent_libmesh_dirichlet_bcs;
-  }
+  /// Whether the value of any LibmeshDirichletBCBase on this system can change
+  bool hasChangingLibmeshDirichletBCs() const { return _has_changing_libmesh_dirichlet_bcs; }
 
 #ifdef MOOSE_KOKKOS_ENABLED
   void setKokkosInitialSolution();
@@ -811,10 +806,10 @@ public:
 
 protected:
   /**
-   * Register every LibmeshDirichletBCBase on this system with libMesh's DofMap as a
-   * DirichletBoundary, and rebuild the constraints
+   * Give libMesh the prescribed values of the libMesh Dirichlet boundaries, once the objects they
+   * come from can evaluate, and project them
    */
-  void registerLibmeshDirichletBCs();
+  void projectLibmeshDirichletValues();
 
   /**
    * Compute the residual for a given tag
@@ -998,16 +993,14 @@ protected:
   MooseObjectWarehouse<ADDirichletBCBase> _ad_preset_nodal_bcs;
   ///@}
 
-  /// Essential boundary conditions imposed through libMesh's DofMap. libMesh's DirichletBoundary
-  /// copies call back into them for their values, so this system keeps them alive.
+  /// Essential boundary conditions that libMesh imposes.
   /// The outer index is the boundary condition, and the inner index is the thread.
+  /// LibmeshDirichletValueFunction refers to the inner vectors, so they must stay in place once
+  /// projectLibmeshDirichletValues() runs.
   std::vector<std::vector<std::shared_ptr<LibmeshDirichletBCBase>>> _libmesh_dirichlet_bcs;
 
-  /// Whether any of _libmesh_dirichlet_bcs depends on time
-  bool _has_time_dependent_libmesh_dirichlet_bcs = false;
-
-  /// Whether _libmesh_dirichlet_bcs have been handed to libMesh
-  bool _libmesh_dirichlet_bcs_registered = false;
+  /// Whether the value of any of _libmesh_dirichlet_bcs can change
+  bool _has_changing_libmesh_dirichlet_bcs = false;
 
 #ifdef MOOSE_KOKKOS_ENABLED
   ///@{

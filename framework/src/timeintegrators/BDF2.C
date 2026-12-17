@@ -59,17 +59,6 @@ BDF2::computeTimeDerivatives()
 }
 
 void
-BDF2::computeADTimeDerivatives(ADReal & ad_u_dot,
-                               const dof_id_type & dof,
-                               ADReal & /*ad_u_dotdot*/) const
-{
-  auto ad_sln = ad_u_dot;
-  if (_t_step != 1)
-    ad_u_dot = 0;
-  computeTimeDerivativeHelper(ad_u_dot, ad_sln, _solution_old(dof), _solution_older(dof));
-}
-
-void
 BDF2::postResidual(NumericVector<Number> & residual)
 {
   residual += *_Re_time;

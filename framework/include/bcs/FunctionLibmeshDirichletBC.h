@@ -25,8 +25,10 @@ public:
   FunctionLibmeshDirichletBC(const InputParameters & parameters);
 
   virtual Real prescribedValue(const libMesh::Point & p, Real time) const override;
-  /// A MOOSE Function does not report whether it depends on time, so assume it does
-  virtual bool isTimeDependent() const override { return true; }
+  /// A Function can depend on time, postprocessors, and scalar variables
+  virtual bool isConstant() const override { return false; }
+  /// Nothing guarantees that a Function stays zero
+  virtual bool isHomogeneous() const override { return false; }
 
 protected:
   /// The function being used for evaluation

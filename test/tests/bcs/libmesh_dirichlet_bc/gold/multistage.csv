@@ -1,5 +1,1 @@
-time,avg_u,l2_err
-0,0,0
-0.5,1,1.6472477576438e-14
-1,1.5,1.4796488230121e-14
-1.5,2,1.5035023539657e-14
+function_libmesh_dirichlet_bc_out.csv

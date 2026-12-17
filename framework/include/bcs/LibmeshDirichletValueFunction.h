@@ -27,9 +27,11 @@ class LibmeshDirichletValueFunction : public libMesh::FunctionBase<Number>
 public:
   /**
    * Constructor
-   * @param bcs The copies of the boundary condition to source the value from, indexed by thread
+   * @param bcs The thread copies of the boundary condition, indexed by thread. This function and
+   * its clones refer to the vector, so the vector must stay at its address while a
+   * libMesh::DirichletBoundary holds one of them.
    */
-  LibmeshDirichletValueFunction(std::vector<const LibmeshDirichletBCBase *> bcs);
+  LibmeshDirichletValueFunction(const std::vector<std::shared_ptr<LibmeshDirichletBCBase>> & bcs);
 
   virtual std::unique_ptr<libMesh::FunctionBase<Number>> clone() const override;
 
@@ -39,9 +41,9 @@ public:
   operator()(const libMesh::Point & p, const Real time, DenseVector<Number> & output) override;
 
   /**
-   * This function serves exactly one variable, the one its boundary condition is registered for,
-   * but libMesh asks it for the component at that variable's offset within the whole system. So
-   * every component asked for is that one variable's, whatever the index.
+   * Evaluate the prescribed value
+   * @param i The number of the variable in the system. This function serves one variable, so it
+   * ignores \p i.
    */
   virtual Number component(unsigned int i, const libMesh::Point & p, Real time = 0) override;
 
@@ -49,6 +51,6 @@ private:
   /// Evaluate the copy of the boundary condition that belongs to the calling thread
   Real value(const libMesh::Point & p, Real time) const;
 
-  /// The copies of the boundary condition this function sources its value from, indexed by thread
-  const std::vector<const LibmeshDirichletBCBase *> _bcs;
+  /// The thread copies of the boundary condition that this function evaluates, indexed by thread
+  const std::vector<std::shared_ptr<LibmeshDirichletBCBase>> & _bcs;
 };

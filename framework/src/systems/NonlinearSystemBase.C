@@ -105,6 +105,7 @@
 #include "libmesh/diagonal_matrix.h"
 #include "libmesh/fe_interface.h"
 #include "libmesh/dirichlet_boundaries.h"
+#include "libmesh/zero_function.h"
 #include "libmesh/petsc_solver_exception.h"
 
 #include <ios>
@@ -253,60 +254,67 @@ NonlinearSystemBase::addLibmeshDirichletBC(const std::string & bc_name,
 {
   // libMesh evaluates the prescribed value on every thread of its constraint loop. So each thread
   // gets its own copy, as it does for a residual object.
-  std::vector<std::shared_ptr<LibmeshDirichletBCBase>> copies;
+  std::vector<std::shared_ptr<LibmeshDirichletBCBase>> thread_copies;
   for (const auto tid : make_range(numThreads()))
-    copies.push_back(_factory.create<LibmeshDirichletBCBase>(bc_name, name, parameters, tid));
-  _has_time_dependent_libmesh_dirichlet_bcs |= copies.front()->isTimeDependent();
-  _libmesh_dirichlet_bcs.push_back(std::move(copies));
+    thread_copies.push_back(
+        _factory.create<LibmeshDirichletBCBase>(bc_name, name, parameters, tid));
+  const auto & bc = *thread_copies.front();
+  _has_changing_libmesh_dirichlet_bcs |= !bc.isConstant();
+
+  // Add the boundary before the systems initialize, as for a periodic boundary. Then every
+  // structure that depends on the set of constrained degrees of freedom includes it, such as the
+  // operators of an eigen solve. The objects that prescribe the values, such as Functions, can
+  // evaluate only after their own initialSetup(). So the boundary holds a zero value until
+  // projectLibmeshDirichletValues().
+  //
+  // A residual object on the displaced mesh applies the constraints to its element contributions
+  // with the DofMap of the displaced system, so that DofMap needs the Dirichlet boundary too.
+  // (Displaced assembly only uses the constraint matrices, however, and not the constraint
+  // right-hand-sides. So the displaced DofMap copy will always retain the dummy ZeroFunction
+  // without any loss of correctness.)
+  const libMesh::DirichletBoundary boundary(
+      bc.boundaryIDs(), {bc.variable().number()}, libMesh::ZeroFunction<Number>());
+  _sys.get_dof_map().add_dirichlet_boundary(boundary);
+  if (auto displaced_problem = _fe_problem.getDisplacedProblem())
+    displaced_problem->solverSys(number()).dofMap().add_dirichlet_boundary(boundary);
+
+  _libmesh_dirichlet_bcs.push_back(std::move(thread_copies));
 }
 
 void
-NonlinearSystemBase::registerLibmeshDirichletBCs()
+NonlinearSystemBase::projectLibmeshDirichletValues()
 {
   if (_libmesh_dirichlet_bcs.empty())
     return;
 
-  // The DofMap keeps its own copy of each boundary, which calls back into the objects through the
-  // value functor. So the objects have to outlive the system, and this system holds them.
-  //
-  // A residual object on the displaced mesh condenses its element contributions with the DofMap of
-  // the displaced system. That DofMap needs the same constraints, as a periodic boundary does.
-  // Condensing reads only the constraint coefficients. The solver imposes the values of this
-  // system's DofMap, which projects them on the undisplaced mesh, and the values of the displaced
-  // DofMap are unused.
-  std::vector<libMesh::System *> systems = {&_sys};
-  if (auto displaced_problem = _fe_problem.getDisplacedProblem())
-    systems.push_back(&displaced_problem->solverSys(number()).system());
-
-  for (auto * const sys : systems)
+  // Replace the zero value of each boundary with the prescribed value. libMesh projects it on the
+  // undisplaced mesh. A homogeneous boundary keeps the zero value.
+  auto & dof_map = _sys.get_dof_map();
+  bool have_any_inhomogeneous_bcs = false;
+  for (const auto & thread_copies : _libmesh_dirichlet_bcs)
   {
-    for (const auto & copies : _libmesh_dirichlet_bcs)
-    {
-      const auto & bc = *copies.front();
-      std::vector<const LibmeshDirichletBCBase *> bcs;
-      for (const auto & copy : copies)
-        bcs.push_back(copy.get());
-      sys->get_dof_map().add_dirichlet_boundary(libMesh::DirichletBoundary(
-          bc.boundaryIDs(), {bc.variable().number()}, LibmeshDirichletValueFunction(bcs)));
-    }
-
-    // Adding a constraint changes which degrees of freedom are unknowns, so rebuild the
-    // constraints and the send list now, before anything assembles against them
-    sys->time = _fe_problem.time();
-    sys->reinit_constraints();
+    const auto & bc = *thread_copies.front();
+    if (bc.isHomogeneous())
+      continue;
+    have_any_inhomogeneous_bcs = true;
+    const libMesh::DirichletBoundary boundary(
+        bc.boundaryIDs(), {bc.variable().number()}, LibmeshDirichletValueFunction(thread_copies));
+    dof_map.remove_dirichlet_boundary(boundary);
+    dof_map.add_dirichlet_boundary(boundary);
   }
+  if (!have_any_inhomogeneous_bcs)
+    return;
+  _sys.time = _fe_problem.time();
+  _sys.reinit_constraints();
 }
 
 void
-NonlinearSystemBase::reinitLibmeshDirichletValues(const bool only_if_time_changed)
+NonlinearSystemBase::reinitLibmeshDirichletValues()
 {
-  if (!_has_time_dependent_libmesh_dirichlet_bcs)
-    return;
-
-  // libMesh evaluates a DirichletBoundary at libMesh::System::time, which nothing else in MOOSE
-  // maintains. The displaced DofMap only condenses element contributions, which reads the
-  // constraint coefficients and not the values, so only this system's values need to follow time.
-  if (only_if_time_changed && _sys.time == _fe_problem.time())
+  // A value can depend on postprocessors and scalar variables, which can change while time stays
+  // the same. So reproject on each call. libMesh evaluates a DirichletBoundary at
+  // libMesh::System::time, which nothing else in MOOSE maintains.
+  if (!_has_changing_libmesh_dirichlet_bcs)
     return;
   _sys.time = _fe_problem.time();
   _sys.reinit_dirichlet_constraint_values();
@@ -354,14 +362,10 @@ NonlinearSystemBase::initialSetup()
 
   SolverSystem::initialSetup();
 
-  // The prescribed values come from objects such as Functions, which are only ready to evaluate
-  // once their own initialSetup() has run, so the boundaries are handed to libMesh here rather than
-  // when the boundary conditions are built
-  if (!_libmesh_dirichlet_bcs_registered)
-  {
-    registerLibmeshDirichletBCs();
-    _libmesh_dirichlet_bcs_registered = true;
-  }
+  // The prescribed values come from objects such as Functions, which can evaluate only after their
+  // own initialSetup(). So MOOSE registers its libMesh Dirichlet boundaries at object construction
+  // and computes their values here.
+  projectLibmeshDirichletValues();
 
   {
     TIME_SECTION("kernelsInitialSetup", 2, "Setting Up Kernels/BCs/Constraints");
@@ -1033,12 +1037,18 @@ NonlinearSystemBase::setInitialSolution()
       _console << " Skipping predictor this step" << std::endl;
   }
 
-  // Reproject time-dependent libMesh Dirichlet values at the time this solve is taken at. libMesh
-  // writes them into the solution before each residual evaluation and enforces them in the
-  // constrained rows, so nothing here needs to preset them.
-  reinitLibmeshDirichletValues();
+  // An explicit time integrator imposes a nodal Dirichlet value through the linear solve of each
+  // stage. The Jacobian row of a nodal boundary condition is an identity row, so the solution
+  // update moves the boundary value to the prescribed one, and the mass matrix couples that change
+  // to the interior. The stage evaluates its non-time residual at its start solution, including the
+  // boundary values of that solution. A preset value would make the boundary update zero and give
+  // the non-time residual the boundary values of a later time.
+  const bool explicit_solve = std::any_of(_time_integrators.begin(),
+                                          _time_integrators.end(),
+                                          [](const auto & ti) { return ti->isExplicit(); });
 
   // do nodal BC
+  if (!explicit_solve)
   {
     TIME_SECTION("initialBCs", 2, "Applying BCs To Initial Condition");
 
@@ -1074,11 +1084,12 @@ NonlinearSystemBase::setInitialSolution()
   }
 
 #ifdef MOOSE_KOKKOS_ENABLED
-  if (_kokkos_preset_nodal_bcs.hasObjects())
+  if (!explicit_solve && _kokkos_preset_nodal_bcs.hasObjects())
     setKokkosInitialSolution();
 #endif
 
   _sys.solution->close();
+
   update();
 
   // Set constraint secondary values

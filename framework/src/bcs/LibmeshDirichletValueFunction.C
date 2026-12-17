@@ -13,12 +13,12 @@
 #include "libmesh/dense_vector.h"
 
 LibmeshDirichletValueFunction::LibmeshDirichletValueFunction(
-    std::vector<const LibmeshDirichletBCBase *> bcs)
-  : _bcs(std::move(bcs))
+    const std::vector<std::shared_ptr<LibmeshDirichletBCBase>> & bcs)
+  : _bcs(bcs)
 {
   mooseAssert(!_bcs.empty(), "A boundary condition copy is required");
   this->_initialized = true;
-  this->_is_time_dependent = _bcs.front()->isTimeDependent();
+  this->_is_time_dependent = !_bcs.front()->isConstant();
 }
 
 std::unique_ptr<libMesh::FunctionBase<Number>>

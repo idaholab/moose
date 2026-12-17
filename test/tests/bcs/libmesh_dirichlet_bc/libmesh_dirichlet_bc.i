@@ -1,7 +1,6 @@
 # Laplace's equation with a constant value on every boundary and no forcing. The exact solution is
-# that same constant, which lies in the vertex subspace of a hierarchic basis, so every edge-mode
-# coefficient of the exact answer is zero and both postprocessors below are exactly the boundary
-# value for any family and order.
+# that constant. A first-order basis spans it, so for a C0 family of any order both postprocessors
+# should equal the boundary value to round-off.
 
 [Mesh]
   [square]
@@ -40,7 +39,6 @@
   type = Steady
   solve_type = NEWTON
   nl_rel_tol = 1e-12
-  l_tol = 1e-12
 []
 
 [Postprocessors]

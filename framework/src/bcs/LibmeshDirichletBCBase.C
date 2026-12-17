@@ -13,8 +13,6 @@
 
 #include "libmesh/fe_interface.h"
 
-const std::string LibmeshDirichletBCBase::marker_param = "_libmesh_dirichlet_bc";
-
 InputParameters
 LibmeshDirichletBCBase::validParams()
 {
@@ -24,15 +22,11 @@ LibmeshDirichletBCBase::validParams()
   params.addRequiredParam<NonlinearVariableName>(
       "variable", "The name of the variable this boundary condition constrains");
 
-  // libMesh owns the constraint once it is registered, and adding or removing one changes which
-  // degrees of freedom are unknowns, so these objects cannot be switched on and off
+  // libMesh owns the constraint once MOOSE registers it, so users cannot enable or disable it
   params.suppressParameter<bool>("enable");
 
-  // Tells FEProblemBase::addBoundaryCondition() to register this with libMesh rather than as a
-  // residual object
-  params.addPrivateParam<bool>(LibmeshDirichletBCBase::marker_param, true);
-
-  params.registerBase("BoundaryCondition");
+  // A distinct base lets FEProblemBase::addBoundaryCondition() send these objects to libMesh
+  params.registerBase("LibmeshDirichletBC");
   params.registerSystemAttributeName("BoundaryCondition");
   return params;
 }

@@ -47,17 +47,10 @@ ActuallyExplicitEuler::computeTimeDerivatives()
 
   NumericVector<Number> & u_dot = *_sys.solutionUDot();
   u_dot = *_solution;
+  imposeStageConstraints(u_dot);
   computeTimeDerivativeHelper(u_dot, _solution_old);
   u_dot.close();
   computeDuDotDu();
-}
-
-void
-ActuallyExplicitEuler::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                                const dof_id_type & dof,
-                                                ADReal & /*ad_u_dotdot*/) const
-{
-  computeTimeDerivativeHelper(ad_u_dot, _solution_old(dof));
 }
 
 void
@@ -68,6 +61,7 @@ ActuallyExplicitEuler::solve()
   _n_linear_iterations = 0;
 
   _current_time = _fe_problem.time();
+  projectStageDirichletValues(_current_time);
 
   // Set time to the time at which to evaluate the residual
   _fe_problem.time() = _fe_problem.timeOld();

@@ -1,10 +1,10 @@
-# Laplace's equation with u = t + x prescribed on every boundary and no forcing. That function is
-# harmonic and linear, so it is the exact solution and it lies in the vertex subspace of a
-# hierarchic basis. Over the unit square the average is then exactly t + 0.5, and the L2 error
-# against the exact solution is zero to round-off, for any family and order.
+# Laplace's equation with u = t + x prescribed on every boundary and no forcing. This u satisfies
+# Laplace's equation and is linear in x, so it is the exact solution. A first-order basis spans it,
+# so for a C0 family of any order the average should be t + 0.5 and the L2 error should be zero to
+# round-off.
 #
-# The time dependence is the point. The prescribed values are reprojected before each solve, at
-# MOOSE's current time. A wrong time here shows up directly in both postprocessors.
+# We must make sure that libMesh projects the prescribed values again before each solve, at the time
+# of that solve. A wrong time would show up directly in both postprocessors.
 
 [Mesh]
   [square]
@@ -52,7 +52,6 @@
   dt = 0.5
   solve_type = NEWTON
   nl_rel_tol = 1e-12
-  l_tol = 1e-12
 []
 
 [Postprocessors]

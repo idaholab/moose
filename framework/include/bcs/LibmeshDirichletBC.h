@@ -22,9 +22,10 @@ public:
   LibmeshDirichletBC(const InputParameters & parameters);
 
   virtual Real prescribedValue(const libMesh::Point & p, Real time) const override;
-  virtual bool isTimeDependent() const override { return false; }
+  virtual bool isConstant() const override { return true; }
+  virtual bool isHomogeneous() const override { return _value == 0; }
 
 protected:
   /// The value for this BC
-  const Real & _value;
+  const Real _value;
 };
