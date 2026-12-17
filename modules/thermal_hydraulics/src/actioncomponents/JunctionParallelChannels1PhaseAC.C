@@ -9,6 +9,7 @@
 
 #include "JunctionParallelChannels1PhaseAC.h"
 #include "FlowChannel1PhaseAC.h"
+#include "THMUtils.h"
 
 // Registered under the classic Component's name ('JunctionParallelChannels1Phase'); see
 // FlowChannel1PhaseAC.C for why. The tasks are the same as for VolumeJunction1PhaseAC.

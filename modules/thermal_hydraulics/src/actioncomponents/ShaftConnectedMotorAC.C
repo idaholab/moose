@@ -10,6 +10,7 @@
 #include "ShaftConnectedMotorAC.h"
 #include "ShaftAC.h"
 #include "THMUtils.h"
+#include "FEProblemBase.h"
 
 // Registered under the classic Component's name ('ShaftConnectedMotor'); see FlowChannel1PhaseAC.C
 // for why.

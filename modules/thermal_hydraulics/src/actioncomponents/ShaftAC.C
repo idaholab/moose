@@ -10,6 +10,7 @@
 #include "ShaftAC.h"
 #include "ShaftConnectableAC.h"
 #include "THMUtils.h"
+#include "FEProblemBase.h"
 #include "MooseVariableScalar.h"
 
 // Registered under the classic Component's name ('Shaft'); see FlowChannel1PhaseAC.C for why.
