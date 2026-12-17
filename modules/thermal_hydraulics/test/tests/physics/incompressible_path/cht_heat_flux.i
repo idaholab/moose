@@ -1,7 +1,7 @@
 Pin = 101300
 dP = -1000
 Tin = 350
-Tamb = 293.15
+flux = 5000
 Di = 0.05
 Do = 0.06
 Dm = '${fparse (Di + Do) / 2}'
@@ -30,7 +30,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 2
     fp = water
@@ -51,9 +51,9 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     outer_wall_areas = '${area_out} ${area_out}'
     interface_perimeters = '${fparse pi * Dm} ${fparse pi * Dm}'
     wall_thicknesses = '${fparse (Do - Di) / 2} ${fparse (Do - Di) / 2}'
-    outer_wall_type = ambient
-    htc_ambient = 50
-    ambient_perimeters = '${fparse pi * Do} ${fparse pi * Do}'
+    outer_wall_type = heat_flux
+    heat_flux = ${flux}
+    heated_perimeters = '${fparse pi * Do} ${fparse pi * Do}'
   []
 []
 
@@ -63,10 +63,12 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     expression = 'T0 - ${Tin}'
     variable = T0
   []
-  [T3_pin]
+  # The outlet is free
+  [T3_closure]
     type = ParsedODEKernel
-    expression = 'T3 - ${Tin}'
+    expression = 'T3 - T2'
     variable = T3
+    coupled_variables = 'T2'
   []
   [dP_pin]
     type = ParsedODEKernel
@@ -76,36 +78,49 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
 []
 
 [Postprocessors]
-  [m]
+  [flow]
     type = ScalarVariable
     variable = m1
     execute_on = 'TIMESTEP_END'
   []
-  [pp_T1]
+  [T_inlet]
     type = ScalarVariable
-    variable = T1
+    variable = T0
     execute_on = 'TIMESTEP_END'
   []
-  [pp_T2]
+  [T_outlet]
     type = ScalarVariable
     variable = T2
     execute_on = 'TIMESTEP_END'
   []
-  [pp_Tw1]
+  [Tw_in1]
     type = ScalarVariable
     variable = Tw1
     execute_on = 'TIMESTEP_END'
   []
-  [pp_Two1]
+  [Tw_out1]
     type = ScalarVariable
     variable = Two1
+    execute_on = 'TIMESTEP_END'
+  []
+  # Heat conducted inward through the wall of segment 1, which at steady state is the applied
+  # heat flux times the heated perimeter (the conductivity of the wall is 15 W/m-K)
+  [wall_conduction1]
+    type = ParsedPostprocessor
+    expression = '15 * ${fparse pi * Dm} * (Tw_out1 - Tw_in1) / ${fparse (Do - Di) / 2}'
+    pp_names = 'Tw_in1 Tw_out1'
+    execute_on = 'TIMESTEP_END'
+  []
+  [applied1]
+    type = ParsedPostprocessor
+    expression = '${flux} * ${fparse pi * Do}'
     execute_on = 'TIMESTEP_END'
   []
 []
 
 [Executioner]
   type = Transient
-  end_time = 2000
+  end_time = 8000
   [TimeStepper]
     type = IterationAdaptiveDT
     growth_factor = 1.4

@@ -26,7 +26,7 @@ perimeter = '${fparse 2 * 3.14159 * R}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [path]
     segment_count = 4
     fp = water

@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "Action.h"
+#include "PhysicsBase.h"
 
 /**
  * Creates the objects of a path-integrated incompressible flow loop: the momentum kernel, one
@@ -17,33 +17,31 @@
  * It also creates the scalar variables, with initial conditions. The boundary closures (pins on
  * the end nodes and on the reference pressure drop) are supplied by the user.
  */
-class IncompressiblePathAction : public Action
+class IncompressiblePathPhysics : public PhysicsBase
 {
 public:
   static InputParameters validParams();
 
-  IncompressiblePathAction(const InputParameters & params);
-
-  virtual void act() override;
+  IncompressiblePathPhysics(const InputParameters & params);
 
 protected:
   /// Adds the scalar variables listed by variableValues()
-  void addVariables();
+  void addSolverVariables() override;
 
   /// Adds the initial conditions of the variables listed by variableValues()
-  void addInitialConditions();
+  void addInitialConditions() override;
 
-  /// Names and initial values of all the variables this action is responsible for
+  /// Names and initial values of all the variables this Physics is responsible for
   std::vector<std::pair<std::string, Real>> variableValues() const;
 
   /// Adds the momentum, energy and time derivative scalar kernels
-  void addScalarKernels();
+  void addScalarKernels() override;
 
   /// Adds the inner and outer pipe wall kernels and time derivatives (wall conjugate heat transfer)
   void addWallKernels();
 
   /// Adds one heat transfer coefficient functor material per segment, and the axial wall spacings
-  void addFunctorMaterials();
+  void addFunctorMaterials() override;
 
   /// Name of the functor holding the axial distance between the nodes of segments \p segment and
   /// \p segment + 1 (1-based)

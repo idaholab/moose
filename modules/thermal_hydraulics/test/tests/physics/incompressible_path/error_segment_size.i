@@ -54,7 +54,7 @@ area2 = '${fparse 3.14159* ${R2}^2}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 3
     fp = water
@@ -67,7 +67,7 @@ area2 = '${fparse 3.14159* ${R2}^2}'
     reference_pressure = ${Pin}
     flow_areas = '${area1} ${area2} ${area2}'
     wetted_perimeters = '${fparse 2*3.14159* ${R1}} ${fparse 2*3.14159* ${R2}} ${fparse 2*3.14159* ${R2}}'
-    lengths = '${length1} ${length2} ${length3}'
+    lengths = '${length1} ${length2}'
     height_changes = '${dH1} ${dH2} ${dH2}'
     forms_losses = '${forms1} ${forms2} ${forms2}'
     pump_pressures = '${pump1} ${pump2} ${pump2}'

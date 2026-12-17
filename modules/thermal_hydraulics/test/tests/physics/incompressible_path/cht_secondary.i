@@ -34,7 +34,7 @@ area_sec = 0.003
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   # Primary side, with a pipe wall that exchanges heat with the secondary side
   [primary]
     segment_count = 2

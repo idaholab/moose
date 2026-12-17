@@ -47,7 +47,7 @@ perimeter = '${fparse 2 * 3.14159 * R}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   # Heated path, which operates on and creates the shared reference pressure drop
   [heated]
     segment_count = 1

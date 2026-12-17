@@ -30,7 +30,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 2
     fp = water
@@ -51,11 +51,10 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     outer_wall_areas = '${area_out} ${area_out}'
     interface_perimeters = '${fparse pi * Dm} ${fparse pi * Dm}'
     wall_thicknesses = '${fparse (Do - Di) / 2} ${fparse (Do - Di) / 2}'
-    outer_wall_type = coupled_convective
-    secondary_mass_flow_rate = m2
-    secondary_temperatures = 'Ts0 Ts1'
-    secondary_wetted_perimeters = '0.3 0.3'
-    secondary_htcs = '100 100'
+    outer_wall_type = ambient
+    T_ambient = ${Tamb}
+    htc_ambient = 50
+    ambient_perimeters = '${fparse pi * Do} ${fparse pi * Do}'
   []
 []
 

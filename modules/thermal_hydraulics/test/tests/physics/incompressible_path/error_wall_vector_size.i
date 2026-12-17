@@ -30,7 +30,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 2
     fp = water
@@ -50,7 +50,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     inner_wall_areas = '${area_in} ${area_in}'
     outer_wall_areas = '${area_out} ${area_out}'
     interface_perimeters = '${fparse pi * Dm} ${fparse pi * Dm}'
-    wall_thicknesses = '${fparse (Do - Di) / 2} ${fparse (Do - Di) / 2}'
+    wall_thicknesses = '${fparse (Do - Di) / 2}'
     outer_wall_type = ambient
     T_ambient = ${Tamb}
     htc_ambient = 50

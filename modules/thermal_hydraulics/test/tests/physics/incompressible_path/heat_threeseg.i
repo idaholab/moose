@@ -54,12 +54,13 @@ area2 = '${fparse 3.14159* ${R2}^2}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 3
     fp = water
     mass_flow_rate = m1
     reference_pressure_drop = dPc
+    wall_temperatures = 'Tw1 Tw2 Tw3'
     initial_temperatures = '${Tin} ${Tin} ${Tout} ${Tout} ${Tout}'
     initial_mass_flow_rate = ${min}
     initial_pressure_drop = ${dP}

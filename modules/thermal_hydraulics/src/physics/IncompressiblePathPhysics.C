@@ -7,20 +7,21 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
-#include "IncompressiblePathAction.h"
+#include "IncompressiblePathPhysics.h"
 #include "Factory.h"
 #include "FEProblem.h"
 #include "PhysicalConstants.h"
 
-registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_variable");
-registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_ic");
-registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_scalar_kernel");
-registerMooseAction("ThermalHydraulicsApp", IncompressiblePathAction, "add_functor_material");
+registerPhysicsBaseTasks("ThermalHydraulicsApp", IncompressiblePathPhysics);
+registerMooseAction("ThermalHydraulicsApp", IncompressiblePathPhysics, "add_variable");
+registerMooseAction("ThermalHydraulicsApp", IncompressiblePathPhysics, "add_ic");
+registerMooseAction("ThermalHydraulicsApp", IncompressiblePathPhysics, "add_scalar_kernel");
+registerMooseAction("ThermalHydraulicsApp", IncompressiblePathPhysics, "add_functor_material");
 
 InputParameters
-IncompressiblePathAction::validParams()
+IncompressiblePathPhysics::validParams()
 {
-  InputParameters params = Action::validParams();
+  InputParameters params = PhysicsBase::validParams();
   params.addClassDescription(
       "Adds the scalar variables, momentum and energy kernels, time derivatives and heat transfer "
       "coefficient functor materials of a path-integrated incompressible flow loop.");
@@ -33,7 +34,8 @@ IncompressiblePathAction::validParams()
       "is_implicit",
       true,
       "Whether an explicit (previous value calculation) or implicit (current value) is used");
-  params.addRequiredParam<unsigned int>("segment_count", "Number of segments");
+  params.addRequiredRangeCheckedParam<unsigned int>(
+      "segment_count", "segment_count > 0", "Number of segments");
   params.addParam<unsigned int>(
       "segment_offset",
       0,
@@ -48,16 +50,16 @@ IncompressiblePathAction::validParams()
   params.addParam<NonlinearVariableName>(
       "upstream_temperature",
       "Variable of the upstream end node, instead of T<segment_offset>. It is not created by this "
-      "action, so that it can be shared with other blocks at a junction.");
+      "Physics, so that it can be shared with other blocks at a junction.");
   params.addParam<NonlinearVariableName>(
       "downstream_temperature",
       "Variable of the downstream end node, instead of T<segment_offset + segment_count + 1>. It "
-      "is not created by this action, so that it can be shared with other blocks at a junction.");
+      "is not created by this Physics, so that it can be shared with other blocks at a junction.");
   params.addParam<bool>(
       "create_mass_flow_rate", true, "Whether to create the mass flow rate variable.");
   params.addParam<bool>(
       "create_pressure_drop", true, "Whether to create the reference pressure drop variable.");
-  params.addParam<std::vector<Real>>(
+  params.addRequiredParam<std::vector<Real>>(
       "initial_temperatures",
       "Initial fluid temperatures [K] of the segment nodes, in flow order.");
   params.addParam<Real>("initial_mass_flow_rate",
@@ -152,8 +154,8 @@ IncompressiblePathAction::validParams()
   return params;
 }
 
-IncompressiblePathAction::IncompressiblePathAction(const InputParameters & params)
-  : Action(params),
+IncompressiblePathPhysics::IncompressiblePathPhysics(const InputParameters & params)
+  : PhysicsBase(params),
     _n_seg(getParam<unsigned int>("segment_count")),
     _offset(getParam<unsigned int>("segment_offset")),
     _cht(getParam<bool>("pipe_wall_CHT")),
@@ -238,13 +240,13 @@ IncompressiblePathAction::IncompressiblePathAction(const InputParameters & param
 }
 
 std::string
-IncompressiblePathAction::temperatureName(const unsigned int node) const
+IncompressiblePathPhysics::temperatureName(const unsigned int node) const
 {
   return "T" + Moose::stringify(node);
 }
 
 std::string
-IncompressiblePathAction::nodeName(const unsigned int k) const
+IncompressiblePathPhysics::nodeName(const unsigned int k) const
 {
   if (k == 0 && isParamValid("upstream_temperature"))
     return getParam<NonlinearVariableName>("upstream_temperature");
@@ -254,31 +256,31 @@ IncompressiblePathAction::nodeName(const unsigned int k) const
 }
 
 std::string
-IncompressiblePathAction::htcName(const unsigned int segment) const
+IncompressiblePathPhysics::htcName(const unsigned int segment) const
 {
   return name() + "_htc" + Moose::stringify(segment);
 }
 
 std::string
-IncompressiblePathAction::spacingName(const unsigned int segment) const
+IncompressiblePathPhysics::spacingName(const unsigned int segment) const
 {
   return name() + "_spacing" + Moose::stringify(segment);
 }
 
 bool
-IncompressiblePathAction::createsUpstreamNode() const
+IncompressiblePathPhysics::createsUpstreamNode() const
 {
   return !isParamValid("upstream_temperature");
 }
 
 bool
-IncompressiblePathAction::createsDownstreamNode() const
+IncompressiblePathPhysics::createsDownstreamNode() const
 {
   return !isParamValid("downstream_temperature");
 }
 
 std::vector<std::pair<std::string, Real>>
-IncompressiblePathAction::variableValues() const
+IncompressiblePathPhysics::variableValues() const
 {
   std::vector<std::pair<std::string, Real>> values;
   const auto & temperatures = getParam<std::vector<Real>>("initial_temperatures");
@@ -310,7 +312,7 @@ IncompressiblePathAction::variableValues() const
 }
 
 void
-IncompressiblePathAction::addVariables()
+IncompressiblePathPhysics::addSolverVariables()
 {
   for (const auto & [var, _] : variableValues())
   {
@@ -318,13 +320,14 @@ IncompressiblePathAction::addVariables()
     params.set<MooseEnum>("family") = "SCALAR";
     params.set<MooseEnum>("order") = "FIRST";
     _problem->addVariable("MooseVariableScalar", var, params);
+    saveSolverVariableName(var);
   }
 }
 
 void
-IncompressiblePathAction::addInitialConditions()
+IncompressiblePathPhysics::addInitialConditions()
 {
-  // Each task runs on its own action object, so the list is rebuilt instead of stored
+  // The list is recomputed from the parameters instead of stored
   for (const auto & [var, value] : variableValues())
   {
     auto params = _factory.getValidParams("ScalarConstantIC");
@@ -335,20 +338,7 @@ IncompressiblePathAction::addInitialConditions()
 }
 
 void
-IncompressiblePathAction::act()
-{
-  if (_current_task == "add_variable")
-    addVariables();
-  else if (_current_task == "add_ic")
-    addInitialConditions();
-  else if (_current_task == "add_scalar_kernel")
-    addScalarKernels();
-  else if (_current_task == "add_functor_material")
-    addFunctorMaterials();
-}
-
-void
-IncompressiblePathAction::addScalarKernels()
+IncompressiblePathPhysics::addScalarKernels()
 {
   const auto fp = getParam<UserObjectName>("fp");
 
@@ -446,7 +436,7 @@ IncompressiblePathAction::addScalarKernels()
 }
 
 void
-IncompressiblePathAction::addWallKernels()
+IncompressiblePathPhysics::addWallKernels()
 {
   const auto & lengths = getParam<std::vector<MooseFunctorName>>("lengths");
   const auto & perimeters = getParam<std::vector<MooseFunctorName>>("wetted_perimeters");
@@ -576,7 +566,7 @@ IncompressiblePathAction::addWallKernels()
 }
 
 void
-IncompressiblePathAction::addFunctorMaterials()
+IncompressiblePathPhysics::addFunctorMaterials()
 {
   const auto & areas = getParam<std::vector<MooseFunctorName>>("flow_areas");
   const auto & perimeters = getParam<std::vector<MooseFunctorName>>("wetted_perimeters");

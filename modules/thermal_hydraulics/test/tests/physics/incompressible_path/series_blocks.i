@@ -35,7 +35,7 @@ perimeter = '${fparse 2 * 3.14159 * R}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [first]
     segment_count = 2
     segment_offset = 0

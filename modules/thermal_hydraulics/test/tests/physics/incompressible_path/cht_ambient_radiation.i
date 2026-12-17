@@ -1,6 +1,6 @@
 Pin = 101300
 dP = -1000
-Tin = 350
+Tin = 450
 Tamb = 293.15
 Di = 0.05
 Do = 0.06
@@ -30,7 +30,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
   []
 []
 
-[PathIntegratedIncompressible]
+[Physics/ThermalHydraulics/IncompressiblePath]
   [loop]
     segment_count = 2
     fp = water
@@ -46,6 +46,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     pipe_wall_CHT = true
     initial_inner_wall_temperatures = '${Tin} ${Tin}'
     initial_outer_wall_temperatures = '${Tin} ${Tin}'
+    solid_properties = wall_sp
     inner_wall_areas = '${area_in} ${area_in}'
     outer_wall_areas = '${area_out} ${area_out}'
     interface_perimeters = '${fparse pi * Dm} ${fparse pi * Dm}'
@@ -53,6 +54,7 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
     outer_wall_type = ambient
     T_ambient = ${Tamb}
     htc_ambient = 50
+    emissivity = 0.8
     ambient_perimeters = '${fparse pi * Do} ${fparse pi * Do}'
   []
 []
@@ -76,36 +78,56 @@ area_out = '${fparse pi / 4 * (Do^2 - Dm^2)}'
 []
 
 [Postprocessors]
-  [m]
-    type = ScalarVariable
-    variable = m1
-    execute_on = 'TIMESTEP_END'
-  []
-  [pp_T1]
-    type = ScalarVariable
-    variable = T1
-    execute_on = 'TIMESTEP_END'
-  []
-  [pp_T2]
-    type = ScalarVariable
-    variable = T2
-    execute_on = 'TIMESTEP_END'
-  []
-  [pp_Tw1]
+  [Tw_in1]
     type = ScalarVariable
     variable = Tw1
     execute_on = 'TIMESTEP_END'
   []
-  [pp_Two1]
+  [Tw_out1]
     type = ScalarVariable
     variable = Two1
+    execute_on = 'TIMESTEP_END'
+  []
+  [Tw_out2]
+    type = ScalarVariable
+    variable = Two2
+    execute_on = 'TIMESTEP_END'
+  []
+  # Heat entering the outer node of segment 1: radial conduction from the inner node, and axial
+  # conduction from the outer node of segment 2 (which has the same area and is one length away)
+  [wall_conduction1]
+    type = ParsedPostprocessor
+    expression = '15 * ${fparse pi * Dm} * (Tw_in1 - Tw_out1) / ${fparse (Do - Di) / 2} + 15 * ${area_out} * (Tw_out2 - Tw_out1) / 1'
+    pp_names = 'Tw_in1 Tw_out1 Tw_out2'
+    execute_on = 'TIMESTEP_END'
+  []
+  # Heat lost from the outer surface by convection and by radiation, where 5.670374419e-8 is the
+  # Stefan-Boltzmann constant [W/m^2-K^4] and 0.8 is the emissivity
+  [convective_loss1]
+    type = ParsedPostprocessor
+    expression = '50 * ${fparse pi * Do} * (Tw_out1 - ${Tamb})'
+    pp_names = 'Tw_out1'
+    execute_on = 'TIMESTEP_END'
+  []
+  [radiative_loss1]
+    type = ParsedPostprocessor
+    expression = '5.670374419e-8 * 0.8 * ${fparse pi * Do} * (Tw_out1^4 - ${Tamb}^4)'
+    pp_names = 'Tw_out1'
+    execute_on = 'TIMESTEP_END'
+  []
+  # Flag that is 1 if the relative imbalance between the heat entering the outer node and the heat
+  # lost is below 1e-8
+  [balance_within_tolerance1]
+    type = ParsedPostprocessor
+    expression = 'if(abs((wall_conduction1 - convective_loss1 - radiative_loss1) / wall_conduction1) < 1e-8, 1, 0)'
+    pp_names = 'wall_conduction1 convective_loss1 radiative_loss1'
     execute_on = 'TIMESTEP_END'
   []
 []
 
 [Executioner]
   type = Transient
-  end_time = 2000
+  end_time = 8000
   [TimeStepper]
     type = IterationAdaptiveDT
     growth_factor = 1.4
