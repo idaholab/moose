@@ -265,6 +265,16 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
                "solved for the temperature. Physics '",
                _fluid_energy_physics->name(),
                "' is solving for the enthalpy instead.");
+  // The latent heat sink assumes the mixture energy carries sensible heat only. A mixture enthalpy
+  // closure may already include the latent heat in the dispersed phase enthalpy, which the sink
+  // would then count twice.
+  if (_has_energy_equation && !_interfacial_mass_transfer.empty() &&
+      isParamValid("interfacial_latent_heat") && _fluid_energy_physics->solveForEnthalpy())
+    paramError("interfacial_latent_heat",
+               "The latent heat of the interfacial mass transfer is currently only implemented for "
+               "an energy equation solved for the temperature. Physics '",
+               _fluid_energy_physics->name(),
+               "' is solving for the enthalpy instead.");
   if (_phase_1_fraction_name == _phase_2_fraction_name)
     paramError("phase_1_fraction_name",
                "First phase fraction name should be different from second phase fraction name");
@@ -416,8 +426,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addLatentHeatTransferTerm()
   {
     auto params = getFactory().getValidParams("LinearFVSource");
     assignBlocks(params, _blocks);
-    // The solved energy variable, the enthalpy with 'solve_for_enthalpy'. The source is a power per
-    // unit volume in either form.
+    // The solved energy variable, the temperature; the enthalpy form is refused in the constructor
     params.set<LinearVariableName>("variable") =
         _fluid_energy_physics->getFluidEnergyVariableName();
     params.set<MooseFunctorName>("source_density") = latent_source;

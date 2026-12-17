@@ -391,6 +391,14 @@
       detail = 'a phase density time derivative is given without the mixture density storage term, the only term that uses it.'
       max_threads = 1 # see libmesh issue #3808
     []
+    [latent_heat_with_enthalpy]
+      type = RunException
+      input = 'interfacial-mass-transfer-prescribed.i'
+      cli_args = "Physics/NavierStokes/FluidHeatTransferSegregated/energy/solve_for_enthalpy=true"
+      expect_err = 'The latent heat of the interfacial mass transfer is currently only implemented for an energy equation solved for the temperature'
+      detail = 'the latent heat of the interfacial mass transfer is given while the energy equation is solved for the enthalpy, whose closure may already include that latent heat.'
+      max_threads = 1 # see libmesh issue #3808
+    []
     [mass_transfer_prescribed_and_closed]
       type = RunException
       input = 'interfacial-mass-transfer-verification.i'
