@@ -64,6 +64,7 @@
     type = PetscJacobianTester
     input = 'bending_jacobian.i'
     cli_args = 'Physics/SolidMechanics/QuasiStatic/all/decomposition_method=EigenSolution'
+    prereq = 'bending'
     run_sim = 'True'
     ratio_tol = 5e-8
     difference_tol = 1

@@ -35,5 +35,14 @@
       exodiff = symmetric_finite_elastic_out.e
       detail = 'with symmetric Mandel notation tensors'
     []
+    [symmetric_tensor_eigen_solution]
+      type = Exodiff
+      input = symmetric_finite_elastic.i
+      cli_args = 'Materials/strain/decomposition_method=EigenSolution '
+                 'Outputs/file_base=symmetric_finite_elastic_eigen_solution_out'
+      exodiff = symmetric_finite_elastic_eigen_solution_out.e
+      detail = 'with symmetric Mandel notation tensors and the eigen solution polar decomposition'
+      issues = '#14237'
+    []
   []
 []
