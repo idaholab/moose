@@ -39,6 +39,13 @@ protected:
   virtual Real computeQpJacobian() override;
   virtual Real computeQpOffDiagJacobian(unsigned int jvar) override;
 
+  /**
+   * Divergence term of a stress at the current test function and quadrature point, including the
+   * volumetric locking correction and the out-of-plane thickness
+   * @param stress Stress, or its derivative with respect to a coupled variable
+   */
+  virtual Real computeQpStressDivergence(const RankTwoTensor & stress) const;
+
   virtual void computeFiniteDeformJacobian();
   virtual void computeAverageGradientTest();
   virtual void computeAverageGradientPhi();
