@@ -56,6 +56,23 @@
                    out-of-plane strain."
     issues = '#34737'
   []
+  [sticking_kinematic_non_displacement_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    # friction_coefficient = 10 keeps the node sticking. scaling = 10 checks the division by the
+    # variable scaling of the kernel entries that the kinematic formulation moves from the
+    # secondary node.
+    cli_args = 'Contact/contact/model=coulomb Contact/contact/friction_coefficient=10
+                Physics/SolidMechanics/QuasiStatic/all/scaling=10'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a sticking Coulomb frictional
+                   mechanical contact condition with kinematic enforcement and scaled displacement
+                   variables with respect to the displacements, including those of a primary node
+                   that shares an element with the secondary node, temperature and a scalar
+                   out-of-plane strain."
+    issues = '#34737'
+  []
   [glued_penalty_jacobian]
     type = 'PetscJacobianTester'
     input = 'kinematic_non_displacement.i'

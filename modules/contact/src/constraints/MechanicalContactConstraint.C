@@ -812,13 +812,14 @@ MechanicalContactConstraint::computeQpResidual(Moose::ConstraintType type)
           resid += pinfo->_normal(_component) * pinfo->_normal * pen_force;
         else if (_model == ContactModel::COULOMB)
         {
-          distance_vec = distance_vec - pinfo->_incremental_slip;
-          pen_force = penalty * distance_vec;
+          // A slipping node closes the normal gap only, as in the frictionless model. A sticking
+          // node is held at its contact point on the primary face at the start of the time step:
+          // distance_vec plus the incremental slip is the vector from that point to the node.
           if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
               pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)
             resid += pinfo->_normal(_component) * pinfo->_normal * pen_force;
           else
-            resid += pen_force(_component);
+            resid += penalty * (distance_vec(_component) + pinfo->_incremental_slip(_component));
         }
         else if (_model == ContactModel::GLUED)
           resid += pen_force(_component);
