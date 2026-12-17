@@ -119,9 +119,10 @@ ADRankTwoTensor::symmetricEigenvaluesEigenvectors(std::vector<ADReal> & eigvals,
   // Q^T A Q: value diag(lambda), derivative Q^T dA Q
   const ADRankTwoTensor A_Q = Q.transpose() * (0.5 * (*this + this->transpose())) * Q;
 
-  // Relative gap below which two eigenvalues count as equal. The computed eigenvectors of two
-  // eigenvalues are accurate to about machine epsilon * |A| / gap, so for smaller gaps their
-  // rotation into each other, and its derivative, carry no information.
+  // Relative gap below which two eigenvalues count as equal and the coupling of their eigenvectors
+  // is left out. The computed eigenvectors are accurate to about machine epsilon * |A| / gap, i.e.
+  // to about 2e-4 at this tolerance, so the derivatives kept just above it are still accurate,
+  // while a larger tolerance would drop them altogether.
   const Real repeated_tol =
       libMesh::TOLERANCE * libMesh::TOLERANCE *
       std::max({std::abs(lambda[0]), std::abs(lambda[1]), std::abs(lambda[2])});
