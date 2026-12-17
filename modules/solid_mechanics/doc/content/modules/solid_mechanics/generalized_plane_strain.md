@@ -152,6 +152,35 @@ N_{z}
 
 The off-diagonal entries are nonzero, but not shown here.
 
+### Jacobian with finite strain id=jacobian-finite-strain
+
+With `use_displaced_mesh = true`, which `strain = FINITE` sets, $R_s$ also depends on the in-plane
+displacements through the deformed area. The non-AD Jacobian from
+[GeneralizedPlaneStrainOffDiag](/GeneralizedPlaneStrainOffDiag.md) and
+[GeneralizedPlaneStrainUserObject](/GeneralizedPlaneStrainUserObject.md) approximates the
+derivative of $\sigma_{oo}$ with the material tangent `Jacobian_mult` and omits the contribution
+\begin{equation}
+  \int_A \left( \sigma_{oo} + p_o \right)
+  \left( \frac{\partial \phi_j}{\partial x_d} + \delta_{dr} \frac{\phi_j}{r} \right) dA
+\end{equation}
+to $\partial R_s / \partial u_{d,j}$, where $u_{d,j}$ is the displacement of node $j$ in direction
+$d$, $\phi_j$ is its shape function, $dA$ includes the coordinate weighting in RZ, $r$ is the
+radius, and $\delta_{dr} = 1$ only for the radial displacement in RZ. It also omits the averaging
+terms of [!param](/Kernels/StressDivergenceTensors/volumetric_locking_correction). The non-AD
+stress divergence kernels omit geometric terms of the same order, the stress divided by the elastic
+modulus, so Newton's method converges linearly at about that rate; with PJFNK only the linear
+iterations are affected. [!param](/Kernels/StressDivergenceTensors/use_finite_deform_jacobian)
+adds the geometric terms to the displacement blocks of
+[StressDivergenceTensors](/StressDivergenceTensors.md), not to the generalized plane strain blocks,
+and the Jacobian of [StressDivergenceRZTensors](/StressDivergenceRZTensors.md) does not use it.
+With volumetric locking correction, the flag omits the locking-correction terms.
+[ADGeneralizedPlaneStrain](/ADGeneralizedPlaneStrain.md) integrates with the AD quadrature weights
+and coordinate factor, so its Jacobian includes the change of the area. Neither formulation
+includes the derivative of $p_o$ when
+[!param](/UserObjects/GeneralizedPlaneStrainUserObject/out_of_plane_pressure_function) varies in
+space or [!param](/UserObjects/GeneralizedPlaneStrainUserObject/out_of_plane_pressure_material)
+depends on the displacements.
+
 ## $x$-$z$ and $y$-$z$ plane generalized plane strain problem
 
 The generalized plane strain formulation can also be used if the two-dimensional model is represented in the $x$-$z$ or $y$-$z$ planes, rather than the $x$-$y$ plane, as is typically the case. If the model lies in those other planes, the calculation of the strain tensor is modified to take into account the fact that the model is in a different plane. Also, the scalar variable used to represent the out-of-plane strain in the generalized plane strain formulation is in a different direction. All other aspects of the formulation are identical to the $x$-$y$ plane case.
