@@ -27,7 +27,7 @@ LinearWCNSFV2PMomentumDriftFlux ::validParams()
       "momentum equation.");
   // The stress is assembled on every face this kernel visits; whether it should be withheld on
   // impermeable walls, as the phase and energy drift fluxes are, is left as it was.
-  params.suppressParameter<std::vector<BoundaryName>>("slip_boundaries");
+  params.suppressParameter<std::vector<BoundaryName>>("drift_flux_boundaries");
   params.addRequiredParam<MooseFunctorName>(NS::continuous_phase_density,
                                             "Continuous phase density.");
 

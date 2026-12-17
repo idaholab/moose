@@ -158,7 +158,7 @@ k_d = 1
     v_drift = vel_drift_y
     # The dispersed phase crosses the inlet and the outlet, but not the walls. The Physics based
     # counterpart of this input sets this automatically from the flow inlets and outlets.
-    slip_boundaries = 'left right'
+    drift_flux_boundaries = 'left right'
     variable = phase_2
   []
   [mixture_phase_interface_reaction]

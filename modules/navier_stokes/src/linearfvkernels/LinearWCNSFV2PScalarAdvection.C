@@ -30,12 +30,13 @@ LinearWCNSFV2PScalarAdvection::validParams()
       "flux carries. The matching 'factor' must be set on the time derivative kernel, and every "
       "other kernel on this variable must carry the same density.");
   params.addParam<std::vector<BoundaryName>>(
-      "slip_boundaries",
+      "drift_flux_boundaries",
       {},
-      "Boundaries across which the dispersed phase may travel, normally the inlets and the "
-      "outlets. The drift velocity contributes to the advective flux on these boundaries and "
-      "on every internal face, but not on impermeable boundaries such as walls, where the "
-      "phase cannot cross even though the advected variable may carry a boundary condition.");
+      "Boundaries across which the relative motion of the phases carries a flux, normally the "
+      "inlets and the outlets. The drift flux contributes on these boundaries and on every "
+      "internal face, but not on impermeable boundaries such as walls, where the phases cannot "
+      "move relative to each other across the wall even though the variable may carry a "
+      "boundary condition.");
   params.addRequiredParam<MooseFunctorName>(
       "u_drift",
       "The x component of the drift velocity of the dispersed phase, its velocity relative to the "
@@ -64,9 +65,9 @@ LinearWCNSFV2PScalarAdvection::LinearWCNSFV2PScalarAdvection(const InputParamete
   NS::checkVectorComponents(
       *this, _subproblem.mesh().dimension(), _v_drift, _w_drift, "v_drift", "w_drift");
 
-  const auto slip_ids =
-      _mesh.getBoundaryIDs(getParam<std::vector<BoundaryName>>("slip_boundaries"));
-  _slip_boundaries.insert(slip_ids.begin(), slip_ids.end());
+  const auto boundary_ids =
+      _mesh.getBoundaryIDs(getParam<std::vector<BoundaryName>>("drift_flux_boundaries"));
+  _drift_flux_boundaries.insert(boundary_ids.begin(), boundary_ids.end());
 }
 
 Real
@@ -120,11 +121,12 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
   //
   // The drift is added on every face the phase fraction lives on from both sides, and on a
   // boundary face, including one internal to the mesh, only if that boundary is one of the
-  // 'slip_boundaries', the inlets and outlets the phase enters and leaves through. On a wall the
-  // mixture flux from the Rhie-Chow object is already zero, and a gravity driven drift added there
-  // would advect phase straight through the wall, whether or not the boundary carries a condition
-  // on the phase fraction: a wall may prescribe the fraction and still let no phase through.
-  if (!NS::slipAllowedOnFace(*face_info, _current_face_type, _slip_boundaries))
+  // 'drift_flux_boundaries', the inlets and outlets the phase enters and leaves through. On a wall
+  // the mixture flux from the Rhie-Chow object is already zero, and a gravity driven drift added
+  // there would advect phase straight through the wall, whether or not the boundary carries a
+  // condition on the phase fraction: a wall may prescribe the fraction and still let no phase
+  // through.
+  if (!NS::slipAllowedOnFace(*face_info, _current_face_type, _drift_flux_boundaries))
     return;
 
   const auto state = determineState();

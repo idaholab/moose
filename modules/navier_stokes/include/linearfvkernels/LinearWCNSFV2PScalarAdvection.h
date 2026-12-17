@@ -74,5 +74,5 @@ private:
   /// Boundaries on which the drift velocity is allowed to contribute to the advective flux. The
   /// dispersed phase cannot cross an impermeable boundary, so the drift is only applied where the
   /// mixture itself can cross, that is on inlets and outlets.
-  std::set<BoundaryID> _slip_boundaries;
+  std::set<BoundaryID> _drift_flux_boundaries;
 };

@@ -409,10 +409,11 @@ WCNSLinearFVTwoPhaseMixturePhysics::setDriftVelocityParams(InputParameters & par
     params.set<MooseFunctorName>("v_drift") = "vel_drift_y";
   if (dimension() >= 3)
     params.set<MooseFunctorName>("w_drift") = "vel_drift_z";
+  params.set<std::vector<BoundaryName>>("drift_flux_boundaries") = slipBoundaries();
 }
 
 void
-WCNSLinearFVTwoPhaseMixturePhysics::setRelativeVelocityParams(InputParameters & params) const
+WCNSLinearFVTwoPhaseMixturePhysics::setSlipVelocityParams(InputParameters & params) const
 {
   params.set<MooseFunctorName>("u_slip") = "vel_slip_x";
   if (dimension() >= 2)
@@ -610,7 +611,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseDriftFluxTerm()
     auto params = getFactory().getValidParams(object_type);
     assignBlocks(params, _blocks);
     params.set<LinearVariableName>("variable") = _flow_equations_physics->getVelocityNames()[dim];
-    setRelativeVelocityParams(params);
+    setSlipVelocityParams(params);
     params.set<MooseEnum>("momentum_component") = NS::directions[dim];
     params.set<InterpolationMethodName>("coeff_interp_method") =
         std::string(getParam<MooseEnum>("density_interp_method"));
@@ -628,14 +629,14 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseEnergyDriftFluxTerm()
   auto params = getFactory().getValidParams(object_type);
   assignBlocks(params, _blocks);
   params.set<LinearVariableName>("variable") = _fluid_energy_physics->getFluidTemperatureName();
-  setRelativeVelocityParams(params);
+  setSlipVelocityParams(params);
   params.set<MooseFunctorName>("cp_d") = _phase_2_specific_heat;
   params.set<MooseFunctorName>("cp_c") = _phase_1_specific_heat;
   params.set<MooseEnum>("advected_interp_method") =
       _fluid_energy_physics->parameters().get<MooseEnum>("energy_advection_interpolation");
   // The relative motion carries enthalpy only where the dispersed phase itself may travel, which
   // is the same set of boundaries the phase transport equation uses
-  params.set<std::vector<BoundaryName>>("slip_boundaries") = slipBoundaries();
+  params.set<std::vector<BoundaryName>>("drift_flux_boundaries") = slipBoundaries();
   getProblem().addLinearFVKernel(object_type, prefix() + "energy_drift_flux", params);
 }
 

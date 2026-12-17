@@ -33,8 +33,9 @@ private:
 
   /**
    * Sets the velocity at which the phase fraction travels relative to the mixture. See
-   * WCNSFV2PSlipVelocityFunctorMaterial for how it differs from the slip velocity. The base class
-   * calls this when building the scalar advection kernel of the phase transport equation.
+   * WCNSFV2PSlipVelocityFunctorMaterial for how it differs from the slip velocity, and the
+   * boundaries its drift flux may cross. The base class calls this when building the scalar
+   * advection kernel of the phase transport equation.
    */
   virtual void setDriftVelocityParams(InputParameters & params) const override;
 
@@ -54,7 +55,7 @@ private:
   /// Sets the slip velocity, u_d - u_c, and the phase densities and fraction that weight it, on
   /// the kernels that consume the relative motion of the phases directly, namely the momentum and
   /// energy diffusion flux kernels
-  void setRelativeVelocityParams(InputParameters & params) const;
+  void setSlipVelocityParams(InputParameters & params) const;
 
   /**
    * Functions adding kernels for the other physics

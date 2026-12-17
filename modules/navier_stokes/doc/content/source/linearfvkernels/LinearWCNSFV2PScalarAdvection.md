@@ -40,7 +40,7 @@ is strictly more so wherever the phases move against each other. The price is th
 
 The drift contributes on every face the variable is defined on from both sides, and on a boundary
 face only where that boundary is listed in
-[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/slip_boundaries). This includes boundaries
+[!param](/LinearFVKernels/LinearWCNSFV2PScalarAdvection/drift_flux_boundaries). This includes boundaries
 internal to the mesh, such as the interface with a block the variable is not defined on. The dispersed phase
 cannot cross an impermeable wall, and the mixture flux returned by the Rhie-Chow object is already
 zero there, so adding a gravity driven drift would advect the phase straight through it.

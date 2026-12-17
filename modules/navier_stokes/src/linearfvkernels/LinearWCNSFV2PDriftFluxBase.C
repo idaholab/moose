@@ -22,12 +22,13 @@ LinearWCNSFV2PDriftFluxBase::validParams()
   params.addParam<MooseFunctorName>(
       "fraction_dispersed", 0.0, "Volume fraction of the dispersed phase.");
   params.addParam<std::vector<BoundaryName>>(
-      "slip_boundaries",
+      "drift_flux_boundaries",
       {},
-      "Boundaries across which the dispersed phase may travel, normally the inlets and the "
-      "outlets. The slip contributes on these boundaries and on every internal face, but not on "
-      "impermeable boundaries such as walls, where the phase cannot cross even though the "
-      "variable may carry a boundary condition.");
+      "Boundaries across which the relative motion of the phases carries a flux, normally the "
+      "inlets and the outlets. The drift flux contributes on these boundaries and on every "
+      "internal face, but not on impermeable boundaries such as walls, where the phases cannot "
+      "move relative to each other across the wall even though the variable may carry a "
+      "boundary condition.");
   return params;
 }
 
@@ -43,9 +44,9 @@ LinearWCNSFV2PDriftFluxBase::LinearWCNSFV2PDriftFluxBase(const InputParameters &
 {
   NS::checkVectorComponents(*this, _dim, _v_slip, _w_slip, "v_slip", "w_slip");
 
-  const auto slip_ids =
-      _mesh.getBoundaryIDs(getParam<std::vector<BoundaryName>>("slip_boundaries"));
-  _slip_boundaries.insert(slip_ids.begin(), slip_ids.end());
+  const auto boundary_ids =
+      _mesh.getBoundaryIDs(getParam<std::vector<BoundaryName>>("drift_flux_boundaries"));
+  _drift_flux_boundaries.insert(boundary_ids.begin(), boundary_ids.end());
 }
 
 void

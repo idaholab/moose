@@ -69,8 +69,8 @@ protected:
   const Moose::Functor<Real> * const _v_slip;
   const Moose::Functor<Real> * const _w_slip;
 
-  /// Boundaries the dispersed phase may cross
-  std::set<BoundaryID> _slip_boundaries;
+  /// Boundaries the drift flux may cross
+  std::set<BoundaryID> _drift_flux_boundaries;
 
   /// Multiplier that keeps the normal pointing outward on boundary faces, including boundaries
   /// which are internal to the mesh

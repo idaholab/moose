@@ -164,7 +164,7 @@ cp_d = 10
     advected_interp_method = upwind
     rhie_chow_user_object = ins_rhie_chow_interpolator
   []
-  # The term under test. No 'slip_boundaries' is given, so every boundary is impermeable.
+  # The term under test. No 'drift_flux_boundaries' is given, so every boundary is impermeable.
   [T_drift_flux]
     type = LinearWCNSFV2PEnergyDriftFlux
     variable = T_fluid

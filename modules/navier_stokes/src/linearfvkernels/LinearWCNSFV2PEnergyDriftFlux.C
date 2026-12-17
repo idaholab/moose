@@ -107,9 +107,10 @@ LinearWCNSFV2PEnergyDriftFlux::setupFaceData(const FaceInfo * face_info)
                                                 state,
                                                 Moose::FV::InterpMethod::Average);
 
-  _face_flux = NS::slipAllowedOnFace(*_current_face_info, _current_face_type, _slip_boundaries)
-                   ? face_coefficient * (normal * u_slip_vel_vec)
-                   : 0.0;
+  _face_flux =
+      NS::slipAllowedOnFace(*_current_face_info, _current_face_type, _drift_flux_boundaries)
+          ? face_coefficient * (normal * u_slip_vel_vec)
+          : 0.0;
 
   // Only internal faces need advected interpolation coefficients; boundary faces are handled
   // through the linear FV boundary conditions

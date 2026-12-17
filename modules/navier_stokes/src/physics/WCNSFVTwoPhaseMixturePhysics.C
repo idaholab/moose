@@ -64,9 +64,11 @@ WCNSFVTwoPhaseMixturePhysics::commonMixtureParams()
                         "the energy equation");
 
   // Drift flux model parameters
-  params.addParam<bool>("add_drift_flux_momentum_terms",
-                        false,
-                        "Whether to add the drift flux terms to the momentum equation");
+  params.addParam<bool>(
+      "add_drift_flux_momentum_terms",
+      false,
+      "Whether to add the drift flux terms, the diffusion stress to the momentum equations and "
+      "the enthalpy drift flux to the energy equation");
   MooseEnum coeff_interp_method("average harmonic", "harmonic");
   params.addParam<MooseEnum>(
       "density_interp_method",

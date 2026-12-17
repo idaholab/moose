@@ -349,7 +349,7 @@ advected_interp_method = 'average'
     density = rho_d_t
     u_drift = ${a}
     v_drift = ${b}
-    slip_boundaries = 'left right top bottom'
+    drift_flux_boundaries = 'left right top bottom'
   []
   [phase_diffusion]
     type = LinearFVDiffusion
@@ -392,7 +392,7 @@ advected_interp_method = 'average'
     cp_c = ${cp_c}
     fraction_dispersed = phase_2
     advected_interp_method = 'average'
-    slip_boundaries = 'left right top bottom'
+    drift_flux_boundaries = 'left right top bottom'
     u_slip = ${a}
     v_slip = ${b}
   []
