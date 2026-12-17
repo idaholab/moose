@@ -13,6 +13,7 @@
 #include "FlowChannel1PhaseAC.h"
 #include "THMNames.h"
 #include "THMUtils.h"
+#include "Numerics.h"
 #include "PhysicsVariableCoordinator.h"
 #include "AugmentSparsityBetweenElements.h"
 #include "MooseUtils.h"
