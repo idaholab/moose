@@ -13,7 +13,7 @@
     rel_err = 0
     max_parallel = 14 # https://github.com/idaholab/moose/issues/24533
 
-    requirement = 'The system shall conserve mass and energy when using the shaft-connected pump ActionComponent.'
+    requirement = 'The system shall conserve mass and energy when using the shaft-connected pump action component.'
   []
 
   [phy:loop]
@@ -28,7 +28,7 @@
     prereq = 'phy:mass_energy_conservation' # recover testing uses same output file
     max_parallel = 14 # https://github.com/idaholab/moose/issues/24533
 
-    requirement = 'The system shall be able to model a pump with the shaft-connected pump ActionComponent.'
+    requirement = 'The system shall be able to model a pump with the shaft-connected pump action component.'
   []
 
   [phy:coastdown]
@@ -40,7 +40,7 @@
     abs_zero = 1e-9
     heavy = true
 
-    requirement = 'The system shall be able to model a pump coastdown with the shaft-connected pump ActionComponent.'
+    requirement = 'The system shall be able to model a pump coastdown with the shaft-connected pump action component.'
   []
 
   # jacobian test
@@ -54,7 +54,7 @@
     max_threads = 1
     max_parallel = 1
 
-    requirement = 'The system shall correctly compute Jacobians for the shaft-connected pump ActionComponent.'
+    requirement = 'The system shall correctly compute Jacobians for the shaft-connected pump action component.'
   []
 
   [err:not_connected_to_shaft]
@@ -63,7 +63,7 @@
     cli_args = "ActionComponents/shaft/connected_components=''"
     expect_err = "This component must be connected to a shaft"
 
-    requirement = 'The system shall throw an error if ShaftConnectedPump1Phase is not connected to a shaft component.'
+    requirement = 'The system shall throw an error if ShaftConnectedPump1Phase is not connected to a shaft component when set up with action components.'
     issues = '#19833 #19998'
   []
 []

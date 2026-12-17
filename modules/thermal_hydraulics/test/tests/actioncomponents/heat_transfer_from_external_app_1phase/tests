@@ -11,7 +11,7 @@
     cli_args = 'MultiApps/thm/input_files=../../actioncomponents/heat_transfer_from_external_app_1phase/phy.q_wall_transfer_3eqn.child.i'
     gold_dir = '../../components/heat_transfer_from_external_app_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel ActionComponent with the wall heat flux provided by an external application.'
+    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel action component with the wall heat flux provided by an external application.'
   []
   [phy:T_wall_transfer_3eqn]
     type = Exodiff
@@ -20,7 +20,7 @@
     gold_dir = '../../components/heat_transfer_from_external_app_1phase/gold'
     cli_args = 'MultiApps/thm/input_files=../../actioncomponents/heat_transfer_from_external_app_1phase/phy.T_wall_transfer_3eqn.child.i thm:ActionComponents/hxconn/initial_T_wall=300'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel ActionComponent with the wall temperature provided by an external application.'
+    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel action component with the wall temperature provided by an external application.'
   []
   [phy:T_wall_transfer_elem_3eqn]
     type = Exodiff
@@ -29,7 +29,7 @@
     cli_args = 'MultiApps/thm/input_files=../../actioncomponents/heat_transfer_from_external_app_1phase/phy.T_wall_transfer_elem_3eqn.child.i'
     gold_dir = '../../components/heat_transfer_from_external_app_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel ActionComponent with the elemental wall temperature provided by an external application.'
+    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel action component with the elemental wall temperature provided by an external application.'
   []
   [phy:T_wall_transfer_ext_3eqn]
     type = Exodiff
@@ -41,6 +41,6 @@
                "thm:AuxVariables/T_ext/initial_condition=300 "
                "thm:ActionComponents/hxconn/T_ext=T_ext thm:Outputs/out/show='T_ext'"
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel ActionComponent with the exterior temperature, given by a variable of an external application, provided by an external application.'
+    requirement = 'The system shall be able to solve for single phase heat transfer in a flow channel action component with the exterior temperature, given by a variable of an external application, provided by an external application.'
   []
 []

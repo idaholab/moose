@@ -11,7 +11,7 @@
     override_abs_zero = '5e-6 2e-7 1e-4'
     override_rel_err = '0 0 0'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to model a simple turbine ActionComponent in 1D single phase compressible flow and show mass and energy conservation.'
+    requirement = 'The system shall be able to model a simple turbine action component in 1D single phase compressible flow and show mass and energy conservation.'
   []
   [phy:test]
     type = 'Exodiff'
@@ -19,7 +19,7 @@
     exodiff = 'phy.test_out.e'
     gold_dir = '../../components/simple_turbine_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to model a simple turbine ActionComponent in 1D single phase compressible flow.'
+    requirement = 'The system shall be able to model a simple turbine action component in 1D single phase compressible flow.'
   []
   [clg:test]
     type = 'CSVDiff'
@@ -27,7 +27,7 @@
     csvdiff = 'clg.test_csv.csv'
     gold_dir = '../../components/simple_turbine_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to control the power of a simple turbine ActionComponent.'
+    requirement = 'The system shall be able to control the power of a simple turbine action component.'
   []
   [jacobian]
     type = 'PetscJacobianTester'
@@ -38,6 +38,6 @@
     allow_test_objects = true
     max_threads = 1
     max_parallel = 1
-    requirement = 'The system shall have correct Jacobians for a simple turbine ActionComponent.'
+    requirement = 'The system shall have correct Jacobians for a simple turbine action component.'
   []
 []

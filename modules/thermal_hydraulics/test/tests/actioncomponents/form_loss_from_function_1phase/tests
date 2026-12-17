@@ -8,6 +8,6 @@
     csvdiff = 'phy.form_loss_1phase_out.csv'
     gold_dir = '../../components/form_loss_from_function_1phase/gold'
     rel_err = 1e-3
-    requirement = 'The system shall be able to compute a form loss in a flow channel ActionComponent using coefficients computed from a function, including constants defined in the input file.'
+    requirement = 'The system shall be able to compute a form loss in a flow channel action component using coefficients computed from a function, including constants defined in the input file.'
   []
 []

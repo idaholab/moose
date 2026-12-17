@@ -49,12 +49,12 @@
     max_threads = 1
     max_parallel = 1
     requirement = 'The system shall have correct Jacobians for a single-phase flow channel '
-                  'ActionComponent, including the wall friction kernel and closures materials, '
+                  'action component, including the wall friction kernel and closures materials, '
                   'using the same input as the classic FlowChannel1Phase Component.'
   []
 
   [physics]
-    requirement = 'The system shall simulate a single-phase flow channel ActionComponent, using '
+    requirement = 'The system shall simulate a single-phase flow channel action component, using '
                   'the same inputs and reference results as the classic FlowChannel1Phase '
                   'Component,'
 
@@ -121,38 +121,38 @@
     gold_dir = '../../components/flow_channel_1phase/gold'
     rel_err = 1e-6
     ignore_columns = 'id' # element IDs depend on the mesh distribution
-    requirement = 'The system shall be able to simulate a single-phase flow channel ActionComponent and output quantities to a CSV file.'
+    requirement = 'The system shall be able to simulate a single-phase flow channel action component and output quantities to a CSV file.'
   []
 
   [err:wrong_fp]
     type = 'RunException'
     input = 'err.wrong_fp.i'
     expect_err = "ActionComponents/pipe/fp: Supplied fluid properties must be for 1-phase fluids."
-    requirement = 'The system shall report an error if the fluid properties of a flow channel ActionComponent are not single-phase.'
+    requirement = 'The system shall report an error if the fluid properties of a flow channel action component are not single-phase.'
   []
 
   [components_convergence]
     type = RunApp
     input = 'components_convergence.i'
-    requirement = 'The system shall allow component-wise convergence criteria to be used with flow channel ActionComponents.'
+    requirement = 'The system shall allow component-wise convergence criteria to be used with flow channel action components.'
   []
   [err:components_convergence_unsupported]
     type = RunException
     input = 'components_convergence.i'
     cli_args = "ActionComponents/loss/type=FormLossFromFunction1Phase ActionComponents/loss/flow_channel=pipe ActionComponents/loss/K_prime=1"
     expect_err = "The component 'loss' does not provide a nonlinear convergence, which ComponentsConvergence requires of all ActionComponents."
-    requirement = 'The system shall report an error if ComponentsConvergence is used with an ActionComponent that does not provide a nonlinear convergence.'
+    requirement = 'The system shall report an error if ComponentsConvergence is used with an action component that does not provide a nonlinear convergence.'
   []
   [err:passive_transport_junction]
     type = RunException
     input = 'err.passive_transport_junction.i'
     expect_err = "This Component type does not support passive transport."
-    requirement = 'The system shall report an error if a junction ActionComponent that does not support passive transport connects flow channel ActionComponents with passive transport variables.'
+    requirement = 'The system shall report an error if a junction action component that does not support passive transport connects flow channel action components with passive transport variables.'
   []
   [err:passive_transport_inlet_size]
     type = RunException
     input = 'err.passive_transport_inlet_size.i'
     expect_err = "The number of entries in 'passives' must match the number of passive transport variables provided in the connected flow channel."
-    requirement = 'The system shall report an error if the number of passive transport values of an inlet ActionComponent does not match the number of passive transport variables of the connected flow channel ActionComponent.'
+    requirement = 'The system shall report an error if the number of passive transport values of an inlet action component does not match the number of passive transport variables of the connected flow channel action component.'
   []
 []

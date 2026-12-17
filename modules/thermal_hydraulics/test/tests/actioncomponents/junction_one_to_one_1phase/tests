@@ -37,7 +37,7 @@
       Postprocessors/rhouA_right/execute_on='initial timestep_end'"
     csvdiff = 'junction_one_to_one_1phase_out.csv'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = "The system shall be able to connect flow in two flow channel components using a junction."
+    requirement = "The system shall be able to connect flow in two flow channel components using a junction when set up with action components."
   []
 
   [phy:no_junction_equivalency_1phase_flipped]
@@ -61,7 +61,7 @@
       Postprocessors/rhoEA_right/boundary=right_channel:out"
     csvdiff = 'junction_one_to_one_1phase_out.csv'
     prereq = 'phy:no_junction_equivalency_1phase_normal'
-    requirement = "The system shall be able to connect flow in two flow channel components using a junction, even if one is flipped in the opposite direction of the other."
+    requirement = "The system shall be able to connect flow in two flow channel components using a junction, even if one is flipped in the opposite direction of the other when set up with action components."
   []
 
   [phy:unequal_area_1phase]
@@ -70,7 +70,7 @@
     gold_dir = '../../components/junction_one_to_one_1phase/gold'
     exodiff = 'constriction_1phase_out.e'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = "The system shall be able to connect flow in two flow channel components of different flow areas using a junction."
+    requirement = "The system shall be able to connect flow in two flow channel components of different flow areas using a junction when set up with action components."
   []
 
   [phy:no_junction_1phase_check]
@@ -78,6 +78,6 @@
     input = 'no_junction_1phase.i'
     check_input = true
     recover = false
-    requirement = "The system shall be able to solve for flow in two connected pipes and in a single pipe of equivalent length and produce the same results."
+    requirement = "The system shall be able to solve for flow in two connected pipes and in a single pipe of equivalent length and produce the same results when set up with action components."
   []
 []

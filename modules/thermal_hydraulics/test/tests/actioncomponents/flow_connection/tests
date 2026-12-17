@@ -5,7 +5,7 @@
     type = 'RunException'
     input = 'err.connecting_to_non_existent_component.i'
     expect_err = "inlet_1p: Trying to connect to a component 'pipe', but there is no such component in the simulation. Please check your spelling."
-    requirement = 'The system shall report an error if a non-existent component is specified in a flow connection ActionComponent.'
+    requirement = 'The system shall report an error if a non-existent component is specified in a flow connection action component.'
   []
 
   [err:old_connection_format]
@@ -13,7 +13,7 @@
     input = 'err.connection_format.i'
     expect_err = "You are using the old connection format 'comp_name\(end\)'\. Please update your input file to the new one 'comp_name:end'\."
     cli_args = "ActionComponents/left_wall/input='pipe(in)'"
-    requirement = 'The system shall report an error if the old syntax for component connections is being used in an input file of ActionComponents.'
+    requirement = 'The system shall report an error if the old syntax for component connections is being used in an input file of action components.'
   []
 
   [err:incorrect_connection_format]
@@ -21,6 +21,6 @@
     input = 'err.connection_format.i'
     expect_err = "Incorrect connection specified 'pipe_in'\. Valid connection format is 'component_name:end_type'\."
     cli_args = "ActionComponents/left_wall/input='pipe_in'"
-    requirement = 'The system shall report an error if an incorrect syntax is used for an inlet or outlet of an ActionComponent to be connected.'
+    requirement = 'The system shall report an error if an incorrect syntax is used for an inlet or outlet of an action component to be connected.'
   []
 []

@@ -7,7 +7,7 @@
     input = 'flow_channel_gasmix.i'
     exodiff = 'flow_channel_gasmix.e'
     gold_dir = '../../components/flow_channel_gasmix/gold'
-    requirement = 'The system shall provide a flow channel ActionComponent that simulates a gas mixture.'
+    requirement = 'The system shall provide a flow channel action component that simulates a gas mixture.'
   []
 
   [err:wrong_fp]
@@ -15,7 +15,7 @@
     input = 'flow_channel_gasmix.i'
     cli_args = 'ActionComponents/pipe/fp=fp1'
     expect_err = "ActionComponents/pipe/fp: The supplied fluid properties object must be of type 'VaporMixtureFluidProperties'."
-    requirement = 'The system shall report an error if the fluid properties of a gas mixture flow channel ActionComponent are not those of a gas mixture.'
+    requirement = 'The system shall report an error if the fluid properties of a gas mixture flow channel action component are not those of a gas mixture.'
   []
 
   [nasa7]
@@ -25,6 +25,6 @@
     gold_dir = '../../components/flow_channel_gasmix/gold'
     design = 'FlowChannelGasMixAC.md MassDiffusionEnergyGasMixDGKernel.md FluidPropertiesBinaryDiffusionCoefMaterial.md'
     issues = '#34223'
-    requirement = 'The system shall simulate a gas mixture in a flow channel ActionComponent with gases whose properties come from NASA 7-coefficient polynomials and with the mass diffusion coefficient computed from the fluid properties.'
+    requirement = 'The system shall simulate a gas mixture in a flow channel action component with gases whose properties come from NASA 7-coefficient polynomials and with the mass diffusion coefficient computed from the fluid properties.'
   []
 []
