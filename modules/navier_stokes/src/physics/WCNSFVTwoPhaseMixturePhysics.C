@@ -68,9 +68,11 @@ WCNSFVTwoPhaseMixturePhysics::commonMixtureParams()
                         false,
                         "Whether to add the drift flux terms to the momentum equation");
   MooseEnum coeff_interp_method("average harmonic", "harmonic");
-  params.addParam<MooseEnum>("density_interp_method",
-                             coeff_interp_method,
-                             "Face interpolation method for the density in the drift flux term.");
+  params.addParam<MooseEnum>(
+      "density_interp_method",
+      coeff_interp_method,
+      "Face interpolation method for the coefficient beta_d beta_c / rho_m of the "
+      "diffusion stress.");
   params.addParam<bool>(
       "add_advection_slip_term", false, "Whether to use the advection-slip model");
   params.addParam<MooseFunctorName>(

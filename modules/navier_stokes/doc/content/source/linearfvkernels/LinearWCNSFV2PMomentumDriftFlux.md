@@ -64,9 +64,9 @@ The user can set the slip velocity from their own calculations. However, we reco
 velocity that the phase transport equation requires.
 
 !alert note
-If the mixture model is used to capture more than one dispersed phase, a different
-`LinearWCNSFV2PMomentumDriftFlux` kernel should be added for each of the transported phases with
-the corresponding slip velocity for each phase.
+The coefficient $\beta_d \beta_c / \rho_m$ holds for a single dispersed phase only. With more than
+one, the sum $\sum_k \alpha_k \rho_k \bm{u}_{Mk} \bm{u}_{Mk}$ does not reduce to one slip velocity
+per phase, so adding one kernel per dispersed phase does not assemble it.
 
 !alert note
 Because the mixture density is computed inside `LinearWCNSFV2PMomentumDriftFlux` from the two phase

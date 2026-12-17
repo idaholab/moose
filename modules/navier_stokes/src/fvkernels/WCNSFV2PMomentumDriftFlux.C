@@ -36,9 +36,11 @@ WCNSFV2PMomentumDriftFlux::validParams()
   params.renameParam("fd", "fraction_dispersed", "");
 
   MooseEnum coeff_interp_method("average harmonic", "harmonic");
-  params.addParam<MooseEnum>("density_interp_method",
-                             coeff_interp_method,
-                             "Switch that can select face interpolation method for the density.");
+  params.addParam<MooseEnum>(
+      "density_interp_method",
+      coeff_interp_method,
+      "Face interpolation method for the coefficient beta_d beta_c / rho_m of the "
+      "diffusion stress.");
 
   return params;
 }

@@ -86,10 +86,10 @@ u_r \left(1 + \frac{1}{10}\left(B u_r\right)^{3/4}\right) = T,
 \qquad B = \frac{\rho_c d_b (1-\alpha_d)}{\mu_c},
 \qquad T = \frac{B}{24}\frac{d_b g \left|\rho_c - \rho_d\right|}{3\rho_c}
 
-whose left hand side is zero at the origin and strictly increasing, so the root is unique and lies
-in $[0, T]$ because the bracket factor is at least one. It is solved by a Newton iteration
-safeguarded by that bracket, in the same way as the algebraic slip closure of
-[WCNSFV2PSlipVelocityFunctorMaterial.md].
+whose left hand side is zero at the origin, increasing and convex, so the root is unique and lies
+in $[0, T]$ because the bracket factor is at least one. It is solved by Newton iteration started
+from $T$: by convexity every iterate stays at or above the root and they decrease monotonically
+onto it, so no safeguard is needed.
 
 The material derivative of the dispersed phase density is
 $\partial\rho_d/\partial t + \bm{u}_d\cdot\nabla\rho_d$. The convective part is formed from the
@@ -101,37 +101,35 @@ variable holding $\rho_d$. Left unset, the dispersed phase density is taken as c
 
 ## Treatment of the nonlinearity
 
-Both closure sets are evaluated from the previous iterate of $\xi$. Moving the right hand side to
-the left, the kernel contributes a coefficient multiplying $\xi$,
+Both closure sets are evaluated from the previous iterate $\xi_{old}$. Moving the right hand side
+to the left, the terms are split between the diagonal and the right hand side so that the diagonal
+coefficient is never negative:
 
-!equation
--\frac{1}{3}\frac{D\rho_d}{Dt}
-  - \frac{2}{3}\frac{\dot m_d}{\alpha_d}
-  - \rho_d \frac{S_{RC}+S_{WE}}{\xi_{old}}
+- The coalescence sinks are non-positive by construction, so $-\rho_d (S_{RC}+S_{WE})/\xi_{old}$ is
+  added to the diagonal.
+- The non-negative breakage source $\rho_d S_{TI}$ stays on the right hand side.
+- The expansion and phase change coefficients, $-\frac{1}{3}\frac{D\rho_d}{Dt}$ and
+  $-\frac{2}{3}\frac{\dot m_d}{\alpha_d}$, carry no sign of their own. Each one's positive part is
+  added to the diagonal and its negative part, multiplied by $\xi_{old}$, goes to the right hand
+  side.
 
-and a remainder $\rho_d S_{TI}$ on the right hand side. The coalescence sinks are non-positive by
-construction, so dividing them by $\xi_{old}$ and putting them on the diagonal contributes a
-non-negative coefficient there, while the non-negative breakage source is left on the right hand
-side. The split is a linearization, not an approximation: at convergence $\xi = \xi_{old}$ and the
-pair reproduces the equation exactly.
-
-!alert note
-The expansion contribution to the diagonal carries the sign of the material derivative of the
-dispersed phase density and is not guaranteed positive. Where that density falls quickly it can
-reduce the diagonal.
+The split is a linearization, not an approximation: at convergence $\xi = \xi_{old}$ and it
+reproduces the equation exactly.
 
 ## Guards
 
-Four guards are applied, and they are the only departures from the reference.
+The following guards are the only departures from the reference.
 
 - $\alpha_d$ is clamped into $[0, \alpha_{d,max}]$ before any use, so the packing factors cannot
   change sign.
-- If $\alpha_d = 0$ or $\xi \leq 0$ there is no interface to coalesce or break, and all three
-  source terms are set to zero.
+- If $\alpha_d = 0$, $\xi \leq 0$ or the mean particle size $d_b$ is below $10^{-30}$ there is no
+  interface to coalesce or break, and all three source terms are set to zero. The size floor keeps
+  the coalescence prefactor $d_b^{-11/3}$ from overflowing.
 - The packing differences $\left(\alpha_{d,max}-\alpha_d\right)$ and
-  $\left(\alpha_{d,max}^{1/3}-\alpha_d^{1/3}\right)$ are floored at $10^{-6}$, capping the
+  $\left(\alpha_{d,max}^{1/3}-\alpha_d^{1/3}\right)$ are floored at $10^{-8}$, capping the
   divergence exactly at the packing limit.
-- $C_D$, and with it $S_{WE}$, is set to zero when $Re_D \leq 10^{-6}$.
+- $C_D$, and with it $S_{WE}$, is set to zero when $Re_D \leq 10^{-8}$.
+- The phase change term, which divides by $\alpha_d$, is dropped where $\alpha_d \leq 10^{-10}$.
 
 !alert note
 The nonlinear counterpart of this kernel, [WCNSFV2PInterfaceAreaSourceSink.md], computes the same

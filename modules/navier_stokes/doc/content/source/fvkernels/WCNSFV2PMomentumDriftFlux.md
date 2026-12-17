@@ -1,30 +1,29 @@
 # WCNSFV2PMomentumDriftFlux
 
-This object implements the contribution to the momentum equation
-from the drift flux term
+This object implements the diffusion, or drift, stress of the two-phase mixture model, assembled
+on the left hand side of the mixture momentum equation,
 
 \begin{equation}
-- \nabla \cdot \alpha_d \rho_d \bm{v}_{slip,d} \bm{v}_{slip,d} \,,
++ \nabla \cdot \left( \frac{\beta_d \beta_c}{\rho_m}\, \bm{u}_{slip,d} \otimes \bm{u}_{slip,d}
+\right) \,,
 \end{equation}
 
 where:
 
-- $\alpha_d$ is the fraction of the dispersed phase $d$,
-- $\rho_d$ is the density of the dispersed phase $d$,
-- $\bm{v}_{slip,d}$ is the slip velocity of the dispersed phase $d$.
+- $\beta_d = \alpha_d \rho_d$ and $\beta_c = (1 - \alpha_d) \rho_c$ are the partial densities of
+  the dispersed and continuous phases,
+- $\rho_m = \beta_d + \beta_c$ is the mixture density,
+- $\bm{u}_{slip,d}$ is the slip velocity of the dispersed phase $d$ relative to the continuous phase.
+
+The derivation and the coefficient are the same as for the linear finite volume counterpart,
+[LinearWCNSFV2PMomentumDriftFlux.md].
 
 The user can set the slip velocity from their specific calculations.
 However, we recommend the usage of [ADWCNSFV2PSlipVelocityFunctorMaterial.md] for
 computing the slip velocity.
 
-This term can be interpreted as the extra convection that is added
-due to the particles being transported in the flow field.
-
 !alert note
-If the mixture model is used to capture more than one dispersed phase,
-a different `WCNSFV2PMomentumDriftFlux` kernel should be added for each
-of the transported phases with the corresponding slip velocity for
-each phase.
+The coefficient $\beta_d \beta_c / \rho_m$ holds for a single dispersed phase only.
 
 !alert note
 Because the mixture density is computed inside `WCNSFV2PMomentumDriftFlux`, this kernel

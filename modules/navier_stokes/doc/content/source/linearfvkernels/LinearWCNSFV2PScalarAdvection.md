@@ -22,9 +22,10 @@ upwinding in its own direction:
 F^m_f + F^d_f = F_f
 \end{equation}
 
-Each part is separately in donor cell form, so for an upwind scheme the sum is an M-matrix: its
-off-diagonal entries are non-positive and its diagonal dominates them, which guarantees that the
-solve introduces no new extrema and keeps the phase fraction bounded. On a
+Each part is separately in donor cell form, so for an upwind scheme the off-diagonal entries are
+non-positive. The diagonal exceeds the sum of their magnitudes by the net outflow of the cell,
+$\sum_f (F^m_f + F^d_f)$, which the drift does not keep non-negative: diagonal dominance, and with
+it boundedness of the phase fraction, relies on the time derivative where that sum is negative. On a
 face where the two fluxes share a sign they select the same donor cell and the assembly is
 identical to interpolating their sum once. They differ only where the drift
 opposes the mixture flux, and there the diagonal receives
@@ -35,12 +36,7 @@ opposes the mixture flux, and there the diagonal receives
 \end{equation}
 
 so the split assembly is never less diagonally dominant than a single interpolation of the sum, and
-is strictly more so wherever the phases move against each other. That is what holds the solve
-together at high dispersed phase fraction: with the sum interpolated once, a vertical bubbly flow at
-a dispersed phase fraction of $0.25$ loses control of the phase fraction and the solve fails part
-way through the transient.
-
-The price is that the scheme is more diffusive, each part upwinding independently.
+is strictly more so wherever the phases move against each other. The price is that the scheme is more diffusive, each part upwinding independently.
 
 The drift contributes on every face the variable is defined on from both sides, and on a boundary
 face only where that boundary is listed in

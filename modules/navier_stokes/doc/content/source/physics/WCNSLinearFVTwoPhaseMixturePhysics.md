@@ -12,17 +12,21 @@ parameter, it can also solve for the advection-diffusion equation of a moving ph
 If the other phase is solid, the [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/add_phase_transport_equation)
 parameter should be set to false.
 
-The phase advection-diffusion equation is:
+The phase fraction equation is the mass balance of the dispersed phase,
 
 !equation
-\dfrac{\partial \phi}{\partial t} + \nabla \cdot (\phi \mathbf{v}) - \nabla \cdot (k \nabla \phi) -\alpha \phi = 0
+\dfrac{\partial (\rho_d \alpha_d)}{\partial t} + \nabla \cdot (\rho_d \alpha_d \bm{u}_d)
+  - \nabla \cdot (\rho_d k \nabla \alpha_d) + \rho_d \alpha_e (\alpha_d - \alpha_c) = \Gamma
 
 where:
 
-- $\phi$ is the phase fraction
-- $\mathbf{v}$ is the advecting velocity
-- $k$ the phase diffusivity
-- $\alpha$ is the phase exchange coefficient
+- $\alpha_d$ and $\alpha_c = 1 - \alpha_d$ are the dispersed and continuous phase fractions
+- $\rho_d$ is the dispersed phase density
+- $\bm{u}_d$ is the dispersed phase velocity
+- $k$ is the phase diffusivity
+- $\alpha_e$ is the phase exchange coefficient
+- $\Gamma$ is the interfacial mass transfer rate, the mass of dispersed phase generated per unit
+  volume and time
 
 The kernels created are:
 
@@ -61,6 +65,25 @@ parameter, a phase change source term is added to the fluid phase energy equatio
 point iteration rather than differentiated, so the mushy zone may require tighter fixed point solve
 tolerances than the nonlinear implementation.
 
+An interfacial mass transfer rate $\Gamma$ is either prescribed with
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/interfacial_mass_transfer)
+or closed on the interfacial area concentration given by
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/interfacial_area),
+with [WCNSFV2PInterfacialMassTransferFunctorMaterial.md]. It is a [LinearFVSource.md] of the phase
+equation. When
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/interfacial_latent_heat)
+is also given and an energy equation is present, the sink $-\Gamma h_{lat}$ is added to the energy
+equation, which must then be solved for the temperature.
+
+The pressure equation of the segregated algorithm enforces $\nabla \cdot (\rho_m \bm{u}_m) = 0$.
+When the mixture density changes in time, for instance through phase change, setting
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/add_mass_density_transient)
+adds the storage term $\partial \rho_m / \partial t$ to it, with the phase density time
+derivatives given by
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_2_density_time_derivative)
+and
+[!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_1_density_time_derivative).
+
 !alert note
 The advection slip momentum term is currently not supported in the linear finite volume discretization.
 
@@ -81,8 +104,7 @@ The phase fraction is advected at the dispersed phase velocity
 $\vec{u}_m + \vec{u}_{Md}$, so the face flux of the phase equation carries a drift contribution
 in addition to the mixture flux supplied by the Rhie-Chow object. The two are interpolated
 separately, each with its own upwind direction, because they may oppose one another and the donor
-cell of their sum is the wrong donor for whichever of them runs against it. Holding each part in
-donor cell form is what keeps the phase equation matrix an M-matrix and the phase fraction bounded.
+cell of their sum is the wrong donor for whichever of them runs against it.
 
 Both take the scheme named by
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_advection_interpolation).
