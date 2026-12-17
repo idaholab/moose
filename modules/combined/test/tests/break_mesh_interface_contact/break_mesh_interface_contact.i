@@ -169,7 +169,7 @@
   nl_rel_tol = 1e-9
   nl_abs_tol = 1e-9
 
-  l_tol = 1e-4
+  l_tol = 1e-8
   l_max_its = 50
 
   nl_max_its = 20
