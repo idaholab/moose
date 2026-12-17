@@ -292,6 +292,11 @@ public:
   std::vector<Point> getNodalNormals(const Elem & secondary_elem) const;
 
   /**
+   * @return The nodal normal at \p secondary_node, a node of a secondary lower-dimensional element
+   */
+  const Point & getNodalNormal(const Node & secondary_node) const;
+
+  /**
    * Compute the two nodal tangents, which are built on-the-fly.
    * @return The nodal tangents associated with the provided \p secondary_elem
    */

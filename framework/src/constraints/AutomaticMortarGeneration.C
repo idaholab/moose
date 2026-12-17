@@ -381,6 +381,12 @@ AutomaticMortarGeneration::getNodalNormals(const Elem & secondary_elem) const
   return nodal_normals;
 }
 
+const Point &
+AutomaticMortarGeneration::getNodalNormal(const Node & secondary_node) const
+{
+  return libmesh_map_find(_secondary_node_to_nodal_normal, &secondary_node);
+}
+
 const Elem *
 AutomaticMortarGeneration::getSecondaryLowerdElemFromSecondaryElem(
     dof_id_type secondary_elem_id) const
