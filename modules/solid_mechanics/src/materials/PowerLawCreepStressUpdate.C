@@ -104,6 +104,23 @@ PowerLawCreepStressUpdateTempl<is_ad>::computeDerivative(
 
 template <bool is_ad>
 Real
+PowerLawCreepStressUpdateTempl<is_ad>::computeTemperatureDerivative(
+    const Real effective_trial_stress, const Real scalar)
+{
+  // The Arrhenius factor gives d(creep rate)/dT = creep rate * Q / (R T^2) for the residual of this
+  // class, creep rate * dt - scalar. A derived class that changes the residual gets zero unless it
+  // overrides this method.
+  const Real residual = MetaPhysicL::raw_value(
+      computeResidualInternal<GenericReal<is_ad>>(effective_trial_stress, scalar));
+  if (MetaPhysicL::raw_value(computeResidual(effective_trial_stress, scalar)) != residual)
+    return 0.0;
+
+  const Real temperature = MetaPhysicL::raw_value((*_temperature)[_qp]);
+  return (residual + scalar) * _activation_energy / (_gas_constant * temperature * temperature);
+}
+
+template <bool is_ad>
+Real
 PowerLawCreepStressUpdateTempl<is_ad>::computeStrainEnergyRateDensity(
     const GenericMaterialProperty<RankTwoTensor, is_ad> & stress,
     const GenericMaterialProperty<RankTwoTensor, is_ad> & strain_rate)

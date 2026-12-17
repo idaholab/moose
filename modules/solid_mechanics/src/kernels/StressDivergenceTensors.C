@@ -104,6 +104,20 @@ StressDivergenceTensors::StressDivergenceTensors(const InputParameters & paramet
       }
     }
 
+  // fetch the derivative of the stress with respect to a temperature solver variable, which
+  // inelastic stress materials declare on some blocks
+  if (isCoupled("temperature") && getFieldVar("temperature", 0)->kind() == Moose::VAR_SOLVER)
+  {
+    const auto name =
+        derivativePropertyNameFirst(_base_name + "stress", getFieldVar("temperature", 0)->name());
+    std::tie(_dstress_dT, _dstress_dT_blocks) = getBlockMaterialProperty<RankTwoTensor>(name);
+    if (_dstress_dT)
+    {
+      markMatPropRequested(name);
+      _dstress_dT_var = coupled("temperature");
+    }
+  }
+
   // Checking for consistency between mesh size and length of the provided displacements vector
   if (_out_of_plane_direction != 2 && _ndisp != 3)
     mooseError("For 2D simulations where the out-of-plane direction is x or y coordinate "
@@ -402,16 +416,7 @@ StressDivergenceTensors::computeQpOffDiagJacobian(unsigned int jvar)
                _component, _component, _out_of_plane_direction, _out_of_plane_direction) *
            _grad_test[_i][_qp](_component) * _phi[_j][_qp];
 
-  // bail out if jvar is not coupled
-  if (getJvarMap()[jvar] < 0)
-    return 0.0;
-
-  // off-diagonal Jacobian with respect to any other coupled variable
-  const unsigned int cvar = mapJvarToCvar(jvar);
-  const auto total_deigenstrain = totalEigenstrainDerivative(cvar);
-
-  return -((_Jacobian_mult[_qp] * total_deigenstrain) *
-           _grad_test[_i][_qp])(_component)*_phi[_j][_qp];
+  return computeQpCoupledVariableOffDiagJacobian(jvar);
 }
 
 RankTwoTensor
@@ -623,4 +628,29 @@ StressDivergenceTensors::computeAverageGradientPhi()
       _avg_grad_phi[_i][component] /= _current_elem_volume;
     }
   }
+}
+
+bool
+StressDivergenceTensors::hasStressTemperatureDerivative(unsigned int jvar) const
+{
+  return _dstress_dT && jvar == _dstress_dT_var &&
+         _dstress_dT_blocks.count(_current_elem->subdomain_id());
+}
+
+Real
+StressDivergenceTensors::computeQpCoupledVariableOffDiagJacobian(unsigned int jvar)
+{
+  // bail out if jvar is not coupled
+  if (getJvarMap()[jvar] < 0)
+    return 0.0;
+
+  // off-diagonal Jacobian with respect to any other coupled variable
+  const unsigned int cvar = mapJvarToCvar(jvar);
+  const auto total_deigenstrain = totalEigenstrainDerivative(cvar);
+
+  RankTwoTensor dstress = -(_Jacobian_mult[_qp] * total_deigenstrain);
+  if (hasStressTemperatureDerivative(jvar))
+    dstress += (*_dstress_dT)[_qp];
+
+  return computeQpStressDivergence(dstress) * _phi[_j][_qp];
 }

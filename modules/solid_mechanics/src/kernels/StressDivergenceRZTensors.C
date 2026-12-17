@@ -92,36 +92,7 @@ StressDivergenceRZTensors::computeQpOffDiagJacobian(unsigned int jvar)
     if (jvar == _disp_var[i])
       return calculateJacobian(_component, i);
 
-  // bail out if jvar is not coupled
-  if (getJvarMap()[jvar] < 0)
-    return 0.0;
-
-  // off-diagonal Jacobian with respect to any other coupled variable
-  const unsigned int cvar = mapJvarToCvar(jvar);
-  const auto total_deigenstrain = totalEigenstrainDerivative(cvar);
-
-  Real jac = 0.0;
-  if (_component == 0)
-  {
-    for (unsigned k = 0; k < LIBMESH_DIM; ++k)
-      for (unsigned l = 0; l < LIBMESH_DIM; ++l)
-        jac -= (_grad_test[_i][_qp](0) * _Jacobian_mult[_qp](0, 0, k, l) +
-                _test[_i][_qp] / _q_point[_qp](0) * _Jacobian_mult[_qp](2, 2, k, l) +
-                _grad_test[_i][_qp](1) * _Jacobian_mult[_qp](0, 1, k, l)) *
-               total_deigenstrain(k, l);
-    return jac * _phi[_j][_qp];
-  }
-  else if (_component == 1)
-  {
-    for (unsigned k = 0; k < LIBMESH_DIM; ++k)
-      for (unsigned l = 0; l < LIBMESH_DIM; ++l)
-        jac -= (_grad_test[_i][_qp](1) * _Jacobian_mult[_qp](1, 1, k, l) +
-                _grad_test[_i][_qp](0) * _Jacobian_mult[_qp](1, 0, k, l)) *
-               total_deigenstrain(k, l);
-    return jac * _phi[_j][_qp];
-  }
-
-  return 0.0;
+  return computeQpCoupledVariableOffDiagJacobian(jvar);
 }
 
 Real

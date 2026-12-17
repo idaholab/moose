@@ -46,6 +46,15 @@ protected:
    */
   virtual Real computeQpStressDivergence(const RankTwoTensor & stress) const;
 
+  /**
+   * Off-diagonal Jacobian with respect to a coupled variable other than the displacements and the
+   * out-of-plane strain, from the eigenstrain derivatives and the stress temperature derivative
+   */
+  Real computeQpCoupledVariableOffDiagJacobian(unsigned int jvar);
+
+  /// Whether the stress material provides the derivative of the stress with respect to jvar here
+  bool hasStressTemperatureDerivative(unsigned int jvar) const;
+
   virtual void computeFiniteDeformJacobian();
   virtual void computeAverageGradientTest();
   virtual void computeAverageGradientPhi();
@@ -115,4 +124,13 @@ protected:
 
   /// Flag for volumetric locking correction
   bool _volumetric_locking_correction;
+
+  /// Derivative of the stress with respect to temperature at fixed strain and eigenstrains
+  const MaterialProperty<RankTwoTensor> * _dstress_dT = nullptr;
+
+  /// Blocks on which a stress material declares _dstress_dT
+  std::set<SubdomainID> _dstress_dT_blocks;
+
+  /// Temperature variable number for _dstress_dT
+  unsigned int _dstress_dT_var = libMesh::invalid_uint;
 };

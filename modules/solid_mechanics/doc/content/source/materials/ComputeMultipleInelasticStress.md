@@ -171,6 +171,32 @@ By default, the inelastic material models are allowed to compute the consistent
 tangent operator implemented in each individual inelastic model with the
 `tangent_operator = nonlinear` option.
 
+If every model with the Partial option is a radial return model, such as
+[PowerLawCreepStressUpdate](/PowerLawCreepStressUpdate.md) and
+[IsotropicPlasticityStressUpdate](/IsotropicPlasticityStressUpdate.md), the Partial option of
+[eqn:combined_jacobian_mult] is evaluated in closed form. Each model linearizes its effective
+inelastic strain increment at the final stress, which also covers plasticity with a zero hardening
+slope. A model that uses substepping is linearized as if its increment were taken in one step, so
+its tangent is approximate. Next to a model with the Full option or a Partial model that is not a
+radial return model, [IsotropicPlasticityStressUpdate](/IsotropicPlasticityStressUpdate.md) and its
+derived classes use the elastic tangent.
+
+#### Temperature Derivative of the Stress
+
+If `temperature` is a nonlinear variable and a kernel uses it, the material computes the derivative
+of the stress with respect to temperature at fixed total strain and eigenstrains, named
+`d<base_name>stress/d<temperature>`. [StressDivergenceTensors](/StressDivergenceTensors.md),
+[StressDivergenceRZTensors](/StressDivergenceRZTensors.md),
+[GeneralizedPlaneStrainOffDiag](/GeneralizedPlaneStrainOffDiag.md), and
+[WeakPlaneStress](/WeakPlaneStress.md) add it to the temperature off-diagonal Jacobian. It contains
+the change of the elasticity tensor with temperature if the elasticity tensor material declares
+that derivative on every block of the stress material, for example
+[ComputeVariableIsotropicElasticityTensor](/ComputeVariableIsotropicElasticityTensor.md) with the
+temperature in `args`; otherwise that change is left out on all blocks. For radial return models
+with the Partial option that couple the same `temperature` variable it also contains the change of
+their inelastic strain increments with temperature at fixed stress. The derivative is zero when a
+`damage_model` is used and outside Jacobian evaluations.
+
 #### Material Time Step Size Limitations
 
 Prior to calculating the final strain values, the algorithm checks the size of
@@ -280,8 +306,8 @@ Inelastic material models which use either the Partial or Nonlinear options in
 specific consistent tangent operator.
 
 Generally Partial consistent tangent operators should be implemented for
-non-yielding materials (e.g. volumetric swelling) and Full consistent tangent
-operators should be implemented for yielding material models (e.g. plasticity).
+non-yielding materials (e.g. volumetric swelling) and radial return models, and Full consistent
+tangent operators should be implemented for other yielding material models (e.g. plasticity).
 
 ### Include Damage Model
 

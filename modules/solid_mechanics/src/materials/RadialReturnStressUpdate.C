@@ -232,6 +232,26 @@ RadialReturnStressUpdateTempl<false>::computeTangentOperator(Real effective_tria
 }
 
 template <bool is_ad>
+Real
+RadialReturnStressUpdateTempl<is_ad>::effectiveInelasticStrainStepIncrement() const
+{
+  return MetaPhysicL::raw_value(_effective_inelastic_strain[_qp]) -
+         _effective_inelastic_strain_old[_qp];
+}
+
+template <bool is_ad>
+ScalarInelasticStrainDerivatives
+RadialReturnStressUpdateTempl<is_ad>::computeScalarInelasticStrainDerivatives(
+    const Real effective_trial_stress, const Real scalar, const bool compute_temperature_derivative)
+{
+  ScalarInelasticStrainDerivatives derivatives;
+  derivatives.stress = computeStressDerivative(effective_trial_stress, scalar);
+  if (compute_temperature_derivative)
+    derivatives.temperature = computeTemperatureDerivative(effective_trial_stress, scalar);
+  return derivatives;
+}
+
+template <bool is_ad>
 void
 RadialReturnStressUpdateTempl<is_ad>::updateState(
     GenericRankTwoTensor<is_ad> & strain_increment,

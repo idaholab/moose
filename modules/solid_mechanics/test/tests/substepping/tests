@@ -60,9 +60,11 @@
   [power_law_substepping]
     type = 'Exodiff'
     input = 'power_law_creep.i'
+    # nl_rel_tol = 1e-11 is the loosest decade at which the stress converges, so the result does not
+    # depend on the Jacobian
     cli_args = "Materials/power_law_creep/use_substepping=INCREMENT_BASED "
                "Materials/power_law_creep/maximum_number_substeps=500 Executioner/dtmin=0.1 "
-               "Outputs/file_base=power_law_substepping_out"
+               "Executioner/nl_rel_tol=1e-11 Outputs/file_base=power_law_substepping_out"
     exodiff = 'power_law_substepping_out.e'
     requirement = 'The system shall converge under large deformation owing to the help of substepping'
   []
