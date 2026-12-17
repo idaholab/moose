@@ -43,9 +43,14 @@ MFEMScalarTimeAverageAux::execute()
   if (_time <= _skip)
     return;
 
-  // Linear blend: (1 - w) * avg_old + w * src
-  const mfem::real_t w = _dt / (_time - _skip);
+  // Linear blend: (1 - w) * avg_old + w * src. Only the part of the step after the skip time
+  // contributes, so in the step containing it w = 1 and avg_old is discarded.
+  const mfem::real_t w = std::min(_dt, _time - _skip) / (_time - _skip);
   mfem::SumCoefficient blend(_result_coefficient, _source_coefficient, 1.0 - w, w);
+  // Resize the placeholder if the result's FE space has been updated since the last call, e.g.
+  // after mesh refinement. Its values are overwritten below, so none need transferring.
+  if (_average_var.GetSequence() != _result_var.ParFESpace()->GetSequence())
+    _average_var.SetSpace(_result_var.ParFESpace());
   _average_var.ProjectCoefficient(blend);
 
   _result_var = _average_var;

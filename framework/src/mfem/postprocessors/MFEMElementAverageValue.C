@@ -31,7 +31,8 @@ MFEMElementAverageValue::MFEMElementAverageValue(const InputParameters & paramet
                           getMFEMProblem().getMFEMVariableMesh(getParam<VariableName>("variable"))),
     _var(*getMFEMProblem().getGridFunction(getParam<VariableName>("variable"))),
     _one(1.0),
-    _lf(_var.ParFESpace())
+    _lf(_var.ParFESpace()),
+    _var_sequence(_var.GetSequence())
 {
   if (isSubdomainRestricted())
     _lf.AddDomainIntegrator(new mfem::DomainLFIntegrator(_one), getSubdomainMarkers());
@@ -42,6 +43,13 @@ MFEMElementAverageValue::MFEMElementAverageValue(const InputParameters & paramet
 void
 MFEMElementAverageValue::execute()
 {
+  // Resize the linear form if the variable's FE space has been updated since the last call, e.g.
+  // after mesh refinement
+  if (const long sequence = _var.GetSequence(); sequence != _var_sequence)
+  {
+    _var_sequence = sequence;
+    _lf.Update();
+  }
   _lf.Assemble();
 
   const mfem::real_t integral = _lf(_var);

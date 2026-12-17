@@ -31,6 +31,10 @@ public:
   virtual void ImplicitSolve(const mfem::real_t, const mfem::Vector &, mfem::Vector &) override;
   virtual void Solve() override;
 
+  /// Restore the trial variables and time to the start of the step just solved, so that the step
+  /// is solved again on the refined mesh rather than a further step being taken
+  virtual void UpdateAfterRefinement() override;
+
   [[nodiscard]] virtual Moose::MFEM::TimeDependentEquationSystem *
   GetEquationSystem() const override
   {
@@ -45,6 +49,8 @@ protected:
 
 private:
   std::shared_ptr<Moose::MFEM::TimeDependentEquationSystem> _equation_system{nullptr};
+  /// Time at the start of the last step taken by Solve()
+  mfem::real_t _step_start_time{0};
 };
 
 } // namespace Moose::MFEM

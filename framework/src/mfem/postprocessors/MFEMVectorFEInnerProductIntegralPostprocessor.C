@@ -39,7 +39,8 @@ MFEMVectorFEInnerProductIntegralPostprocessor::MFEMVectorFEInnerProductIntegralP
     _primal_var(*getMFEMProblem().getGridFunction(getParam<VariableName>("primal_variable"))),
     _scaled_dual_var_coef(getScalarCoefficient("coefficient"),
                           getVectorCoefficientByName(getParam<VariableName>("dual_variable"))),
-    _subdomain_integrator(_primal_var.ParFESpace())
+    _subdomain_integrator(_primal_var.ParFESpace()),
+    _primal_var_sequence(_primal_var.GetSequence())
 {
   if (isSubdomainRestricted())
     _subdomain_integrator.AddDomainIntegrator(
@@ -52,6 +53,13 @@ MFEMVectorFEInnerProductIntegralPostprocessor::MFEMVectorFEInnerProductIntegralP
 void
 MFEMVectorFEInnerProductIntegralPostprocessor::execute()
 {
+  // Resize the linear form if the primal variable's FE space has been updated since the last call,
+  // e.g. after mesh refinement
+  if (const long sequence = _primal_var.GetSequence(); sequence != _primal_var_sequence)
+  {
+    _primal_var_sequence = sequence;
+    _subdomain_integrator.Update();
+  }
   _subdomain_integrator.Assemble();
   _integral = _subdomain_integrator(_primal_var);
 }

@@ -41,6 +41,8 @@ private:
   mfem::ParGridFunction & _primal_var;
   mfem::ScalarVectorProductCoefficient _scaled_dual_var_coef;
   mfem::ParLinearForm _subdomain_integrator;
+  /// FE space update counter of the primal variable when _subdomain_integrator was last resized
+  long _primal_var_sequence;
 };
 
 #endif

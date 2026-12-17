@@ -66,6 +66,10 @@ public:
   virtual void Init();
   virtual void Solve() = 0;
 
+  /// Prepare to solve again after a solve has been followed by mesh refinement, which changes the
+  /// sizes of the trial and test spaces
+  virtual void UpdateAfterRefinement() { SetGridFunctions(); }
+
   mfem::Array<int> _block_true_offsets_test;
   mfem::Array<int> _block_true_offsets_trial;
 

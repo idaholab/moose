@@ -209,10 +209,13 @@ ComplexEquationSystem::ApplyEssentialConstraints()
   for (const auto i : index_range(_trial_var_names))
   {
     const auto & trial_var_name = _trial_var_names.at(i);
-    mfem::ParComplexGridFunction & trial_gf = *_cmplx_var_ess_constraints.at(i);
-
-    // Make sure we update the size, if this mesh has changed recently for instance
-    trial_gf.Update();
+    // Make sure we update the size, if this mesh has changed recently for instance. Update() would
+    // apply only the last of several FE space updates since the previous call (e.g. refinement
+    // followed by rebalancing), and the values are overwritten below anyway, so reallocate.
+    auto & trial_gf_ptr = _cmplx_var_ess_constraints.at(i);
+    if (trial_gf_ptr->GetSequence() != trial_gf_ptr->ParFESpace()->GetSequence())
+      trial_gf_ptr = std::make_unique<mfem::ParComplexGridFunction>(trial_gf_ptr->ParFESpace());
+    mfem::ParComplexGridFunction & trial_gf = *trial_gf_ptr;
 
     // Initial guess for iterative solvers (initial condition or the previous time step solution)
     cast_ref<mfem::Vector &>(trial_gf) = _complex_gfuncs->GetRef(trial_var_name);
