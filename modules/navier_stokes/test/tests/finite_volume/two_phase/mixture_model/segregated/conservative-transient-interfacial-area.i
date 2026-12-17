@@ -140,12 +140,27 @@ cp_d = 10
 # term. The momentum equation is built by the Physics above, which assembles the same conservative
 # form because that is what the time derivative kernel does by default.
 [LinearFVKernels]
+  # Activated by the interface_area_expansion test only
+  inactive = 'xi_sources'
   # The interfacial area transport without its sources
   [xi_time]
     type = LinearFVTimeDerivative
     variable = interface_area
     factor = 'rho_d_t'
     conservative_form = true
+  []
+  # The area sources with no coalescence, breakage or phase change, so that only the expansion
+  # term (1/3) xi d(rho_d)/dt remains
+  [xi_sources]
+    type = LinearWCNSFV2PInterfaceAreaSourceSink
+    variable = interface_area
+    u_d = 0
+    v_d = 0
+    rho_d = rho_d_t
+    rho_d_dot = drho_d_dt
+    rho_c = ${rho}
+    epsilon = 0
+    fraction_dispersed = phase_2
   []
 []
 
@@ -195,6 +210,8 @@ cp_d = 10
 []
 
 [Postprocessors]
+  # Activated with the expansion term only
+  inactive = 'xi_expansion_error'
   # Interfacial area: the integral of rho_d xi must not move either
   [area_integral]
     type = ElementIntegralFunctorPostprocessor
@@ -211,6 +228,14 @@ cp_d = 10
   [xi_average]
     type = ElementAverageValue
     variable = interface_area
+  []
+  # With the expansion term, d(rho_d xi)/dt = (1/3) xi d(rho_d)/dt gives
+  # xi = xi_0 (rho_d / rho_d0)^(-2/3)
+  [xi_expansion_error]
+    type = ParsedPostprocessor
+    expression = 'abs(xi_average / (${T_initial} * (1 + (${rho_d_final_factor} - 1) * t / ${t_end})^(-2/3)) - 1)'
+    pp_names = 'xi_average'
+    use_t = true
   []
 []
 

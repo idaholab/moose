@@ -294,15 +294,14 @@
   [interface_area_expansion]
     type = CSVDiff
     # The conservative interfacial area case with the expansion term of the area kernel added. In a
-    # closed quiescent cavity with no other source, d(rho_d xi)/dt = (1/3) xi d(rho_d)/dt gives
-    # xi = xi_0 (rho_d / rho_d0)^(-2/3): 144.22 at the end of the run, which the run reproduces to
-    # 2.7e-4 relative, the error falling by four per halving of the time step.
+    # closed quiescent cavity with no other source the area follows xi_0 (rho_d / rho_d0)^(-2/3),
+    # which 'xi_expansion_error' measures; it ends at 2.7e-4 relative with this time step.
     input = 'conservative-transient-interfacial-area.i'
-    cli_args = "LinearFVKernels/xi_sources/type=LinearWCNSFV2PInterfaceAreaSourceSink LinearFVKernels/xi_sources/variable=interface_area LinearFVKernels/xi_sources/u_d=0 LinearFVKernels/xi_sources/v_d=0 LinearFVKernels/xi_sources/rho_d=rho_d_t LinearFVKernels/xi_sources/rho_c=${rho} LinearFVKernels/xi_sources/epsilon=0 LinearFVKernels/xi_sources/fraction_dispersed=phase_2 LinearFVKernels/xi_sources/rho_d_dot=drho_d_dt Outputs/file_base=interface-area-expansion_out"
+    cli_args = "LinearFVKernels/inactive='' Postprocessors/inactive='' Outputs/file_base=interface-area-expansion_out"
     csvdiff = 'interface-area-expansion_out.csv'
     abs_zero = 1e-6
     design = 'LinearWCNSFV2PInterfaceAreaSourceSink.md'
-    requirement = 'The system shall reproduce the change of the interfacial area concentration caused by a dispersed phase density that varies in time, given the time derivative of that density, to second order in the time step with a second order time integrator.'
+    requirement = 'The system shall reproduce the change of the interfacial area concentration caused by a dispersed phase density that varies in time, given the time derivative of that density.'
     max_threads = 1 # see libmesh issue #3808
   []
 
