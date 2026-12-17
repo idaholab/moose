@@ -50,28 +50,28 @@ StressDivergenceRZTensors::initialSetup()
 }
 
 Real
-StressDivergenceRZTensors::computeQpResidual()
+StressDivergenceRZTensors::computeQpStressDivergence(const RankTwoTensor & stress) const
 {
   Real div = 0.0;
   if (_component == 0)
   {
-    div = _grad_test[_i][_qp](0) * _stress[_qp](0, 0) +
-          +(_test[_i][_qp] / _q_point[_qp](0)) * _stress[_qp](2, 2) +
-          +_grad_test[_i][_qp](1) * _stress[_qp](0, 1); // stress_{rz}
+    div = _grad_test[_i][_qp](0) * stress(0, 0) +
+          +(_test[_i][_qp] / _q_point[_qp](0)) * stress(2, 2) +
+          +_grad_test[_i][_qp](1) * stress(0, 1); // stress_{rz}
 
     // volumetric locking correction
     if (_volumetric_locking_correction)
       div += (_avg_grad_test[_i][0] - _grad_test[_i][_qp](0) - _test[_i][_qp] / _q_point[_qp](0)) *
-             (_stress[_qp].trace()) / 3.0;
+             (stress.trace()) / 3.0;
   }
   else if (_component == 1)
   {
-    div = _grad_test[_i][_qp](1) * _stress[_qp](1, 1) +
-          +_grad_test[_i][_qp](0) * _stress[_qp](1, 0); // stress_{zr}
+    div = _grad_test[_i][_qp](1) * stress(1, 1) +
+          +_grad_test[_i][_qp](0) * stress(1, 0); // stress_{zr}
 
     // volumetric locking correction
     if (_volumetric_locking_correction)
-      div += (_avg_grad_test[_i][1] - _grad_test[_i][_qp](1)) * (_stress[_qp].trace()) / 3.0;
+      div += (_avg_grad_test[_i][1] - _grad_test[_i][_qp](1)) * (stress.trace()) / 3.0;
   }
   else
     mooseError("Invalid component for this AxisymmetricRZ problem.");

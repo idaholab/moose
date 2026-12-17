@@ -170,11 +170,17 @@ StressDivergenceTensors::computeResidual()
 Real
 StressDivergenceTensors::computeQpResidual()
 {
-  Real residual = _stress[_qp].row(_component) * _grad_test[_i][_qp];
+  return computeQpStressDivergence(_stress[_qp]);
+}
+
+Real
+StressDivergenceTensors::computeQpStressDivergence(const RankTwoTensor & stress) const
+{
+  Real residual = stress.row(_component) * _grad_test[_i][_qp];
   // volumetric locking correction
   if (_volumetric_locking_correction)
-    residual += _stress[_qp].trace() / 3.0 *
-                (_avg_grad_test[_i][_component] - _grad_test[_i][_qp](_component));
+    residual +=
+        stress.trace() / 3.0 * (_avg_grad_test[_i][_component] - _grad_test[_i][_qp](_component));
 
   if (_ndisp != 3 && _out_of_plane_strain_coupled && _use_displaced_mesh)
   {
