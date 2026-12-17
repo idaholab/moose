@@ -56,6 +56,6 @@
     type = RunException
     input = 'err.no_phf.i'
     expect_err = "ActionComponents/hx/hs_side: The specified boundary 'hs:start' of the heat structure 'hs' is either START and END boundary, which may not be used"
-    requirement = 'The system shall report an error if an invalid side is specified for setting a heat structure ActionComponent on a flow channel ActionComponent.'
+    requirement = 'The system shall report an error if an invalid side is specified for setting a heat structure action component on a flow channel action component.'
   []
 []

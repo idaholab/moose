@@ -13,7 +13,7 @@
     rel_err = 0
     max_parallel = 14 # https://github.com/idaholab/moose/issues/24533
 
-    requirement = 'The system shall conserve mass and energy when using ShaftConnectedTurbine1Phase.'
+    requirement = 'The system shall conserve mass and energy when using ShaftConnectedTurbine1Phase when set up with action components.'
   []
 
   [phy:loop]
@@ -28,7 +28,7 @@
     prereq = 'phy:mass_energy_conservation' # recover testing uses same output file
     max_parallel = 14 # https://github.com/idaholab/moose/issues/24533
 
-    requirement = 'The system shall be able to model a turbine with ShaftConnectedTurbine1Phase.'
+    requirement = 'The system shall be able to model a turbine with ShaftConnectedTurbine1Phase when set up with action components.'
   []
 
   [phy:startup]
@@ -42,7 +42,7 @@
     cli_args = 'Outputs/exodus=true Outputs/velocity_as_vector=false'
     heavy = true
 
-    requirement = 'The system shall be able to model a turbine startup with ShaftConnectedTurbine1Phase.'
+    requirement = 'The system shall be able to model a turbine startup with ShaftConnectedTurbine1Phase when set up with action components.'
   []
 
   # jacobian test
@@ -59,7 +59,7 @@
     max_threads = 1
     max_parallel = 1
 
-    requirement = 'The system shall correctly compute Jacobians for ShaftConnectedTurbine1Phase.'
+    requirement = 'The system shall correctly compute Jacobians for ShaftConnectedTurbine1Phase when set up with action components.'
   []
 
   [err:not_connected_to_shaft]
@@ -68,7 +68,7 @@
     cli_args = "ActionComponents/shaft/connected_components=''"
     expect_err = "This component must be connected to a shaft"
 
-    requirement = 'The system shall throw an error if ShaftConnectedTurbine1Phase is not connected to a shaft component.'
+    requirement = 'The system shall throw an error if ShaftConnectedTurbine1Phase is not connected to a shaft component when set up with action components.'
     issues = '#19876 #19998'
   []
 []

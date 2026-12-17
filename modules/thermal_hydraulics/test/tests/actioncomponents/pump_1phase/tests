@@ -8,7 +8,7 @@
     csvdiff = 'pump_mass_energy_conservation_out.csv'
     gold_dir = '../../components/pump_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall conserve mass and energy through a pump ActionComponent.'
+    requirement = 'The system shall conserve mass and energy through a pump action component.'
   []
   [phy:pump_mass_energy_conservation_orientation]
     type = 'CSVDiff'
@@ -17,7 +17,7 @@
     csvdiff = 'pump_mass_energy_conservation_out_orientation.csv'
     gold_dir = '../../components/pump_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall conserve mass and energy through a pump ActionComponent connected to a flow channel that is not aligned with an axis.'
+    requirement = 'The system shall conserve mass and energy through a pump action component connected to a flow channel that is not aligned with an axis.'
   []
   [phy:pressure_check]
     type = 'CSVDiff'
@@ -26,7 +26,7 @@
     gold_dir = '../../components/pump_1phase/gold'
     abs_zero = 1e-4
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall compute the pressure rise across a pump ActionComponent from its head.'
+    requirement = 'The system shall compute the pressure rise across a pump action component from its head.'
   []
   [phy:pressure_check_orientation]
     type = 'CSVDiff'
@@ -36,7 +36,7 @@
     gold_dir = '../../components/pump_1phase/gold'
     abs_zero = 1e-4
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall compute the pressure rise across a pump ActionComponent connected to a flow channel that is not aligned with the x axis.'
+    requirement = 'The system shall compute the pressure rise across a pump action component connected to a flow channel that is not aligned with the x axis.'
   []
   [phy:pipe_friction_pump_head_balance_x_direction]
     type = 'Exodiff'
@@ -44,7 +44,7 @@
     exodiff = 'pipe_friction_pump_head_balance_out_x.e'
     gold_dir = '../../components/pump_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall balance the friction of a pipe with the head of a pump ActionComponent in the x direction.'
+    requirement = 'The system shall balance the friction of a pipe with the head of a pump action component in the x direction.'
   []
   [phy:pipe_friction_pump_head_balance_y_direction]
     type = 'Exodiff'
@@ -53,7 +53,7 @@
     exodiff = 'pipe_friction_pump_head_balance_out_y.e'
     gold_dir = '../../components/pump_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall balance the friction of a pipe with the head of a pump ActionComponent in the y direction.'
+    requirement = 'The system shall balance the friction of a pipe with the head of a pump action component in the y direction.'
   []
   [phy:pump_loop]
     type = 'Exodiff'
@@ -63,7 +63,7 @@
     rel_err = 8e-5
     abs_zero = 1e-9
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to simulate a loop with a pump ActionComponent.'
+    requirement = 'The system shall be able to simulate a loop with a pump action component.'
   []
   [clg:head]
     type = 'CSVDiff'
@@ -71,7 +71,7 @@
     csvdiff = 'clg.head_out.csv'
     gold_dir = '../../components/pump_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to control the head of a pump ActionComponent.'
+    requirement = 'The system shall be able to control the head of a pump action component.'
   []
   [jacobian]
     type = 'PetscJacobianTester'
@@ -80,7 +80,7 @@
     difference_tol = 20
     cli_args = 'Debug/check_jacobian=true'
     max_parallel = 1
-    requirement = 'The system shall have correct Jacobians for a pump ActionComponent.'
+    requirement = 'The system shall have correct Jacobians for a pump action component.'
   []
 
   [phy:pump_energy_input]
@@ -93,6 +93,6 @@
     max_time = 600 # long debug testing
     restep = false # Test is prescribed to abort on failed timestep
     issues = '#34089'
-    requirement = 'The system shall add the work of an ideal pump, the mass flow rate times the gravitational acceleration times the head, to the energy of the flow passing through a pump ActionComponent in 1D single phase flow.'
+    requirement = 'The system shall add the work of an ideal pump, the mass flow rate times the gravitational acceleration times the head, to the energy of the flow passing through a pump action component in 1D single phase flow.'
   []
 []

@@ -6,6 +6,6 @@
     type = 'RunException'
     input = 'err.no_connected_components.i'
     expect_err = "ActionComponents/shaft/connected_components: No components are connected to the shaft."
-    requirement = 'The system shall report an error if no components are connected to a shaft ActionComponent.'
+    requirement = 'The system shall report an error if no components are connected to a shaft action component.'
   []
 []

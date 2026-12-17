@@ -3,7 +3,7 @@
   design = 'InletVelocityTemperature1PhaseAC.md'
 
   [phy]
-    requirement = 'The system shall be able to specify an inlet boundary condition for 1D single phase flow in a flow channel ActionComponent in steady state from the inlet flow velocity and temperature, using the same inputs and reference results as the classic InletVelocityTemperature1Phase Component,'
+    requirement = 'The system shall be able to specify an inlet boundary condition for 1D single phase flow in a flow channel action component in steady state from the inlet flow velocity and temperature, using the same inputs and reference results as the classic InletVelocityTemperature1Phase Component,'
 
     [velocity_t_3eqn]
       type = 'Exodiff'
@@ -31,6 +31,6 @@
     gold_dir = '../../components/inlet_velocity_t_1phase/gold'
     max_parallel = 13 # https://github.com/idaholab/moose/issues/24537
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to control the velocity and temperature at an inlet of a single phase flow channel ActionComponent specified by velocity and temperature, using the same input and reference results as the classic InletVelocityTemperature1Phase Component.'
+    requirement = 'The system shall be able to control the velocity and temperature at an inlet of a single phase flow channel action component specified by velocity and temperature, using the same input and reference results as the classic InletVelocityTemperature1Phase Component.'
   []
 []

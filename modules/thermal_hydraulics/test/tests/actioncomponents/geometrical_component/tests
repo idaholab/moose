@@ -5,6 +5,6 @@
     type = 'RunException'
     input = 'err.2nd_order.i'
     expect_err = "hs: Cannot use TRAP quadrature rule with 2nd order elements.  Use SIMPSON or GAUSS instead."
-    requirement = 'The system shall report an error if a TRAP quadrature is used with second order ActionComponents.'
+    requirement = 'The system shall report an error if a TRAP quadrature is used with second order action components.'
   []
 []

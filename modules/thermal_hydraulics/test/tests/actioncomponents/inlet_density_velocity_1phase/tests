@@ -10,7 +10,7 @@
     recover = false
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to set an inlet boundary condition for a single-phase '
-                  'flow channel ActionComponent by setting the fluid density and its velocity at '
+                  'flow channel action component by setting the fluid density and its velocity at '
                   'the boundary, using the same input and reference results as the classic '
                   'InletDensityVelocity1Phase Component.'
   []
@@ -24,7 +24,7 @@
     cli_args = 'Debug/check_jacobian=true'
     requirement = 'The system shall be able to compute numerically accurate Jacobians for an inlet '
                   'boundary condition that sets the fluid density and velocity of a single-phase '
-                  'flow channel ActionComponent, using the same input as the classic '
+                  'flow channel action component, using the same input as the classic '
                   'InletDensityVelocity1Phase Component.'
   []
 
@@ -35,6 +35,6 @@
     gold_dir = '../../components/inlet_density_velocity_1phase/gold'
     rel_err = 1e-5
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to control both the density and the velocity at an inlet of a single phase flow channel ActionComponent, using the same input and reference results as the classic InletDensityVelocity1Phase Component.'
+    requirement = 'The system shall be able to control both the density and the velocity at an inlet of a single phase flow channel action component, using the same input and reference results as the classic InletDensityVelocity1Phase Component.'
   []
 []
