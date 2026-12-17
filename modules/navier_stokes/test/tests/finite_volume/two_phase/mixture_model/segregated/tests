@@ -455,6 +455,116 @@
       detail = 'the drift flux terms are requested with an energy equation solved for the specific enthalpy, since the enthalpy drift flux is assembled against the temperature.'
       max_threads = 1 # see libmesh issue #3808
     []
+    # The slip closure errors are triggered on a slip material declared entirely on the command
+    # line, since a parameter the input sets cannot be unset from it
+    [custom_drag_without_drag_function]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift"
+      expect_err = "The 'custom' drag model requires a drag function."
+      detail = 'the custom drag model of the slip closure is used without a drag function.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [drag_model_without_continuous_density]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
+                FunctorMaterials/bare/drag_model=schiller-naumann"
+      expect_err = "The continuous phase density is required to form the particle Reynolds number of the drag model."
+      detail = 'a drag model of the slip closure is used without the continuous phase density that forms its particle Reynolds number.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [distorted_particle_without_surface_tension]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
+                FunctorMaterials/bare/drag_model=distorted-particle FunctorMaterials/bare/rho_c=1000"
+      expect_err = "so the surface tension is required."
+      detail = 'the distorted particle or Ishii and Zuber drag model is used without a surface tension.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [distorted_particle_without_gravity]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
+                FunctorMaterials/bare/drag_model=distorted-particle FunctorMaterials/bare/rho_c=1000
+                FunctorMaterials/bare/surface_tension=0.07"
+      expect_err = "delta_rho / sigma and is not defined without gravity."
+      detail = 'the distorted particle drag model is used without gravity.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [ishii_zuber_without_phase_fraction]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
+                FunctorMaterials/bare/drag_model=ishii-zuber FunctorMaterials/bare/rho_c=1000
+                FunctorMaterials/bare/surface_tension=0.07 FunctorMaterials/bare/gravity='0 -9.81 0'"
+      expect_err = "The 'ishii-zuber' drag model is a multi-particle correlation"
+      detail = 'the Ishii and Zuber drag model is used without the dispersed phase fraction its concentration dependence comes from.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [swarm_exponent_without_phase_fraction]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+                FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
+                FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
+                FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
+                FunctorMaterials/bare/linear_coef_name=1 FunctorMaterials/bare/swarm_exponent=0.75"
+      expect_err = "A swarm exponent was supplied but the dispersed phase fraction was not."
+      detail = 'a swarm exponent is given without the dispersed phase fraction the hindrance factor is formed from.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [ishii_zuber_non_positive_surface_tension]
+      type = RunException
+      input = 'slip-closure-verification.i'
+      cli_args = "FunctorMaterials/slip_iz_y/surface_tension=-0.07"
+      expect_err = "The Ishii-Zuber drag law needs a positive surface tension and continuous phase density"
+      detail = 'the Ishii and Zuber drag law is evaluated with a non-positive surface tension.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [ishii_kim_without_gravity]
+      type = RunException
+      input = 'interface-area-verification.i'
+      cli_args = "model=ishii-kim LinearFVKernels/sources/gravity='0 0 0'"
+      expect_err = "The Ishii and Kim wake entrainment sink is driven by the terminal velocity of particles, which vanishes without gravity."
+      detail = 'the Ishii and Kim interfacial area closure is used without gravity.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [ishii_kim_without_viscosity]
+      type = RunException
+      input = 'interface-area-verification.i'
+      cli_args = "LinearFVKernels/no_mu/type=LinearWCNSFV2PInterfaceAreaSourceSink LinearFVKernels/no_mu/variable=interface_area
+                LinearFVKernels/no_mu/model=ishii-kim LinearFVKernels/no_mu/u_d=0 LinearFVKernels/no_mu/v_d=0
+                LinearFVKernels/no_mu/rho_d=1 LinearFVKernels/no_mu/rho_c=1000 LinearFVKernels/no_mu/fraction_dispersed=0.1
+                LinearFVKernels/no_mu/sigma=0.07 LinearFVKernels/no_mu/epsilon=1"
+      expect_err = "The Ishii and Kim model needs the continuous phase viscosity"
+      detail = 'the Ishii and Kim interfacial area closure is used without the continuous phase viscosity.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [non_positive_latent_heat]
+      type = RunException
+      input = 'interfacial-mass-transfer-verification.i'
+      cli_args = "h_fg=-1"
+      expect_err = "A non-positive latent heat of -1 leaves the interfacial mass transfer rate undefined"
+      detail = 'the interfacial mass transfer is closed with a non-positive latent heat.'
+      max_threads = 1 # see libmesh issue #3808
+    []
     [drag_model_with_prescribed_drag]
       type = RunException
       input = 'slip-closure-verification.i'
