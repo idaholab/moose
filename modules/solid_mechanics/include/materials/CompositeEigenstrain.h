@@ -32,4 +32,8 @@ protected:
   virtual void computeQpEigenstrain();
 
   const std::string _M_name;
+
+  /// First derivatives of the eigenstrain with respect to the coupled variables, used by the
+  /// stress divergence kernels for the off-diagonal Jacobian
+  std::vector<MaterialProperty<RankTwoTensor> *> _deigenstrain;
 };
