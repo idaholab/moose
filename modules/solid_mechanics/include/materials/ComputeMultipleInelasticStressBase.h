@@ -13,6 +13,10 @@
 #include "DamageBase.h"
 #include "StressUpdateBase.h"
 
+template <bool is_ad>
+class RadialReturnStressUpdateTempl;
+typedef RadialReturnStressUpdateTempl<false> RadialReturnStressUpdate;
+
 /**
  * ComputeMultipleInelasticStressBase computes the stress, the consistent tangent
  * operator (or an approximation to it), and a decomposition of the strain
@@ -37,6 +41,8 @@ public:
   ComputeMultipleInelasticStressBase(const InputParameters & parameters);
 
   virtual void initialSetup() override;
+
+  virtual void resolveOptionalProperties() override;
 
 protected:
   virtual std::vector<MaterialName> getInelasticModelNames() = 0;
@@ -94,6 +100,24 @@ protected:
    * compute _Jacobian_mult[_qp]
    */
   virtual void computeQpJacobianMult();
+
+  /**
+   * Set _Jacobian_mult[_qp] and _radial_return_combination from the closed-form combination of the
+   * PARTIAL radial return models first_model to end_model - 1. Each model is linearized at the
+   * final stress, scale * d(increment) = stress * d(effective stress) + temperature *
+   * d(temperature), and the coupled system along the flow direction is solved for any number of
+   * models, including a zero hardening slope.
+   * @param first_model First model to include
+   * @param end_model One past the last model to include
+   */
+  void computeQpRadialReturnJacobianMult(unsigned int first_model, unsigned int end_model);
+
+  /**
+   * Compute the derivative of the stress with respect to temperature at fixed total strain and
+   * eigenstrains, in the intermediate configuration
+   * @param elastic_strain Elastic strain multiplied by the elasticity tensor to form the stress
+   */
+  void computeQpStressTemperatureDerivative(const RankTwoTensor & elastic_strain);
 
   /**
    * Given a trial stress (_stress[_qp]) and a strain increment (elastic_strain_increment)
@@ -182,4 +206,42 @@ protected:
   DamageBaseTempl<false> * _damage_model;
 
   RankTwoTensor _undamaged_stress_old;
+
+  /// Rank four deviatoric projection tensor
+  const RankFourTensor _deviatoric_projection_four;
+
+  /// The coupled temperature if it is a solver variable, nullptr otherwise
+  const MooseVariableFieldBase * const _temperature_var;
+
+  /// Derivative of the stress with respect to temperature at fixed total strain and eigenstrains,
+  /// computed while the Jacobian is computed and zero otherwise
+  MaterialProperty<RankTwoTensor> * const _dstress_dT;
+
+  /// Whether a consumer requested _dstress_dT
+  bool _compute_dstress_dT;
+
+  /// Derivative of the elasticity tensor with respect to temperature, if declared on all blocks
+  const MaterialProperty<RankFourTensor> * _delasticity_tensor_dT;
+
+  /// The inelastic models as radial return models (nullptr for other models)
+  std::vector<RadialReturnStressUpdate *> _radial_return_models;
+
+  /// Whether the PARTIAL tangent is formed in closed form (all PARTIAL models are radial return)
+  bool _radial_return_tangent;
+
+  /// Whether each model couples the same temperature variable as this material
+  std::vector<bool> _model_shares_temperature;
+
+  /// Closed-form combination of the radial return models at the current quadrature point
+  struct RadialReturnCombination
+  {
+    /// Unit deviatoric direction of the final stress
+    RankTwoTensor direction;
+    /// a / (1 + a) with a = 3 G (sum of the effective inelastic strain increments) / (effective stress)
+    Real deviatoric_factor = 0.0;
+    /// Fraction of the elastic stiffness kept along the flow direction
+    Real normal_factor = 1.0;
+    /// Stress decrease along the flow direction per unit temperature at fixed total strain
+    Real temperature_factor = 0.0;
+  } _radial_return_combination;
 };

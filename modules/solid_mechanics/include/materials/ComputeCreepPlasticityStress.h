@@ -52,7 +52,6 @@ protected:
                              RankTwoTensor & combined_inelastic_strain_increment) override;
 
   void computeStress(const RankTwoTensor & elastic_strain_increment, RankTwoTensor & stress);
-  void computeTangentOperators();
   void computeInelasticStrainIncrements(Real effective_trial_stress,
                                         const RankTwoTensor & deviatoric_trial_stress);
   void finalizeConstitutiveModels();

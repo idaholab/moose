@@ -46,6 +46,12 @@ protected:
   std::vector<std::pair<const MaterialProperty<RankTwoTensor> *, std::set<SubdomainID>>>
       _deigenstrain_dT;
 
+  /// Derivative of the stress with respect to temperature at fixed strain and eigenstrains
+  const MaterialProperty<RankTwoTensor> * _dstress_dT;
+
+  /// Blocks on which a stress material declares _dstress_dT
+  std::set<SubdomainID> _dstress_dT_blocks;
+
   /// Variable number of the out-of-plane strain scalar variable
   unsigned int _scalar_out_of_plane_strain_var;
 

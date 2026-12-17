@@ -54,6 +54,9 @@
     input = 'incr_model_elas_plas.i'
     csvdiff = 'incr_model_elas_plas_out.csv'
     rel_err = 1e-6
+    # sigxx is zero up to the nonlinear tolerance; the input's nl_abs_tol = 3e-7 leaves |sigxx| up to
+    # about 2e-7, above the CSVDiff abs_zero of 1e-10, while 1e-9 brings it to about 1e-13
+    cli_args = 'Executioner/nl_abs_tol=1e-9'
     design = 'StrainEnergyDensity.md'
     requirement = 'The system shall be capable of calculating strain energy density incrementally in '
                   'materials with inelastic stress and isotropic plasticity.'
