@@ -53,12 +53,12 @@
     type = CSVDiff
     input = 'channel-drift-flux-physics.i'
     cli_args = "Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/density_interp_method=harmonic Outputs/file_base=channel-drift-flux-physics-harmonic"
-    # The gold is a link to the average interpolation's gold. The coefficient of the diffusion
-    # stress varies little across a face in this channel, so the two means agree to eight digits;
-    # what the test guards is that the harmonic branch assembles and converges.
+    # The gold is a link to the average interpolation's gold: the diffusion stress barely moves
+    # these outputs, so the two means agree to eleven digits. The harmonic mean itself is verified
+    # by momentum_drift_flux_verification_harmonic.
     csvdiff = 'channel-drift-flux-physics-harmonic.csv'
-    design = 'LinearWCNSFV2PMomentumDriftFlux.md'
-    requirement = 'The system shall interpolate the coefficient of the diffusion stress to the faces with a harmonic mean when asked to, reproducing the arithmetic mean result where the coefficient is nearly uniform.'
+    design = 'WCNSLinearFVTwoPhaseMixturePhysics.md LinearWCNSFV2PMomentumDriftFlux.md'
+    requirement = 'The system shall accept a harmonic face interpolation of the diffusion stress coefficient through the shorthand physics syntax and converge the two phase channel flow with it.'
     max_threads = 1 # see libmesh issue #3808
   []
   [channel_outlet_phase_bounded]
@@ -174,6 +174,19 @@
     csvdiff = 'momentum-drift-flux-verification_out.csv'
     design = 'LinearWCNSFV2PMomentumDriftFlux.md'
     requirement = 'The system shall assemble the diffusion stress of the mixture momentum equation with the sign and the coefficient beta_d beta_c / rho_m of its derivation, reproducing a solution worked out by hand to within the discretization error.'
+    max_threads = 1 # see libmesh issue #3808
+  []
+  [momentum_drift_flux_verification_harmonic]
+    type = CSVDiff
+    input = 'momentum-drift-flux-verification.i'
+    cli_args = "FVInterpolationMethods/harmonic/type=FVHarmonicAverage
+                LinearFVKernels/drift_stress/coeff_interp_method=harmonic
+                Outputs/file_base=momentum-drift-flux-verification-harmonic"
+    # The coefficient alpha (1 - alpha) varies across every face, most near the ends, so the
+    # harmonic mean moves the L2 error from 4.4e-5 with the arithmetic mean to 1.8e-4
+    csvdiff = 'momentum-drift-flux-verification-harmonic.csv'
+    design = 'LinearWCNSFV2PMomentumDriftFlux.md FVHarmonicAverage.md'
+    requirement = 'The system shall interpolate the coefficient of the diffusion stress to the faces with a harmonic mean when asked to.'
     max_threads = 1 # see libmesh issue #3808
   []
 
