@@ -30,7 +30,6 @@
       type = 'Exodiff'
       input = '3D_lambda1.i'
       exodiff = '3D_lambda1_out.e'
-      mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
       recover = false
       detail = 'in 3D with lambda = 1.'
     []
@@ -38,7 +37,6 @@
       type = 'Exodiff'
       input = '3D_lambda0p5.i'
       exodiff = '3D_lambda0p5_out.e'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'in 3D with lambda = 0.5.'
     []
@@ -46,7 +44,6 @@
       type = 'Exodiff'
       input = '3D_lambda0.i'
       exodiff = '3D_lambda0_out.e'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'in 3D with lambda = 0.'
     []
@@ -77,7 +74,6 @@
                  'UserObjects/inout_test/ray_direction="1 0 0"'
       exodiff = '3D_lambda0p5_out.e'
       prereq = 'sbm_test/3D_lambda_0p5'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'in 3D.'
     []
