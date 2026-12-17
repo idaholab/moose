@@ -11,6 +11,7 @@
 
 #include "LinearFVFluxKernel.h"
 #include "NavierStokesMethods.h"
+#include "FVFaceInterpolationMethod.h"
 
 #include <set>
 
@@ -43,6 +44,17 @@ protected:
   Real faceCoefficient(const Coefficient & coefficient,
                        const Moose::StateArg & state,
                        Moose::FV::InterpMethod method) const;
+
+  /**
+   * The value on the current face of a coefficient of the slip flux, interpolated on an internal
+   * face with a face interpolation method object. A boundary face takes the value on the side of
+   * the kernel's blocks.
+   * @param coefficient callable evaluating the coefficient at a space argument and a state
+   */
+  template <typename Coefficient>
+  Real faceCoefficient(const Coefficient & coefficient,
+                       const Moose::StateArg & state,
+                       const FVFaceInterpolationMethod & method) const;
 
   /// The dimension of the simulation
   const unsigned int _dim;
@@ -87,4 +99,18 @@ LinearWCNSFV2PDriftFluxBase::faceCoefficient(const Coefficient & coefficient,
   Real face_value;
   Moose::FV::interpolate(method, face_value, elem_value, neighbor_value, *_current_face_info, true);
   return face_value;
+}
+
+template <typename Coefficient>
+Real
+LinearWCNSFV2PDriftFluxBase::faceCoefficient(const Coefficient & coefficient,
+                                             const Moose::StateArg & state,
+                                             const FVFaceInterpolationMethod & method) const
+{
+  if (Moose::FV::onBoundary(*this, *_current_face_info))
+    return coefficient(currentFaceArg(), state);
+
+  return method.interpolate(*_current_face_info,
+                            coefficient(makeElemArg(_current_face_info->elemPtr()), state),
+                            coefficient(makeElemArg(_current_face_info->neighborPtr()), state));
 }

@@ -55,6 +55,12 @@
   []
 []
 
+[FVInterpolationMethods]
+  [average]
+    type = FVGeometricAverage
+  []
+[]
+
 [LinearFVKernels]
   [diffusion]
     type = LinearFVDiffusion
@@ -72,7 +78,7 @@
     fraction_dispersed = alpha
     # The coefficient is a weight on an advective flux, not a diffusivity, so the arithmetic
     # average is the second order choice for it
-    density_interp_method = average
+    coeff_interp_method = average
   []
 []
 

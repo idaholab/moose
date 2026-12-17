@@ -23,6 +23,8 @@ public:
   WCNSLinearFVScalarTransportPhysics(const InputParameters & parameters);
 
 protected:
+  virtual void addFVInterpolationMethods() override;
+
   /**
    * Return the functor scaled by the porosity for porous flow, the functor itself otherwise
    * @param functor functor or number to scale
@@ -34,7 +36,6 @@ protected:
 
 private:
   virtual void addSolverVariables() override;
-  virtual void addFVInterpolationMethods() override;
 
   /**
    * Functions adding kernels for the incompressible / weakly-compressible scalar transport

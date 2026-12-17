@@ -102,7 +102,7 @@ k_d = 1
   []
   [mixture_drift_flux_x]
     type = LinearWCNSFV2PMomentumDriftFlux
-    density_interp_method = average
+    coeff_interp_method = average
     fraction_dispersed = phase_2
     momentum_component = x
     rho_d = ${rho_d}
@@ -113,7 +113,7 @@ k_d = 1
   []
   [mixture_drift_flux_y]
     type = LinearWCNSFV2PMomentumDriftFlux
-    density_interp_method = average
+    coeff_interp_method = average
     fraction_dispersed = phase_2
     momentum_component = y
     rho_d = ${rho_d}

@@ -11,6 +11,7 @@
 
 #include "MathFVUtils.h"
 #include "LinearWCNSFV2PDriftFluxBase.h"
+#include "FVInterpolationMethodInterface.h"
 
 class LinearFVBoundaryCondition;
 
@@ -40,7 +41,8 @@ class LinearFVBoundaryCondition;
  * \f$ \beta_c / \rho_m \to 1 \f$. See Manninen, M., Taivassalo, V. and Kallio, S., "On the
  * mixture model for multiphase flow", VTT Publications 288 (1996).
  */
-class LinearWCNSFV2PMomentumDriftFlux : public LinearWCNSFV2PDriftFluxBase
+class LinearWCNSFV2PMomentumDriftFlux : public LinearWCNSFV2PDriftFluxBase,
+                                        public FVInterpolationMethodInterface
 {
 public:
   static InputParameters validParams();
@@ -93,6 +95,10 @@ protected:
 
   /// The face interpolation method for the density
   const Moose::FV::InterpMethod _density_interp_method;
+
+  /// Face interpolation method for the coefficient; when null, the deprecated
+  /// 'density_interp_method' is used
+  const FVFaceInterpolationMethod * const _coeff_interp_method;
 
   /// Face flux
   Real _face_flux;

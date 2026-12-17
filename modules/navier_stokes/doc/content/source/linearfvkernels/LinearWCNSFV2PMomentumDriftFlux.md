@@ -54,8 +54,13 @@ structure so that both diagonals stay non-negative. The right hand side carries 
 minus the surrogate, so the two cancel at convergence and the converged solution does not depend on
 the surrogate.
 
+On internal faces the coefficient $\beta_d \beta_c / \rho_m$ is interpolated from the two
+adjacent cells with the face interpolation method named by
+[!param](/LinearFVKernels/LinearWCNSFV2PMomentumDriftFlux/coeff_interp_method), for instance an
+[FVGeometricAverage.md] or an [FVHarmonicAverage.md].
+
 The user can set the slip velocity from their own calculations. However, we recommend the usage of
-[WCNSFV2PSlipVelocityFunctorMaterial.md] for computing it, which also supplies the diffusion
+[WCNSFV2PSlipVelocityFunctorMaterial.md] for computing it, which also supplies the drift
 velocity that the phase transport equation requires.
 
 !alert note

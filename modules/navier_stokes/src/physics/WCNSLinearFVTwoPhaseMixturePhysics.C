@@ -12,6 +12,7 @@
 #include "WCNSFVFluidHeatTransferPhysics.h"
 #include "WCNSLinearFVFluidHeatTransferPhysics.h"
 #include "WCNSFVFlowPhysics.h"
+#include "NSFVUtils.h"
 
 registerNavierStokesPhysicsBaseTasks("NavierStokesApp", WCNSLinearFVTwoPhaseMixturePhysics);
 registerWCNSFVScalarTransportBaseTasks("NavierStokesApp", WCNSLinearFVTwoPhaseMixturePhysics);
@@ -360,6 +361,17 @@ WCNSLinearFVTwoPhaseMixturePhysics::scalarConservativeDensity(const VariableName
 }
 
 void
+WCNSLinearFVTwoPhaseMixturePhysics::addFVInterpolationMethods()
+{
+  WCNSLinearFVScalarTransportPhysics::addFVInterpolationMethods();
+
+  // The face interpolation of the coefficient of the diffusion stress
+  if (_use_drift_flux)
+    NS::addFVFaceInterpolationMethod(
+        getProblem(), getFactory(), getParam<MooseEnum>("density_interp_method"));
+}
+
+void
 WCNSLinearFVTwoPhaseMixturePhysics::setDriftVelocityParams(InputParameters & params) const
 {
   params.set<MooseFunctorName>("u_drift") = "vel_drift_x";
@@ -578,7 +590,8 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseDriftFluxTerm()
     params.set<LinearVariableName>("variable") = _flow_equations_physics->getVelocityNames()[dim];
     setRelativeVelocityParams(params);
     params.set<MooseEnum>("momentum_component") = NS::directions[dim];
-    params.set<MooseEnum>("density_interp_method") = getParam<MooseEnum>("density_interp_method");
+    params.set<InterpolationMethodName>("coeff_interp_method") =
+        std::string(getParam<MooseEnum>("density_interp_method"));
     getProblem().addLinearFVKernel(
         object_type, prefix() + "drift_flux_" + NS::directions[dim], params);
   }

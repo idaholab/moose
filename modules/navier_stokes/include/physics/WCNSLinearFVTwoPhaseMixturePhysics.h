@@ -38,6 +38,9 @@ private:
    */
   virtual void setDriftVelocityParams(InputParameters & params) const override;
 
+  /// Also adds the face interpolation method of the drift flux coefficient
+  virtual void addFVInterpolationMethods() override;
+
   /// The phase fraction is advected by the mixture flux and by the drift of the dispersed phase
   virtual std::string scalarAdvectionKernelType() const override
   {

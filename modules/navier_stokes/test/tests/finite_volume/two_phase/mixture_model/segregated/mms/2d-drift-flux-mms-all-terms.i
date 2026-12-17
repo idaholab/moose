@@ -272,7 +272,7 @@ advected_interp_method = 'average'
     rho_d = rho_d_t
     rho_c = rho_c_t
     fraction_dispersed = phase_2
-    density_interp_method = 'average'
+    coeff_interp_method = average
   []
   [v_drift_flux]
     type = LinearWCNSFV2PMomentumDriftFlux
@@ -283,7 +283,7 @@ advected_interp_method = 'average'
     rho_d = rho_d_t
     rho_c = rho_c_t
     fraction_dispersed = phase_2
-    density_interp_method = 'average'
+    coeff_interp_method = average
   []
   [u_gravity]
     type = LinearFVSource
