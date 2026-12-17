@@ -79,7 +79,6 @@ cp_d = 10
         phase_1_thermal_conductivity_name = ${k}
 
         phase_2_density_name = 'rho_d_t'
-        phase_2_density_time_derivative = 'drho_d_dt'
         phase_2_viscosity_name = ${mu_d}
         phase_2_specific_heat_name = ${cp_d}
         phase_2_thermal_conductivity_name = ${k_d}

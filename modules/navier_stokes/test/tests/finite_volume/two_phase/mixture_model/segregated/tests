@@ -383,6 +383,14 @@
       detail = 'a mixture model is used with buoyancy and a skewed mesh, as buoyancy forces reconstruction has not yet been implemented.'
       max_threads = 1 # see libmesh issue #3808
     []
+    [density_time_derivative_without_mass_density_transient]
+      type = RunException
+      input = 'channel-drift-flux-physics.i'
+      cli_args = "Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/phase_2_density_time_derivative=0"
+      expect_err = "Parameter 'phase_2_density_time_derivative' should not be set by the user if parameter 'add_mass_density_transient' has not been set to 'true'"
+      detail = 'a phase density time derivative is given without the mixture density storage term, the only term that uses it.'
+      max_threads = 1 # see libmesh issue #3808
+    []
     [mass_transfer_prescribed_and_closed]
       type = RunException
       input = 'interfacial-mass-transfer-verification.i'

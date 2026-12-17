@@ -275,6 +275,10 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
     errorDependentParameter("add_drift_flux_momentum_terms", "true", {"density_interp_method"});
   if (!getParam<bool>("use_dispersed_phase_drag_model"))
     errorDependentParameter("use_dispersed_phase_drag_model", "true", {"particle_diameter"});
+  if (!getParam<bool>("add_mass_density_transient"))
+    errorDependentParameter("add_mass_density_transient",
+                            "true",
+                            {"phase_1_density_time_derivative", "phase_2_density_time_derivative"});
   // The drag model forms its particle Reynolds number from the slip velocity, so it is solved
   // inside the slip closure rather than supplied to it
   checkSecondParamNotSetIfFirstOneTrue("use_dispersed_phase_drag_model",
