@@ -5,7 +5,6 @@ import unittest
 
 import mooseutils
 import pandas
-from mooseutils import fuzzyAbsoluteEqual
 
 # ---------------------------------------------------------------------------------------------
 # Combined space and time refinement
@@ -13,8 +12,8 @@ from mooseutils import fuzzyAbsoluteEqual
 # A pure time refinement on a fixed mesh plateaus once the temporal error drops below the spatial
 # error, so the measured slope stops being the temporal order. Refining the mesh and the time step
 # together with dt proportional to h avoids that: the total error is O(h^2) + O(dt^2), so a scheme
-# that is second order in both gives a clean slope of two, while a first order time integrator pulls
-# the combined slope down to one. The study below relies on exactly that contrast.
+# that is second order in both gives a clean slope of two, while a first order term pulls the
+# combined slope down towards one.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -86,8 +85,7 @@ def _order(rows, label):
 
 def check_temporal_convergence(
     extra_args,
-    expected_order,
-    tol=0.3,
+    min_order,
     input_file=_ALL_TERMS,
     prefix="at",
     labels=_ALL_FIELDS,
@@ -97,7 +95,7 @@ def check_temporal_convergence(
     for label in labels:
         value = _order(rows, label)
         print("%s, %f" % (label, value))
-        assert fuzzyAbsoluteEqual(value, expected_order, tol)
+        assert value > min_order, "%s converges at %f, below %f" % (label, value, min_order)
 
 
 class TestAllTermsBDF2(unittest.TestCase):
@@ -109,14 +107,9 @@ class TestAllTermsBDF2(unittest.TestCase):
     def test(self):
         check_temporal_convergence(
             ["Executioner/scheme=bdf2"],
-            2.0,
-            # The velocity is super-convergent on the finest pair. The Dirichlet pressure boundary
-            # that makes the pressure system non-singular also carries a coarse mesh error which
-            # converges away quickly, so the fitted orders are about 2.10 and 2.71 and their mean
-            # sits above a 0.3 band. Both are at or above second order, so nothing has lost order,
-            # and the band is widened to admit that rather than to excuse a degradation: 0.5 still
-            # rejects the 1.22 and 0.85 that a first order term produces.
-            tol=0.5,
+            # One sided, since the x velocity converges at about 2.4 and only a loss of order is a
+            # failure. 1.8 rejects the 1.22 and 0.85 that a first order term produces.
+            1.8,
             input_file=_ALL_TERMS,
             prefix="at_bdf2",
             labels=_ALL_FIELDS,
