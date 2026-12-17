@@ -67,7 +67,7 @@ void
 AuxiliarySystem::initSolutionState()
 {
   SystemBase::initSolutionState();
-  LinearFVGradientManager::initializeLinearFVGradientHistoryStorage();
+  LinearFVGradientManager::initializeLinearFVGradientStateStorage();
 }
 
 void

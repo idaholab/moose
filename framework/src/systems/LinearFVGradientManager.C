@@ -118,16 +118,6 @@ LinearFVGradientManager::registerFVGradient(const unsigned int variable_number,
 
   resizeGradientStateStorage(container, oldest_state);
 
-  const auto & current_solution = _sys.system().current_local_solution;
-  if (current_solution && current_solution->initialized())
-  {
-    if (container.current_values.empty())
-      initializeContainer(container.current_values);
-    if (container.next_values.empty())
-      initializeContainer(container.next_values);
-    setCurrentGradientState(container);
-  }
-
   return LinearFVGradientReader(_sys, container.state_values, method, variable_number);
 }
 
@@ -246,10 +236,10 @@ LinearFVGradientManager::resizeGradientStateStorage(LinearFVGradientContainer & 
 }
 
 void
-LinearFVGradientManager::initializeLinearFVGradientHistoryStorage()
+LinearFVGradientManager::initializeLinearFVGradientStateStorage()
 {
   for (auto & [method, container] : _linear_fv_gradient_container_by_method)
-    for (const auto state : make_range(std::size_t(1), container.state_values.size()))
+    for (const auto state : index_range(container.state_values))
       if (container.state_values[state].empty())
       {
         GradientContainer state_values(_sys.mesh().dimension());
@@ -258,18 +248,6 @@ LinearFVGradientManager::initializeLinearFVGradientHistoryStorage()
               gradientStateVectorName(*method, state, component), true, libMesh::GHOSTED);
         container.state_values[state] = std::move(state_values);
       }
-}
-
-void
-LinearFVGradientManager::setCurrentGradientState(LinearFVGradientContainer & container) const
-{
-  mooseAssert(!container.state_values.empty(),
-              "Gradient state storage must contain a current state.");
-  auto & current_view = container.state_values[0];
-  current_view.clear();
-  current_view.reserve(container.current_values.size());
-  for (auto & component : container.current_values)
-    current_view.push_back(component.get());
 }
 
 std::string
@@ -289,14 +267,27 @@ LinearFVGradientManager::checkRestartedGradientHistory(const FVGradientMethod & 
     return;
 
   container.has_checked_restart_history = true;
-  if (container.state_values.size() <= 1)
-    return;
 
   const auto & app = _sys.feProblem().getMooseApp();
   if (!app.isRestarting() && !app.isRecovering())
     return;
 
   const auto & restartable_equation_systems = _sys.feProblem().getRestartableEquationSystems();
+
+  // The current gradient is missing from checkpoints written before it was stored on the system;
+  // it is then recomputed from the restored solution.
+  bool current_restored = true;
+  for (const auto component : index_range(container.state_values[0]))
+    for (const auto variable_number : container.variable_numbers)
+      current_restored &= restartable_equation_systems.isVariableRestored(
+          _sys.name(),
+          gradientStateVectorName(method, 0, component),
+          _sys.getVariable(0, variable_number).name());
+  container.has_computed_gradient = current_restored;
+
+  if (container.state_values.size() <= 1)
+    return;
+
   for (const auto state : make_range(std::size_t(1), container.state_values.size()))
     for (const auto component : index_range(container.state_values[state]))
     {
@@ -326,11 +317,11 @@ LinearFVGradientManager::checkRestartedGradientHistory(const FVGradientMethod & 
 LinearFVGradientManager::LinearFVGradientContainer &
 LinearFVGradientManager::computeLinearFVGradientContainer(const FVGradientMethod & method)
 {
-  // Gradient requests can be registered before the current solution vector exists, so the current
-  // and replacement fields cannot always be created when the request is recorded. These fields
-  // must be zero clones of the solution vector to inherit its finalized layout and parallel type.
-  // Requests can also arrive after the normal initialization phase. Initializing immediately
-  // before computation handles both cases, while the empty checks make repeated calls harmless.
+  // Gradient requests can be registered before the current solution vector exists, so the
+  // replacement field cannot always be created when the request is recorded. It must be a zero
+  // clone of the solution vector to inherit its finalized layout and parallel type. Initializing
+  // immediately before computation handles this, while the empty checks make repeated calls
+  // harmless.
   initializeLinearFVGradientStorage();
 
   auto & container = libmesh_map_find(_linear_fv_gradient_container_by_method, &method);
@@ -341,7 +332,7 @@ LinearFVGradientManager::computeLinearFVGradientContainer(const FVGradientMethod
               "Gradient storage must be initialized before gradient computation.");
   mooseAssert(!container.next_values.empty(),
               "Replacement gradient storage must be initialized before gradient computation.");
-  mooseAssert(container.next_values.size() == container.current_values.size(),
+  mooseAssert(container.next_values.size() == container.state_values[0].size(),
               "Next and current gradient containers must have the same size.");
 
   method.computeGradient(_sys, container.next_values, container.variable_numbers);
@@ -354,10 +345,12 @@ LinearFVGradientManager::finalizeLinearFVGradientContainer(LinearFVGradientConta
 {
   mooseAssert(!container.state_values.empty(),
               "Gradient state storage must contain a current state.");
-  mooseAssert(container.next_values.size() == container.current_values.size(),
+  mooseAssert(container.next_values.size() == container.state_values[0].size(),
               "Next and current gradient containers must have the same size.");
-  container.current_values.swap(container.next_values);
-  setCurrentGradientState(container);
+  // Swap the vector contents rather than the owning pointers so the current state keeps its system
+  // vectors, and the views in state_values stay valid.
+  for (const auto component : index_range(container.next_values))
+    container.state_values[0][component]->swap(*container.next_values[component]);
 
   if (!container.has_initialized_history)
   {
@@ -374,11 +367,8 @@ LinearFVGradientManager::initializeLinearFVGradientStorage()
 {
   for (auto & [method, container] : _linear_fv_gradient_container_by_method)
   {
-    if (container.current_values.empty())
-      initializeContainer(container.current_values);
     if (container.next_values.empty())
       initializeContainer(container.next_values);
-    setCurrentGradientState(container);
     checkRestartedGradientHistory(*method, container);
   }
 }
@@ -388,7 +378,6 @@ LinearFVGradientManager::rebuildLinearFVGradientStorage()
 {
   for (auto & method_container_pair : _linear_fv_gradient_container_by_method)
   {
-    method_container_pair.second.current_values.clear();
     method_container_pair.second.next_values.clear();
     method_container_pair.second.has_computed_gradient = false;
   }
