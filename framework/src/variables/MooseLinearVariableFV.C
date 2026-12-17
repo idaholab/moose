@@ -350,11 +350,11 @@ MooseLinearVariableFV<Real>::evaluateDot(const FaceArg & face, const StateArg & 
     return evaluateDot(elem_arg, state);
 
   // A boundary condition writes the face value as u_f = m u_C + r, with m the sensitivity
-  // computeBoundaryValueMatrixContribution() supplies, so du_f/dt = m du_C/dt: a Dirichlet
-  // condition has m = 0 and carries no time derivative of its own, extrapolated, Neumann and
-  // symmetry conditions have m = 1 and follow their cell, and a Robin condition blends the two.
-  // The dr/dt term is dropped, as MooseVariableFV drops it on a Dirichlet face whose prescribed
-  // value is a function of time.
+  // computeBoundaryValueMatrixContribution() supplies, so du_f/dt = m du_C/dt + dr/dt: a Dirichlet
+  // condition has m = 0, extrapolated, Neumann and symmetry conditions have m = 1, and a Robin
+  // condition blends the two. Only m du_C/dt is returned. dr/dt, the time variation of the
+  // boundary data and of a two-term expansion's cell gradient, is not available from the boundary
+  // conditions and is dropped, as MooseVariableFV returns zero on every Dirichlet face.
   auto * const adv_bc = dynamic_cast<LinearFVAdvectionDiffusionBC *>(bc_pointer);
   if (!adv_bc)
     return 0;
