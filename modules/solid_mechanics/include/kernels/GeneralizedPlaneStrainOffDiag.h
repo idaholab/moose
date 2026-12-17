@@ -42,7 +42,9 @@ protected:
 
   const MaterialProperty<RankFourTensor> & _Jacobian_mult;
   const std::vector<MaterialPropertyName> _eigenstrain_names;
-  std::vector<const MaterialProperty<RankTwoTensor> *> _deigenstrain_dT;
+  /// Temperature derivatives of the eigenstrains, with the blocks on which they are declared
+  std::vector<std::pair<const MaterialProperty<RankTwoTensor> *, std::set<SubdomainID>>>
+      _deigenstrain_dT;
 
   /// Variable number of the out-of-plane strain scalar variable
   unsigned int _scalar_out_of_plane_strain_var;

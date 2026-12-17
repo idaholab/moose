@@ -79,11 +79,18 @@ GeneralizedPlaneStrainOffDiag::GeneralizedPlaneStrainOffDiag(const InputParamete
   for (unsigned int i = 0; i < _num_disp_var; ++i)
     _disp_var.push_back(&_subproblem.getStandardVariable(_tid, nl_vnames[i]));
 
-  // The eigenstrain derivatives are only needed for the temperature coupling
+  // The eigenstrain derivatives are only needed for the temperature coupling. Materials on
+  // different blocks can declare eigenstrains of the same name, and only some of them may declare a
+  // derivative, so each derivative is used only on the blocks that declare it.
   if (_temp_var)
     for (const auto i : index_range(_deigenstrain_dT))
-      _deigenstrain_dT[i] = &getMaterialPropertyDerivative<RankTwoTensor>(
-          _base_name + _eigenstrain_names[i], _temp_var->name());
+    {
+      const auto name =
+          derivativePropertyNameFirst(_base_name + _eigenstrain_names[i], _temp_var->name());
+      _deigenstrain_dT[i] = getBlockMaterialProperty<RankTwoTensor>(name);
+      if (_deigenstrain_dT[i].first)
+        markMatPropRequested(name);
+    }
 
   if (isParamValid("scalar_variable_index_provider") &&
       !isParamValid("scalar_out_of_plane_strain_index"))
@@ -159,17 +166,18 @@ GeneralizedPlaneStrainOffDiag::computeTempOffDiagJacobianScalar(unsigned int jva
     // d(stress)/dT = -C : d(eigenstrain)/dT.
     prepareMatrixTag(_assembly, jvar, _var.number());
     MooseVariableScalar & jv = _sys.getScalarVariable(_tid, jvar);
-    unsigned int n_eigenstrains = _deigenstrain_dT.size();
+    const auto subdomain = _current_elem->subdomain_id();
 
     for (_i = 0; _i < _test.size(); ++_i)
       for (_j = 0; _j < jv.order(); ++_j)
         for (_qp = 0; _qp < _qrule->n_points(); ++_qp)
-          for (unsigned int ies = 0; ies < n_eigenstrains; ++ies)
-            _local_ke(_j, _i) -=
-                _JxW[_qp] * _coord[_qp] *
-                (_Jacobian_mult[_qp] * (*_deigenstrain_dT[ies])[_qp])(
-                    _scalar_out_of_plane_strain_direction, _scalar_out_of_plane_strain_direction) *
-                _test[_i][_qp];
+          for (const auto & [deigenstrain_dT, blocks] : _deigenstrain_dT)
+            if (blocks.count(subdomain))
+              _local_ke(_j, _i) -= _JxW[_qp] * _coord[_qp] *
+                                   (_Jacobian_mult[_qp] * (*deigenstrain_dT)[_qp])(
+                                       _scalar_out_of_plane_strain_direction,
+                                       _scalar_out_of_plane_strain_direction) *
+                                   _test[_i][_qp];
     accumulateTaggedLocalMatrix();
   }
 }

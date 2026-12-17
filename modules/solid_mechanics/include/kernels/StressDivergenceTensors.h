@@ -47,6 +47,9 @@ protected:
   RankFourTensor finiteDeformStressDerivative(const RankTwoTensor & Fhat) const;
   /// Fill _locked_jacobian for the trial functions of displacement component coupled_component
   void computeLockedFiniteDeformJacobian(unsigned int coupled_component);
+  /// Sum of the eigenstrain derivatives with respect to the coupled variable cvar at the current
+  /// quadrature point
+  RankTwoTensor totalEigenstrainDerivative(unsigned int cvar) const;
 
   /// Base name of the material system that this kernel applies to
   const std::string _base_name;
@@ -84,8 +87,10 @@ protected:
   /// Displacement variables IDs
   std::vector<unsigned int> _disp_var;
 
-  /// eigen strain derivatives wrt coupled variables
-  std::vector<std::vector<const MaterialProperty<RankTwoTensor> *>> _deigenstrain_dargs;
+  /// eigen strain derivatives wrt coupled variables, with the blocks on which they are declared
+  std::vector<
+      std::vector<std::pair<const MaterialProperty<RankTwoTensor> *, std::set<SubdomainID>>>>
+      _deigenstrain_dargs;
 
   const bool _out_of_plane_strain_coupled;
   const VariableValue * const _out_of_plane_strain;
