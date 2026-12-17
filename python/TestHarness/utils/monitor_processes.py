@@ -180,7 +180,7 @@ class MemoryMonitor:
 
     def set_active_pids(self: "MemoryMonitor", pids: set[int]) -> None:
         """
-        Update the list of ppids for the sampler to use.
+        Update the list of pids for the sampler to use.
 
         Update the list of root pids that the sampler will use to build the
         list of processes that will be sampled
