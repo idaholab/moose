@@ -74,6 +74,10 @@ NSFVMixtureFunctorMaterialTempl<is_ad>::NSFVMixtureFunctorMaterialTempl(
   if (!mass_weighted_names.empty() && (!_phase_1_density || !_phase_2_density))
     paramError("mass_weighted_prop_names",
                "Mass weighted properties require 'phase_1_density' and 'phase_2_density'.");
+  if (mass_weighted_names.empty() && (_phase_1_density || _phase_2_density))
+    paramError(_phase_1_density ? "phase_1_density" : "phase_2_density",
+               "The phase densities are only used by the mass weighted properties, and "
+               "'mass_weighted_prop_names' is empty.");
 
   if (_phase_1_names.size() != _phase_2_names.size())
     paramError("phase_2_names", "Phase 1 and Phase 2 names do not have the same length.");

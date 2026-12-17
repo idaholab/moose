@@ -534,8 +534,14 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::ishiiZuberSlipSpeed(
 {
   const GenericReal<is_ad> one_minus = std::max(1.0 - alpha, GenericReal<is_ad>(0.0));
   const GenericReal<is_ad> denominator = buoyancy + m_f_inf;
-  if (MetaPhysicL::raw_value(denominator) <= 0.0 || MetaPhysicL::raw_value(sigma) <= 0.0 ||
-      MetaPhysicL::raw_value(rho_c) <= 0.0 || MetaPhysicL::raw_value(one_minus) <= 0.0)
+  if (MetaPhysicL::raw_value(sigma) <= 0.0 || MetaPhysicL::raw_value(rho_c) <= 0.0)
+    ::mooseError("The Ishii-Zuber drag law needs a positive surface tension and continuous phase "
+               "density, got ",
+               MetaPhysicL::raw_value(sigma),
+               " and ",
+               MetaPhysicL::raw_value(rho_c),
+               ".");
+  if (MetaPhysicL::raw_value(denominator) <= 0.0 || MetaPhysicL::raw_value(one_minus) <= 0.0)
     return 0.0;
 
   // This form is taken from Hibiki and Ishii (2003), cited in full in the header.
