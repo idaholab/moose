@@ -364,7 +364,36 @@
       # the solve aborts once the Jacobian check is complete. Without the segment geometry
       # derivatives the relative error is 8.5e-3.
       ratio_tol = 4e-6
-      detail = 'for three-dimensional frictional penalty contact, and'
+      detail = 'for three-dimensional frictional penalty contact,'
+    []
+    [lm_2d_aligned_nodes]
+      type = PetscJacobianTester
+      input = ../sliding_block/edge_dropping/two_equal_blocks_slide_2d.i
+      cli_args = 'Mesh/right_block/nx=4 Mesh/right_block/ny=6 Mesh/right_block/ymin=-0.75 '
+                 'Mesh/right_block/ymax=0.75 ICs/normal_lm/type=ConstantIC '
+                 'ICs/normal_lm/variable=normal_lm ICs/normal_lm/value=1e4 '
+                 'ICs/normal_lm/block=secondary_lower Variables/normal_lm/use_dual=false '
+                 'Physics/SolidMechanics/QuasiStatic/all/strain=SMALL '
+                 'Physics/SolidMechanics/QuasiStatic/all/incremental=false '
+                 'Materials/stress_left/type=ComputeLinearElasticStress '
+                 'Materials/stress_right/type=ComputeLinearElasticStress '
+                 'GlobalParams/volumetric_locking_correction=false '
+                 'GlobalParams/segment_geometry_derivatives=true Executioner/num_steps=1 '
+                 'Outputs/csv=false'
+      run_sim = false
+      # Every secondary node, including both face ends, is aligned with an interior node of the
+      # longer primary face, so the mortar segments continue past every aligned node and the test
+      # checks that the segment end points follow the secondary nodes. The initial normal Lagrange
+      # multiplier keeps the contact active and sets the solution norm, which scales the
+      # finite-difference step to 2.2e-6. This is 3.6 times the distance of 6.25e-7 (the 5e-6
+      # reference coordinate tolerance on primary elements of length 0.25) within which projections
+      # snap to the aligned nodes. A multiplier of 1e5 increases this margin to 11 but also the
+      # relative error to 2.5e-7. A linear elastic bulk response with an exact Jacobian isolates the
+      # contact Jacobian. The relative error is 7.8e-9, and 1.3e-3 without the segment geometry
+      # derivatives.
+      ratio_tol = 1e-7
+      detail = 'for two-dimensional frictionless Lagrange-multiplier contact with secondary nodes '
+               'aligned with primary nodes, and'
     []
     [friction_2d_rz]
       type = PetscJacobianTester
@@ -380,6 +409,25 @@
       ratio_tol = 1e-7
       detail = 'for axisymmetric frictional Lagrange-multiplier contact.'
     []
+  []
+
+  [segment_geometry_derivatives_face_end_sparsity]
+    type = RunApp
+    input = ../sliding_block/edge_dropping/two_equal_blocks_slide_2d.i
+    cli_args = 'ICs/normal_lm/type=ConstantIC ICs/normal_lm/variable=normal_lm '
+               'ICs/normal_lm/value=1e4 ICs/normal_lm/block=secondary_lower '
+               'GlobalParams/segment_geometry_derivatives=true Executioner/solve_type=NEWTON '
+               'Executioner/num_steps=1 Problem/error_on_jacobian_nonzero_reallocation=true '
+               'Outputs/csv=false'
+    # The secondary and primary faces end at aligned nodes, which separate as the blocks deform. The
+    # initial normal Lagrange multiplier keeps every secondary node in contact, so the active set
+    # does not change the sparsity, and the reallocation check fails on any Jacobian entry that the
+    # first Jacobian does not set.
+    design = 'AutomaticMortarGeneration.md'
+    issues = '#34177'
+    requirement = 'Two-dimensional mortar contact shall keep the Jacobian sparsity of the first '
+                  'evaluation when it includes the segment geometry derivatives and the aligned '
+                  'ends of the secondary and primary faces separate.'
   []
 
   [segment_geometry_derivatives_dual_penalty_error]

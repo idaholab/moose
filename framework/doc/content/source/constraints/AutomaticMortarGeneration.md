@@ -48,8 +48,10 @@ mortar segment `JxW` and coordinate transformation. The residual is unchanged.
 The segmentation is only piecewise smooth in the displacements: it changes when a node crosses
 another node or edge, when clipping or triangulation changes, and when the contact active set
 changes. The Jacobian is consistent with the residual on a fixed, nondegenerate segmentation and
-active set. Where segment end points from secondary and primary nodes coincide in 2D, their
-derivatives are taken to be zero. Residual-only evaluations use the `Real` geometry.
+active set. Where a segment ends at a secondary node aligned with a primary node in 2D, the end
+point follows the secondary node if the primary face continues beyond the aligned primary node. If
+the primary face ends there, the derivatives of the end point are taken to be zero.
+Residual-only evaluations use the `Real` geometry.
 
 The geometry is still computed with `Real` numbers. Each projection that defines a segment end
 point, vertex, or quadrature point is a nonlinear equation $\boldsymbol{F}(\boldsymbol{\xi},

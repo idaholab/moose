@@ -2317,30 +2317,68 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
   // dxi = -dF/(dF/dxi), where dF holds the derivatives of the node positions and normals at fixed
   // xi.
   const auto cross = [](const auto & u, const auto & v) { return u(0) * v(1) - u(1) * v(0); };
+
+  // Whether the primary face continues beyond the primary node of a segment end point at aligned
+  // secondary and primary nodes. At an interior secondary node, the aligned node projection then
+  // pairs the next secondary element with the next primary element. At an end of the secondary
+  // face, a secondary node that moves beyond the aligned primary node projects onto the next
+  // primary element, which the projection accepts unless that element is too oblique to the nodal
+  // normal.
+  const auto primary_face_continues = [&](const Real xi1, const Real xi2)
+  {
+    const Node * const aligned_secondary_node = secondary_elem.node_ptr(xi1 < 0 ? 0 : 1);
+    for (const Elem * const neighbor :
+         libmesh_map_find(_nodes_to_secondary_elem_map, aligned_secondary_node->id()))
+      if (neighbor != &secondary_elem)
+      {
+        const auto it = _secondary_node_and_elem_to_xi2_primary_elem.find(
+            std::make_pair(aligned_secondary_node, neighbor));
+        return it != _secondary_node_and_elem_to_xi2_primary_elem.end() &&
+               std::abs(it->second.first) == 1;
+      }
+
+    const Node * const aligned_primary_node = primary_elem.node_ptr(xi2 < 0 ? 0 : 1);
+    const auto & nodal_normal =
+        libmesh_map_find(_secondary_node_to_nodal_normal, aligned_secondary_node);
+    for (const Elem * const neighbor :
+         libmesh_map_find(_nodes_to_primary_elem_map, aligned_primary_node->id()))
+      if (neighbor != &primary_elem &&
+          std::abs((neighbor->point(0) - neighbor->point(1)).unit() * nodal_normal) <
+              std::cos(_minimum_projection_angle * libMesh::pi / 180))
+        return true;
+    return false;
+  };
+
   const auto end_point_derivatives = [&](const Real xi1, const Real xi2)
   {
     ADReal dxi1 = 0, dxi2 = 0;
     // Projections onto a node store exactly +/-1, so exact comparisons identify the nodes
     const bool secondary_node = std::abs(xi1) == 1;
     const bool primary_node = std::abs(xi2) == 1;
-    // Aligned secondary and primary nodes form a kink of the segmentation, whose derivative we take
-    // to be zero
-    if (secondary_node && primary_node)
-      return std::make_pair(dxi1, dxi2);
     mooseAssert(secondary_node || primary_node,
                 "A 2D mortar segment end point must come from a secondary or primary node");
+    // A primary face that ends at a primary node aligned with a secondary node bounds the part of
+    // the secondary face that it covers, so the segmentation has a kink there, whose derivative we
+    // take to be zero
+    const bool kink = secondary_node && primary_node && !primary_face_continues(xi1, xi2);
 
+    // At aligned nodes both projections are differentiated, and each one that does not apply gets
+    // zero derivatives. These keep the sparsity of the end point motion once the aligned nodes
+    // separate, because PETSc drops the preallocated entries that the first Jacobian does not set.
     if (secondary_node)
     {
-      // A secondary node projected onto the primary face along its nodal normal
+      // A secondary node projected onto the primary face along its nodal normal. Where the primary
+      // face continues beyond an aligned primary node, the end point follows the secondary node:
+      // the segmentation that the motion produces differs only by a sliver of first-order width on
+      // the next primary element, which changes the integrals at second order.
       const unsigned int node_index = xi1 < 0 ? 0 : 1;
       const auto & normal = libmesh_map_find(nodal_normals, secondary_elem.node_ptr(node_index));
       const auto primary_point = evaluate(primary_elem, xi2, false);
       const ADReal F = cross(primary_point.x - coordinate(secondary_elem, node_index), normal);
       const Real dF_dxi = cross(primary_point.dx_dxi, MetaPhysicL::raw_value(normal));
-      dxi2 = -F / dF_dxi;
+      dxi2 = kink ? 0 * F : -F / dF_dxi;
     }
-    else
+    if (primary_node)
     {
       // A primary node projected onto the secondary face along the interpolated nodal normal
       const auto secondary_point = evaluate(secondary_elem, xi1, true);
@@ -2349,7 +2387,7 @@ AutomaticMortarGeneration::mortarSegmentGeometryDerivatives(
       const Real dF_dxi =
           cross(secondary_point.dx_dxi, MetaPhysicL::raw_value(secondary_point.normal)) +
           cross(MetaPhysicL::raw_value(u), secondary_point.dnormal_dxi);
-      dxi1 = -F / dF_dxi;
+      dxi1 = secondary_node ? 0 * F : -F / dF_dxi;
     }
     // The Real projection converged to F = 0 within the Newton tolerance; only the derivatives
     // carry information
