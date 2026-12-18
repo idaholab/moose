@@ -88,7 +88,7 @@ k_d = 1
 
         # Drift flux parameters
         add_drift_flux_momentum_terms = true
-        density_interp_method = 'average'
+        coeff_interp_method = 'average'
 
         # Base phase material properties
         phase_1_density_name = ${rho}

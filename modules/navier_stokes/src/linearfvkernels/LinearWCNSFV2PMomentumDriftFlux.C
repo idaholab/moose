@@ -39,17 +39,10 @@ LinearWCNSFV2PMomentumDriftFlux ::validParams()
       momentum_component,
       "The component of the momentum equation that this kernel applies to.");
 
-  params.addParam<InterpolationMethodName>(
+  params.addRequiredParam<InterpolationMethodName>(
       "coeff_interp_method",
       "Face interpolation method for the coefficient of the diffusion stress, for instance an "
       "FVGeometricAverage or an FVHarmonicAverage.");
-  MooseEnum density_interp_method("average harmonic", "harmonic");
-  params.addDeprecatedParam<MooseEnum>(
-      "density_interp_method",
-      density_interp_method,
-      "Switch that can select face interpolation method for the density. Only used when "
-      "'coeff_interp_method' is not set.",
-      "Use 'coeff_interp_method' with an FVGeometricAverage or FVHarmonicAverage instead.");
 
   return params;
 }
@@ -59,12 +52,8 @@ LinearWCNSFV2PMomentumDriftFlux ::LinearWCNSFV2PMomentumDriftFlux(const InputPar
     FVInterpolationMethodInterface(this),
     _rho_c(getFunctor<Real>(NS::continuous_phase_density)),
     _index(getParam<MooseEnum>("momentum_component")),
-    _density_interp_method(
-        Moose::FV::selectInterpolationMethod(getParam<MooseEnum>("density_interp_method"))),
-    _coeff_interp_method(isParamValid("coeff_interp_method")
-                             ? &getFVFaceInterpolationMethod(
-                                   getParam<InterpolationMethodName>("coeff_interp_method"))
-                             : nullptr),
+    _coeff_interp_method(
+        getFVFaceInterpolationMethod(getParam<InterpolationMethodName>("coeff_interp_method"))),
     _face_flux(0.0),
     _slip_mass_flux(0.0),
     _gamma(0.0)
@@ -90,9 +79,7 @@ LinearWCNSFV2PMomentumDriftFlux::computeFlux()
   {
     return NS::diffusionStressCoefficient(_f_d(arg, state), _rho_d(arg, state), _rho_c(arg, state));
   };
-  const auto face_coefficient = _coeff_interp_method
-                                    ? faceCoefficient(coefficient, state, *_coeff_interp_method)
-                                    : faceCoefficient(coefficient, state, _density_interp_method);
+  const auto face_coefficient = faceCoefficient(coefficient, state, _coeff_interp_method);
 
   // The term is written as a flux carried by the slip velocity, so that the flux scale can be
   // reused below as the scale of the implicit surrogate.

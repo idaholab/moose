@@ -52,13 +52,24 @@
   [channel_physics_harmonic]
     type = CSVDiff
     input = 'channel-drift-flux-physics.i'
-    cli_args = "Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/density_interp_method=harmonic Outputs/file_base=channel-drift-flux-physics-harmonic"
+    cli_args = "Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/coeff_interp_method=harmonic Outputs/file_base=channel-drift-flux-physics-harmonic"
     # The gold is a link to the average interpolation's gold: the diffusion stress barely moves
     # these outputs, so the two means agree to eleven digits. The harmonic mean itself is verified
     # by momentum_drift_flux_verification_harmonic.
     csvdiff = 'channel-drift-flux-physics-harmonic.csv'
     design = 'WCNSLinearFVTwoPhaseMixturePhysics.md LinearWCNSFV2PMomentumDriftFlux.md'
     requirement = 'The system shall accept a harmonic face interpolation of the diffusion stress coefficient through the shorthand physics syntax and converge the two phase channel flow with it.'
+    max_threads = 1 # see libmesh issue #3808
+  []
+  [deprecated_density_interp_method]
+    type = RunException
+    input = 'lid-driven-two-phase-physics.i'
+    cli_args = "Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/add_drift_flux_momentum_terms=true
+                Physics/NavierStokes/TwoPhaseMixtureSegregated/mixture/density_interp_method=average
+                --error-deprecated"
+    expect_err = "'density_interp_method' has been deprecated and will be removed on 06/30/2027. Please use 'coeff_interp_method' instead."
+    design = 'WCNSLinearFVTwoPhaseMixturePhysics.md'
+    requirement = 'The system shall accept the former name of the diffusion stress coefficient interpolation parameter of the two phase mixture physics and report that it has been renamed.'
     max_threads = 1 # see libmesh issue #3808
   []
   [channel_outlet_phase_bounded]

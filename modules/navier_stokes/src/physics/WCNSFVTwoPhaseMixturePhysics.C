@@ -75,6 +75,7 @@ WCNSFVTwoPhaseMixturePhysics::commonMixtureParams()
       coeff_interp_method,
       "Face interpolation method for the coefficient beta_d beta_c / rho_m of the "
       "diffusion stress.");
+  params.deprecateParam("density_interp_method", "coeff_interp_method", "06/30/2027");
   params.addParam<bool>(
       "add_advection_slip_term", false, "Whether to use the advection-slip model");
   params.addParam<MooseFunctorName>(
@@ -123,7 +124,7 @@ WCNSFVTwoPhaseMixturePhysics::commonMixtureParams()
   params.addParamNamesToGroup("slip_linear_friction_name use_dispersed_phase_drag_model",
                               "Friction model");
   params.addParamNamesToGroup(NS::alpha_exchange + " add_phase_change_energy_term", "Phase change");
-  params.addParamNamesToGroup("add_drift_flux_momentum_terms density_interp_method",
+  params.addParamNamesToGroup("add_drift_flux_momentum_terms coeff_interp_method",
                               "Drift flux model");
   params.addParamNamesToGroup("add_advection_slip_term", "Advection slip model");
   return params;
@@ -273,7 +274,7 @@ WCNSFVTwoPhaseMixturePhysics::WCNSFVTwoPhaseMixturePhysics(const InputParameters
     paramError("add_drift_flux_momentum_terms",
                "Drift flux model cannot be used at the same time as the advection slip model");
   if (!getParam<bool>("add_drift_flux_momentum_terms"))
-    errorDependentParameter("add_drift_flux_momentum_terms", "true", {"density_interp_method"});
+    errorDependentParameter("add_drift_flux_momentum_terms", "true", {"coeff_interp_method"});
   if (!getParam<bool>("use_dispersed_phase_drag_model"))
     errorDependentParameter("use_dispersed_phase_drag_model", "true", {"particle_diameter"});
   // The drag model forms its particle Reynolds number from the slip velocity, so it is solved
@@ -359,7 +360,7 @@ WCNSFVTwoPhaseMixturePhysics::addPhaseDriftFluxTerm()
     params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
     params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
     params.set<MooseEnum>("momentum_component") = components[dim];
-    params.set<MooseEnum>("density_interp_method") = getParam<MooseEnum>("density_interp_method");
+    params.set<MooseEnum>("density_interp_method") = getParam<MooseEnum>("coeff_interp_method");
     params.set<UserObjectName>("rhie_chow_user_object") = _flow_equations_physics->rhieChowUOName();
     getProblem().addFVKernel(
         "WCNSFV2PMomentumDriftFlux", prefix() + "drift_flux_" + components[dim], params);

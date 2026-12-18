@@ -291,7 +291,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::WCNSLinearFVTwoPhaseMixturePhysics(
     paramError("add_drift_flux_momentum_terms",
                "Drift flux model cannot be used at the same time as the advection slip model");
   if (!getParam<bool>("add_drift_flux_momentum_terms"))
-    errorDependentParameter("add_drift_flux_momentum_terms", "true", {"density_interp_method"});
+    errorDependentParameter("add_drift_flux_momentum_terms", "true", {"coeff_interp_method"});
   if (!getParam<bool>("use_dispersed_phase_drag_model"))
     errorDependentParameter("use_dispersed_phase_drag_model",
                             "true",
@@ -398,7 +398,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addFVInterpolationMethods()
   // The face interpolation of the coefficient of the diffusion stress
   if (_use_drift_flux)
     NS::addFVFaceInterpolationMethod(
-        getProblem(), getFactory(), getParam<MooseEnum>("density_interp_method"));
+        getProblem(), getFactory(), getParam<MooseEnum>("coeff_interp_method"));
 }
 
 void
@@ -614,7 +614,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addPhaseDriftFluxTerm()
     setSlipVelocityParams(params);
     params.set<MooseEnum>("momentum_component") = NS::directions[dim];
     params.set<InterpolationMethodName>("coeff_interp_method") =
-        std::string(getParam<MooseEnum>("density_interp_method"));
+        std::string(getParam<MooseEnum>("coeff_interp_method"));
     getProblem().addLinearFVKernel(
         object_type, prefix() + "drift_flux_" + NS::directions[dim], params);
   }

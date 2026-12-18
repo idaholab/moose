@@ -93,12 +93,8 @@ protected:
   /// The index of the momentum component
   const unsigned int _index;
 
-  /// The face interpolation method for the density
-  const Moose::FV::InterpMethod _density_interp_method;
-
-  /// Face interpolation method for the coefficient; when null, the deprecated
-  /// 'density_interp_method' is used
-  const FVFaceInterpolationMethod * const _coeff_interp_method;
+  /// Face interpolation method for the coefficient of the diffusion stress
+  const FVFaceInterpolationMethod & _coeff_interp_method;
 
   /// Face flux
   Real _face_flux;

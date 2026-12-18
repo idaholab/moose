@@ -103,7 +103,7 @@ k_g = 1
 
       # Drift flux
       add_drift_flux_momentum_terms = true
-      density_interp_method = 'average'
+      coeff_interp_method = 'average'
 
       # Continuous phase is water, dispersed phase is air
       phase_1_density_name = ${rho_f}
