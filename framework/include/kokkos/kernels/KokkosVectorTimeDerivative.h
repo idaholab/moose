@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "KokkosVectorTimeKernelValue.h"
+#include "KokkosVectorTimeKernel.h"
 
-class KokkosVectorTimeDerivative : public Moose::Kokkos::VectorTimeKernelValue
+class KokkosVectorTimeDerivative : public Moose::Kokkos::VectorTimeKernel
 {
 public:
   static InputParameters validParams();
@@ -22,11 +22,11 @@ public:
   KOKKOS_FUNCTION void computeJacobianInternal(const Derived & kernel, AssemblyDatum & datum) const;
 
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real3 precomputeQpResidual(const unsigned int qp,
-                                                            AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 computeQpResidualValue(const unsigned int qp,
+                                                              AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real3
-  precomputeQpJacobian(const unsigned int j, const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianValueValue(const unsigned int qp,
+                                                   AssemblyDatum & datum) const;
 
 protected:
   const bool _lumping;
@@ -63,7 +63,9 @@ KokkosVectorTimeDerivative::computeJacobianInternal(const Derived & kernel,
       for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
       {
         Moose::Kokkos::Real3 value =
-            datum.JxW(qp) * kernel.template precomputeQpJacobian<Derived>(j, qp, datum);
+            datum.JxW(qp) * Moose::Kokkos::applyBlock<Moose::Kokkos::Real3>(
+                                kernel.template computeQpJacobianValueValue<Derived>(qp, datum),
+                                _phi(datum, j, qp));
 
         for (unsigned int i = ib; i < ie; ++i)
           local_ke[i - ib] += value * _test(datum, i, qp);
@@ -82,16 +84,16 @@ KokkosVectorTimeDerivative::computeJacobianInternal(const Derived & kernel,
 
 template <typename Derived>
 KOKKOS_FUNCTION Moose::Kokkos::Real3
-KokkosVectorTimeDerivative::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosVectorTimeDerivative::computeQpResidualValue(const unsigned int qp,
+                                                   AssemblyDatum & datum) const
 {
   return _u_dot(datum, qp);
 }
 
 template <typename Derived>
-KOKKOS_FUNCTION Moose::Kokkos::Real3
-KokkosVectorTimeDerivative::precomputeQpJacobian(const unsigned int j,
-                                                 const unsigned int qp,
-                                                 AssemblyDatum & datum) const
+KOKKOS_FUNCTION Real
+KokkosVectorTimeDerivative::computeQpJacobianValueValue(const unsigned int /* qp */,
+                                                        AssemblyDatum & /* datum */) const
 {
-  return _phi(datum, j, qp) * _du_dot_du;
+  return _du_dot_du;
 }

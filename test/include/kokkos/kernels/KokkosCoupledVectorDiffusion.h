@@ -19,22 +19,17 @@ public:
   KokkosCoupledVectorDiffusion(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpResidual(const unsigned int i,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real33 computeQpResidualGrad(const unsigned int qp,
+                                                              AssemblyDatum & datum) const;
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int i,
-                                         const unsigned int j,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianGradGrad(const unsigned int /* qp */,
+                                                 AssemblyDatum & /* datum */) const;
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpOffDiagJacobian(const unsigned int i,
-                                                const unsigned int j,
-                                                const unsigned int jvar,
-                                                const unsigned int qp,
-                                                AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpOffDiagJacobianGradGrad(const unsigned int jvar,
+                                                        const unsigned int qp,
+                                                        AssemblyDatum & datum) const;
 
 protected:
   const bool _current_state;
@@ -43,33 +38,26 @@ protected:
 };
 
 template <typename Derived>
-KOKKOS_FUNCTION Real
-KokkosCoupledVectorDiffusion::computeQpResidual(const unsigned int i,
-                                                const unsigned int qp,
-                                                AssemblyDatum & datum) const
+KOKKOS_FUNCTION Moose::Kokkos::Real33
+KokkosCoupledVectorDiffusion::computeQpResidualGrad(const unsigned int qp,
+                                                    AssemblyDatum & datum) const
 {
-  return -_grad_v(datum, qp).contract(_grad_test(datum, i, qp));
+  return -_grad_v(datum, qp);
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledVectorDiffusion::computeQpJacobian(const unsigned int /* i */,
-                                                const unsigned int /* j */,
-                                                const unsigned int /* qp */,
-                                                AssemblyDatum & /* datum */) const
+KokkosCoupledVectorDiffusion::computeQpJacobianGradGrad(const unsigned int /* qp */,
+                                                        AssemblyDatum & /* datum */) const
 {
   return 0;
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledVectorDiffusion::computeQpOffDiagJacobian(const unsigned int i,
-                                                       const unsigned int j,
-                                                       const unsigned int jvar,
-                                                       const unsigned int qp,
-                                                       AssemblyDatum & datum) const
+KokkosCoupledVectorDiffusion::computeQpOffDiagJacobianGradGrad(const unsigned int jvar,
+                                                               const unsigned int /* qp */,
+                                                               AssemblyDatum & /* datum */) const
 {
-  return jvar == _v_id && _current_state
-             ? -_grad_phi(datum, j, qp).contract(_grad_test(datum, i, qp))
-             : 0;
+  return jvar == _v_id && _current_state ? -1.0 : 0.0;
 }

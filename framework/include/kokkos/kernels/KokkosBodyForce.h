@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "KokkosKernelValue.h"
+#include "KokkosKernel.h"
 
-class KokkosBodyForce : public Moose::Kokkos::KernelValue
+class KokkosBodyForce : public Moose::Kokkos::Kernel
 {
 public:
   static InputParameters validParams();
@@ -19,7 +19,7 @@ public:
   KokkosBodyForce(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int, AssemblyDatum &) const;
+  KOKKOS_FUNCTION Real computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const;
 
 protected:
   /// Scale factor
@@ -31,7 +31,8 @@ protected:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosBodyForce::precomputeQpResidual(const unsigned int, AssemblyDatum &) const
+KokkosBodyForce::computeQpResidualValue(const unsigned int /* qp */,
+                                        AssemblyDatum & /* datum */) const
 {
   return -_scale * _postprocessor;
 }

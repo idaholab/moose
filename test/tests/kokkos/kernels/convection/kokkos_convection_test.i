@@ -22,12 +22,12 @@
   active = 'diff conv'
 
   [diff]
-    type = KokkosDiffusionPrecompute
+    type = KokkosDiffusion
     variable = convected
   []
 
   [conv]
-    type = KokkosConvectionPrecompute
+    type = KokkosConvection
     variable = convected
     velocity = '1.0 0.0 0.0'
   []

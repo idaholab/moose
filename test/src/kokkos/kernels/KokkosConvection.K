@@ -7,23 +7,23 @@
 //* Licensed under LGPL 2.1, please see LICENSE for details
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
-#include "KokkosConvectionPrecompute.h"
+#include "KokkosConvection.h"
 
-registerKokkosResidualObject("MooseTestApp", KokkosConvectionPrecompute);
+registerKokkosResidualObject("MooseTestApp", KokkosConvection);
 
 /**
  * This function defines the valid parameters for
  * this Kernel and their default values
  */
 InputParameters
-KokkosConvectionPrecompute::validParams()
+KokkosConvection::validParams()
 {
-  InputParameters params = KernelValue::validParams();
+  InputParameters params = Moose::Kokkos::Kernel::validParams();
   params.addRequiredParam<RealVectorValue>("velocity", "Velocity Vector");
   return params;
 }
 
-KokkosConvectionPrecompute::KokkosConvectionPrecompute(const InputParameters & parameters)
-  : KernelValue(parameters), _velocity(getParam<RealVectorValue>("velocity"))
+KokkosConvection::KokkosConvection(const InputParameters & parameters)
+  : Moose::Kokkos::Kernel(parameters), _velocity(getParam<RealVectorValue>("velocity"))
 {
 }

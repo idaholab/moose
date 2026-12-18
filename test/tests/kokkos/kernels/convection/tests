@@ -1,0 +1,22 @@
+[Tests]
+  issues = '#30655'
+  design = 'KokkosKernels/index.md'
+
+  [test]
+    type = 'Exodiff'
+    input = 'kokkos_convection_test.i'
+    exodiff = 'kokkos_convection_test_out.e'
+    requirement = 'The system shall solve, using Kokkos, a convection-diffusion problem with kernels whose residual coefficients multiply the test function value and gradient.'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+
+  [jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kokkos_convection_test.i'
+    requirement = 'The system shall compute, using Kokkos, the correct Jacobian of a kernel whose test function value coefficient depends on the solution gradient.'
+    issues = '#34086'
+    capabilities = 'kokkos'
+    compute_devices = 'cpu cuda xpu'
+  []
+[]

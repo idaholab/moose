@@ -9,14 +9,14 @@
 
 #pragma once
 
-#include "KokkosIntegratedBCValue.h"
+#include "KokkosIntegratedBC.h"
 
 /**
  * Boundary condition for convective heat flux where temperature and heat transfer coefficient are
  * given by auxiliary variables.  Typically used in multi-app coupling scenario. It is possible to
  * couple in a vector variable where each entry corresponds to a "phase".
  */
-class KokkosCoupledConvectiveHeatFluxBC : public Moose::Kokkos::IntegratedBCValue
+class KokkosCoupledConvectiveHeatFluxBC : public Moose::Kokkos::IntegratedBC
 {
 public:
   static InputParameters validParams();
@@ -24,11 +24,10 @@ public:
   KokkosCoupledConvectiveHeatFluxBC(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpJacobian(const unsigned int j,
-                                            const unsigned int qp,
-                                            AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianValueValue(const unsigned int qp,
+                                                   AssemblyDatum & datum) const;
 
 private:
   /// The number of components
@@ -45,8 +44,8 @@ private:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledConvectiveHeatFluxBC::precomputeQpResidual(const unsigned int qp,
-                                                        AssemblyDatum & datum) const
+KokkosCoupledConvectiveHeatFluxBC::computeQpResidualValue(const unsigned int qp,
+                                                          AssemblyDatum & datum) const
 {
   Real q = 0;
   Real u = _u(datum, qp);
@@ -57,13 +56,11 @@ KokkosCoupledConvectiveHeatFluxBC::precomputeQpResidual(const unsigned int qp,
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosCoupledConvectiveHeatFluxBC::precomputeQpJacobian(const unsigned int j,
-                                                        const unsigned int qp,
-                                                        AssemblyDatum & datum) const
+KokkosCoupledConvectiveHeatFluxBC::computeQpJacobianValueValue(const unsigned int qp,
+                                                               AssemblyDatum & datum) const
 {
   Real dq = 0;
-  Real phi = _phi(datum, j, qp);
   for (unsigned int c = 0; c < _n_components; c++)
-    dq += _alpha(datum, qp, c) * _htc(datum, qp, c) * phi;
+    dq += _alpha(datum, qp, c) * _htc(datum, qp, c);
   return dq * _scale_factor(datum, qp);
 }

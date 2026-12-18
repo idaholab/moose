@@ -242,7 +242,7 @@ public:
    * Get the quadrature point gradient of a variable from a tagged vector for automatic
    * differentiation (AD)
    * @param info The element information object
-   * @param jacobian The inverse Jacobian matrix
+   * @param dxi_dx The inverse Jacobian matrix
    * @param offset The element's offset into the subdomain-local flattened quadrature point index
    * @param qp The local quadrature point index
    * @param var The variable number
@@ -251,7 +251,7 @@ public:
    * @returns The quadrature AD gradient
    */
   KOKKOS_FUNCTION ADReal3 getVectorQpADGrad(const ElementInfo info,
-                                            const Real33 jacobian,
+                                            const Real33 dxi_dx,
                                             const dof_id_type offset,
                                             const dof_id_type qp,
                                             const unsigned int var,
@@ -306,7 +306,7 @@ public:
    * Get the face quadrature point gradient of a variable from a tagged vector
    * @param info The element information object
    * @param side The side index
-   * @param jacobian The inverse Jacobian matrix
+   * @param dxi_dx The inverse Jacobian matrix
    * @param qp The local quadrature point index
    * @param var The variable number
    * @param tag The vector tag
@@ -314,7 +314,7 @@ public:
    */
   KOKKOS_FUNCTION Real3 getVectorQpGradFace(const ElementInfo info,
                                             const unsigned int side,
-                                            const Real33 jacobian,
+                                            const Real33 dxi_dx,
                                             const unsigned int qp,
                                             const unsigned int var,
                                             const TagID tag) const;
@@ -322,7 +322,7 @@ public:
    * Get the face quadrature point gradient of a vector variable from a tagged vector
    * @param info The element information object
    * @param side The side index
-   * @param jacobian The inverse Jacobian matrix
+   * @param dxi_dx The inverse Jacobian matrix
    * @param qp The local quadrature point index
    * @param var The variable number
    * @param tag The vector tag
@@ -330,7 +330,7 @@ public:
    */
   KOKKOS_FUNCTION Real33 getVectorQpVectorGradFace(const ElementInfo info,
                                                    const unsigned int side,
-                                                   const Real33 jacobian,
+                                                   const Real33 dxi_dx,
                                                    const unsigned int qp,
                                                    const unsigned int var,
                                                    const TagID tag) const;
@@ -340,7 +340,7 @@ public:
    * differentiation (AD)
    * @param info The element information object
    * @param side The side index
-   * @param jacobian The inverse Jacobian matrix
+   * @param dxi_dx The inverse Jacobian matrix
    * @param qp The local quadrature point index
    * @param var The variable number
    * @param tag The vector tag
@@ -349,7 +349,7 @@ public:
    */
   KOKKOS_FUNCTION ADReal3 getVectorQpADGradFace(const ElementInfo info,
                                                 const unsigned int side,
-                                                const Real33 jacobian,
+                                                const Real33 dxi_dx,
                                                 const unsigned int qp,
                                                 const unsigned int var,
                                                 const TagID tag,
@@ -485,7 +485,7 @@ FESystem::getVectorQpADValue(const ElementInfo info,
 
 KOKKOS_FUNCTION inline ADReal3
 FESystem::getVectorQpADGrad(const ElementInfo info,
-                            const Real33 jacobian,
+                            const Real33 dxi_dx,
                             const dof_id_type offset,
                             const dof_id_type qp,
                             const unsigned int var,
@@ -506,7 +506,7 @@ FESystem::getVectorQpADGrad(const ElementInfo info,
       grad +=
           getVectorDofADValue(getElemLocalDofIndex(info.id, i, var), tag, seed) * grad_phi(i, qp);
 
-    grad = jacobian * grad;
+    grad = dxi_dx * grad;
   }
 
   return grad;
@@ -573,7 +573,7 @@ FESystem::getVectorQpADValueFace(const ElementInfo info,
 KOKKOS_FUNCTION inline Real3
 FESystem::getVectorQpGradFace(const ElementInfo info,
                               const unsigned int side,
-                              const Real33 jacobian,
+                              const Real33 dxi_dx,
                               const unsigned int qp,
                               const unsigned int var,
                               const TagID tag) const
@@ -587,7 +587,7 @@ FESystem::getVectorQpGradFace(const ElementInfo info,
   for (unsigned int i = 0; i < n_dofs; ++i)
     grad += getVectorDofValue(getElemLocalDofIndex(info.id, i, var), tag) * grad_phi(i, qp);
 
-  grad = jacobian * grad;
+  grad = dxi_dx * grad;
 
   return grad;
 }
@@ -595,7 +595,7 @@ FESystem::getVectorQpGradFace(const ElementInfo info,
 KOKKOS_FUNCTION inline Real33
 FESystem::getVectorQpVectorGradFace(const ElementInfo info,
                                     const unsigned int side,
-                                    const Real33 jacobian,
+                                    const Real33 dxi_dx,
                                     const unsigned int qp,
                                     const unsigned int var,
                                     const TagID tag) const
@@ -609,7 +609,7 @@ FESystem::getVectorQpVectorGradFace(const ElementInfo info,
   for (unsigned int i = 0; i < n_dofs; ++i)
     grad += getVectorDofValue(getElemLocalDofIndex(info.id, i, var), tag) * grad_phi(i, qp);
 
-  grad = grad * jacobian.transpose();
+  grad = grad * dxi_dx.transpose();
 
   return grad;
 }
@@ -617,7 +617,7 @@ FESystem::getVectorQpVectorGradFace(const ElementInfo info,
 KOKKOS_FUNCTION inline ADReal3
 FESystem::getVectorQpADGradFace(const ElementInfo info,
                                 const unsigned int side,
-                                const Real33 jacobian,
+                                const Real33 dxi_dx,
                                 const unsigned int qp,
                                 const unsigned int var,
                                 const TagID tag,
@@ -632,7 +632,7 @@ FESystem::getVectorQpADGradFace(const ElementInfo info,
   for (unsigned int i = 0; i < n_dofs; ++i)
     grad += getVectorDofADValue(getElemLocalDofIndex(info.id, i, var), tag, seed) * grad_phi(i, qp);
 
-  grad = jacobian * grad;
+  grad = dxi_dx * grad;
 
   return grad;
 }

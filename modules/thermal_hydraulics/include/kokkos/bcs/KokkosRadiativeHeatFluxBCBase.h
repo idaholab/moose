@@ -9,24 +9,23 @@
 
 #pragma once
 
-#include "KokkosIntegratedBCValue.h"
+#include "KokkosIntegratedBC.h"
 
 /**
  * Boundary condition for radiative heat flux where temperature and the
  * temperature of a body in radiative heat transfer are specified.
  */
-class KokkosRadiativeHeatFluxBCBase : public Moose::Kokkos::IntegratedBCValue
+class KokkosRadiativeHeatFluxBCBase : public Moose::Kokkos::IntegratedBC
 {
 public:
   static InputParameters validParams();
   KokkosRadiativeHeatFluxBCBase(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpJacobian(const unsigned int j,
-                                            const unsigned int qp,
-                                            AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianValueValue(const unsigned int qp,
+                                                   AssemblyDatum & datum) const;
 
 protected:
   /// Stefan-Boltzmann constant
@@ -38,8 +37,8 @@ protected:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosRadiativeHeatFluxBCBase::precomputeQpResidual(const unsigned int qp,
-                                                    AssemblyDatum & datum) const
+KokkosRadiativeHeatFluxBCBase::computeQpResidualValue(const unsigned int qp,
+                                                      AssemblyDatum & datum) const
 {
   auto bc = static_cast<const Derived *>(this);
 
@@ -51,13 +50,12 @@ KokkosRadiativeHeatFluxBCBase::precomputeQpResidual(const unsigned int qp,
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosRadiativeHeatFluxBCBase::precomputeQpJacobian(const unsigned int j,
-                                                    const unsigned int qp,
-                                                    AssemblyDatum & datum) const
+KokkosRadiativeHeatFluxBCBase::computeQpJacobianValueValue(const unsigned int qp,
+                                                           AssemblyDatum & datum) const
 {
   auto bc = static_cast<const Derived *>(this);
 
   Real T = _u(datum, qp);
   Real T3 = T * T * T;
-  return 4 * _sigma_stefan_boltzmann * bc->coefficient() * T3 * _phi(datum, j, qp);
+  return 4 * _sigma_stefan_boltzmann * bc->coefficient() * T3;
 }

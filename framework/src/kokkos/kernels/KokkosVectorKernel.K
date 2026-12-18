@@ -27,7 +27,10 @@ VectorKernel::VectorKernel(const InputParameters & parameters)
     _phi(),
     _grad_phi(),
     _u(*_vars[0]),
-    _grad_u(*_vars[0])
+    _grad_u(*_vars[0]),
+    _curl_test(),
+    _curl_phi(),
+    _curl_u(*_vars[0])
 {
   if (_vars.size() > 1)
     paramError("variables", "Multiple variables are not supported by Kokkos VectorKernel.");

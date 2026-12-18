@@ -23,39 +23,69 @@ virtual Real computeQpOffDiagJacobianScalar(unsigned int jvar) override;
 
 Indices such as `_i`, `_j`, and `_qp` were made available in those functions as member variables.
 
-In Kokkos-MOOSE, the corresponding hook methods are +*no longer virtual functions*+.
-Instead, they are (re)defined in the derived class as +*inlined public*+ methods.
-Their signatures look like the following:
+A Kokkos-MOOSE kernel instead computes, once per quadrature point, the coefficients that multiply each test function quantity and their derivatives with respect to each trial function quantity.
+The base class contracts them with the test and trial functions of every degree of freedom.
+The residual and the Jacobian of a kernel take the form
+
+!equation
+R_i = \sum_{qp} JxW \left( f_v \psi_i + \mathbf{f}_g \cdot \nabla \psi_i \right),
+
+!equation
+K_{ij} = \sum_{qp} JxW \left[ \psi_i \left( \frac{\partial f_v}{\partial u} \phi_j + \frac{\partial f_v}{\partial \nabla u} \cdot \nabla \phi_j \right) + \nabla \psi_i \cdot \left( \frac{\partial \mathbf{f}_g}{\partial u} \phi_j + \frac{\partial \mathbf{f}_g}{\partial \nabla u} \nabla \phi_j \right) \right],
+
+where $f_v$ and $\mathbf{f}_g$ are the coefficients of the test function value and gradient.
+Evaluating the coefficients and their derivatives once per quadrature point, independently of the test and trial function indices, is what makes this form efficient on GPU.
+The [optimized kernels](syntax/Kernels/index.md#optimized) of traditional MOOSE use the same idea for the test functions.
+
+The hook methods are +*no longer virtual functions*+.
+Instead, they are defined in the derived class as +*inlined public*+ methods.
+A residual hook is named by the test function quantity its coefficient multiplies.
+A Jacobian hook is named by the test function quantity and then the trial function quantity, and it returns the derivative of the coefficient with respect to the trial function quantity:
 
 ```cpp
 template <typename Derived>
-KOKKOS_FUNCTION Real computeQpResidual(const unsigned int i,
-                                       const unsigned int qp,
-                                       AssemblyDatum & datum) const;
+KOKKOS_FUNCTION Real computeQpResidualValue(const unsigned int qp,
+                                            AssemblyDatum & datum) const;
 template <typename Derived>
-KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int i,
-                                       const unsigned int j,
-                                       const unsigned int qp,
-                                       AssemblyDatum & datum) const;
+KOKKOS_FUNCTION Real3 computeQpResidualGrad(const unsigned int qp,
+                                            AssemblyDatum & datum) const;
 template <typename Derived>
-KOKKOS_FUNCTION Real computeQpOffDiagJacobian(const unsigned int i,
-                                              const unsigned int j,
-                                              const unsigned int jvar,
-                                              const unsigned int qp,
-                                              AssemblyDatum & datum) const;
+KOKKOS_FUNCTION Real computeQpJacobianValueValue(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
 template <typename Derived>
-KOKKOS_FUNCTION Real computeQpOffDiagJacobianScalar(const unsigned int i,
-                                                    const unsigned int j,
-                                                    const unsigned int jvar,
-                                                    const unsigned int qp,
-                                                    AssemblyDatum & datum) const;
+KOKKOS_FUNCTION Real3 computeQpJacobianValueGrad(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
+template <typename Derived>
+KOKKOS_FUNCTION Real3 computeQpJacobianGradValue(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
+template <typename Derived>
+KOKKOS_FUNCTION Real33 computeQpJacobianGradGrad(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
+template <typename Derived>
+KOKKOS_FUNCTION Real computeQpOffDiagJacobianValueValue(const unsigned int jvar,
+                                                        const unsigned int qp,
+                                                        AssemblyDatum & datum) const;
+template <typename Derived>
+KOKKOS_FUNCTION Real computeQpOffDiagJacobianScalarValue(const unsigned int j,
+                                                         const unsigned int jvar,
+                                                         const unsigned int qp,
+                                                         AssemblyDatum & datum) const;
 ```
 
-The template argument `Derived` can be used for implementing static polymorphism in a [CRTP-like](syntax/Kokkos/index.md#kokkos_crtp) fashion by statically casting `this` pointer to the derived type and directly calling the derived class methods using the cast pointer.
+For example, `computeQpJacobianGradValue()` returns $\partial \mathbf{f}_g / \partial u$.
+The off-diagonal hooks, such as `computeQpOffDiagJacobianValueValue()`, return the derivatives with respect to the coupled variable `jvar`.
+The off-diagonal hooks for a coupled variable of the other kind take a leading tag argument: `Moose::Kokkos::VectorTrial` for a vector variable coupled to a standard kernel, and `Moose::Kokkos::StandardTrial` for a standard variable coupled to a vector kernel.
+The scalar variable hooks, such as `computeQpOffDiagJacobianScalarValue()`, are named by the test function quantity only, and they return the derivative with respect to DOF `j` of the scalar variable `jvar`.
 
-Analogously to the original MOOSE, `computeQpResidual()` must be provided in the derived class, and the definitions of `computeQpJacobian()`, `computeQpOffDiagJacobian()`, and `computeQpOffDiagJacobianScalar()` are optional.
-The optional methods have default definitions in the base class, and redefining them in the derived class hides the base class definitions.
-Beware not to misspell the function names when redefining the optional methods, as they will be silently ignored rather than throwing a compile error.
+A hook whose test and trial function quantities have the same type, such as `computeQpJacobianGradGrad()`, may return `Real` to stand for that multiple of the identity.
+The base class then applies it at the cost of a scalar product.
+A kernel defines the hooks of the terms its weak form contains, and at least one residual hook must be defined.
+The base class assembles only the terms whose hooks are defined, so a kernel pays nothing for the terms it does not have.
+The base class detects a hook by its name and signature, including the `template <typename Derived>` declaration.
+Beware not to misspell the function names or alter their signatures, as such hooks will be silently ignored rather than throw a compile error.
+A kernel without any residual hook, or with a hook of the earlier Kokkos-MOOSE interface, fails to compile.
+
+The template argument `Derived` can be used for implementing static polymorphism in a [CRTP-like](syntax/Kokkos/index.md#kokkos_crtp) fashion by statically casting `this` pointer to the derived type and directly calling the derived class methods using the cast pointer.
 
 The indices can no longer be member variables due to the [parallelization](syntax/Kokkos/index.md#kokkos_functor), and therefore they are now passed as function arguments.
 `datum` is a temporary object holding element-private data, and `_q_point` is available through `datum` as `datum.q_point(qp)`.
@@ -79,28 +109,28 @@ Diffusion::computeQpJacobian()
 }
 ```
 
-will look like the following in `KokkosDiffusion`:
+will look like the following in `KokkosDiffusion`, whose residual coefficient is $\nabla u$ and whose Jacobian block $\partial \nabla u / \partial \nabla u$ is the identity:
 
 ```cpp
 template <typename Derived>
-KOKKOS_FUNCTION Real
-KokkosDiffusion::computeQpResidual(const unsigned int i,
-                                   const unsigned int qp,
-                                   AssemblyDatum & datum) const
+KOKKOS_FUNCTION Real3
+KokkosDiffusion::computeQpResidualGrad(const unsigned int qp, AssemblyDatum & datum) const
 {
-  return _grad_u(datum, qp) * _grad_test(datum, i, qp);
+  return _grad_u(datum, qp);
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosDiffusion::computeQpJacobian(const unsigned int i,
-                                   const unsigned int j,
-                                   const unsigned int qp,
-                                   AssemblyDatum & datum) const
+KokkosDiffusion::computeQpJacobianGradGrad(const unsigned int /* qp */,
+                                           AssemblyDatum & /* datum */) const
 {
-  return _grad_phi(datum, j, qp) * _grad_test(datum, i, qp);
+  return 1;
 }
 ```
+
+Kernels on vector variables derive from `Moose::Kokkos::VectorKernel` and use the same hooks with `Real3` and `Real33` coefficients.
+Vector kernels also have the `Curl` quantity: a curl-curl term returns its coefficient from `computeQpResidualCurl()` and its derivative from `computeQpJacobianCurlCurl()`.
+A Jacobian block of a vector kernel can be a rank-3 or rank-4 tensor, `Moose::Kokkos::Real333` or `Moose::Kokkos::Real3333`.
 
 !alert note
 [Every GPU function needs to be inlineable](syntax/Kokkos/index.md#kokkos_execution_space) and thus should be defined in headers.
@@ -123,59 +153,9 @@ Using an array variable here makes it cumbersome to access the flux solution of 
 All other Kokkos-MOOSE residual objects such as [BCs](syntax/KokkosBCs/index.md) and [NodalKernels](syntax/KokkosNodalKernels/index.md), including those using automatic differentiation (AD), also support operating on multiple variables with the same restrictions.
 Vector variable objects currently support only a single variable.
 
-## Optimized Kernel Objects id=kokkos_kernel_optimized
-
-[Similarly to the original MOOSE](syntax/Kernels/index.md#optimized), Kokkos-MOOSE provides `Moose::Kokkos::KernelValue` and `Moose::Kokkos::KernelGrad` for creating an optimized kernel by factoring out test functions in residual and Jacobian calculations.
-It is strongly encouraged to leverage these optimized kernel objects whenever possible for best performance.
-These objects use `precomputeQpResidual()`, `precomputeQpJacobian()`, and `precomputeQpOffDiagJacobian()` hooks with signatures that differ from those in `Moose::Kokkos::Kernel`.
-The signatures of these hook methods are as follows:
-
-- For `Moose::Kokkos::KernelValue`,
-
-```cpp
-template <typename Derived>
-KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp,
-                                          AssemblyDatum & datum) const;
-template <typename Derived>
-KOKKOS_FUNCTION Real precomputeQpJacobian(const unsigned int j,
-                                          const unsigned int qp,
-                                          AssemblyDatum & datum) const;
-template <typename Derived>
-KOKKOS_FUNCTION Real precomputeQpOffDiagJacobian(const unsigned int j,
-                                                 const unsigned int jvar,
-                                                 const unsigned int qp,
-                                                 AssemblyDatum & datum) const;
-```
-
-- For `Moose::Kokkos::KernelGrad`,
-
-```cpp
-template <typename Derived>
-KOKKOS_FUNCTION Real3 precomputeQpResidual(const unsigned int qp,
-                                           AssemblyDatum & datum) const;
-template <typename Derived>
-KOKKOS_FUNCTION Real3 precomputeQpJacobian(const unsigned int j,
-                                           const unsigned int qp,
-                                           AssemblyDatum & datum) const;
-template <typename Derived>
-KOKKOS_FUNCTION Real3 precomputeQpOffDiagJacobian(const unsigned int j,
-                                                  const unsigned int jvar,
-                                                  const unsigned int qp,
-                                                  AssemblyDatum & datum) const;
-```
-
-See the following source codes of `KokkosConvectionPrecompute` and `KokkosDiffusionPrecompute` for examples of optimized kernels:
-
-!listing test/include/kokkos/kernels/KokkosConvectionPrecompute.h id=kokkos-convection-precompute
-         caption=The `KokkosConvectionPrecompute` header file.
-
-!listing test/include/kokkos/kernels/KokkosDiffusionPrecompute.h id=kokkos-diffusion-precompute
-         caption=The `KokkosDiffusionPrecompute` header file.
-
 ## Time Derivative Kernels
 
-[Like the original MOOSE](syntax/Kernels/index.md#time-derivative), you can create a time-derivative kernel by subclassing `Moose::Kokkos::TimeKernel`.
-For Kokkos-MOOSE, its optimized `Moose::Kokkos::TimeKernelValue` base class is also provided, which is analogous to `Moose::Kokkos::KernelValue`.
+[Like the original MOOSE](syntax/Kernels/index.md#time-derivative), you can create a time-derivative kernel by subclassing `Moose::Kokkos::TimeKernel`, which also provides `_u_dot` and `_du_dot_du`.
 In Kokkos-MOOSE, the dummy `_qp` indexing of the `du_dot_du` term was lifted.
 Instead, the current variable component index `datum.comp()` should be passed as an argument.
 The following shows the conversion of the example presented in the original page into the Kokkos version:
@@ -186,10 +166,10 @@ The following shows the conversion of the example presented in the original page
 return _test[_i][_qp] * _u_dot[_qp];
 ```
 
-the Kokkos version will look like:
+the Kokkos version of `computeQpResidualValue()` will look like:
 
 ```cpp
-return _test(datum, i, qp) * _u_dot(datum, qp);
+return _u_dot(datum, qp);
 ```
 
 - For `computeQpJacobian()` whose original code is:
@@ -198,10 +178,10 @@ return _test(datum, i, qp) * _u_dot(datum, qp);
 return _test[_i][_qp] * _phi[_j][_qp] * _du_dot_du[_qp];
 ```
 
-the Kokkos version will look like:
+the Kokkos version of `computeQpJacobianValueValue()` will look like:
 
 ```cpp
-return _test(datum, i, qp) * _phi(datum, j, qp) * _du_dot_du[datum.comp()];
+return _du_dot_du[datum.comp()];
 ```
 
 See the following source codes of `KokkosTimeDerivative` for an example of a time-derivative kernel:

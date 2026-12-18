@@ -11,6 +11,7 @@
 
 #include "KokkosHeader.h"
 #include "KokkosThread.h"
+#include "KokkosPointwiseHookTraits.h"
 
 #include <typeindex>
 #include <type_traits>
@@ -449,16 +450,23 @@ registerResidualObjectDispatchers(const std::string & objectname)
   DispatcherRegistry::addDispatcher<typename Object::JacobianLoop, Object>(objectname);
   DispatcherRegistry::addDispatcher<typename Object::OffDiagJacobianLoop, Object>(objectname);
 
-  if constexpr (Object::uses_precompute_hooks)
+  if constexpr (Object::uses_pointwise_hooks)
   {
-    DispatcherRegistry::hasUserMethod<typename Object::JacobianLoop>(
-        objectname,
-        &Object::template precomputeQpJacobian<Object> !=
-            Object::template defaultJacobian<Object>());
+    static_assert(has_residual_hook<Object>,
+                  "A Kokkos residual object must define at least one of "
+                  "computeQpResidualValue(), computeQpResidualGrad(), or "
+                  "computeQpResidualCurl() with the signature documented in "
+                  "KokkosPointwiseHookTraits.h.");
+    static_assert(!has_legacy_hook<Object>,
+                  "A Kokkos residual object defines a hook of the earlier Kokkos interface, such "
+                  "as precomputeQpJacobian() or computeQpJacobian(i, j, qp, datum), which the "
+                  "assembly ignores. Convert it to the hooks documented in "
+                  "KokkosPointwiseHookTraits.h.");
+
+    DispatcherRegistry::hasUserMethod<typename Object::JacobianLoop>(objectname,
+                                                                     has_jacobian_hook<Object>);
     DispatcherRegistry::hasUserMethod<typename Object::OffDiagJacobianLoop>(
-        objectname,
-        &Object::template precomputeQpOffDiagJacobian<Object> !=
-            Object::template defaultOffDiagJacobian<Object>());
+        objectname, has_offdiag_jacobian_hook<Object>);
   }
   else
   {
@@ -476,9 +484,7 @@ registerResidualObjectDispatchers(const std::string & objectname)
     DispatcherRegistry::addDispatcher<typename Object::OffDiagJacobianScalarLoop, Object>(
         objectname);
     DispatcherRegistry::hasUserMethod<typename Object::OffDiagJacobianScalarLoop>(
-        objectname,
-        &Object::template computeQpOffDiagJacobianScalar<Object> !=
-            Object::template defaultOffDiagJacobianScalar<Object>());
+        objectname, has_offdiag_jacobian_scalar_hook<Object>);
   }
 }
 

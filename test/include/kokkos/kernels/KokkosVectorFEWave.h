@@ -9,10 +9,10 @@
 
 #pragma once
 
-#include "KokkosKernelCurl.h"
+#include "KokkosVectorKernel.h"
 #include "KokkosParsedFunction.h"
 
-class KokkosVectorFEWave : public Moose::Kokkos::KernelCurl
+class KokkosVectorFEWave : public Moose::Kokkos::VectorKernel
 {
 public:
   static InputParameters validParams();
@@ -20,15 +20,18 @@ public:
   KokkosVectorFEWave(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpResidual(const unsigned int i,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 computeQpResidualCurl(const unsigned int qp,
+                                                             AssemblyDatum & datum) const;
+  template <typename Derived>
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 computeQpResidualValue(const unsigned int qp,
+                                                              AssemblyDatum & datum) const;
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int i,
-                                         const unsigned int j,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianCurlCurl(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
+  template <typename Derived>
+  KOKKOS_FUNCTION Real computeQpJacobianValueValue(const unsigned int qp,
+                                                   AssemblyDatum & datum) const;
 
 protected:
   const bool _has_y_ffn;
@@ -39,10 +42,15 @@ protected:
 };
 
 template <typename Derived>
-KOKKOS_FUNCTION Real
-KokkosVectorFEWave::computeQpResidual(const unsigned int i,
-                                      const unsigned int qp,
-                                      AssemblyDatum & datum) const
+KOKKOS_FUNCTION Moose::Kokkos::Real3
+KokkosVectorFEWave::computeQpResidualCurl(const unsigned int qp, AssemblyDatum & datum) const
+{
+  return _curl_u(datum, qp);
+}
+
+template <typename Derived>
+KOKKOS_FUNCTION Moose::Kokkos::Real3
+KokkosVectorFEWave::computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const
 {
   const auto & x_ffn = static_cast<const KokkosParsedFunction &>(_x_ffn);
   const auto & y_ffn = static_cast<const KokkosParsedFunction &>(_y_ffn);
@@ -51,17 +59,21 @@ KokkosVectorFEWave::computeQpResidual(const unsigned int i,
   const Moose::Kokkos::Real3 forcing(
       x_ffn.value(_t, p), _has_y_ffn ? y_ffn.value(_t, p) : 0, _has_z_ffn ? z_ffn.value(_t, p) : 0);
 
-  return _curl_test(datum, i, qp) * _curl_u(datum, qp) + _test(datum, i, qp) * _u(datum, qp) -
-         forcing * _test(datum, i, qp);
+  return _u(datum, qp) - forcing;
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosVectorFEWave::computeQpJacobian(const unsigned int i,
-                                      const unsigned int j,
-                                      const unsigned int qp,
-                                      AssemblyDatum & datum) const
+KokkosVectorFEWave::computeQpJacobianCurlCurl(const unsigned int /* qp */,
+                                              AssemblyDatum & /* datum */) const
 {
-  return _curl_test(datum, i, qp) * _curl_phi(datum, j, qp) +
-         _test(datum, i, qp) * _phi(datum, j, qp);
+  return 1;
+}
+
+template <typename Derived>
+KOKKOS_FUNCTION Real
+KokkosVectorFEWave::computeQpJacobianValueValue(const unsigned int /* qp */,
+                                                AssemblyDatum & /* datum */) const
+{
+  return 1;
 }
