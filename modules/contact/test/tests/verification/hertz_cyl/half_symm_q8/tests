@@ -20,7 +20,11 @@
     type = 'CSVDiff'
     input = 'hertz_cyl_half_1deg_template1.i'
     csvdiff = 'hertz_cyl_half_1deg_glued_pen_check2.csv hertz_cyl_half_1deg_glued_pen_check_cont_press_0010.csv hertz_cyl_half_1deg_glued_pen_check_x_disp_0010.csv hertz_cyl_half_1deg_glued_pen_check_y_disp_0010.csv'
+    # A glued node keeps the contact point of the first residual evaluation in which it penetrates,
+    # so the solution depends on the nonlinear iterates. l_tol = 1e-6 makes them independent of the
+    # preconditioner.
     cli_args = 'Executioner/end_time=1.0 Contact/interface/model=glued Contact/interface/formulation=penalty
+    Executioner/l_tol=1e-6
     Outputs/file_base=hertz_cyl_half_1deg_glued_pen_out Outputs/chkfile/file_base=hertz_cyl_half_1deg_glued_pen_check
     Outputs/chkfile2/file_base=hertz_cyl_half_1deg_glued_pen_check2'
     rel_err = 1e-5
