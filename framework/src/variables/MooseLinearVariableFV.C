@@ -305,7 +305,9 @@ MooseLinearVariableFV<Real>::evaluateDot(const ElemArg & elem_arg, const StateAr
   //
   // where timeDerivativeMatrixContribution(1) supplies c_t and timeDerivativeRHSContribution
   // supplies the history sum for a unit multiplier at every required state.
-  const std::vector<Real> unit_factors(time_integrator->numStatesRequired(), 1.0);
+  // Evaluated on every face, so the buffer is allocated once per thread rather than per call
+  thread_local std::vector<Real> unit_factors;
+  unit_factors.assign(time_integrator->numStatesRequired(), 1.0);
 
   return time_integrator->timeDerivativeMatrixContribution(1.0) * getElemValue(elem_info, state) -
          time_integrator->timeDerivativeRHSContribution(dof_id, unit_factors);
@@ -335,14 +337,14 @@ MooseLinearVariableFV<Real>::evaluateDot(const FaceArg & face, const StateArg & 
            face_type != FaceInfo::VarFaceNeighbors::NEIGHBOR)
     mooseError("We should never get here!");
 
-  mooseAssert(fi->boundaryIDs().size() == 1, "We should only have one boundary on every face.");
-
   // The cell the face value is built from
   const auto elem_arg =
       ElemArg({face_type == FaceInfo::VarFaceNeighbors::ELEM ? &fi->elem() : fi->neighborPtr(),
                face.correct_skewness});
 
   auto * const bc_pointer = this->getBoundaryCondition(*fi->boundaryIDs().begin());
+  mooseAssert(!bc_pointer || fi->boundaryIDs().size() == 1,
+              "We should only have one boundary on every face.");
 
   // Without a boundary condition the face value is the adjacent cell value, so the face time
   // derivative is that cell's time derivative
