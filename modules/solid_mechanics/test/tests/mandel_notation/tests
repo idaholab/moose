@@ -22,6 +22,7 @@
   [finite_strain]
     requirement = 'The system shall solve the continuum mechanics equations in the finite strain '
                   'formulation'
+    issues = '#19000 #14237'
     [full_tensor_reference]
       type = Exodiff
       input = finite_elastic.i
@@ -42,7 +43,6 @@
                  'Outputs/file_base=symmetric_finite_elastic_eigen_solution_out'
       exodiff = symmetric_finite_elastic_eigen_solution_out.e
       detail = 'with symmetric Mandel notation tensors and the eigen solution polar decomposition'
-      issues = '#14237'
     []
   []
 []
