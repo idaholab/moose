@@ -21,7 +21,7 @@ The [!ac](JSON) file is named by `output_file`. By default, it is the name of th
 All [engineering units](syntax/CSG/index.md#engineering-units) are expanded into standard [!ac](CSG) components before output by default.
 Setting `expand_units = false` retains them as engineering units in the output.
 
-## CSG fill material Names
+## CSG Fill Material Names id=material-names
 
 Mesh generators can fill [!ac](CSG) cells and lattice outer regions with materials given by integer material IDs, such as the region IDs of the reactor module mesh generators.
 The `material_ids` and `material_names` parameters assign a name to each listed material ID, for example the name of the material in the material definitions of a downstream Monte Carlo code:
