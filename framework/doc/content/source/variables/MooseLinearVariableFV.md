@@ -20,6 +20,10 @@ Similarly to [MooseVariableFV.md], this variable describes a field which has bee
 using the cell-centered finite volume method and can be evaluated using the
 [functor system in MOOSE](Functors/index.md).
 
+In transients, the time derivative of the variable can be evaluated at cell centers through the
+functor system for time integrators that support linear systems, such as [ImplicitEuler.md] and
+[BDF2.md]. It is the same discrete time derivative that [LinearFVTimeDerivative.md] assembles.
+
 
 ## Example Input File Syntax
 

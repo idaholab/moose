@@ -115,4 +115,23 @@
     requirement = 'The system shall report an error when a consumer increases linear finite volume gradient history depth after solution-state initialization.'
     max_threads = 1
   []
+  [time_derivative]
+    requirement = 'The system shall evaluate the time derivative of a linear finite volume variable through the functor system with the'
+    issues = '#34686'
+    [implicit_euler]
+      type = CSVDiff
+      input = 'time-derivative.i'
+      csvdiff = 'time-derivative_out.csv'
+      detail = 'implicit Euler and'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [bdf2]
+      type = CSVDiff
+      input = 'time-derivative.i'
+      csvdiff = 'time-derivative-bdf2.csv'
+      cli_args = 'Executioner/scheme=bdf2 Outputs/file_base=time-derivative-bdf2'
+      detail = 'second order backward differentiation time integrators.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+  []
 []
