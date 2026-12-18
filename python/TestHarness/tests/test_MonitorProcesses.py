@@ -9,6 +9,7 @@
 
 """Test TestHarness.utils.monitor_processes."""
 
+import mmap
 import os
 import subprocess
 import sys
@@ -302,6 +303,49 @@ class TestMemoryMonitor(unittest.TestCase):
                     self.assertIsNone(samples.get(pid))
         finally:
             monitor.stop()
+
+    def testNotSampledBeforeExec(self):
+        """Test that a child is not sampled while it is still a fork of this process."""
+        # Memory in this process that a forked child maps until it execs; large
+        # next to SIZE so that sampling the child before exec is detected
+        ballast = bytearray(4 * SIZE)
+        ballast[:: mmap.PAGESIZE] = bytes([1]) * len(
+            range(0, len(ballast), mmap.PAGESIZE)
+        )
+
+        # Sampler passes start at t = 0, 0.4, 0.8 s, and the child is launched just
+        # after t = 0 and delays its exec until about t = 0.6 s, which is otherwise
+        # too short a window to hit reliably. So the pass at t = 0.4 s is the only
+        # one that can see the child before exec, and the next pass does not start
+        # until 0.2 s after Popen returns; a monitor that samples the child before
+        # exec therefore reports that sample first
+        monitor = MemoryMonitor(interval=0.4)
+        monitor.start()
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-c", CHILD, "none", "0", ""],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                preexec_fn=lambda: time.sleep(0.6),
+            )
+            try:
+                # As RunLocal does, only activate the pid once Popen returns,
+                # which is after the exec
+                monitor.set_active_pids({process.pid})
+                deadline = time.monotonic() + 10
+                while (sample := monitor.get_samples().get(process.pid)) is None:
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.01)
+            finally:
+                assert process.stdin is not None
+                process.stdin.close()
+                process.wait(timeout=10)
+        finally:
+            monitor.stop()
+
+        # The first sample is of the exec'd interpreter, which uses a few MiB
+        assert sample.cpu is not None
+        self.assertLess(sample.cpu, SIZE)
 
     def testTree(self):
         """Test that the memory of a child's descendants is added to the child."""
