@@ -1,0 +1,10 @@
+[Tests]
+  issues = '#29539'
+  [fv_periodic]
+    type = CSVDiff
+    input = fv_periodic.i
+    csvdiff = 'fv_periodic_csv_line_x_0011.csv fv_periodic_csv_line_y_0011.csv'
+    abs_zero = 1e-9
+    requirement = 'The system shall support periodic boundary conditions for linear finite volume variables, verified against a 2D Fourier-mode analytical solution.'
+  []
+[]

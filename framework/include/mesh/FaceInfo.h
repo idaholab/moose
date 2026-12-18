@@ -97,7 +97,12 @@ public:
   /// doubled in length.  The tip of this new vector is the neighbor centroid.
   /// This is important for FV dirichlet BCs.
   const Point & elemCentroid() const { return _elem_info->centroid(); }
-  const Point & neighborCentroid() const;
+
+  const Point & neighborCentroid() const
+  {
+    mooseAssert(_neighbor_info, "No neighbor");
+    return _periodic ? _periodic_neighbor_centroid : _neighbor_info->centroid();
+  }
   ///@}
 
   ///@{
@@ -171,6 +176,28 @@ public:
    */
   void computeBoundaryCoefficients();
 
+  /**
+   * Compute interpolation/gradient coefficients for a face whose neighbor lies across a
+   * periodic boundary. The face is treated as an interior face, but the neighbor centroid is
+   * replaced by its image on this side of the periodic pair.
+   * @param neighbor_info        ElemInfo of the element on the far side of the pair
+   * @param translated_centroid  neighbor centroid mapped back onto this side (x_N')
+   * @param neighbor_side        side of the neighbor coinciding (after mapping) with this face
+   */
+  void computePeriodicCoefficients(const ElemInfo * neighbor_info,
+                                   const Point & translated_centroid,
+                                   unsigned int neighbor_side);
+
+  /// Whether this face couples two elements across a periodic boundary
+  bool isPeriodic() const { return _periodic; }
+
+  /// image = physical + periodicOffset(); zero for non-periodic faces
+  const RealVectorValue & periodicOffset() const { return _periodic_offset; }
+
+  /// Periodic sideset ids this face was built from; deliberately NOT in boundaryIDs()
+  const std::set<BoundaryID> & periodicBoundaryIDs() const { return _periodic_boundary_ids; }
+  std::set<BoundaryID> & periodicBoundaryIDs() { return _periodic_boundary_ids; }
+
 private:
   /// Getter for the face type for every stored variable.
   /// This will be a friend of MooseMesh to make sure we can only access it from there.
@@ -212,8 +239,35 @@ private:
   /// the set of boundary ids that this face is associated with
   std::set<BoundaryID> _boundary_ids;
 
+  /// This function computes the coefficients/gradients across an assigned face info that
+  /// has periodic boundaries.
+  void computeCoefficientsFromNeighborCentroid(const Point & neighbor_centroid);
+
+  /// Centroid of the neighbor element across a periodic boundary, translated by the
+  /// periodic offset so that it lies adjacent to this face. Only meaningful if this
+  /// face is on a periodic boundary
+  Point _periodic_neighbor_centroid;
+
+  /// Skewness-correction vector: the vector from the point where the line connecting
+  /// the element and neighbor centroids intersects the face to the true face centroid.
+  /// Zero on a perfectly orthogonal, non-skewed mesh
+  Point _skewness_correction_vector;
+
+  /// Translation vector that maps the periodic neighbor element from its actual
+  /// location in the mesh to its image adjacent to this face. Zero if this face is
+  /// not on a periodic boundary
+  RealVectorValue _periodic_offset;
+
+  /// IDs of the periodic boundaries that this face lies on. Empty if the face is not
+  /// on a periodic boundary
+  std::set<BoundaryID> _periodic_boundary_ids;
+
   /// Allows access to private members from moose mesh only
   friend MooseMesh;
+
+public:
+  /// Variable in face info to determine whether this face has periodic boundaries.
+  bool _periodic = false;
 };
 
 inline const Elem &
@@ -241,15 +295,6 @@ FaceInfo::faceType(const std::pair<unsigned int, unsigned int> & var_sys)
   mooseAssert(var_sys.first < _face_types_by_var[var_sys.second].size(),
               "Variable number out of bounds!");
   return _face_types_by_var[var_sys.second][var_sys.first];
-}
-
-inline const Point &
-FaceInfo::neighborCentroid() const
-{
-  mooseAssert(_neighbor_info,
-              "The neighbor is not defined on this faceInfo! A possible explanation is that the "
-              "face is a (physical/processor) boundary face.");
-  return _neighbor_info->centroid();
 }
 
 inline SubdomainID
