@@ -72,4 +72,51 @@
     issues = '#33723'
     requirement = 'The system shall solve a PSBT-type case with the monolithic algorithm over several axial blocks.'
   []
+  [petsc_prefixes]
+    type = RunApp
+    input = psbt_implicit.i
+    cli_args = "Outputs/active='' "
+               "Executioner/petsc_options_iname='-scm_mdot_ksp_initial_guess_nonzero "
+               "-scm_pressure_ksp_initial_guess_nonzero' Executioner/petsc_options_value='0 0' "
+               "-scm_enthalpy_ksp_initial_guess_nonzero 0 -scm_crossflow_snes_lag_jacobian 1 "
+               "-options_view -options_left"
+    # The executioner options are listed in the options table and then read by the solvers
+    expect_out = '-SCM_MDOT_KSP_INITIAL_GUESS_NONZERO 0 # \(source: code\)\s+'
+                 '-SCM_PRESSURE_KSP_INITIAL_GUESS_NONZERO 0 # \(source: code\).*'
+                 'There are no unused options\.'
+    capabilities = 'method!=dbg'
+    valgrind = NONE
+    recover = false
+    max_threads = 1
+    # The crossflow solve does not converge in every iteration; remove once #34306 is fixed
+    allow_warnings = true
+    issues = '#34513 #34619'
+    requirement = 'The system shall read the PETSc options of the segregated mass flow, pressure, and crossflow solves and of the enthalpy solve under a separate prefix for each solve, from both the executioner and the command line.'
+  []
+  [monolithic_fieldsplit_lu_override]
+    type = RunApp
+    input = psbt_monolithic.i
+    cli_args = "SubChannel/monolithic_preconditioner=fieldsplit_lu Outputs/active='' "
+               "-scm_monolithic_fieldsplit_0_pc_type ilu -scm_monolithic_fieldsplit_0_ksp_view"
+    expect_out = 'PC Object: \(scm_monolithic_fieldsplit_0_\) 1 MPI process\s+type: ilu'
+    capabilities = 'method!=dbg'
+    valgrind = NONE
+    recover = false
+    max_threads = 1
+    issues = '#34513'
+    requirement = 'The system shall allow PETSc options to override the factorization of the diagonal block of a field split of the monolithic solve.'
+  []
+  [psbt_regression_test_monolithic_lu]
+    type = CSVDiff
+    input = psbt_monolithic.i
+    csvdiff = psbt_monolithic_out.csv
+    cli_args = 'SubChannel/monolithic_preconditioner=lu'
+    capabilities = 'mumps & method!=dbg'
+    valgrind = NONE
+    recover = false
+    abs_zero = 1e-6
+    max_threads = 1
+    issues = '#34514'
+    requirement = 'The system shall be able to solve a PSBT-type case with the subchannel solver using a monolithic algorithm with an exact preconditioner whose factorization is kept across monolithic solves.'
+  []
 []

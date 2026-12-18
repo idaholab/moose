@@ -551,6 +551,10 @@ space discretization is converged.
 
 In all three algorithms the enthalpy is solved separately, after the flow solve of a block.
 
+Each PETSc solver of SCM reads its PETSc options under its own prefix; the solvers of each
+algorithm, their defaults, and their prefixes are listed in
+[PETSc options of the SCM solvers](petsc_options.md).
+
 !media media_scripts/scm_solver_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
     id=scm-solver-flowchart
@@ -697,9 +701,14 @@ FGMRES and the preconditioner set by
 [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner):
 
 - `fieldsplit_ilu`, the default, and `fieldsplit_lu` use a multiplicative field split with one
-  split per field, each factored with ILU(0) or exactly;
-- `lu` factors the monolithic matrix exactly with MUMPS, so each monolithic solve converges in one FGMRES
-  iteration.
+  split per field, whose diagonal block is factored with ILU(0) or exactly. The split omits the
+  blocks above the diagonal, so it is a block Gauss-Seidel preconditioner rather than an exact
+  inverse;
+- `lu` factors the monolithic matrix exactly with MUMPS. The factorization of each block is kept
+  across monolithic solves and time steps and preconditions the following solves, since the
+  matrix changes little between them. It is refactored when a solve needs more than
+  [!param](/Problem/TriSubChannel1PhaseProblem/lu_refactor_iterations) FGMRES iterations, after a
+  retry, and when a time step is rejected.
 
 The exact factorization is never retried, but its cost grows faster than the system size. The
 tolerances are [!param](/Problem/TriSubChannel1PhaseProblem/rtol) and

@@ -162,8 +162,18 @@ SubChannel1PhaseProblem::validParams()
       monolithic_preconditioners,
       "Preconditioner of the monolithic flow system: 'lu' factors the monolithic matrix "
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
-      "with one split per field, factored exactly or with ILU(0). 'fieldsplit_ilu' is the "
-      "cheapest per iteration and scales best to large assemblies.");
+      "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
+      "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
+  // A fresh factorization converges in one FGMRES iteration and a reused one in a few (2.7 per
+  // solve on the 331-pin case of #34514), while a stale one needs tens (88 on the same case). 10
+  // lies between the two regimes; it was not tuned further.
+  params.addRangeCheckedParam<unsigned int>(
+      "lu_refactor_iterations",
+      10,
+      "lu_refactor_iterations > 0",
+      "FGMRES iteration count of a monolithic solve above which the next monolithic solve of the "
+      "block refactors the 'lu' preconditioner. The factorization is otherwise kept across "
+      "monolithic solves and time steps. Only used with monolithic_preconditioner = lu.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -222,7 +232,7 @@ SubChannel1PhaseProblem::validParams()
       "mass_flow_equation_relaxation pressure_equation_relaxation crossflow_equation_relaxation "
       "mass_flow_relaxation pressure_relaxation crossflow_relaxation monolithic_gmres_restart "
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
-      "monolithic_preconditioner",
+      "monolithic_preconditioner lu_refactor_iterations",
       "Monolithic solver");
   params.addParamNamesToGroup("implicit segregated interpolation_scheme", "Solution method");
   params.addParamNamesToGroup("fp friction_closure mixing_closure pin_HTC_closure duct_HTC_closure",
@@ -277,6 +287,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_step(getParam<Real>("crossflow_pseudo_time_step")),
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
+    _lu_refactor_iterations(getParam<unsigned int>("lu_refactor_iterations")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
     _gravity_direction(getParam<MooseEnum>("gravity")),
     _dir_grav(computeGravityDir(_gravity_direction)),
@@ -311,7 +322,8 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                                           "crossflow_pseudo_time_step",
                                           "crossflow_pseudo_time_damping",
                                           "monolithic_retry_maxit",
-                                          "monolithic_preconditioner"})
+                                          "monolithic_preconditioner",
+                                          "lu_refactor_iterations"})
       if (params.isParamSetByUser(relaxation_param))
         paramError(relaxation_param,
                    "The '",
@@ -325,6 +337,10 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                    "The '",
                    damping_param,
                    "' parameter is only used with 'crossflow_pseudo_time_damping = true'.");
+  if (_monolithic_preconditioner != "lu" && params.isParamSetByUser("lu_refactor_iterations"))
+    paramError("lu_refactor_iterations",
+               "The 'lu_refactor_iterations' parameter is only used with "
+               "'monolithic_preconditioner = lu'.");
   // NOTE: The four quantities below are 0 for processor_id != 0
   _n_cells = _subchannel_mesh.getNumOfAxialCells();
   _n_gaps = _subchannel_mesh.getNumOfGapsPerLayer();
@@ -333,6 +349,8 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
   // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid();
   _block_size = _n_cells / _n_blocks;
+  _lu_ksp.assign(_n_blocks, NULL);
+  _lu_last_iterations.assign(_n_blocks, 0);
   // Pressure drop (lives on subchannel nodes)
   _DP.resize(_n_channels, _n_cells + 1);
   _DP.zero();
@@ -586,6 +604,8 @@ SubChannel1PhaseProblem::cleanUp()
 {
   PetscFunctionBegin;
   // We need to clean up the petsc matrices/vectors
+  for (auto & ksp : _lu_ksp)
+    LibmeshPetscCall(KSPDestroy(&ksp));
   // Mass conservation components
   LibmeshPetscCall(MatDestroy(&_mc_sumWij_mat));
   LibmeshPetscCall(VecDestroy(&_Wij_vec));
@@ -637,6 +657,14 @@ SubChannel1PhaseProblem::cleanUp()
   LibmeshPetscCall(VecDestroy(&_hc_sys_h_rhs));
 
   PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+void
+SubChannel1PhaseProblem::restoreSolutions()
+{
+  ExternalProblem::restoreSolutions();
+  for (auto & ksp : _lu_ksp)
+    LibmeshPetscCall(KSPDestroy(&ksp));
 }
 
 bool
@@ -941,6 +969,7 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_mc_axial_convection_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_mdot_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _mc_axial_convection_mat, _mc_axial_convection_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -1528,6 +1557,7 @@ SubChannel1PhaseProblem::computeP(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_amc_pressure_force_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_pressure_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _amc_pressure_force_mat, _amc_pressure_force_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -2159,13 +2189,14 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
 
   PetscFunctionBegin;
   LibmeshPetscCall(SNESCreate(PETSC_COMM_SELF, &snes));
+  LibmeshPetscCall(SNESSetOptionsPrefix(snes, "scm_crossflow_"));
   LibmeshPetscCall(VecCreate(PETSC_COMM_SELF, &x));
   LibmeshPetscCall(VecSetSizes(x, PETSC_DECIDE, _block_size * _n_gaps));
   LibmeshPetscCall(VecSetFromOptions(x));
   LibmeshPetscCall(VecDuplicate(x, &r));
 
 #if PETSC_VERSION_LESS_THAN(3, 13, 0)
-  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-snes_mf", PETSC_NULL));
+  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-scm_crossflow_snes_mf", PETSC_NULL));
 #else
   LibmeshPetscCall(SNESSetUseMatrixFree(snes, PETSC_FALSE, PETSC_TRUE));
 #endif
@@ -2622,45 +2653,74 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       PETSC_COMM_SELF, Q, field_is.data(), Q, field_is.data(), mat_array.data(), &A_nest));
   V("Nested system created");
 
-  KSP ksp;
+  // The lu preconditioner keeps the solver of each block, and so its factorization, across
+  // monolithic solves. The monolithic matrix changes little between consecutive solves, so the
+  // factorization stays a good preconditioner until FGMRES needs more iterations with it.
+  const bool keep_lu = _monolithic_preconditioner == "lu";
+  KSP ksp = NULL;
   PC pc;
-  LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksp));
-  LibmeshPetscCall(KSPSetOptionsPrefix(ksp, "scm_monolithic_"));
-  LibmeshPetscCall(KSPSetType(ksp, KSPFGMRES));
-  LibmeshPetscCall(KSPGMRESSetRestart(ksp, _monolithic_gmres_restart));
-  LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
-  LibmeshPetscCall(KSPGetPC(ksp, &pc));
-  LibmeshPetscCall(KSPSetTolerances(ksp, _rtol, _atol, _dtol, _maxit));
-  if (_monolithic_preconditioner == "lu")
+  bool refactor = true;
+  if (keep_lu)
   {
-    // An exact factorization of the monolithic matrix; MUMPS factors the nested matrix directly.
-    // FGMRES is kept so the solve can start from the current iterate, and converges in one
-    // iteration.
-    LibmeshPetscCall(PCSetType(pc, PCLU));
-    LibmeshPetscCall(PCFactorSetMatSolverType(pc, MATSOLVERMUMPS));
+    ksp = _lu_ksp[iblock];
+    if (ksp)
+      refactor = _lu_last_iterations[iblock] > _lu_refactor_iterations;
   }
+  if (ksp)
+    LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
   else
   {
-    // A multiplicative field split with one split per field
-    LibmeshPetscCall(PCSetType(pc, PCFIELDSPLIT));
-    for (const auto f : make_range(Q))
-      LibmeshPetscCall(PCFieldSplitSetIS(pc, NULL, field_is[f]));
-  }
-  LibmeshPetscCall(KSPSetFromOptions(ksp));
-  if (_monolithic_preconditioner == "fieldsplit_lu")
-  {
-    // Each split is factored exactly; the default of each split is ILU(0)
-    LibmeshPetscCall(KSPSetUp(ksp));
-    PetscInt n_splits;
-    KSP * sub_ksp;
-    LibmeshPetscCall(PCFieldSplitGetSubKSP(pc, &n_splits, &sub_ksp));
-    for (const auto f : make_range(n_splits))
+    LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksp));
+    LibmeshPetscCall(KSPSetOptionsPrefix(ksp, "scm_monolithic_"));
+    LibmeshPetscCall(KSPSetType(ksp, KSPFGMRES));
+    LibmeshPetscCall(KSPGMRESSetRestart(ksp, _monolithic_gmres_restart));
+    LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
+    LibmeshPetscCall(KSPGetPC(ksp, &pc));
+    LibmeshPetscCall(KSPSetTolerances(ksp, _rtol, _atol, _dtol, _maxit));
+    if (_monolithic_preconditioner == "lu")
     {
-      PC sub_pc;
-      LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
-      LibmeshPetscCall(PCSetType(sub_pc, PCLU));
+      // An exact factorization of the monolithic matrix; MUMPS factors the nested matrix directly.
+      // FGMRES is kept so the solve can start from the current iterate, and converges in one
+      // iteration.
+      LibmeshPetscCall(PCSetType(pc, PCLU));
+      LibmeshPetscCall(PCFactorSetMatSolverType(pc, MATSOLVERMUMPS));
     }
-    LibmeshPetscCall(PetscFree(sub_ksp));
+    else
+    {
+      // A multiplicative field split with one split per field
+      LibmeshPetscCall(PCSetType(pc, PCFIELDSPLIT));
+      for (const auto f : make_range(Q))
+        LibmeshPetscCall(PCFieldSplitSetIS(pc, NULL, field_is[f]));
+    }
+    LibmeshPetscCall(KSPSetFromOptions(ksp));
+    if (_monolithic_preconditioner == "fieldsplit_lu")
+    {
+      // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
+      // The multiplicative split omits the blocks above the diagonal, so it is a block
+      // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
+      LibmeshPetscCall(KSPSetUp(ksp));
+      PetscInt n_splits;
+      KSP * sub_ksp;
+      LibmeshPetscCall(PCFieldSplitGetSubKSP(pc, &n_splits, &sub_ksp));
+      for (const auto f : make_range(n_splits))
+      {
+        PC sub_pc;
+        LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
+        LibmeshPetscCall(PCSetType(sub_pc, PCLU));
+        // The split solvers exist only after the setup above, so their options, under the
+        // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
+        LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
+      }
+      LibmeshPetscCall(PetscFree(sub_ksp));
+    }
+    if (keep_lu)
+      _lu_ksp[iblock] = ksp;
+  }
+  if (keep_lu)
+  {
+    LibmeshPetscCall(KSPSetReusePreconditioner(ksp, refactor ? PETSC_FALSE : PETSC_TRUE));
+    if (refactor)
+      V("Factoring the monolithic lu preconditioner");
   }
   V("Linear solver assembled");
 
@@ -2741,8 +2801,16 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
     // The shift changes the cross-momentum block in place. The field split uses that block itself
     // as its sub-operator, so the increased object state of the block makes the next solve
     // rebuild the split preconditioner; resetting the operators also marks the monolithic solver
-    // for a new setup.
+    // for a new setup. A kept lu factorization is rebuilt for the shifted block.
     LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
+    if (keep_lu)
+    {
+      // The nested matrix does not see the state change of its block, so its state is raised to
+      // make the preconditioner refactor.
+      LibmeshPetscCall(PetscObjectStateIncrease((PetscObject)A_nest));
+      LibmeshPetscCall(KSPSetReusePreconditioner(ksp, PETSC_FALSE));
+      V("Factoring the monolithic lu preconditioner");
+    }
   }
   LibmeshPetscCall(VecDestroy(&Wij_iter));
   if (reason < 0)
@@ -2766,6 +2834,14 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   // destroy solver containers first
   LibmeshPetscCall(VecDestroy(&b_vec));
   LibmeshPetscCall(MatDestroy(&A_nest));
+  if (keep_lu)
+  {
+    LibmeshPetscCall(KSPGetIterationNumber(ksp, &_lu_last_iterations[iblock]));
+    // The retries lower the iteration cap; the next solve starts from the configured tolerances
+    LibmeshPetscCall(KSPSetTolerances(ksp, rtol, atol, dtol, maxit));
+    // The kept solver is owned by _lu_ksp, so the destroy below only clears the local handle
+    ksp = NULL;
+  }
   LibmeshPetscCall(KSPDestroy(&ksp));
   for (const auto i : make_range(Q * Q))
     LibmeshPetscCall(MatDestroy(&mat_array[i]));
