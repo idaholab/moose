@@ -78,7 +78,7 @@ In the engineering unit representation, the ouput CSG object stores the followin
 
 - `ring_radii`: the radii of all ring regions in the pin cell, listed in ascending order
 - `duct_apothems`: the apothems (center to flat distances) of all duct layers, listed in ascending order
-- `fill_mats`: a 2-D vector of the materials, given by region ID and any assigned name, that fill the radial and axial zones of the pin cell. Inner indexing is radial zones (rings, background, and ducts), while outer index is axial zones
+- `fill_mats`: a 2-D vector of the CSG material fills, given by region ID and any assigned name, that fill the radial and axial zones of the pin cell. Inner indexing is radial zones (rings, background, and ducts), while outer index is axial zones
 - `geometry_type`: String representing the geometry of the pin cell ("Hex" for hexagonal pins or "Square" for square pins)
 - `axial_plane_levels`: List of axial plane levels, for extruded geometries with more than one axial region.
 
