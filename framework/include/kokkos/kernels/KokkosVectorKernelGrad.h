@@ -107,7 +107,7 @@ VectorKernelGrad::computeResidualInternal(const Derived & kernel, AssemblyDatum 
         {
           Real33 value =
               (datum.JxW(qp) * kernel.template precomputeQpResidual<Derived>(qp, datum)) *
-              datum.J(qp);
+              datum.dxi_dx(qp);
 
           for (unsigned int i = ib; i < ie; ++i)
             local_re[i] += value.contract(_grad_test.reference(datum, i, qp));
@@ -127,7 +127,7 @@ VectorKernelGrad::computeJacobianInternal(const Derived & kernel, AssemblyDatum 
         {
           Real33 value =
               (datum.JxW(qp) * kernel.template precomputeQpJacobian<Derived>(j, qp, datum)) *
-              datum.J(qp);
+              datum.dxi_dx(qp);
 
           for (unsigned int i = ib; i < ie; ++i)
             local_ke[i] += value.contract(_grad_test.reference(datum, i, qp));
@@ -148,7 +148,7 @@ VectorKernelGrad::computeOffDiagJacobianInternal(const Derived & kernel,
         {
           Real33 value = (datum.JxW(qp) * kernel.template precomputeQpOffDiagJacobian<Derived>(
                                               j, datum.jvar(), qp, datum)) *
-                         datum.J(qp);
+                         datum.dxi_dx(qp);
 
           for (unsigned int i = ib; i < ie; ++i)
             local_ke[i] += value.contract(_grad_test.reference(datum, i, qp));

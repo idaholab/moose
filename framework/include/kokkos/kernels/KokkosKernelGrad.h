@@ -143,7 +143,7 @@ KernelGrad::computeResidualInternal(const Derived & kernel, AssemblyDatum & datu
       {
         for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
         {
-          Real3 value = datum.J(qp).transpose() *
+          Real3 value = datum.dxi_dx(qp).transpose() *
                         (datum.JxW(qp) * kernel.template precomputeQpResidual<Derived>(qp, datum));
 
           for (unsigned int i = ib; i < ie; ++i)
@@ -163,7 +163,7 @@ KernelGrad::computeJacobianInternal(const Derived & kernel, AssemblyDatum & datu
         for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
         {
           Real3 value =
-              datum.J(qp).transpose() *
+              datum.dxi_dx(qp).transpose() *
               (datum.JxW(qp) * kernel.template precomputeQpJacobian<Derived>(j, qp, datum));
 
           for (unsigned int i = ib; i < ie; ++i)
@@ -182,7 +182,7 @@ KernelGrad::computeOffDiagJacobianInternal(const Derived & kernel, AssemblyDatum
       {
         for (unsigned int qp = 0; qp < datum.n_qps(); ++qp)
         {
-          Real3 value = datum.J(qp).transpose() *
+          Real3 value = datum.dxi_dx(qp).transpose() *
                         (datum.JxW(qp) * kernel.template precomputeQpOffDiagJacobian<Derived>(
                                              j, datum.jvar(), qp, datum));
 
