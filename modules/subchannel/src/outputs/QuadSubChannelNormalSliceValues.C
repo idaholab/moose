@@ -63,6 +63,11 @@ QuadSubChannelNormalSliceValues::output()
 
   std::ofstream myfile;
   myfile.open(_file_base, std::ofstream::trunc);
-  myfile << std::setprecision(10) << std::fixed << _exit_value << "\n";
+  // Header row with the variable name once per column, so that CSV readers see every row as data
+  for (const auto j : make_range(nx))
+    myfile << (j ? "," : "") << _variable;
+  myfile << "\n";
+  const Eigen::IOFormat csv_format(Eigen::StreamPrecision, Eigen::DontAlignCols, ",", "\n");
+  myfile << std::setprecision(10) << std::fixed << _exit_value.format(csv_format) << "\n";
   myfile.close();
 }
