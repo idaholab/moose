@@ -12,22 +12,22 @@
 {%- set FILES_DIR = MOOSE_DIR + '/apptainer/files/mpi' -%}
 
 {#- Image variant definitions
-    rocky8_gcc:        moose-mpi-rocky8-gcc:8.10-gcc13.3.1-mpich5.0.2-openmpi5.0.11-20261130
-    rocky8_oneapi:     moose-mpi-rocky8-oneapi:8.10-gcc13.3.1-oneapi2026.1.1-mpich4.3.2-20261008
-    rocky9_gcc:        moose-mpi-rocky9-gcc:9.7-gcc13.3.1-mpich4.3.2-openmpi5.0.11-20261130
-    ubuntu24_clang:    moose-mpi-ubuntu24-clang:24.04-clang22.1.8-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261130
-    ubuntu24_cuda_gcc: moose-mpi-ubuntu24-cuda-gcc:24.04-cuda13.3.1-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261130
-    ubuntu24_gcc:      moose-mpi-ubuntu24-gcc:24.04-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261130
-    ubuntu24_gccmin:   moose-mpi-ubuntu24-gccmin:24.04-gcc9.5.0-mpich5.0.2-20261027
+    rocky8_gcc:        moose-mpi-rocky8-gcc:8.10-gcc13.3.1-mpich5.0.2-openmpi5.0.11-20261218
+    rocky8_oneapi:     moose-mpi-rocky8-oneapi:8.10-gcc13.3.1-oneapi2026.3.0-mpich4.3.2-20261218
+    rocky9_gcc:        moose-mpi-rocky9-gcc:9.7-gcc13.3.1-mpich4.3.2-openmpi5.0.11-20261218
+    ubuntu24_clang:    moose-mpi-ubuntu24-clang:24.04-clang22.1.8-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261218
+    ubuntu24_cuda_gcc: moose-mpi-ubuntu24-cuda-gcc:24.04-cuda13.5.1-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261218
+    ubuntu24_gcc:      moose-mpi-ubuntu24-gcc:24.04-gcc14.2.0-mpich5.0.2-openmpi5.0.11-20261218
+    ubuntu24_gccmin:   moose-mpi-ubuntu24-gccmin:24.04-gcc9.5.0-mpich5.0.2-20261218
 -#}
 {%- set FROM_IMAGES = {
-  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-gcc@sha256:f75f583942326a449efaed0f923e82c93440c9f50209a0d00e63b926553412de",
-  "rocky8_oneapi":     "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-oneapi@sha256:0e2a63370d0493b8357c801de1758a015b29ec0ef8a3c7aa0112b52ac92755d5",
-  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky9-gcc@sha256:fee789e1affcb6c32b44be4d765334af13f3047c3c0522d627a2c51b69cc7193",
-  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-clang@sha256:753c46376bd3e42bd45cb0a9a8dd563d0707f42cbcbd8f769adc1527d801b446",
-  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-cuda-gcc@sha256:5c75a5cd02c5da732a735cbae768ff07f484fa7c5c9e33a9a004b5ede6671d4d",
-  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gcc@sha256:ce5997145dfbaa46153364210f1d98cbbf144caeca4f2ec092060f46c6eb4074",
-  "ubuntu24_gccmin":   "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gccmin@sha256:8d028ba6551df38784b2b04cfc6a9ba1dfab97da3d156ad500b9596804c21b78"
+  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky8-gcc@sha256:3b12dadb4ea728448b4a3cee14c5aedbd8057b3872caff1c0d5a1bdb0f9d7a60",
+  "rocky8_oneapi":     "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky8-oneapi@sha256:a241be681bed4808419680850cee74eb6246f9c146bc4ebc1151a240b6ade571",
+  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky9-gcc@sha256:495cd1d26c7775ba4140a95325c5b54638e3306c0516492e0098af94a60ebd9f",
+  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-clang@sha256:bf1c6c354a7ec976c386b2aa85795e7bf2a1838eea078552a9f0e0012211ce57",
+  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-cuda-gcc@sha256:5b39364c4fa72617e6de73a57e8164df673957853e39ed3f8388284fd5e85df2",
+  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-gcc@sha256:d2113ce232a0d9470e8916f084d2080ebe75df001b0b012e0a260375242edd08",
+  "ubuntu24_gccmin":   "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-gccmin@sha256:c41e15a135698b868dbbbaf35bae30c7c19227834199869e5a065b9eb3d3a675"
 } -%}
 
 Bootstrap: docker
