@@ -6,5 +6,6 @@
     input = 'quadrature_point_multiapp.i'
     exodiff = 'quadrature_point_multiapp_out.e quadrature_point_multiapp_out_sub04.e quadrature_point_multiapp_out_sub15.e'
     requirement = "The system shall include the ability to execute a sub-application at the quadrature points on every element within the finite element mesh."
+    min_slots = 2 # 309 MB per slot observed during https://civet.inl.gov/job/4470775/ during step Test moose test --restep found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part2.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

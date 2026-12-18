@@ -226,6 +226,7 @@
       detail = 'three-dimensional tetrahedral elements'
       capabilities = 'mumps'
       heavy = true
+      min_slots = 2 # 546 MB per slot observed during https://civet.inl.gov/job/4470779/ during step Heavy Test Modules found in recipe file recipes/moosebuild/moose/branch_next/Test_heavy.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [3d-rc]

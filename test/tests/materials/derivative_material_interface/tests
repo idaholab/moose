@@ -44,6 +44,7 @@
       exodiff = 'ad_construction_order_out.e'
 
       detail = 'so that construction order does not influence the outcome of the tests when using automatic differentiation, and'
+      min_slots = 2 # 306 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [execution]
@@ -173,6 +174,7 @@
       exodiff = 'postprocessors_out.e'
       cli_args = 'Materials/pp/type=ADParsedMaterial'
       detail = 'material properties with automatic differentation,'
+      min_slots = 2 # 306 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [ad_derivative_parsed_material]
       type = 'Exodiff'
@@ -194,6 +196,7 @@
       run_sim = True
       turn_off_exodus_output = False
       detail = 'returning an exact jacobian.'
+      min_slots = 2 # 303 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [derivative_jacobian]
       type = 'PetscJacobianTester'
@@ -203,6 +206,7 @@
       run_sim = True
       turn_off_exodus_output = False
       detail = 'returning an exact jacobian in derivative materials.'
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [property_names]
@@ -218,6 +222,7 @@
       input = 'ad_material_chaining.i'
       csvdiff = 'ad_material_chaining_out.csv'
       detail = 'involving chain rules of material properties defined by function expressions, and'
+      min_slots = 2 # 310 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
 
@@ -226,6 +231,7 @@
     input = 'ad_derivative_parsed_material_zero.i'
     exodiff = 'ad_derivative_parsed_material_zero_out.e'
     requirement = 'The system shall create AD material properties even if the derivatives are zero'
+    min_slots = 2 # 303 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [ad_ordering]
@@ -273,6 +279,7 @@
       cli_args = '--no-trap-fpe'
       recover = false
       detail = 'passing a silent nan.'
+      min_slots = 2 # 336 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [warning]
       type = 'RunApp'

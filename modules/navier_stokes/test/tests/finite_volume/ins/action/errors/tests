@@ -218,6 +218,7 @@
                  "coupled sources!|Vector at index 0 of 2D vector parameter "
                  "'passive_scalar_coupled_source' is not the same size as its counterpart from 2D "
                  "vector parameter 'passive_scalar_coupled_source_coeff')"
+    min_slots = 2 # 337 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [passive-scalar-schmidt-error]
     type = 'RunException'

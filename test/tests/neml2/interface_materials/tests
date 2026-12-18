@@ -9,6 +9,7 @@
     capabilities = 'libtorch & neml2'
     valgrind = heavy
     collections = 'SYSTEM'
+    min_slots = 2 # 350 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [interface_and_volume_material_jacobian]
     requirement = 'The system shall compute a correct Jacobian for a NEML2 model defined on a material interface with volume (block) evaluation, using the derivative provided by the NEML2 model.'
@@ -17,6 +18,7 @@
     run_sim = true
     capabilities = 'libtorch & neml2'
     collections = 'SYSTEM'
+    min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [interface_only_material]
     requirement = 'The system shall be capable of defining NEML2 models on material interfaces using block material properties without volume-element evaluation.'
@@ -26,6 +28,7 @@
     capabilities = 'libtorch & neml2'
     valgrind = heavy
     collections = 'SYSTEM'
+    min_slots = 2 # 349 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [interface_per_side_block_material_input]
     requirement = 'The system shall read a block material input to a NEML2 interface model independently on the element and neighbor sides of the interface, so that a material differing across the interface produces a different output on each side.'
@@ -35,6 +38,7 @@
     capabilities = 'libtorch & neml2'
     valgrind = heavy
     collections = 'SYSTEM'
+    min_slots = 2 # 350 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [interface_and_block_material_inputs]
     requirement = 'The system shall route each NEML2 material input to the correct material data store per input, allowing a single model to mix a true interface material input with a block material input evaluated on the interface sides.'
@@ -44,6 +48,7 @@
     capabilities = 'libtorch & neml2'
     valgrind = heavy
     collections = 'SYSTEM'
+    min_slots = 2 # 350 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [linear_cohesive_interface]
     requirement = 'The system shall be capable of using a NEML2 linear cohesive interface law in a scalar Poisson problem.'
@@ -53,6 +58,7 @@
     capabilities = 'libtorch & neml2'
     valgrind = heavy
     collections = 'SYSTEM'
+    min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [linear_cohesive_interface_jacobian]
     requirement = 'The system shall compute a correct Jacobian for a NEML2 linear cohesive interface law using the derivative provided by the NEML2 model.'
@@ -61,6 +67,7 @@
     run_sim = true
     capabilities = 'libtorch & neml2'
     collections = 'SYSTEM'
+    min_slots = 2 # 350 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [interface_material_inputs_errors]
     collections = 'SYSTEM'
@@ -73,6 +80,7 @@
       expect_err = "Material property 'jump'.*is not defined on block"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [not_an_input]
       detail = 'a name listed in interface_material_inputs is not a NEML2 input of the model,'

@@ -7,6 +7,7 @@
     test_case = TestDiffusion1D
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a one-dimensional domain.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 324 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-1d-cd_neumann]
     type = MMSTest
@@ -14,6 +15,7 @@
     test_case = TestDiffusion1DNeumann
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a one-dimensional domain using Neumann boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-orthogonal]
     type = MMSTest
@@ -21,6 +23,7 @@
     test_case = TestDiffusion2DOrthogonal
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a two-dimensional orthogonal mesh.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-nonorthogonal]
     type = MMSTest
@@ -28,6 +31,7 @@
     test_case = TestDiffusion2DNonorthogonal
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a two-dimensional nonorthogonal mesh.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-orthogonal_neumann]
     type = MMSTest
@@ -35,6 +39,7 @@
     test_case = TestDiffusion2DOrthogonalNeumann
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a two-dimensional orthogonal mesh for Neumann boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-nonorthogonal_neumann]
     type = MMSTest
@@ -42,6 +47,7 @@
     test_case = TestDiffusion2DNonorthogonalNeumann
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on a two-dimensional nonorthogonal mesh for Neumann boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-rz]
     type = MMSTest
@@ -49,6 +55,7 @@
     test_case = TestDiffusion2DRZOrthogonal
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on an orthogonal mesh in cylindrical coordinate system.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-diffusion-2d-rz-nonorthogonal]
     type = MMSTest
@@ -56,5 +63,6 @@
     test_case = TestDiffusion2DRZNonorthogonal
     requirement = 'The system shall display second-order convergence for diffusion problems with a central differencing scheme solved using a linear finite volume system on nonorthogonal mesh in cylindrical coordinate system.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

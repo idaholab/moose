@@ -15,6 +15,7 @@
     expect_out = 'u_conv: Converged due to.*relative tolerance \(1e-08\).*v_conv: Converged due to.*absolute tolerance \(1e-09\)'
     requirement = 'The system shall be able to determine convergence of each nonlinear solve when there are multiple nonlinear systems in the same application.'
     issues = '#33271'
+    min_slots = 2 # 308 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [petsc_tolerance_mismatch]
     type = RunApp

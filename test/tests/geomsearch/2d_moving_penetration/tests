@@ -70,6 +70,7 @@
     custom_cmp = exclude_elem_id.cmp
     allow_warnings = true
     requirement = "The system shall compute the distance, tangential distance, normal, closest point, side id, and element id between two parallel, overlapping surfaces of a moving interface in 2D using a tangential tolerance for the distance."
+    min_slots = 2 # 349 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test moose test --recover found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [pl_test2qtt]

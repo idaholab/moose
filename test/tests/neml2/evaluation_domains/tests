@@ -11,6 +11,7 @@
       cli_args = "NEML2/domains/boundary= NEML2/domains/interface= Materials/active='B volume_stateful' Postprocessors/active=volume"
       expect_out = '1\.000000e\+00 \|   2\.000000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 349 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [boundary]
       detail = 'external boundaries only.'
@@ -19,6 +20,7 @@
       cli_args = "NEML2/domains/volume=false NEML2/domains/interface= Materials/active='B boundary_stateful' Postprocessors/active=boundary"
       expect_out = '1\.000000e\+00 \|   1\.500000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 352 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [interface]
       detail = 'internal interfaces only.'
@@ -27,6 +29,7 @@
       cli_args = "NEML2/domains/volume=false NEML2/domains/boundary= Materials/active='B interface_stateful' Postprocessors/active=interface"
       expect_out = '1\.000000e\+00 \|   2\.000000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [volume_boundary_interface]
       detail = 'volume, external boundaries, and internal interfaces together.'
@@ -35,6 +38,7 @@
       cli_args = "Materials/active='B volume_stateful boundary_stateful interface_stateful' Postprocessors/active='volume boundary interface'"
       expect_out = '1\.000000e\+00 \|   1\.500000e\+00 \|   2\.000000e\+00 \|   2\.000000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 352 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [volume_boundary_interface_parallel]
       detail = 'all three domains with matching batch layout and gathered-data ordering under MPI and threading.'
@@ -55,6 +59,7 @@
       cli_args = "Executioner/num_steps=2 ICs/A/function=1 Materials/B/prop_values=t Materials/active='B volume_stateful boundary_stateful interface_stateful' Postprocessors/active='volume boundary interface volume_old boundary_old interface_old'"
       expect_out = '2\.000000e\+00 \|   3\.000000e\+00 \|   2\.000000e\+00 \|   3\.000000e\+00 \|   2\.000000e\+00 \|   3\.000000e\+00 \|   2\.000000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [evaluation_domains_exodus]
@@ -65,6 +70,7 @@
     cli_args = 'Outputs/exodus/file_base=evaluation_domains_exodus_volume_boundary_interface'
     exodiff = 'evaluation_domains_exodus_volume_boundary_interface.e'
     capabilities = 'libtorch & neml2'
+    min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [volume_stateful_internal_side]
     requirement = 'The system shall permit incidental internal-side reinitialization of a stateful NEML2 material property whose model is evaluated only at volume quadrature points when no side consumer requests that property.'
@@ -72,6 +78,7 @@
     input = 'volume_stateful_internal_side.i'
     capabilities = 'libtorch & neml2'
     collections = 'SYSTEM'
+    min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [evaluation_domain_errors]
     collections = 'SYSTEM'
@@ -117,6 +124,7 @@
       expect_err = "cannot be selected in both 'boundary' and 'interface'"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [missing_boundary_name]
       detail = 'a boundary sideset name does not exist in the mesh.'
@@ -144,6 +152,7 @@
       expect_err = "Sideset 'no_such_sideset' does not exist in the mesh"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [missing_block]
       detail = 'the NEML2 block does not exist in the mesh.'
@@ -166,6 +175,7 @@
       input = 'block_restricted_boundary.i'
       exodiff = 'block_restricted_boundary_out.e'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [reversed_boundary_error]
       detail = 'reporting an error suggesting SideSetsBetweenSubdomainsGenerator when a boundary sideset is owned by elements outside the NEML2 domain while their neighbors are inside the domain, and'
@@ -192,6 +202,7 @@
       cli_args = "NEML2/domains/block='left_block right_block' Outputs/file_base=block_restricted_boundary_internal_out"
       exodiff = 'block_restricted_boundary_internal_out.e'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 353 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [any_domain_boundary]
       detail = 'selecting the external sidesets of the NEML2 block and the sideset it owns toward the neighboring block with ANY_DOMAIN_BOUNDARY_ID, and'
@@ -200,6 +211,7 @@
       cli_args = 'NEML2/domains/boundary=ANY_DOMAIN_BOUNDARY_ID Outputs/file_base=block_restricted_boundary_any_out'
       exodiff = 'block_restricted_boundary_any_out.e'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [partial_boundary_info]
       detail = 'reporting that no NEML2 output is computed on the sides of a boundary sideset that touch no element of the NEML2 domain, and'
@@ -208,6 +220,7 @@
       cli_args = "NEML2/domains/boundary='left left_block_right_block bottom' Outputs/exodus=false"
       expect_out = "Sideset 'bottom' extends beyond the NEML2 domain; no NEML2 output is computed on its sides outside the domain"
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 352 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [empty_interface_expansion_error]
       detail = 'reporting an error when ANY_DOMAIN_INTERNAL_BOUNDARY_ID in interface matches no sideset inside the NEML2 domain, and'
@@ -217,6 +230,7 @@
       expect_err = "'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' matched no sideset whose sides all have both elements in the NEML2 domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 303 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [no_owned_sides_error]
       detail = 'reporting an error when a boundary sideset has no side owned by an element in the NEML2 domain, and'
@@ -244,6 +258,7 @@
       expect_err = "has a side whose other element is outside the NEML2 domain; use 'boundary' for the edge of a block-restricted domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 302 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [sideset_keywords]
@@ -258,6 +273,7 @@
       cli_args = "NEML2/domains/boundary='bottom right top left' NEML2/domains/interface=left_block_right_block Outputs/file_base=sideset_keywords_explicit_out"
       exodiff = 'sideset_keywords_explicit_out.e'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [keyword]
       detail = 'reproducing the explicit-list solution when boundary is set to ANY_DOMAIN_BOUNDARY_ID and interface to ANY_DOMAIN_INTERNAL_BOUNDARY_ID,'
@@ -265,6 +281,7 @@
       input = 'sideset_keywords.i'
       exodiff = 'sideset_keywords_out.e'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 353 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [mixed_sideset_boundary_error]
       detail = 'reporting an error when ANY_DOMAIN_BOUNDARY_ID encounters a sideset containing both sides on the boundary of the NEML2 domain and sides with both elements in the domain,'
@@ -291,6 +308,7 @@
       cli_args = "NEML2/domains/volume=false NEML2/domains/boundary=mixed_topology NEML2/domains/interface= Materials/active='B boundary_stateful' Materials/boundary_stateful/boundary=mixed_topology Postprocessors/active=boundary Postprocessors/boundary/boundary=mixed_topology"
       expect_out = '1\.000000e\+00 \|   1\.750000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 349 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [explicit_name_with_keyword]
       detail = 'giving a sideset listed by name in boundary precedence over ANY_DOMAIN_BOUNDARY_ID so that it is not classified by the keyword,'
@@ -299,6 +317,7 @@
       cli_args = "NEML2/domains/boundary='ANY_DOMAIN_BOUNDARY_ID mixed_topology' NEML2/domains/interface= Materials/active='B volume_stateful boundary_stateful' Materials/boundary_stateful/boundary=mixed_topology Postprocessors/active='volume boundary' Postprocessors/boundary/boundary=mixed_topology"
       expect_out = '1\.000000e\+00 \|   1\.750000e\+00 \|   2\.000000e\+00'
       capabilities = 'libtorch & neml2'
+      min_slots = 2 # 352 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [empty_boundary_expansion_error]
       detail = 'reporting an error when ANY_DOMAIN_BOUNDARY_ID matches no sideset on the boundary of the NEML2 domain,'
@@ -308,6 +327,7 @@
       expect_err = "'ANY_DOMAIN_BOUNDARY_ID' matched no sideset on the boundary of the NEML2 domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [any_boundary_id_in_boundary_error]
       detail = 'reporting an error suggesting ANY_DOMAIN_BOUNDARY_ID when boundary is set to ANY_BOUNDARY_ID,'
@@ -335,6 +355,7 @@
       expect_err = "'ANY_BOUNDARY_ID' is not accepted in 'interface'; use 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID' to select every internal interface of the NEML2 domain"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [any_domain_boundary_id_in_interface_error]
       detail = 'reporting an error suggesting ANY_DOMAIN_INTERNAL_BOUNDARY_ID when interface is set to ANY_DOMAIN_BOUNDARY_ID.'
@@ -344,6 +365,7 @@
       expect_err = "'ANY_DOMAIN_BOUNDARY_ID' is not accepted in 'interface'; use 'ANY_DOMAIN_INTERNAL_BOUNDARY_ID'"
       capabilities = 'libtorch & neml2'
       valgrind = none
+      min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4470785/ during step Test moose test libtorch found in recipe file recipes/moosebuild/moose/branch_next/LibTorch.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
 []

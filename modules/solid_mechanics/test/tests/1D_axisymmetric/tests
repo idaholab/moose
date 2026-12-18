@@ -125,6 +125,7 @@
     exodiff = 'axisymm_gps_incremental_out.e'
     design = 'source/materials/ComputeAxisymmetric1DIncrementalStrain.md'
     requirement = 'The ComputeAxisymmetric1DIncrementalStrain class shall, under generalized plane strain conditions, compute the elastic stress for a 1D axisymmetric small incremental strain formulation under a combination of applied tensile displacement and thermal expansion loading.'
+    min_slots = 2 # 356 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [axisymm_gps_small]
     type = 'Exodiff'

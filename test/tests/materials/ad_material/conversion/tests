@@ -6,6 +6,7 @@
     input = 1d_dirichlet.i
     exodiff = 1d_dirichlet_out.e
     requirement = 'The system shall be able to convert functors from AD to regular.'
+    min_slots = 2 # 303 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [ad]
     type = Exodiff

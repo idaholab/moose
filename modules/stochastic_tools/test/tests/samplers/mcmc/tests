@@ -74,6 +74,7 @@
       cli_args = "Samplers/sample/lower_bound='-2.0 -2.0' Samplers/sample/upper_bound='2.0'"
       detail = 'the specified bounds are not of the same size; '
       expect_err = "Lower and upper bounds should be of the same size."
+      min_slots = 2 # 398 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [pmcmc_base_sizes]
       type = RunException

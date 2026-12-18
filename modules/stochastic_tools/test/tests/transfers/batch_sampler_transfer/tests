@@ -82,6 +82,7 @@
       type = CSVDiff
       input = parent_2sub.i
       csvdiff = 'parent_2sub_out_data0_0001.csv parent_2sub_out_data1_0001.csv parent_2sub_out_storage0_0001.csv parent_2sub_out_storage1_0001.csv'
+      min_slots = 2 # 392 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [StochasticToolsTransfer_execute_on_error]

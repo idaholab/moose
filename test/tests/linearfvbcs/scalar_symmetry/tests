@@ -8,6 +8,7 @@
     test_case = TestDiffusion1DSymmetry
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 1D steady diffusion equation, which shall be solved numerically using a linear finite volume system with symmetry boundary condition.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-1d-symmetry]
@@ -16,6 +17,7 @@
     test_case = TestAdvection1DSymmetry
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 1D steady advection equation, which shall be solved numerically in a linear finite volume system with symmetry boundary condition.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 326 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-1d-symmetry-gradient-method]
@@ -24,6 +26,7 @@
     test_case = TestAdvection1DSymmetryGradientMethod
     requirement = 'The system shall allow a linear finite volume variable to use a named limited Green-Gauss gradient method when gradients are consumed by a two-term linear finite volume advection boundary condition.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-2d-symmetry-lagged-gradient-publication]
@@ -43,6 +46,7 @@
     test_case = TestAdvection1DSymmetryTwoGradientMethods
     requirement = 'The system shall allow two linear finite volume variables on the same system to use different named Green-Gauss gradient method objects when gradients are consumed by two-term linear finite volume advection boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [diffusion-2d-symmetry]
@@ -51,6 +55,7 @@
     test_case = TestDiffusion2DSymmetry
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady diffusion equation, which shall be solved numerically using a linear finite volume system with symmetry boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 326 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-2d-symmetry]
@@ -59,6 +64,7 @@
     test_case = TestAdvection2DSymmetry
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady advection equation, which shall be solved numerically using a linear finite volume system with symmetry boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 330 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [diffusion-2d-symmetry-nonorthogonal]
@@ -67,6 +73,7 @@
     test_case = TestDiffusion2DSymmetryNonOrthogonal
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady diffusion equation, which shall be solved numerically on nonorthogonal cells using a linear finite volume system with symmetry boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-2d-symmetry-nonorthogonal]
@@ -75,5 +82,6 @@
     test_case = TestAdvection2DSymmetryNonOrthogonal
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady advection equation, which shall be solved numerically on nonorthogonal cells using a linear finite volume system with symmetry boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 333 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

@@ -566,6 +566,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the heat conduction, with 0 phases.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 397 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [hcond01_AD]
     type = 'PetscJacobianTester'
@@ -715,6 +716,7 @@
     requirement = 'The system shall compute all Jacobian entries via AD for the heat advection, with 1 phase, fully-saturated formulation.'
     issues = '#6845 #33122'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 401 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [heat_advection01_fullsat_upwind]
     type = 'PetscJacobianTester'
@@ -789,6 +791,7 @@
     requirement = 'The system shall compute all Jacobian entries via AD for the dispersive flux, with 1 phase, 2 components, fully saturated.'
     issues = '#6845 #33122'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 395 MB per slot observed during https://civet.inl.gov/job/4468357/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [disp02]
     type = 'PetscJacobianTester'
@@ -853,6 +856,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the plastic heat energy.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 420 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [line_sink01]
@@ -874,6 +878,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the a poly-line sink, with 2-phase, 3-components, with enthalpy, internal energy and thermal conductivity.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 307 MB per slot observed during https://civet.inl.gov/job/4468357/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [line_sink03]
     type = 'PetscJacobianTester'
@@ -1065,6 +1070,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the exponential decay.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 323 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [exponential_decay_AD]
     type = 'PetscJacobianTester'
@@ -1076,6 +1082,7 @@
     requirement = 'The system shall compute all Jacobian entries via AD for the exponential decay.'
     issues = '#6845 #33122'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 428 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [heat_mass_transfer_AD]
     type = 'PetscJacobianTester'
@@ -1086,6 +1093,7 @@
     requirement = 'The system shall compute all Jacobian entries via AD for the heat or mass transfer between two coupled variables.'
     issues = '#6845 #33122'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 301 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [radioactive_decay01_AD]
     type = 'PetscJacobianTester'
@@ -1157,6 +1165,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the chemical dissolution not depending on temperature where one concentration is initialized to zero, and the stoichiometry is = 1.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 429 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [chem07]
     type = 'PetscJacobianTester'
@@ -1198,6 +1207,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the chemical dissolution depending on temperature where concentrations are initialized to zero.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 397 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [chem11]
     type = 'PetscJacobianTester'
@@ -1228,6 +1238,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the chemical dissolution depending on temperature with 3 primary variables and 4 reactions, with some zero initial concentrations.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 302 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [chem14]
     type = 'PetscJacobianTester'
@@ -1290,6 +1301,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the basic advection with a Darcy velocity vector in the unsaturated, non-isothermal, constant permeability, constant viscosity case.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 429 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [basic_advection5]
     type = 'PetscJacobianTester'
@@ -1300,6 +1312,7 @@
     requirement = 'The system shall compute all Jacobian entries of physics kernels for the basic advection with a Darcy velocity vector in the unsaturated case.'
     issues = '#6845'
     design = 'porous_flow/tutorial_09.md porous_flow/tutorial_02.md porous_flow/solvers.md porous_flow/nonlinear_convergence_problems.md PorousFlowDictator.md'
+    min_slots = 2 # 412 MB per slot observed during https://civet.inl.gov/job/4468357/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [basic_advection6]
     type = 'PetscJacobianTester'
@@ -1429,6 +1442,7 @@
     requirement = 'The system shall be able to calculate the analytic Jacobian of systems that include a porosity with a Vinsome-Westerveld thermal-opening term for a matrix layer of finite thickness.'
     issues = '#33944'
     design = 'porous_flow/porosity.md PorousFlowPorosityVinsomeWesterveld.md'
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [fv_flux]
@@ -1449,5 +1463,6 @@
     requirement = 'The system shall be able to compute the Jacobian of the advective flux on a displaced mesh using automatic differentiation, including the derivatives of the quadrature weight with respect to the displacements, when the displacements are variables.'
     issues = '#33992'
     design = 'PorousFlowAdvectiveFlux.md'
+    min_slots = 2 # 399 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

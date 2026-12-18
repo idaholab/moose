@@ -20,5 +20,6 @@
     expect_err = 'Mesh/Partitioner/blocks: The block 1337 was not found on the mesh'
 
     requirement = 'The system shall report, in the parallel partitioning capability by subdomain, a reasonable error when a given subdomain does not exist'
+    min_slots = 2 # 352 MB per slot observed during https://civet.inl.gov/job/4468357/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

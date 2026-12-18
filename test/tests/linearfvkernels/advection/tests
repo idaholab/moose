@@ -7,6 +7,7 @@
     test_case = TestAdvection1DUpwind
     requirement = 'The system shall display first-order convergence for advection problems with upwind interpolation solved using a linear finite volume system on a one-dimensional domain.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-1d-linear]
     type = MMSTest
@@ -14,6 +15,7 @@
     test_case = TestAdvection1DLinear
     requirement = 'The system shall display second-order convergence for advection problems with linear interpolation solved using a linear finite volume system on a one-dimensional domain.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 329 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-1d-muscl-deferred]
     type = PythonUnitTest
@@ -23,6 +25,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-1d-vanleer]
     type = PythonUnitTest
@@ -32,6 +35,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-1d-minmod]
     type = PythonUnitTest
@@ -41,6 +45,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 329 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-upwind]
     type = MMSTest
@@ -48,6 +53,7 @@
     test_case = TestAdvection2DUpwind
     requirement = 'The system shall display first-order convergence for advection problems with upwind interpolation solved using a linear finite volume system on a two-dimensional orthogonal mesh.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 329 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-linear]
     type = MMSTest
@@ -55,6 +61,7 @@
     test_case = TestAdvection2DLinear
     requirement = 'The system shall display second-order convergence for advection problems with linear interpolation solved using a linear finite volume system on a two-dimensional orthogonal mesh.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 329 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-muscl-deferred]
     type = PythonUnitTest
@@ -64,6 +71,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-vanleer]
     type = PythonUnitTest
@@ -73,6 +81,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-minmod]
     type = PythonUnitTest
@@ -82,6 +91,7 @@
     required_python_packages = 'pandas matplotlib'
     capabilities = 'installation_type=in_tree' # see #26480
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-upwind-tris]
     type = MMSTest
@@ -89,6 +99,7 @@
     test_case = TestAdvection2DUpwindTris
     requirement = 'The system shall display first-order convergence for advection problems with upwind interpolation solved using a linear finite volume system on a two-dimensional nonorthogonal mesh.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-linear-tris]
     type = MMSTest
@@ -97,6 +108,7 @@
     requirement = 'The system shall display first-order convergence for advection problems with linear interpolation solved using a linear finite volume system on a two-dimensional nonorthogonal mesh.'
     # This is first order in the original implementation as well. At some point somebody could take a look at the error terms.
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 329 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [mms-2d-rz]
     type = MMSTest
@@ -104,6 +116,7 @@
     test_case = TestAdvection2DRZ
     requirement = 'The system shall display second-order convergence for advection problems with linear interpolation solved using a linear finite volume system on a two-dimensional orthogonal mesh in cylindrical coordinate system.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 324 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [diagonal-step-2d-upwind]
     type = CSVDiff
@@ -112,6 +125,7 @@
     requirement = 'The system shall support linear finite volume advection using upwind interpolation on a two-dimensional square domain with diagonal flow and mixed inflow Dirichlet boundaries.'
     cli_args = "Outputs/file_base=upwind LinearFVKernels/advection/advected_interp_method_name=upwind"
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 354 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [diagonal-step-2d-linear]
     type = CSVDiff

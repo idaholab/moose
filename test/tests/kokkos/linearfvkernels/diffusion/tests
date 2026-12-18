@@ -11,6 +11,7 @@
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda xpu'
       max_threads = 1
+      min_slots = 2 # 330 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [mixed_dirichlet_neumann]
       type = MMSTest
@@ -20,6 +21,7 @@
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda xpu'
       max_threads = 1
+      min_slots = 2 # 333 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [internal_neumann_block_restricted]
       type = MMSTest
@@ -29,6 +31,7 @@
       capabilities = 'kokkos'
       compute_devices = 'cpu cuda xpu'
       max_threads = 1
+      min_slots = 2 # 336 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [matches-host-linearfv]
@@ -49,6 +52,7 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
     max_threads = 1
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [rspherical]
     type = MMSTest
@@ -58,5 +62,6 @@
     capabilities = 'kokkos'
     compute_devices = 'cpu cuda xpu'
     max_threads = 1
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []
