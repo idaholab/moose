@@ -174,18 +174,6 @@ SubChannel1PhaseProblem::validParams()
       "FGMRES iteration count of a monolithic solve above which the next monolithic solve of the "
       "block refactors the 'lu' preconditioner. The factorization is otherwise kept across "
       "monolithic solves and time steps. Only used with monolithic_preconditioner = lu.");
-  params.addParam<unsigned int>(
-      "lu_refactor_solves",
-      0,
-      "Number of monolithic solves of a block within a time step after which the 'lu' "
-      "preconditioner is refactored. 0 disables this criterion. Only used with "
-      "monolithic_preconditioner = lu.");
-  params.addParam<unsigned int>(
-      "lu_refactor_time_steps",
-      0,
-      "Number of time steps after which the first monolithic solve of a block refactors the 'lu' "
-      "preconditioner; 1 refactors at the start of every time step. 0 disables this criterion. "
-      "Only used with monolithic_preconditioner = lu.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -244,7 +232,7 @@ SubChannel1PhaseProblem::validParams()
       "mass_flow_equation_relaxation pressure_equation_relaxation crossflow_equation_relaxation "
       "mass_flow_relaxation pressure_relaxation crossflow_relaxation monolithic_gmres_restart "
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
-      "monolithic_preconditioner lu_refactor_iterations lu_refactor_solves lu_refactor_time_steps",
+      "monolithic_preconditioner lu_refactor_iterations",
       "Monolithic solver");
   params.addParamNamesToGroup("implicit segregated interpolation_scheme", "Solution method");
   params.addParamNamesToGroup("fp friction_closure mixing_closure pin_HTC_closure duct_HTC_closure",
@@ -300,8 +288,6 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
     _lu_refactor_iterations(getParam<unsigned int>("lu_refactor_iterations")),
-    _lu_refactor_solves(getParam<unsigned int>("lu_refactor_solves")),
-    _lu_refactor_time_steps(getParam<unsigned int>("lu_refactor_time_steps")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
     _gravity_direction(getParam<MooseEnum>("gravity")),
     _dir_grav(computeGravityDir(_gravity_direction)),
@@ -337,9 +323,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                                           "crossflow_pseudo_time_damping",
                                           "monolithic_retry_maxit",
                                           "monolithic_preconditioner",
-                                          "lu_refactor_iterations",
-                                          "lu_refactor_solves",
-                                          "lu_refactor_time_steps"})
+                                          "lu_refactor_iterations"})
       if (params.isParamSetByUser(relaxation_param))
         paramError(relaxation_param,
                    "The '",
@@ -353,14 +337,10 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                    "The '",
                    damping_param,
                    "' parameter is only used with 'crossflow_pseudo_time_damping = true'.");
-  if (_monolithic_preconditioner != "lu")
-    for (const auto * lu_param :
-         {"lu_refactor_iterations", "lu_refactor_solves", "lu_refactor_time_steps"})
-      if (params.isParamSetByUser(lu_param))
-        paramError(lu_param,
-                   "The '",
-                   lu_param,
-                   "' parameter is only used with 'monolithic_preconditioner = lu'.");
+  if (_monolithic_preconditioner != "lu" && params.isParamSetByUser("lu_refactor_iterations"))
+    paramError("lu_refactor_iterations",
+               "The 'lu_refactor_iterations' parameter is only used with "
+               "'monolithic_preconditioner = lu'.");
   // NOTE: The four quantities below are 0 for processor_id != 0
   _n_cells = _subchannel_mesh.getNumOfAxialCells();
   _n_gaps = _subchannel_mesh.getNumOfGapsPerLayer();
@@ -371,8 +351,6 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
   _block_size = _n_cells / _n_blocks;
   _lu_ksp.assign(_n_blocks, NULL);
   _lu_last_iterations.assign(_n_blocks, 0);
-  _lu_solves_since_factorization.assign(_n_blocks, 0);
-  _lu_factorization_time_step.assign(_n_blocks, 0);
   // Pressure drop (lives on subchannel nodes)
   _DP.resize(_n_channels, _n_cells + 1);
   _DP.zero();
@@ -2684,25 +2662,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   bool refactor = true;
   if (keep_lu)
   {
-    auto & kept_ksp = _lu_ksp[iblock];
-    if (kept_ksp)
-    {
-      // A factorization of a system of a different size cannot be reused
-      Mat A_kept;
-      PetscInt n_kept;
-      LibmeshPetscCall(KSPGetOperators(kept_ksp, &A_kept, NULL));
-      LibmeshPetscCall(MatGetSize(A_kept, &n_kept, NULL));
-      if (n_kept != n_total)
-        LibmeshPetscCall(KSPDestroy(&kept_ksp));
-    }
-    ksp = kept_ksp;
+    ksp = _lu_ksp[iblock];
     if (ksp)
-      refactor = _lu_last_iterations[iblock] > _lu_refactor_iterations ||
-                 (_lu_refactor_solves > 0 &&
-                  _lu_solves_since_factorization[iblock] >= _lu_refactor_solves) ||
-                 (_lu_refactor_time_steps > 0 &&
-                  static_cast<unsigned int>(timeStep() - _lu_factorization_time_step[iblock]) >=
-                      _lu_refactor_time_steps);
+      refactor = _lu_last_iterations[iblock] > _lu_refactor_iterations;
   }
   if (ksp)
     LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
@@ -2758,11 +2720,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   {
     LibmeshPetscCall(KSPSetReusePreconditioner(ksp, refactor ? PETSC_FALSE : PETSC_TRUE));
     if (refactor)
-    {
       V("Factoring the monolithic lu preconditioner");
-      _lu_solves_since_factorization[iblock] = 0;
-      _lu_factorization_time_step[iblock] = timeStep();
-    }
   }
   V("Linear solver assembled");
 
@@ -2852,8 +2810,6 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       LibmeshPetscCall(PetscObjectStateIncrease((PetscObject)A_nest));
       LibmeshPetscCall(KSPSetReusePreconditioner(ksp, PETSC_FALSE));
       V("Factoring the monolithic lu preconditioner");
-      _lu_solves_since_factorization[iblock] = 0;
-      _lu_factorization_time_step[iblock] = timeStep();
     }
   }
   LibmeshPetscCall(VecDestroy(&Wij_iter));
@@ -2881,7 +2837,6 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   if (keep_lu)
   {
     LibmeshPetscCall(KSPGetIterationNumber(ksp, &_lu_last_iterations[iblock]));
-    ++_lu_solves_since_factorization[iblock];
     // The retries lower the iteration cap; the next solve starts from the configured tolerances
     LibmeshPetscCall(KSPSetTolerances(ksp, rtol, atol, dtol, maxit));
     // The kept solver is owned by _lu_ksp, so the destroy below only clears the local handle
@@ -3018,7 +2973,6 @@ SubChannel1PhaseProblem::externalSolve()
   computeBulkReynoldsNumber();
   _crossflow_residual_ref.assign(_n_blocks, 0.0);
   _crossflow_pseudo_time_step_reduction.assign(_n_blocks, 1.0);
-  _lu_solves_since_factorization.assign(_n_blocks, 0);
   // Small helper functions to reduce repetition
   // Verbose print helper (no-op unless _verbose_subchannel is true)
   auto V = [&](const std::string & s)
