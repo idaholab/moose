@@ -420,6 +420,11 @@ private:
    * @param qp The local quadrature point index
    */
   KOKKOS_FUNCTION void reinitTransform(const unsigned int qp);
+  /**
+   * Fill the cached physical transformation data for a quadrature point
+   * @param qp The local quadrature point index
+   */
+  KOKKOS_FUNCTION void fillTransform(const unsigned int qp);
 
   /**
    * Cached quadrature point index for checking whether the physical transformation data should be
@@ -538,9 +543,13 @@ Datum::normals(const unsigned int qp)
 KOKKOS_FUNCTION inline void
 Datum::reinitTransform(const unsigned int qp)
 {
-  if (_cached_qp == qp)
-    return;
+  if (_cached_qp != qp)
+    fillTransform(qp);
+}
 
+KOKKOS_FUNCTION inline void
+Datum::fillTransform(const unsigned int qp)
+{
   if (!isSide())
   {
     _J = _assembly.getJacobian(_elem, qp);

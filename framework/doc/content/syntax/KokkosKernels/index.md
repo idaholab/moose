@@ -79,7 +79,7 @@ Diffusion::computeQpJacobian()
 }
 ```
 
-will look like the following in `KokkosDiffusion`:
+will look like the following in a Kokkos kernel derived from `Moose::Kokkos::Kernel`:
 
 ```cpp
 template <typename Derived>
@@ -101,6 +101,8 @@ KokkosDiffusion::computeQpJacobian(const unsigned int i,
   return _grad_phi(datum, j, qp) * _grad_test(datum, i, qp);
 }
 ```
+
+The `KokkosDiffusion` object shipped with MOOSE is instead derived from `Moose::Kokkos::KernelGrad` for performance, as described in [#kokkos_kernel_optimized].
 
 !alert note
 [Every GPU function needs to be inlineable](syntax/Kokkos/index.md#kokkos_execution_space) and thus should be defined in headers.
