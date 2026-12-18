@@ -52,6 +52,7 @@ private:
 
   DenseVector<Real> _local_re;
   DenseMatrix<Real> _local_ke;
+  DenseMatrix<Real> _local_ke_T;
 
   const std::vector<const MooseVariableFieldBase *> & _variables;
 
@@ -69,4 +70,10 @@ private:
 
   /// state variable copy
   std::vector<Real> _statev_copy;
+
+  /// energy copy
+  std::array<Real, 8> _energy_copy;
+
+  /// arguments for the UEL plugin call on the current element
+  Abaqus::UELArguments _uel_args;
 };

@@ -10,7 +10,7 @@
   []
   [pin]
     type = ExtraNodesetGenerator
-    nodes = 106
+    coord = '0 1.5'
     new_boundary = pin
     input = gen
   []
