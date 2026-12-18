@@ -29,7 +29,7 @@ WCNSFV2PInterfacialMassTransferFunctorMaterial::validParams()
   params.addRequiredParam<MooseFunctorName>(NS::T_fluid, "Temperature of the mixture.");
   params.addRequiredParam<MooseFunctorName>(
       "T_saturation", "Saturation temperature of the transition the transfer represents.");
-  params.addRequiredParam<MooseFunctorName>("latent_heat",
+  params.addRequiredParam<MooseFunctorName>(NS::latent_heat,
                                             "Latent heat of that transition, per unit mass.");
   params.addRequiredParam<MooseFunctorName>(NS::continuous_phase_density,
                                             "Continuous phase density.");
@@ -54,13 +54,12 @@ WCNSFV2PInterfacialMassTransferFunctorMaterial::validParams()
 WCNSFV2PInterfacialMassTransferFunctorMaterial::WCNSFV2PInterfacialMassTransferFunctorMaterial(
     const InputParameters & parameters)
   : FunctorMaterial(parameters),
-    _dim(_subproblem.mesh().dimension()),
     _shape_factor(getParam<Real>("shape_factor")),
     _interfacial_area(getFunctor<Real>("interfacial_area")),
     _fd(getFunctor<Real>("fraction_dispersed")),
     _temperature(getFunctor<Real>(NS::T_fluid)),
     _T_saturation(getFunctor<Real>("T_saturation")),
-    _latent_heat(getFunctor<Real>("latent_heat")),
+    _latent_heat(getFunctor<Real>(NS::latent_heat)),
     _rho_c(getFunctor<Real>(NS::continuous_phase_density)),
     _mu_c(getFunctor<Real>(NS::continuous_phase_viscosity)),
     _k_c(getFunctor<Real>("k_c")),
@@ -68,18 +67,16 @@ WCNSFV2PInterfacialMassTransferFunctorMaterial::WCNSFV2PInterfacialMassTransferF
     _v_slip(isParamValid("v_slip") ? &getFunctor<Real>("v_slip") : nullptr),
     _w_slip(isParamValid("w_slip") ? &getFunctor<Real>("w_slip") : nullptr)
 {
-  NS::checkVectorComponents(*this, _dim, _v_slip, _w_slip, "v_slip", "w_slip");
+  NS::checkVectorComponents(
+      *this, _subproblem.mesh().dimension(), _v_slip, _w_slip, "v_slip", "w_slip");
 
   const auto mass_transfer = [this](const auto & r, const auto & t) -> Real
   {
     const auto area = _interfacial_area(r, t);
     const auto fd = _fd(r, t);
 
-    // With no interface, or no dispersed phase for it to bound, there is nothing for the transfer
-    // to act on. The floor matches the one LinearWCNSFV2PInterfaceAreaSourceSink applies to the
-    // term this rate feeds.
-    constexpr Real minimum_transfer_fraction = 1e-10;
-    if (area <= 0.0 || fd <= minimum_transfer_fraction)
+    // With no interface, or no dispersed phase for it to bound, there is nothing to act on
+    if (area <= 0.0 || fd <= NS::min_mass_transfer_phase_fraction)
       return 0.0;
 
     // The averaged particle size, which the interfacial area concentration inverts. This is the
@@ -87,11 +84,7 @@ WCNSFV2PInterfacialMassTransferFunctorMaterial::WCNSFV2PInterfacialMassTransferF
     // Nusselt correlation is evaluated at describes the same particle population.
     const auto d_b = _shape_factor * fd / area;
 
-    RealVectorValue slip(_u_slip(r, t));
-    if (_dim > 1)
-      slip(1) = (*_v_slip)(r, t);
-    if (_dim > 2)
-      slip(2) = (*_w_slip)(r, t);
+    const auto slip = NS::vectorFromComponents(_u_slip, _v_slip, _w_slip, r, t);
 
     const auto reynolds = HeatTransferUtils::reynolds(_rho_c(r, t), slip.norm(), d_b, _mu_c(r, t));
 

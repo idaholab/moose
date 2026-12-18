@@ -69,13 +69,8 @@ INSFVScalarFieldAdvection::computeQpResidual()
                                 nullptr,
                                 &limiter_time};
 
-    ADRealVectorValue drift_velocity;
-    if (_dim >= 1)
-      drift_velocity(0) = (*_u_drift)(face_arg, state);
-    if (_dim >= 2)
-      drift_velocity(1) = (*_v_drift)(face_arg, state);
-    if (_dim >= 3)
-      drift_velocity(2) = (*_w_drift)(face_arg, state);
+    const auto drift_velocity =
+        NS::vectorFromComponents(*_u_drift, _v_drift, _w_drift, face_arg, state);
 
     // The drift flux is interpolated on its own, with its own donor cell. Summing it with the
     // mixture flux and upwinding the sum on the mixture velocity alone hands a face carried by

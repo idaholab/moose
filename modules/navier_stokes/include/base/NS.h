@@ -218,6 +218,9 @@ static constexpr Real mu_t_low_limit = 1.0e-8;
 static constexpr Real epsilon_low_limit = 1.0e-8;
 // Lower limit for y_plus
 static constexpr Real min_y_plus = 1e-10;
+// Dispersed phase fraction below which the interfacial mass transfer, which divides by it, is
+// dropped: a millimetre-scale particle population is then below one particle per cubic metre
+static constexpr Real min_mass_transfer_phase_fraction = 1e-10;
 
 // Boundary condition types
 enum class MomentumInletTypes

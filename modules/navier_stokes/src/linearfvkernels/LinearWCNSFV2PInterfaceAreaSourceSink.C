@@ -23,8 +23,8 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
 {
   InputParameters params = LinearFVElementalKernel::validParams();
   params.addClassDescription(
-      "Sources and sinks of the interfacial area concentration transport equation, in the form of "
-      "for the linear finite volume discretization. "
+      "Sources and sinks of the interfacial area concentration transport equation, for the "
+      "linear finite volume discretization. "
       "Offers the Hibiki and Ishii and the Ishii and Kim closure sets.");
 
   MooseEnum model("hibiki-ishii ishii-kim", "hibiki-ishii");
@@ -43,9 +43,8 @@ LinearWCNSFV2PInterfaceAreaSourceSink::validParams()
       "rho_d_dot",
       0.0,
       "Time derivative of the dispersed phase density. Supply it, for instance from the dot() of "
-      "an "
-      "auxiliary variable holding rho_d, whenever rho_d changes in time; the default asserts that "
-      "it does not.");
+      "an auxiliary variable holding rho_d, whenever rho_d changes in time; the default asserts "
+      "that it does not.");
   params.addRequiredParam<MooseFunctorName>(NS::continuous_phase_density,
                                             "Density of the continuous phase.");
   params.addParam<MooseFunctorName>(
@@ -93,7 +92,6 @@ LinearWCNSFV2PInterfaceAreaSourceSink::LinearWCNSFV2PInterfaceAreaSourceSink(
     const InputParameters & params)
   : LinearFVElementalKernel(params),
     _model(getParam<MooseEnum>("model").getEnum<ModelEnum>()),
-    _dim(_subproblem.mesh().dimension()),
     _u_var(getFunctor<Real>(NS::dispersed_velocity_component_params[0])),
     _v_var(isParamValid(NS::dispersed_velocity_component_params[1])
                ? &getFunctor<Real>(NS::dispersed_velocity_component_params[1])
@@ -127,7 +125,7 @@ LinearWCNSFV2PInterfaceAreaSourceSink::LinearWCNSFV2PInterfaceAreaSourceSink(
     _lagged_source(0.0)
 {
   NS::checkVectorComponents(*this,
-                            _dim,
+                            _subproblem.mesh().dimension(),
                             _v_var,
                             _w_var,
                             NS::dispersed_velocity_component_params[1],
@@ -279,11 +277,7 @@ LinearWCNSFV2PInterfaceAreaSourceSink::computeCoefficients()
 
   add_signed(-material_time_derivative_rho_d / 3.0);
 
-  // The phase change term divides by the phase fraction, so it is dropped below this floor: the
-  // fraction at which a millimetre-scale particle population is already below one particle per
-  // cubic metre.
-  constexpr Real minimum_transfer_fraction = 1e-10;
-  if (f_d > minimum_transfer_fraction)
+  if (f_d > NS::min_mass_transfer_phase_fraction)
     add_signed(-2.0 / 3.0 * _mass_transfer_rate(elem_arg, state) / f_d);
 
   // The coalescence sinks are non-positive, so dividing by the previous iterate always

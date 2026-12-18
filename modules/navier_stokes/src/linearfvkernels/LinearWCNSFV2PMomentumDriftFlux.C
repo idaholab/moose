@@ -81,12 +81,8 @@ LinearWCNSFV2PMomentumDriftFlux::computeFlux()
   };
   const auto face_coefficient = faceCoefficient(coefficient, state, _coeff_interp_method);
 
-  // The term is written as a flux carried by the slip velocity, so that the flux scale can be
-  // reused below as the scale of the implicit surrogate.
-  //
-  // Sign. A LinearFVFluxKernel assembles its face flux onto the left hand side, so the flux set
-  // here is the left hand side form of the term. Summing the phase momentum equations puts
-  // +div(sum_k a_k rho_k u_Mk u_Mk) on the left hand side, hence the positive sign.
+  // Left hand side form, +div(beta_d beta_c / rho_m u_s u_s). The slip mass flux is reused as the
+  // scale of the implicit surrogate.
   _slip_mass_flux = face_coefficient * uslipdotn;
   _face_flux = _slip_mass_flux * u_slip_vel_vec(_index);
 }
@@ -147,19 +143,12 @@ LinearWCNSFV2PMomentumDriftFlux::setupFaceData(const FaceInfo * face_info)
   // contributions
   computeFlux();
 
-  // Coefficient of the implicit surrogate. This term has no genuine linear dependence on the
-  // velocity component being solved for: the slip velocity is driven by the pressure gradient and
-  // by gravity through its algebraic closure, not by the local cell value. The matrix contribution
-  // is therefore a deferred correction rather than a linearization, and the deferredCorrection()
-  // added to the right hand side cancels it exactly at convergence. The converged solution does
-  // not depend on _gamma, which is chosen for convergence alone.
-  //
-  // The natural choice is the Picard ratio flux / u_old, but that grows without bound as u_old
-  // approaches zero and carries no controlled sign. We cap its magnitude with the slip mass flux,
-  // which is the scale of the term itself, and take the sign of the slip mass flux. Combined with
-  // the upwind structure of the matrix contributions this puts a non-negative coefficient on both
-  // diagonals and a non-positive one on both off-diagonals, on every face, with no special case
-  // near stagnation.
+  // Coefficient of the implicit surrogate, a deferred correction that deferredCorrection() cancels
+  // at convergence; only internal faces use it. The Picard ratio flux / u_old is capped by the
+  // slip mass flux and takes its sign, keeping the diagonals non-negative near stagnation.
+  _gamma = 0.0;
+  if (_current_face_type != FaceInfo::VarFaceNeighbors::BOTH)
+    return;
   const auto u_old = _var(makeCDFace(*_current_face_info), Moose::previousNonlinearState()).value();
   const auto ratio = (std::abs(u_old) > libMesh::TOLERANCE) ? std::abs(_face_flux / u_old)
                                                             : std::numeric_limits<Real>::max();

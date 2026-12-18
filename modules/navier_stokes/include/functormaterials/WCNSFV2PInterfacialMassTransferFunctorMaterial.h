@@ -32,9 +32,6 @@ public:
   WCNSFV2PInterfacialMassTransferFunctorMaterial(const InputParameters & parameters);
 
 protected:
-  /// The dimension of the simulation
-  const unsigned int _dim;
-
   /// Shape factor of the averaged particle size, 6 for spheres
   const Real _shape_factor;
 

@@ -40,12 +40,6 @@ private:
   /// The drift flux on the current boundary face, oriented outward from the active cell
   Real outwardDriftFaceFlux() const;
 
-  /// Scheme the drift flux is interpolated against, the same as the mixture flux's
-  const FVAdvectedInterpolationMethod & _drift_adv_interp_method;
-
-  /// Gradient field used by the drift interpolation when it requires gradients.
-  const LinearFVGradientReader * const _drift_gradient_field;
-
   /// Cached weights/correction for the drift flux on the current face
   FVAdvectedInterpolationMethod::AdvectedSystemContribution _drift_interp_result;
 

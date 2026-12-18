@@ -57,12 +57,7 @@ protected:
    * beta_d beta_c / rho_m * (cp_d - cp_c), with the phase fraction clamped into [0, 1].
    */
   template <typename SpaceArg>
-  Real enthalpyFluxCoefficient(const SpaceArg & arg, const Moose::StateArg & state) const
-  {
-    return NS::diffusionStressCoefficient(
-               _f_d(arg, state), _rho_d(arg, state), _rho_c(arg, state)) *
-           (_cp_d(arg, state) - _cp_c(arg, state));
-  }
+  Real enthalpyFluxCoefficient(const SpaceArg & arg, const Moose::StateArg & state) const;
 
 private:
   /// Container for the current advected interpolation coefficients on the face, so that they are
@@ -75,3 +70,12 @@ private:
   /// The interpolation method to use for the advected temperature
   Moose::FV::InterpMethod _advected_interp_method;
 };
+
+template <typename SpaceArg>
+Real
+LinearWCNSFV2PEnergyDriftFlux::enthalpyFluxCoefficient(const SpaceArg & arg,
+                                                       const Moose::StateArg & state) const
+{
+  return NS::diffusionStressCoefficient(_f_d(arg, state), _rho_d(arg, state), _rho_c(arg, state)) *
+         (_cp_d(arg, state) - _cp_c(arg, state));
+}

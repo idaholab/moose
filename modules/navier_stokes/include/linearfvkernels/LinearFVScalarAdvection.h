@@ -48,13 +48,13 @@ protected:
   /// matrix and right hand side contribution
   Real _volumetric_face_flux;
 
-private:
   /// The interpolation method to use for the advected quantity
   const FVAdvectedInterpolationMethod & _adv_interp_method;
 
   /// Gradient field used by advected interpolations that require gradients.
   const LinearFVGradientReader * const _gradient_field;
 
+private:
   /// Cached weights/correction for the current face (refreshed in setupFaceData)
   FVAdvectedInterpolationMethod::AdvectedSystemContribution _adv_interp_result;
 

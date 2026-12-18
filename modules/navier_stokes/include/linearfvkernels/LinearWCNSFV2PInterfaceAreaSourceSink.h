@@ -48,23 +48,6 @@ public:
   virtual Real computeRightHandSideContribution() override;
   virtual void setCurrentElemInfo(const ElemInfo * elem_info) override;
 
-  /**
-   * The terminal velocity of a particle, solved together with its drag coefficient
-   * \f$ C_D = 24(1 + 0.1 Re_D^{0.75})/Re_D \f$ from
-   *
-   * \f[
-   *   u_r \left(1 + 0.1 \left(B u_r\right)^{3/4}\right) = T ,
-   *   \qquad B = \frac{\rho_c d_b (1-\alpha_d)}{\mu_c} ,
-   *   \qquad T = \frac{B}{24}\,\frac{d_b g \Delta\rho}{3 \rho_c} ,
-   * \f]
-   *
-   * by Newton's method.
-   *
-   * @param stokes_velocity the velocity \f$ T \f$ obtained by ignoring the Reynolds correction
-   * @param reynolds_per_velocity the factor \f$ B \f$ converting a velocity into \f$ Re_D \f$
-   */
-  static Real solveTerminalVelocity(Real stokes_velocity, Real reynolds_per_velocity);
-
 protected:
   /// The closure sets offered by the reference
   enum class ModelEnum
@@ -75,9 +58,6 @@ protected:
 
   /// Which closure set to evaluate
   const ModelEnum _model;
-
-  /// The dimension of the simulation
-  const unsigned int _dim;
 
   /// Velocity of the dispersed phase, used for the material derivative of its density
   const Moose::Functor<Real> & _u_var;
@@ -116,6 +96,23 @@ protected:
 private:
   /// Evaluates both closure sets, filling the coefficients below
   void computeCoefficients();
+
+  /**
+   * The terminal velocity of a particle, solved together with its drag coefficient
+   * \f$ C_D = 24(1 + 0.1 Re_D^{0.75})/Re_D \f$ from
+   *
+   * \f[
+   *   u_r \left(1 + 0.1 \left(B u_r\right)^{3/4}\right) = T ,
+   *   \qquad B = \frac{\rho_c d_b (1-\alpha_d)}{\mu_c} ,
+   *   \qquad T = \frac{B}{24}\,\frac{d_b g \Delta\rho}{3 \rho_c} ,
+   * \f]
+   *
+   * by Newton's method.
+   *
+   * @param stokes_velocity the velocity \f$ T \f$ obtained by ignoring the Reynolds correction
+   * @param reynolds_per_velocity the factor \f$ B \f$ converting a velocity into \f$ Re_D \f$
+   */
+  static Real solveTerminalVelocity(Real stokes_velocity, Real reynolds_per_velocity);
 
   /// Coefficient of the terms that multiply the interfacial area concentration directly
   Real _implicit_coefficient;

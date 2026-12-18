@@ -49,12 +49,6 @@ LinearWCNSFV2PScalarAdvection::validParams()
 
 LinearWCNSFV2PScalarAdvection::LinearWCNSFV2PScalarAdvection(const InputParameters & params)
   : LinearFVScalarAdvection(params),
-    _drift_adv_interp_method(getFVAdvectedInterpolationMethod(
-        getParam<InterpolationMethodName>("advected_interp_method_name"))),
-    _drift_gradient_field(
-        _drift_adv_interp_method.needsGradients()
-            ? &_var.requestCellGradients(_drift_adv_interp_method.gradientMethodName())
-            : nullptr),
     _density(isParamValid("density") ? &getFunctor<Real>("density") : nullptr),
     _face_density(1.0),
     _drift_face_flux(0.0),
@@ -111,28 +105,19 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
                               ? makeCDFace(*face_info)
                               : singleSidedFaceArg(face_info);
     _face_density = (*_density)(face_arg, determineState());
+    mooseAssert(_face_density > 0, "The density scaling the flux must be positive");
     _volumetric_face_flux *= _face_density;
   }
 
   _drift_face_flux = 0.0;
 
-  // The phase fraction is advected at the dispersed phase velocity u_m + u_Md, so the drift has to
-  // reach the flux.
-  //
-  // The drift is added on every face the phase fraction lives on from both sides, and on a
-  // boundary face, including one internal to the mesh, only if that boundary is one of the
-  // 'drift_flux_boundaries', the inlets and outlets the phase enters and leaves through. On a wall
-  // the mixture flux from the Rhie-Chow object is already zero, and a gravity driven drift added
-  // there would advect phase straight through the wall, whether or not the boundary carries a
-  // condition on the phase fraction: a wall may prescribe the fraction and still let no phase
-  // through.
+  // The phase is advected at u_m + u_Md. The drift is added on internal faces and on the
+  // 'drift_flux_boundaries' only: on a wall it would carry the phase through the wall.
   if (!NS::slipAllowedOnFace(*face_info, _current_face_type, _drift_flux_boundaries))
     return;
 
   const auto state = determineState();
-  // The same face argument as the drift flux kernels, so that the phase and the momentum and
-  // energy drift fluxes evaluate their relative velocities at the same point of a face. On a
-  // boundary it is evaluated from the side the phase fraction lives on.
+  // The same face argument as the drift flux kernels, one-sided on a boundary
   // TODO Add boundary treatment to be able select two-term expansion if desired
   const auto face_arg = (_current_face_type == FaceInfo::VarFaceNeighbors::BOTH)
                             ? makeCDFace(*face_info)
@@ -141,9 +126,7 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
   const RealVectorValue drift_velocity = MetaPhysicL::raw_value(
       NS::vectorFromComponents(_u_drift, _v_drift, _w_drift, face_arg, state));
 
-  // The drift is held apart from the mixture flux and interpolated on its own terms, so the
-  // donor cell it selects is the one the drift itself points away from. Each part is then
-  // separately in donor cell form, which is what keeps the pair an M-matrix.
+  // Held apart from the mixture flux, so that the drift selects its own donor cell
   _drift_face_flux = drift_velocity * face_info->normal();
 
   // The same density as the mixture flux, so that it multiplies the total phase velocity
@@ -158,23 +141,20 @@ LinearWCNSFV2PScalarAdvection::setupFaceData(const FaceInfo * face_info)
   const auto & elem_info = *_current_face_info->elemInfo();
   const auto & neighbor_info = *_current_face_info->neighborInfo();
 
-  // The drift flux is interpolated on its own terms. The flux handed over is the drift alone, so
-  // the donor cell it selects is the one the drift itself points away from.
-  if (_drift_adv_interp_method.needsGradients())
+  if (_adv_interp_method.needsGradients())
   {
-    mooseAssert(_drift_gradient_field,
-                "Gradient field should be registered when gradients are needed.");
-    _drift_elem_grad_storage = _drift_gradient_field->gradient(elem_info);
-    _drift_neighbor_grad_storage = _drift_gradient_field->gradient(neighbor_info);
+    mooseAssert(_gradient_field, "Gradient field should be registered when gradients are needed.");
+    _drift_elem_grad_storage = _gradient_field->gradient(elem_info);
+    _drift_neighbor_grad_storage = _gradient_field->gradient(neighbor_info);
   }
 
   _drift_interp_result =
-      _drift_adv_interp_method.advectedInterpolate(*_current_face_info,
-                                                   _var.getElemValue(elem_info, state),
-                                                   _var.getElemValue(neighbor_info, state),
-                                                   &_drift_elem_grad_storage,
-                                                   &_drift_neighbor_grad_storage,
-                                                   _drift_face_flux);
+      _adv_interp_method.advectedInterpolate(*_current_face_info,
+                                             _var.getElemValue(elem_info, state),
+                                             _var.getElemValue(neighbor_info, state),
+                                             &_drift_elem_grad_storage,
+                                             &_drift_neighbor_grad_storage,
+                                             _drift_face_flux);
 }
 
 Real

@@ -48,8 +48,6 @@ protected:
   /// The advected quantity
   AdvectedQuantityEnum _advected_quantity;
 
-  /// The constant specific heat value. Only needed for temperature advection, with
-  /// the assumption of constant cp.
   /// Specific heat functor, only used when advecting the temperature. Null when advecting the
   /// enthalpy, in which case no specific heat multiplier is applied.
   const Moose::Functor<Real> * const _cp;

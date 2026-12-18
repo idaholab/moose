@@ -248,7 +248,8 @@ dragFunction(const T & Re_p)
 
 /**
  * The bubble interaction sources of the one-group interfacial area transport equation in the
- * closure of Hibiki and Ishii, Int. J. Heat Mass Transfer 43 (2000) 2711: coalescence by random
+ * closure of T. Hibiki and M. Ishii, "One-group interfacial area transport of bubbly flows in
+ * vertical round tubes", Int. J. Heat Mass Transfer 43 (2000) 2711-2726: coalescence by random
  * collision and breakage by turbulent impact. There is no wake entrainment term in this closure.
  *
  * Both share the prefactor
@@ -260,8 +261,6 @@ dragFunction(const T & Re_p)
  * approaches its maximum, which is what crowding does to collision. The reference forms the
  * turbulent velocity scale as \f$ u_t = \epsilon^{1/3} \f$ from the dissipation; it is taken as an
  * argument here so that a caller estimating it another way still evaluates the same closure.
- *
- * Written once and called from both discretizations, so that they cannot disagree on it.
  *
  * @param f_d volume fraction of the dispersed phase
  * @param f_d_over_xi that fraction divided by the interfacial area concentration, guarded by the
