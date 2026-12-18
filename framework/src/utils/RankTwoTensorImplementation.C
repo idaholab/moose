@@ -136,7 +136,12 @@ ADRankTwoTensor::symmetricEigenvaluesEigenvectors(std::vector<ADReal> & eigvals,
     for (const auto j : make_range(N))
       if (j != i && std::abs(lambda[i] - lambda[j]) > repeated_tol)
       {
-        // zero value, derivative (q_j^T dA q_i) / (lambda_i - lambda_j)
+        // Q diagonalizes the value of A, so the value of A_Q(j, i) is zero up to a roundoff of
+        // about machine epsilon * |A|. Subtracting it gives c a zero value, which keeps the
+        // eigenvector values those of Q, and the derivative
+        //   (q_j^T dA q_i) / (lambda_i - lambda_j).
+        mooseAssert(std::abs(MetaPhysicL::raw_value(A_Q(j, i))) <= repeated_tol,
+                    "The eigenvectors do not diagonalize the tensor to the eigenvalue tolerance");
         const ADReal c = (A_Q(j, i) - MetaPhysicL::raw_value(A_Q(j, i))) / (lambda[i] - lambda[j]);
         for (const auto r : make_range(N))
           eigvecs(r, i) += Q(r, j) * c;
