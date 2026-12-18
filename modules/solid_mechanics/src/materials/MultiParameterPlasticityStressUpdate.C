@@ -206,6 +206,7 @@ MultiParameterPlasticityStressUpdate::updateState(RankTwoTensor & strain_increme
     inelastic_strain_increment.zero();
     if (_fe_problem.currentlyComputingJacobian())
       tangent_operator = elasticity_tensor;
+    finalizeUpdateState(stress_new, _trial_sp, _intnl[_qp], rotation_increment);
     return;
   }
 
@@ -401,6 +402,8 @@ MultiParameterPlasticityStressUpdate::updateState(RankTwoTensor & strain_increme
                                compute_full_tangent_operator,
                                _dvar_dtrial,
                                tangent_operator);
+
+  finalizeUpdateState(stress_new, _ok_sp, _intnl[_qp], rotation_increment);
 }
 
 MultiParameterPlasticityStressUpdate::yieldAndFlow
@@ -697,6 +700,15 @@ MultiParameterPlasticityStressUpdate::initializeReturnProcess()
 
 void
 MultiParameterPlasticityStressUpdate::finalizeReturnProcess(
+    const RankTwoTensor & /*rotation_increment*/)
+{
+}
+
+void
+MultiParameterPlasticityStressUpdate::finalizeUpdateState(
+    const RankTwoTensor & /*stress*/,
+    const std::vector<Real> & /*stress_params*/,
+    const std::vector<Real> & /*intnl*/,
     const RankTwoTensor & /*rotation_increment*/)
 {
 }

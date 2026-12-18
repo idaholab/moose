@@ -535,9 +535,25 @@ protected:
    * Derived classes may use this to perform calculations after the
    * return-map process has completed successfully in stress_param space
    * but before the returned stress tensor has been calculcated.
+   * It is not called on an elastic update: see finalizeUpdateState.
    * @param rotation_increment[in] The large-strain rotation increment
    */
   virtual void finalizeReturnProcess(const RankTwoTensor & rotation_increment);
+
+  /**
+   * Derived classes may use this to perform calculations at the end of every
+   * successful updateState, elastic or plastic, after the stress, the internal
+   * parameters and the plastic strain have been set.
+   * @param stress[in] The admissible stress
+   * @param stress_params[in] The stress_params: the trial values for an elastic update,
+   * the returned values for a plastic update
+   * @param intnl[in] The internal parameters
+   * @param rotation_increment[in] The large-strain rotation increment
+   */
+  virtual void finalizeUpdateState(const RankTwoTensor & stress,
+                                   const std::vector<Real> & stress_params,
+                                   const std::vector<Real> & intnl,
+                                   const RankTwoTensor & rotation_increment);
 
   /**
    * Sets stress from the admissible parameters.
