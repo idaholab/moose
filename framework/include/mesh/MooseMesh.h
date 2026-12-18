@@ -1600,7 +1600,7 @@ public:
   /**
    * Geometric search for the periodic partner of (elem, side). Setup-time only: uses a point
    * locator and topological_neighbor(). Returns an empty result if the side carries no
-   * periodic sideset, or if elem is a ghost whose partner is outside our halo. Errors if elem
+   * periodic sideset, or if elem is a ghost whose partner is outside our elem. Errors if elem
    * is local and the partner cannot be found (i.e. it was not ghosted).
    */
   PeriodicNeighborInfo findPeriodicNeighbor(const Elem & elem,
