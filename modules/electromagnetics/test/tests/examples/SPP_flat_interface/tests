@@ -1,0 +1,29 @@
+[Tests]
+  issues = '#34243'
+  design = 'SPP_flat_interface.md'
+
+  [spp_flat_interface_80x160]
+    type = CSVDiff
+    input = SPP_flat_interface.i
+    cli_args = 'Mesh/gen/nx=80 Mesh/gen/ny=160 VectorPostprocessors/Ey_out/num_points=321 Outputs/file_base=SPP_flat_interface_80x160_out'
+    csvdiff = SPP_flat_interface_80x160_out_Ex_out_0001.csv
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on an 80x160 mesh.'
+  []
+  [spp_flat_interface_160x320]
+    type = CSVDiff
+    input = SPP_flat_interface.i
+    cli_args = 'Mesh/gen/nx=160 Mesh/gen/ny=320 VectorPostprocessors/Ey_out/num_points=641 Outputs/file_base=SPP_flat_interface_160x320_out'
+    csvdiff = SPP_flat_interface_160x320_out_Ex_out_0001.csv
+    heavy = true
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on a 160x320 mesh.'
+  []
+  [spp_flat_interface_320x640]
+    type = CSVDiff
+    input = SPP_flat_interface.i
+    cli_args = 'Outputs/file_base=SPP_flat_interface_320x640_out'
+    csvdiff = SPP_flat_interface_320x640_out_Ex_out_0001.csv
+    heavy = true
+    min_slots = 2 # Memory/slot 1154.75 MB > 1100.00 MB by default
+    requirement = 'The system shall reproduce a surface plasmon polariton at a flat metal-dielectric interface on a 320x640 mesh.'
+  []
+[]
