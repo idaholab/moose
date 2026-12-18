@@ -12,6 +12,23 @@
     requirement = "The system shall compute the distance, tangential distance, normal, closest point, side id, and element id between two parallel, disjoint surfaces of a moving interface in 2D."
   []
 
+  [constant_gap_offsets]
+    type = 'CSVDiff'
+    input = 'pl_test1.i'
+    csvdiff = 'pl_test1_constant_gap_offsets_out.csv'
+    cli_args = 'Executioner/num_steps=1 Outputs/exodus=false Outputs/csv=true '
+               'Outputs/file_base=pl_test1_constant_gap_offsets_out '
+               'Postprocessors/min_distance/type=NodalExtremeValue '
+               'Postprocessors/min_distance/variable=distance '
+               'Postprocessors/min_distance/boundary=11 '
+               'Postprocessors/min_distance/value_type=min '
+               'AuxKernels/penetrate/secondary_gap_offset=0.1 '
+               'AuxKernels/penetrate/mapped_primary_gap_offset=0.02'
+    group = 'geometric'
+    issues = '#34760'
+    requirement = "The system shall subtract gap offsets given as numbers, instead of variables, from the distance between two surfaces."
+  []
+
   [pl_test1q]
     type = 'Exodiff'
     input = 'pl_test1q.i'
