@@ -10,17 +10,26 @@ This elemental kernel adds the mass storage term of the weakly-compressible cont
 \epsilon \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0,
 \end{equation}
 
-to the pressure equation of the segregated [SIMPLE.md] and [PIMPLE.md] solvers, with $\epsilon$
-the porosity. Without it the pressure equation enforces $\nabla \cdot (\rho \mathbf{u}) = 0$.
-The conservative storage term of a transported quantity $\phi$, such as the velocity or the
-specific enthalpy $h$, expands as
-$\partial (\rho \phi) / \partial t = \rho \, \partial \phi / \partial t + \phi \, \partial \rho / \partial t$.
-The continuity equation should cancel the second term against $\phi \nabla \cdot (\rho \mathbf{u})$
-from the advection term, but with $\nabla \cdot (\rho \mathbf{u}) = 0$ it remains. The energy
-storage term is then $\partial (\rho h) / \partial t$ instead of $\rho \, \partial h / \partial t$.
-For an ideal gas at nearly constant pressure, such as helium, $\rho \propto 1 / T$, so
-$\rho h = \rho c_p T$ is nearly constant while the temperature changes. The storage term, and with
-it the fluid heat capacity, then nearly vanishes.
+to the pressure equation of the segregated [PIMPLE.md] solver in transients, with $\epsilon$ the
+porosity. Without it the pressure equation enforces $\nabla \cdot (\rho \mathbf{u}) = 0$ even
+while the density changes, and the energy equation loses most of the fluid heat capacity.
+
+The energy equation is solved in the conservative form
+$\partial (\rho h) / \partial t + \nabla \cdot (\rho \mathbf{u} h) = \dots$, with $h$ the
+specific enthalpy. Expanding both derivatives gives
+
+\begin{equation}
+\rho \frac{\partial h}{\partial t} + \rho \mathbf{u} \cdot \nabla h
++ h \left(\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u})\right) = \dots
+\end{equation}
+
+The term in parentheses is the continuity equation, so it vanishes and the heat capacity term is
+$\rho \, \partial h / \partial t$. If the continuity equation lacks $\partial \rho / \partial t$,
+only $\nabla \cdot (\rho \mathbf{u})$ vanishes, and an extra $h \, \partial \rho / \partial t$
+remains. The storage term is then the full $\partial (\rho h) / \partial t$. For an ideal gas at
+nearly constant pressure, such as helium, $\rho \propto 1 / T$, so $\rho h = \rho c_p T$ is nearly
+constant while the temperature changes, and the storage term nearly vanishes. The momentum
+equation gains the same extra $\mathbf{u} \, \partial \rho / \partial t$ term.
 
 The density time derivative is that of the stored density
 [!param](/LinearFVKernels/LinearWCNSFVMassTimeDerivative/rho), which must come from the same

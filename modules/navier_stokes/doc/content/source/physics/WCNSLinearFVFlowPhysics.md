@@ -44,6 +44,10 @@ $\epsilon \partial \rho / \partial t + \nabla \cdot \rho \mathbf{U} = 0$, added 
 derivatives of the momentum and fluid energy equations use it, so that every storage term sees the
 same density states and mass and energy are conserved to the solver tolerance.
 
+!alert note
+This is not a compressible flow solver. The fluid energy equation still neglects the pressure work
+and the viscous heating, so the model is limited to low-Mach flows in which these terms are small.
+
 The density may depend on the solved pressure. Its pressure derivative,
 [!param](/Physics/NavierStokes/FlowSegregated/WCNSLinearFVFlowPhysics/density_pressure_derivative),
 makes the mass storage term implicit in the pressure and defaults to the `d<density>/dpressure`
