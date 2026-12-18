@@ -7,7 +7,6 @@
 # Licensed under LGPL 2.1, please see LICENSE for details
 # https://www.gnu.org/licenses/lgpl-2.1.html
 
-import os
 import platform
 from importlib.util import find_spec
 from typing import TYPE_CHECKING, Optional
