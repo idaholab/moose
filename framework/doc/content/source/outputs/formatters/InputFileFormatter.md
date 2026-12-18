@@ -93,7 +93,6 @@ disabled invalid parameters.
   l_max_its                      = 10000
   l_tol                          = 1e-05
   line_search                    = default
-  line_search_package            = petsc
   max_xfem_update                = 4294967295
   mffd_type                      = wp
   n_max_nonlinear_pingpong       = 100
