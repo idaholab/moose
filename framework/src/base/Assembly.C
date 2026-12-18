@@ -851,6 +851,10 @@ Assembly::reinitFE(const Elem * elem)
       const_cast<std::vector<Point> &>(_holder_fe_helper[dim]->get_xyz()));
   _current_JxW.shallowCopy(const_cast<std::vector<Real> &>(_holder_fe_helper[dim]->get_JxW()));
 
+  // On an undisplaced mesh the AD map copies JxW, so apply the volume mask first.
+  if (_xfem)
+    modifyWeightsDueToXFEM(elem);
+
   // The AD map is needed for the AD JxW, quadrature points and coordinate transformation and for
   // the AD shape function gradients, which use its inverse
   if (_subproblem.haveADObjects() && (_need_ad_volume_map || _need_ad_grad_phi))
@@ -926,9 +930,6 @@ Assembly::reinitFE(const Elem * elem)
   for (auto i : make_range(n))
     _extra_elem_ids[i] = _current_elem->get_extra_integer(i);
   _extra_elem_ids[n] = _current_elem->subdomain_id();
-
-  if (_xfem != nullptr)
-    modifyWeightsDueToXFEM(elem);
 }
 
 template <typename OutputType>
@@ -1409,10 +1410,11 @@ Assembly::reinitFEFace(const Elem * elem, unsigned int side)
     _curvatures.shallowCopy(
         const_cast<std::vector<Real> &>(_holder_fe_face_helper[dim]->get_curvatures()));
 
-  computeADFace(*elem, side);
-
-  if (_xfem != nullptr)
+  // Keep the ordinary and undisplaced AD face measures identical.
+  if (_xfem)
     modifyFaceWeightsDueToXFEM(elem, side);
+
+  computeADFace(*elem, side);
 
   auto n = numExtraElemIntegers();
   for (auto i : make_range(n))
@@ -1760,8 +1762,7 @@ Assembly::reinitNeighbor(const Elem * neighbor, const std::vector<Point> & refer
   {
     unsigned int dim = neighbor->dim();
     FEBase & fe = *_holder_fe_neighbor_helper[dim];
-    QBase * qrule = qrules(dim).vol.get();
-
+    QBase * qrule = qrules(dim, _current_neighbor_subdomain_id).vol.get();
     fe.attach_quadrature_rule(qrule);
     fe.reinit(neighbor);
 
@@ -1771,9 +1772,15 @@ Assembly::reinitNeighbor(const Elem * neighbor, const std::vector<Point> & refer
 
     setCoordinateTransformation(qrule, q_points, _coord_neighbor, _current_neighbor_subdomain_id);
 
+    // Scale the neighbor volume by the same pointwise multipliers as the current element.
+    MooseArray<Real> multipliers;
+    const bool weighted = _xfem && _xfem->getXFEMWeights(multipliers, neighbor, qrule, q_points);
+    mooseAssert(!weighted || multipliers.size() == JxW.size(),
+                "Incorrect number of neighbor volume multipliers");
     _current_neighbor_volume = 0.;
-    for (unsigned int qp = 0; qp < qrule->n_points(); qp++)
-      _current_neighbor_volume += JxW[qp] * _coord_neighbor[qp];
+    for (const auto qp : make_range(qrule->n_points()))
+      _current_neighbor_volume += JxW[qp] * _coord_neighbor[qp] * (weighted ? multipliers[qp] : 1.);
+    multipliers.release();
   }
 
   auto n = numExtraElemIntegers();
@@ -2030,7 +2037,7 @@ Assembly::reinit(const Elem * elem, unsigned int side, const std::vector<Point> 
   if (_current_qrule_face != _current_qrule_arbitrary_face)
     setFaceQRule(_current_qrule_arbitrary_face, elem_dimension);
 
-  _current_qrule_arbitrary->setPoints(reference_points);
+  _current_qrule_arbitrary_face->setPoints(reference_points);
 
   _current_side_elem = &_current_side_elem_builder(*elem, side);
 
@@ -4639,7 +4646,7 @@ Assembly::modifyFaceWeightsDueToXFEM(const Elem * elem, unsigned int side)
 {
   mooseAssert(_xfem != nullptr, "This function should not be called if xfem is inactive");
 
-  if (_current_qrule_face == _current_qrule_arbitrary)
+  if (_current_qrule_face == _current_qrule_arbitrary_face)
     return;
 
   MooseArray<Real> xfem_face_weight_multipliers;
