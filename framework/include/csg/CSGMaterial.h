@@ -17,13 +17,11 @@
 namespace CSG
 {
 
-class CSGBase;
-
 /**
  * CSGMaterial represents the fill of a CSG cell or lattice outer with a CSG material (not a MOOSE
- * material). A CSGMaterial holds an integer material ID, a material name, or both. Mesh generators
- * create ID-only or name-only materials, and CSGBase assigns names to ID-only materials from a
- * user-provided map of material ID to material name, so that both are retained.
+ * material). A CSGMaterial holds an integer material ID, a material name, or both. CSGBase assigns
+ * names to materials with an ID from a user-provided map of material ID to material name, replacing
+ * any name the material already has, so that both are retained.
  */
 class CSGMaterial
 {
@@ -46,6 +44,14 @@ public:
    */
   explicit CSGMaterial(const std::string & name);
 
+  /**
+   * Construct a material with both an ID and a name
+   *
+   * @param id material ID
+   * @param name material name
+   */
+  explicit CSGMaterial(unsigned int id, const std::string & name);
+
   /// Whether the material has an ID
   bool hasID() const { return _id.has_value(); }
 
@@ -66,6 +72,13 @@ public:
    */
   const std::string & getName() const;
 
+  /**
+   * @brief Set the material name, replacing any existing name
+   *
+   * @param name material name
+   */
+  void setName(const std::string & name) { _name = name; }
+
   /// Operator overload for checking if two CSGMaterial objects are equal (same ID and name)
   friend bool operator==(const CSGMaterial & lhs, const CSGMaterial & rhs);
 
@@ -73,21 +86,11 @@ public:
   friend bool operator!=(const CSGMaterial & lhs, const CSGMaterial & rhs);
 
 private:
-  /**
-   * @brief Set the material name. Not public so that names are assigned to ID-based materials
-   * only through CSGBase::applyMaterialNames().
-   *
-   * @param name material name
-   */
-  void setName(const std::string & name) { _name = name; }
-
   /// Material ID, if any
   std::optional<unsigned int> _id;
 
   /// Material name, if any
   std::optional<std::string> _name;
-
-  friend class CSGBase; // needed for setName() access
 };
 
 /**

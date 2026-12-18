@@ -25,6 +25,10 @@ ExampleCSGInfiniteSquareMeshGenerator::validParams()
       "material_id",
       "optional ID of the CSG material to fill generated cell with, instead of the default named "
       "material. Ignored if fill is provided.");
+  params.addParam<std::string>(
+      "material_name",
+      "optional name of the CSG material given by material_id, so that the material has both an "
+      "ID and a name.");
   // Declare that this generator has a generateCSG method
   MeshGenerator::setHasGenerateCSG(params);
   return params;
@@ -114,8 +118,13 @@ ExampleCSGInfiniteSquareMeshGenerator::generateCSG()
     const CSG::CSGLattice & lattice = csg_obj->getLatticeByName(_input_fill_name + "_lattice");
     csg_obj->createCell(cell_name, lattice, region);
   }
-  else if (isParamValid("material_id")) // material fill given by ID
-    csg_obj->createCell(cell_name, CSG::CSGMaterial(getParam<unsigned int>("material_id")), region);
+  else if (isParamValid("material_id")) // material fill given by ID, and optionally a name
+  {
+    CSG::CSGMaterial material(getParam<unsigned int>("material_id"));
+    if (isParamValid("material_name"))
+      material.setName(getParam<std::string>("material_name"));
+    csg_obj->createCell(cell_name, material, region);
+  }
   else // default material fill
   {
     const auto material_name = "square_material";

@@ -199,7 +199,7 @@
       allow_warnings = true
       recover = false
       mesh_mode = REPLICATED
-      detail = 'with a warning listing the CSG material IDs that have no provided material name, and'
+      detail = 'with a warning listing the CSG material IDs that have no provided material name,'
     []
     [verbose_material_names]
       type = 'RunApp'
@@ -208,7 +208,16 @@
       expect_out = "CSG material names:\n  ID 1 -> UO2\n  ID 2 -> water \(unused in this geometry\)\n  ID 3 -> water \(unused in this geometry\)\nMaterial name 'water' is assigned to multiple material IDs: 2, 3\n"
       recover = false
       mesh_mode = REPLICATED
-      detail = 'with the provided material names, marking the material IDs that are unused in the geometry and noting material names assigned to more than one material ID, printed when verbose output is requested.'
+      detail = 'with the provided material names, marking the material IDs that are unused in the geometry and noting material names assigned to more than one material ID, printed when verbose output is requested, and'
+    []
+    [replace_material_name]
+      type = 'RunApp'
+      input = 'csg_material_map.i'
+      cli_args = "Mesh/inf_square/material_name=old_UO2 ConstructiveSolidGeometry/material_ids=1 ConstructiveSolidGeometry/material_names=UO2 ConstructiveSolidGeometry/verbose=true ConstructiveSolidGeometry/output_file=csg_material_replace_out_csg.json"
+      expect_out = "  ID 1 -> UO2 \(replaces existing name\(s\) old_UO2\)\n"
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'with the provided material name replacing a name that the material already has, noting the replaced name when verbose output is requested.'
     []
   []
   [material_name_errors]

@@ -350,7 +350,7 @@
     type = GoogleTest
     unit_test = CSGBaseTest.testApplyMaterialNames
     issues = '#34532'
-    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID; report the map IDs that match no material and the material IDs that have no entry in the map; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID and replacing any existing name; report the map IDs that match no material, the material IDs that have no entry in the map, and the existing names that were replaced by a different name; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
   []
   [apply_material_names_eng_unit]
     type = GoogleTest

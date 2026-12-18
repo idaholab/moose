@@ -74,7 +74,7 @@ CSGOnlyAction::act()
     // created by the expansion inherit the names.
     if (csg_block && !csg_block->getMaterialNames().empty())
     {
-      const auto [unused_ids, unmapped_ids] =
+      const auto [unused_ids, unmapped_ids, replaced_names] =
           _csg_obj->applyMaterialNames(csg_block->getMaterialNames());
       // Written to Moose::out because CSG-only mode exits before the console output is set up
       if (csg_block->getParam<bool>("verbose"))
@@ -86,6 +86,8 @@ CSGOnlyAction::act()
           Moose::out << "  ID " << id << " -> " << name;
           if (unused_ids.count(id))
             Moose::out << " (unused in this geometry)";
+          if (const auto it = replaced_names.find(id); it != replaced_names.end())
+            Moose::out << " (replaces existing name(s) " << Moose::stringify(it->second) << ")";
           Moose::out << "\n";
           ids_by_name[name].push_back(id);
         }

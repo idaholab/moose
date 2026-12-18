@@ -2040,15 +2040,20 @@ TEST(CSGBaseTest, testApplyMaterialNames)
   const auto & c2 = csg_obj->createCell("c2", CSGMaterial(2), +sph);
   const auto & c3 = csg_obj->createCell("c3", CSGMaterial(3), -sph); // no entry in the map
   const auto & c4 = csg_obj->createCell("c4", "fuel", +sph);         // name only
+  // ID and name; the name is replaced by the mapped name
+  const auto & c5 = csg_obj->createCell("c5", CSGMaterial(2, "old_water"), -sph);
+  // ID and name; the name matches the mapped name, so it is not reported as replaced
+  const auto & c6 = csg_obj->createCell("c6", CSGMaterial(1, "UO2"), +sph);
   std::unique_ptr<CSGCartesianLattice> lat_ptr = std::make_unique<CSGCartesianLattice>("lat", 1.0);
   const auto & lat = csg_obj->addLattice<CSGCartesianLattice>(std::move(lat_ptr));
   csg_obj->setLatticeOuter(lat, CSGMaterial(1));
 
   // map ID 9 matches no material, and ID 3 has no entry in the map
-  const auto [unused_ids, unmapped_ids] =
+  const auto [unused_ids, unmapped_ids, replaced_names] =
       csg_obj->applyMaterialNames({{1, "UO2"}, {2, "water"}, {9, "unused"}});
   ASSERT_EQ(std::set<unsigned int>({9}), unused_ids);
   ASSERT_EQ(std::set<unsigned int>({3}), unmapped_ids);
+  ASSERT_EQ((std::map<unsigned int, std::set<std::string>>{{2, {"old_water"}}}), replaced_names);
 
   // mapped materials keep their ID and gain their name
   ASSERT_EQ(1u, c1.getFillMaterial().getID());
@@ -2061,6 +2066,9 @@ TEST(CSGBaseTest, testApplyMaterialNames)
   ASSERT_EQ(3u, c3.getFillMaterial().getID());
   ASSERT_FALSE(c3.getFillMaterial().hasName());
   ASSERT_EQ(CSGMaterial("fuel"), c4.getFillMaterial());
+  // an existing name is replaced by the mapped name
+  ASSERT_EQ(CSGMaterial(2, "water"), c5.getFillMaterial());
+  ASSERT_EQ(CSGMaterial(1, "UO2"), c6.getFillMaterial());
   // the fill name of a mapped material is its name
   ASSERT_EQ("UO2", c1.getFillName());
 
@@ -2090,8 +2098,9 @@ TEST(CSGBaseTest, testApplyMaterialNamesEngUnit)
   const auto & sph = csg_obj->addSurface(std::make_unique<CSGSphere>("sph", 3.0));
   csg_obj->createCell("unit_cell", unit, -sph);
 
-  const auto [unused_ids, unmapped_ids] = csg_obj->applyMaterialNames({{1, "UO2"}});
+  const auto [unused_ids, unmapped_ids, replaced_names] = csg_obj->applyMaterialNames({{1, "UO2"}});
   ASSERT_TRUE(unused_ids.empty());
+  ASSERT_TRUE(replaced_names.empty());
   ASSERT_EQ(std::set<unsigned int>({2}), unmapped_ids);
 
   // the unit attributes hold the material IDs and the mapped name

@@ -17,6 +17,8 @@ CSGMaterial::CSGMaterial(unsigned int id) : _id(id) {}
 
 CSGMaterial::CSGMaterial(const std::string & name) : _name(name) {}
 
+CSGMaterial::CSGMaterial(unsigned int id, const std::string & name) : _id(id), _name(name) {}
+
 unsigned int
 CSGMaterial::getID() const
 {

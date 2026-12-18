@@ -16,7 +16,7 @@
 namespace CSG
 {
 
-/// Test construction of ID-only and name-only materials and their accessors
+/// Test construction of ID-only, name-only, and ID-and-name materials and their accessors
 TEST(CSGMaterialTest, testConstruct)
 {
   {
@@ -35,6 +35,23 @@ TEST(CSGMaterialTest, testConstruct)
     ASSERT_FALSE(mat.hasID());
     Moose::UnitUtils::assertThrows([&mat]() { mat.getID(); }, "CSG material 'fuel' has no ID.");
   }
+  {
+    const CSGMaterial mat(5, "fuel");
+    ASSERT_EQ(5u, mat.getID());
+    ASSERT_EQ("fuel", mat.getName());
+  }
+}
+
+/// Test setting a name on an existing material
+TEST(CSGMaterialTest, testSetName)
+{
+  // add a name to an ID-only material
+  CSGMaterial mat(4);
+  mat.setName("fuel");
+  ASSERT_EQ(CSGMaterial(4, "fuel"), mat);
+  // replace an existing name
+  mat.setName("water");
+  ASSERT_EQ(CSGMaterial(4, "water"), mat);
 }
 
 /// Test the == and != operators
@@ -46,6 +63,9 @@ TEST(CSGMaterialTest, testEquality)
   ASSERT_TRUE(CSGMaterial("fuel") != CSGMaterial("water"));
   // an ID and a name with the same text are different materials
   ASSERT_TRUE(CSGMaterial(1) != CSGMaterial("1"));
+  ASSERT_TRUE(CSGMaterial(1, "fuel") == CSGMaterial(1, "fuel"));
+  ASSERT_TRUE(CSGMaterial(1, "fuel") != CSGMaterial(1));
+  ASSERT_TRUE(CSGMaterial(1, "fuel") != CSGMaterial(1, "water"));
 }
 
 /// Test JSON output, which includes only the fields the material has

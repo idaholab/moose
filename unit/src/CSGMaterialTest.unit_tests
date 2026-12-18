@@ -5,7 +5,12 @@
   [construct]
     type = GoogleTest
     unit_test = CSGMaterialTest.testConstruct
-    requirement = 'The system shall create a constructive solid geometry (CSG) material from either an integer material ID or a material name, and report an error when the material ID or name that is requested was not provided.'
+    requirement = 'The system shall create a constructive solid geometry (CSG) material from an integer material ID, a material name, or both, and report an error when the material ID or name that is requested was not provided.'
+  []
+  [set_name]
+    type = GoogleTest
+    unit_test = CSGMaterialTest.testSetName
+    requirement = 'The system shall allow a name to be set on an existing CSG material, adding a name to a material that has none and replacing an existing name.'
   []
   [equality]
     type = GoogleTest

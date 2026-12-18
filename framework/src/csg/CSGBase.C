@@ -1371,12 +1371,16 @@ CSGBase::expandAllEngUnits()
   expandAllEngUnitsCycle(all_type_sets);
 }
 
-std::pair<std::set<unsigned int>, std::set<unsigned int>>
+std::tuple<std::set<unsigned int>,
+           std::set<unsigned int>,
+           std::map<unsigned int, std::set<std::string>>>
 CSGBase::applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name)
 {
   std::set<unsigned int> found_ids;
   std::set<unsigned int> unmapped_ids;
-  const auto apply_name = [&id_to_name, &found_ids, &unmapped_ids](CSGMaterial & material)
+  std::map<unsigned int, std::set<std::string>> replaced_names;
+  const auto apply_name =
+      [&id_to_name, &found_ids, &unmapped_ids, &replaced_names](CSGMaterial & material)
   {
     // materials given only by name are not part of the ID-to-name map
     if (!material.hasID())
@@ -1384,7 +1388,14 @@ CSGBase::applyMaterialNames(const std::map<unsigned int, std::string> & id_to_na
     const auto id = material.getID();
     found_ids.insert(id);
     if (const auto it = id_to_name.find(id); it != id_to_name.end())
+    {
+      // The map comes from the user's input, so its name takes precedence over a name the material
+      // was created with (e.g. by a mesh generator); a differing replaced name is recorded so the
+      // caller can report it
+      if (material.hasName() && material.getName() != it->second)
+        replaced_names[id].insert(material.getName());
       material.setName(it->second);
+    }
     else
       unmapped_ids.insert(id);
   };
@@ -1406,7 +1417,7 @@ CSGBase::applyMaterialNames(const std::map<unsigned int, std::string> & id_to_na
   for (const auto & [id, _] : id_to_name)
     if (!found_ids.count(id))
       unused_ids.insert(id);
-  return {unused_ids, unmapped_ids};
+  return {unused_ids, unmapped_ids, replaced_names};
 }
 
 void

@@ -20,6 +20,7 @@
 
 #include <map>
 #include <set>
+#include <tuple>
 
 #ifdef MOOSE_UNIT_TEST
 #include "gtest/gtest.h"
@@ -752,14 +753,17 @@ public:
   /**
    * @brief Assign names to all ID-based CSG materials (cell fills, lattice outers, and engineering
    * unit materials) from the provided map of material ID to material name. Each material keeps its
-   * ID, and materials without an ID are left unchanged. Must be called before engineering units
-   * are expanded so that the objects created by the expansion inherit the names.
+   * ID, a name the material already has is replaced, and materials without an ID are left
+   * unchanged. Must be called before engineering units are expanded so that the objects created
+   * by the expansion inherit the names.
    *
    * @param id_to_name map of material ID to material name
-   * @return pair of (IDs in the map that matched no material, material IDs with no entry in the
-   * map)
+   * @return tuple of (IDs in the map that matched no material, material IDs with no entry in the
+   * map, map of material ID to the existing names that were replaced by a different name)
    */
-  std::pair<std::set<unsigned int>, std::set<unsigned int>>
+  std::tuple<std::set<unsigned int>,
+             std::set<unsigned int>,
+             std::map<unsigned int, std::set<std::string>>>
   applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name);
 
   /**

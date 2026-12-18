@@ -143,7 +143,7 @@ Some examples of creating the different types of cells are shown below:
 A cell with a material fill is *not* connected to a MOOSE material definition at this time.
 The `CSGMaterial` fill identifies the material for a downstream code by an integer material ID, a material name, or both.
 These are available from the cell through `getFillMaterial()`, which returns the `CSGMaterial` with the methods `hasID()`, `getID()`, `hasName()`, and `getName()`.
-Names are assigned to materials given by ID with `applyMaterialNames` (see [#material-names]).
+A name can be set on an existing material with `setName()`, and names are assigned to materials given by ID with `applyMaterialNames` (see [#material-names]).
 Composition information or other material-specific properties are *not* stored directly on this object.
 
 !alert-end!
@@ -433,9 +433,8 @@ For `CSGSurfaceEngUnit` types, this means that each new `CSGSurface` that is a p
 
 The `applyMaterialNames` method assigns names to the materials given by ID in a `CSGBase` instance from a map of material ID to material name (`std::map<unsigned int, std::string>`).
 It updates the cell fills, lattice outer fills, and engineering unit materials in place, so each named material keeps its ID and the names are available from the `CSGBase` instance without generating [!ac](JSON) output.
-Materials that were created with a name and no ID are left unchanged.
-A material created with an ID has no name until this method assigns one, because `CSGMaterial` cannot be constructed with both an ID and a name and has no public method to set a name.
-The method returns the IDs in the map that match no material and the material IDs that have no entry in the map, so that the caller can report them.
+Materials that were created with a name and no ID are left unchanged, and a name that a material with an ID already has is replaced by the name in the map.
+The method returns the IDs in the map that match no material, the material IDs that have no entry in the map, and the existing names that were replaced by a different name, so that the caller can report them.
 Names should be assigned before engineering units are expanded so that the objects created by the expansion inherit them.
 When the [!ac](CSG) model is generated from an input file, the map is provided by the [`[ConstructiveSolidGeometry]`](syntax/ConstructiveSolidGeometry/index.md#material-names) block.
 
