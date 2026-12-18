@@ -58,7 +58,7 @@ class Parser:
         self.root = root(0)  # make the [Tests] block the root
 
         self.check()
-        self._parseNode(filename, self.root, default_values)
+        self._parseNode(filename, self.root, default_values, {})
 
     def check(self):
         """Perform error checking on the loaded hit tree"""
@@ -72,7 +72,7 @@ class Parser:
         else:
             self.errors.append("{}: {}".format(self.fname, msg))
 
-    def extractParams(self, params, getpot_node):
+    def extractParams(self, params, getpot_node, inherited=None):
         # State that is kept within the parameters so that we
         # can call this multiple times as we add in more parameters
         if not params.isValid("_have_parse_errors"):
@@ -85,7 +85,13 @@ class Parser:
         # using the GetPotParser.  We'll loop over the parsed node
         # so that we can keep track of ignored parameters as well
         have_err = False
-        for key, value in getpot_node.params():
+
+        # The parameters of the blocks above this node come first, so that the
+        # parameters of the node replace them
+        values = dict(inherited) if inherited else {}
+        values.update(getpot_node.params())
+
+        for key, value in values.items():
             param_path = os.path.join(getpot_node.fullpath, key)
 
             # Parameter has already been parsed in the past; used
@@ -155,7 +161,7 @@ class Parser:
             params["_have_parse_errors"] = True
 
     # private:
-    def _parseNode(self, filename, node, default_values):
+    def _parseNode(self, filename, node, default_values, inherited):
 
         if "type" in node:
             moose_type = node["type"]
@@ -178,8 +184,8 @@ class Parser:
                         f'WARNING: {default_values.filename()}:{default_values.line(key)}: unused parameter "{key}"'
                     )
 
-            # Extract the parameters from the hit node
-            self.extractParams(params, node)
+            # Extract the parameters from the hit node and from the blocks above it
+            self.extractParams(params, node, inherited)
 
             # Add factory and warehouse as private params of the object
             params.addPrivateParam("_factory", self.factory)
@@ -197,7 +203,7 @@ class Parser:
 
                 # Extract any new parameters that may have been added
                 # from augmentParams()
-                self.extractParams(params, node)
+                self.extractParams(params, node, inherited)
 
                 # Check for unused parameters and parameter parse errors
                 self.checkParams(params, node)
@@ -226,9 +232,15 @@ class Parser:
                 node=node,
             )
 
+        # The parameters of a block that is not a test are defaults for the tests
+        # below it. A block replaces a value that it inherits.
+        if "type" not in node:
+            inherited = dict(inherited)
+            inherited.update(node.params())
+
         # Loop over the section names and parse them
         for child in node:
-            self._parseNode(filename, child, default_values)
+            self._parseNode(filename, child, default_values, inherited)
 
     # This routine returns a Boolean indicating whether a given block
     # looks like a valid subblock. In the Testing system, a valid subblock
