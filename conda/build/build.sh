@@ -104,7 +104,7 @@ LDFLAGS+=" -Wl,-ld_classic -Wl,-commons,use_dylibs"
 export LDFLAGS
 
 # Supported Mac SDK versions
-SDK_VERSIONS=("27.3" "26.2" "15.5" "15.4" "15.2" "14.5" "14.2" "13.3")
+SDK_VERSIONS=("26.2" "15.5" "15.4" "15.2" "14.5" "14.2" "13.3")
 
 # Search for SDK
 SDKROOT=
