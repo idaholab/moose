@@ -261,18 +261,40 @@ through gap $ij$ is also a cell-center term,
 
 where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of the two
 subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
-The enthalpy and $k/c_p$ of each subchannel are interpolated with the weight $\alpha$ of that
-subchannel, so the heat leaving one subchannel enters the other. The cell-center values follow
-the scheme of the enthalpy equation. With `upwind` radial conduction uses the enthalpies of the inlet
-face only, so the outlet enthalpy of a cell responds to the temperature differences at its inlet
-but not to those it creates. This holds whether or not the block is solved as one system with
-`implicit = true`, and it is stable only while the conduction over a cell is small compared with
-the axial advection. `central_difference` and `exponential` put part of the conduction on the
-outlet face and `downwind` all of it. Setting `enthalpy_interpolation_scheme` to `downwind` evaluates
-conduction on the outlet face while the flow equations use `upwind`.
+In the enthalpy equation the weight $\alpha$ sets the cell-center enthalpy of the lateral exchange
+terms: diversion crossflow, sweep flow, turbulent mixing, and radial conduction. The enthalpy and
+$k/c_p$ of each subchannel are interpolated with the weight of that subchannel, so the heat leaving
+one subchannel enters the other. The storage term uses the outlet-face density and enthalpy for
+every scheme, since weighting it toward the inlet face makes the matrix singular at small time
+steps. For two subchannels coupled only by turbulent mixing and radial conduction, let $r$ be twice
+the mixing flow rate plus the radial conduction conductance of their gap over a cell, relative to
+the axial mass flow rate. The enthalpy difference between the two subchannels changes across a cell
+by the factor $G = (1 - \alpha r)/(1 + (1 - \alpha) r)$. With `central_difference` for the flow
+equations, the schemes of the enthalpy equation give:
+
+| `enthalpy_interpolation_scheme` | $\alpha$ | Order in $\Delta Z$ | Axial-sweep segregated | Implicit solves | Lateral exchange, factor $G$ |
+| --- | --- | --- | --- | --- | --- |
+| `upwind` | 1 | 1 | explicit march | equal to the march | $1 - r$: changes sign for $r > 1$, grows for $r > 2$ |
+| `downwind` | 0 | 1 | own outlet implicit, neighbors lagged | fully implicit | $1/(1 + r)$: decays for any $r$ |
+| `central_difference` | 0.5 | 2, less where axial conduction is significant | half implicit, neighbors lagged | half implicit | $\lvert G \rvert < 1$ for any $r$, changes sign for $r > 2$ |
+| `exponential` | from $Pe$ | 1 | as for its $\alpha$ | as for its $\alpha$ | `central_difference` at small $Pe$, `upwind` at large $Pe$ |
+
+The cell Peclet number of `exponential` does not depend on $\Delta Z$, so its weight stays away
+from 0.5 under mesh refinement. In the triangular assembly, `central_difference` is first order
+where axial conduction is significant, since the axial conduction term is centered on the outlet
+node (see the axial heat conduction below). In the axial-sweep segregated solve, axial conduction
+lags the enthalpy of the node above for every scheme. $r$ is proportional to the axial cell size. Setting
+`enthalpy_interpolation_scheme` to `downwind` removes the limit on $r$ while the flow equations
+keep `interpolation_scheme`.
+
 Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
 to the faces of the cell. The explicit and implicit solvers use the same weight $\alpha$ for these
-terms.
+terms. The axial conduction fluxes are evaluated between adjacent nodes, so the conduction term of
+cell $k$ is centered on its outlet node rather than on the cell center. This makes the enthalpy
+equation first order in $\Delta Z$ where axial conduction is significant, for every interpolation
+scheme. A second-order cell-centered term needs the conduction flux at the nodes,
+$(h_{k+1} - h_{k-1}) / (z_{k+1} - z_{k-1})$, which does not damp node-to-node oscillations of the
+enthalpy; the compact stencil does.
 
 - Conservation of mass:
 
@@ -484,7 +506,7 @@ has the row $w_{ij,k} = 0$. In matrix form,
 + \sum_{j} w_{ij,k}\, h_{d,k-1/2}
 + \sum_{j} w_{ij,k}'\left(h_{i} - h_{j}\right)_{k-1/2} \\
 &= \left\langle q' \right\rangle_{i,k} \Delta Z
-- \sum_{j} \left(\frac{k}{c_p}\right)_{ij} \frac{S_{ij,k}\, \eta_{ij}}{L_{ij}} \left(h_{i,k} - h_{j,k}\right)
+- \sum_{j} \left(\frac{k}{c_p}\right)_{ij} \frac{S_{ij,k}\, \eta_{ij}}{L_{ij}} \left(h_{i} - h_{j}\right)_{k-1/2}
 + \left(\frac{k}{c_p}\,S\right)_{i,k+1/2} \frac{h_{i,k+1} - h_{i,k}}{\Delta Z_{k+1}}
 - \left(\frac{k}{c_p}\,S\right)_{i,k-1/2} \frac{h_{i,k} - h_{i,k-1}}{\Delta Z_{k}},
 \end{aligned}
@@ -498,7 +520,7 @@ over the pins that touch subchannel $i$, inside the heated length only, where $q
 heat rate and $\phi_i$ the fraction of the pin perimeter facing the subchannel: $1/4$ in a
 quadrilateral assembly, and $1/6$ for center and corner and $1/4$ for edge subchannels in a
 triangular assembly. The radial and axial conduction terms on the right are assembled for the
-triangular assembly only. The radial term uses the harmonic mean of $k/c_p$ at the inlet nodes of
+triangular assembly only. The radial term uses the harmonic mean of $k/c_p$ at the cell centers of
 the two subchannels, the shape factor $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance
 $L_{ij}$ between the subchannel centers. The axial term has no upper part in the top cell of a
 block, so that face is adiabatic. The triangular assembly also adds the duct heat and, for
@@ -657,7 +679,7 @@ methods, only the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProbl
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
 
-The explicit solver discretizes the equations as the implicit solver does and honors [!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme) and [!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme). Each cell-center term takes the inlet part, weighted by $\alpha$, from the node below and the outlet part, weighted by $1 - \alpha$, from the outlet node of the current iterate; in the enthalpy equation the outlet coefficients of the subchannel being updated are kept on the left-hand side. With `upwind` the cell-center values are the inlet values, so the sweep computes each cell from the one below, as in the traditional marching method. Weights that put more of the cell-center values on the outlet node make each cell depend on its own outlet values from the current iterate. The crossflow solve, which runs the sweep inside its residual function, then also has to converge this coupling and may need more iterations or fail to converge.
+The explicit solver discretizes the equations as the implicit solver does and honors [!param](/Problem/TriSubChannel1PhaseProblem/interpolation_scheme) and [!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme). Each cell-center term takes the inlet part, weighted by $\alpha$, from the node below and the outlet part, weighted by $1 - \alpha$, from the outlet node of the current iterate; in the enthalpy equation the outlet coefficients of the subchannel being updated are kept on the left-hand side. With `upwind` the cell-center values are the inlet values, which the sweep has already computed, so each cell follows from the one below as in the traditional marching method. Weights that put part of the cell-center values on the outlet node make the sweep partially implicit. In the enthalpy equation the outlet enthalpy of the subchannel being updated is solved for directly, while the outlet enthalpies of the other subchannels are those of the current iterate, updated as a Gauss-Seidel sweep over the subchannels and converged by the outer temperature iterations. In the flow equations the outlet values are those of the current iterate, and the crossflow solve, which runs the sweep inside its residual function, converges them. Both may then need more iterations or fail to converge.
 
 #### Implicit-Segregated
 
