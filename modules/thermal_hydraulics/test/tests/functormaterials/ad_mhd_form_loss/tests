@@ -1,0 +1,10 @@
+[Tests]
+  design = 'ADMHDFormLossFunctorMaterial.md'
+  issues = '#34080'
+  [test]
+    type = CSVDiff
+    input = 'ad_mhd_form_loss.i'
+    csvdiff = 'ad_mhd_form_loss_out.csv'
+    requirement = 'The system shall compute the magnetohydrodynamic forms loss coefficient of a path-integrated flow segment as a functor material property that is independent of the flow direction, upwinding the segment inlet temperature on the flow direction, and that remains finite at zero flow.'
+  []
+[]
