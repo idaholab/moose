@@ -1001,6 +1001,10 @@ LinearAssemblySegregatedSolve::LinearAssemblySegregatedSolve(Executioner & ex)
     paramError("active_scalar_equation_relaxation",
                "Should be the same size as the number of systems");
 
+  if (!_should_solve_active_scalars && isParamSetByUser("active_scalar_systems_before_flow"))
+    paramError("active_scalar_systems_before_flow",
+               "The active scalar systems are not solved when 'should_solve_active_scalars' is "
+               "false, so there is nothing to order.");
   const auto & before_flow =
       getParam<std::vector<SolverSystemName>>("active_scalar_systems_before_flow");
   for (const auto & name : before_flow)

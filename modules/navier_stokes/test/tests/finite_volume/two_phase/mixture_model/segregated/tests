@@ -390,6 +390,14 @@
       detail = 'a system to be solved ahead of the flow is not one of the active scalar systems.'
       max_threads = 1 # see libmesh issue #3808
     []
+    [active_scalar_before_flow_not_solved]
+      type = RunException
+      input = 'channel-drift-flux-physics.i'
+      cli_args = "Executioner/should_solve_active_scalars=false Executioner/active_scalar_systems_before_flow=u_system"
+      expect_err = "The active scalar systems are not solved when 'should_solve_active_scalars' is false, so there is nothing to order."
+      detail = 'active scalar systems are ordered around the flow while the active scalars are not solved.'
+      max_threads = 1 # see libmesh issue #3808
+    []
     [drag_model_with_prescribed_slip_friction]
       type = RunException
       input = 'channel-drift-flux-physics.i'
