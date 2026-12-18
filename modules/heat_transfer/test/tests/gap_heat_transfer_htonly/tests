@@ -204,4 +204,15 @@
     design = 'source/bcs/GapHeatTransfer.md'
     issues = '#23058'
   []
+  [gap_offset_quadrature_error]
+    type = RunException
+    input = 'gap_heat_transfer_htonly_test.i'
+    cli_args = 'ThermalContact/thermal_contact/secondary_gap_offset=gap_cond '
+               'ThermalContact/thermal_contact/quadrature=true'
+    expect_err = "Gap offsets are only supported with 'quadrature = false'"
+    requirement = "The system shall report an error when gap offsets are combined with quadrature "
+                  "point based thermal contact."
+    design = 'syntax/ThermalContact/index.md'
+    issues = '#34756'
+  []
 []
