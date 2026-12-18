@@ -69,6 +69,56 @@ struct Tensor33 : public libMesh::TypeTensor<T>
 #endif
 };
 
+/**
+ * Rank-3 tensor with Moose::dim entries per index, such as the derivative of a vector with respect
+ * to a tensor
+ */
+struct Real333
+{
+  Real a[Moose::dim][Moose::dim][Moose::dim];
+
+#ifdef MOOSE_KOKKOS_SCOPE
+  KOKKOS_INLINE_FUNCTION Real333() { *this = 0; }
+  KOKKOS_INLINE_FUNCTION Real333 & operator=(const Real scalar);
+
+  KOKKOS_INLINE_FUNCTION Real & operator()(unsigned int i, unsigned int j, unsigned int k)
+  {
+    return a[i][j][k];
+  }
+  KOKKOS_INLINE_FUNCTION Real operator()(unsigned int i, unsigned int j, unsigned int k) const
+  {
+    return a[i][j][k];
+  }
+#endif
+};
+
+/**
+ * Rank-4 tensor with Moose::dim entries per index, such as the derivative of a tensor with respect
+ * to a tensor
+ */
+struct Real3333
+{
+  Real a[Moose::dim][Moose::dim][Moose::dim][Moose::dim];
+
+#ifdef MOOSE_KOKKOS_SCOPE
+  KOKKOS_INLINE_FUNCTION Real3333() { *this = 0; }
+  KOKKOS_INLINE_FUNCTION Real3333 & operator=(const Real scalar);
+
+  KOKKOS_INLINE_FUNCTION Real &
+  operator()(unsigned int i, unsigned int j, unsigned int k, unsigned int l)
+  {
+    return a[i][j][k][l];
+  }
+  KOKKOS_INLINE_FUNCTION Real operator()(unsigned int i,
+                                         unsigned int j,
+                                         unsigned int k,
+                                         unsigned int l) const
+  {
+    return a[i][j][k][l];
+  }
+#endif
+};
+
 #ifdef MOOSE_KOKKOS_SCOPE
 template <typename T>
 KOKKOS_INLINE_FUNCTION void
@@ -147,6 +197,29 @@ curlFromVectorGradient(const Real33 grad, const unsigned int dim)
     return Real3(0, 0, grad(1, 0) - grad(0, 1));
   else
     return Real3(grad(2, 1) - grad(1, 2), grad(0, 2) - grad(2, 0), grad(1, 0) - grad(0, 1));
+}
+
+KOKKOS_INLINE_FUNCTION Real333 &
+Real333::operator=(const Real scalar)
+{
+  for (unsigned int i = 0; i < Moose::dim; ++i)
+    for (unsigned int j = 0; j < Moose::dim; ++j)
+      for (unsigned int k = 0; k < Moose::dim; ++k)
+        a[i][j][k] = scalar;
+
+  return *this;
+}
+
+KOKKOS_INLINE_FUNCTION Real3333 &
+Real3333::operator=(const Real scalar)
+{
+  for (unsigned int i = 0; i < Moose::dim; ++i)
+    for (unsigned int j = 0; j < Moose::dim; ++j)
+      for (unsigned int k = 0; k < Moose::dim; ++k)
+        for (unsigned int l = 0; l < Moose::dim; ++l)
+          a[i][j][k][l] = scalar;
+
+  return *this;
 }
 #endif
 

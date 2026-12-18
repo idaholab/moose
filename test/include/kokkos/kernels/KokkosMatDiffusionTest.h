@@ -19,34 +19,27 @@ public:
   KokkosMatDiffusionTest(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpResidual(const unsigned int i,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real3 computeQpResidualGrad(const unsigned int qp,
+                                                             AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real computeQpJacobian(const unsigned int i,
-                                         const unsigned int j,
-                                         const unsigned int qp,
-                                         AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianGradGrad(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
 
 private:
   Moose::Kokkos::MaterialProperty<Real> _diff;
 };
 
 template <typename Derived>
-KOKKOS_FUNCTION Real
-KokkosMatDiffusionTest::computeQpResidual(const unsigned int i,
-                                          const unsigned int qp,
-                                          AssemblyDatum & datum) const
+KOKKOS_FUNCTION Moose::Kokkos::Real3
+KokkosMatDiffusionTest::computeQpResidualGrad(const unsigned int qp, AssemblyDatum & datum) const
 {
-  return _diff(datum, qp) * _grad_test(datum, i, qp) * _grad_u(datum, qp);
+  return _diff(datum, qp) * _grad_u(datum, qp);
 }
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosMatDiffusionTest::computeQpJacobian(const unsigned int i,
-                                          const unsigned int j,
-                                          const unsigned int qp,
-                                          AssemblyDatum & datum) const
+KokkosMatDiffusionTest::computeQpJacobianGradGrad(const unsigned int qp,
+                                                  AssemblyDatum & datum) const
 {
-  return _diff(datum, qp) * _grad_test(datum, i, qp) * _grad_phi(datum, j, qp);
+  return _diff(datum, qp);
 }

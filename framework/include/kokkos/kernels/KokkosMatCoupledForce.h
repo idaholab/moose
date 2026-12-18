@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "KokkosKernelValue.h"
+#include "KokkosKernel.h"
 #include "KokkosMap.h"
 
 /**
@@ -18,7 +18,7 @@
  * m_j is a vector of material properties, and v_j is a vector
  * of variables
  */
-class KokkosMatCoupledForce : public Moose::Kokkos::KernelValue
+class KokkosMatCoupledForce : public Moose::Kokkos::Kernel
 {
 public:
   static InputParameters validParams();
@@ -26,12 +26,11 @@ public:
   KokkosMatCoupledForce(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Real precomputeQpOffDiagJacobian(const unsigned int j,
-                                                   const unsigned int jvar,
-                                                   const unsigned int qp,
-                                                   AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpOffDiagJacobianValueValue(const unsigned int jvar,
+                                                          const unsigned int qp,
+                                                          AssemblyDatum & datum) const;
 
 private:
   const unsigned int _n_coupled;
@@ -45,7 +44,7 @@ private:
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosMatCoupledForce::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosMatCoupledForce::computeQpResidualValue(const unsigned int qp, AssemblyDatum & datum) const
 {
   Real r = 0;
   if (_coupled_props)
@@ -59,10 +58,9 @@ KokkosMatCoupledForce::precomputeQpResidual(const unsigned int qp, AssemblyDatum
 
 template <typename Derived>
 KOKKOS_FUNCTION Real
-KokkosMatCoupledForce::precomputeQpOffDiagJacobian(const unsigned int j,
-                                                   const unsigned int jvar,
-                                                   const unsigned int qp,
-                                                   AssemblyDatum & datum) const
+KokkosMatCoupledForce::computeQpOffDiagJacobianValueValue(const unsigned int jvar,
+                                                          const unsigned int qp,
+                                                          AssemblyDatum & datum) const
 {
   if (!_v_var_to_index.exists(jvar))
     return 0;
@@ -70,6 +68,6 @@ KokkosMatCoupledForce::precomputeQpOffDiagJacobian(const unsigned int j,
   unsigned int p = _v_var_to_index[jvar];
 
   if (_coupled_props)
-    return -_coef[p] * _mat_props[p](datum, qp) * _phi(datum, j, qp);
-  return -_coef[p] * _phi(datum, j, qp);
+    return -_coef[p] * _mat_props[p](datum, qp);
+  return -_coef[p];
 }

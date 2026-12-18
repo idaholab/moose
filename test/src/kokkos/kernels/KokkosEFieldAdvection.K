@@ -28,7 +28,6 @@ KokkosEFieldAdvection::KokkosEFieldAdvection(const InputParameters & parameters)
     _efield_id(coupled("efield")),
     _efield(kokkosCoupledVectorValue("efield")),
     _efield_coupled(isCoupled("efield")),
-    _vector_phi(),
     _mobility(getParam<Real>("mobility")),
     _sgn(getParam<MooseEnum>("charge") == "positive" ? 1. : -1.)
 {

@@ -9,13 +9,13 @@
 
 #pragma once
 
-#include "KokkosVectorKernelGrad.h"
+#include "KokkosVectorKernel.h"
 
 /**
  * This vector kernel implements the Laplacian operator:
  * $\nabla \vec{u} : \nabla \vec{\phi_i}$
  */
-class KokkosVectorDiffusion : public Moose::Kokkos::VectorKernelGrad
+class KokkosVectorDiffusion : public Moose::Kokkos::VectorKernel
 {
 public:
   static InputParameters validParams();
@@ -23,25 +23,24 @@ public:
   KokkosVectorDiffusion(const InputParameters & parameters);
 
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real33 precomputeQpResidual(const unsigned int qp,
-                                                             AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Moose::Kokkos::Real33 computeQpResidualGrad(const unsigned int qp,
+                                                              AssemblyDatum & datum) const;
   template <typename Derived>
-  KOKKOS_FUNCTION Moose::Kokkos::Real33
-  precomputeQpJacobian(const unsigned int j, const unsigned int qp, AssemblyDatum & datum) const;
+  KOKKOS_FUNCTION Real computeQpJacobianGradGrad(const unsigned int qp,
+                                                 AssemblyDatum & datum) const;
 };
 
 template <typename Derived>
 KOKKOS_FUNCTION Moose::Kokkos::Real33
-KokkosVectorDiffusion::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
+KokkosVectorDiffusion::computeQpResidualGrad(const unsigned int qp, AssemblyDatum & datum) const
 {
   return _grad_u(datum, qp);
 }
 
 template <typename Derived>
-KOKKOS_FUNCTION Moose::Kokkos::Real33
-KokkosVectorDiffusion::precomputeQpJacobian(const unsigned int j,
-                                            const unsigned int qp,
-                                            AssemblyDatum & datum) const
+KOKKOS_FUNCTION Real
+KokkosVectorDiffusion::computeQpJacobianGradGrad(const unsigned int /* qp */,
+                                                 AssemblyDatum & /* datum */) const
 {
-  return _grad_phi(datum, j, qp);
+  return 1;
 }
