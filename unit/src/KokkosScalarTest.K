@@ -43,6 +43,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _results(0) = _left + _right;
     _results(1) = _left - _right;
     _results(2) = _left * _right;
@@ -77,6 +78,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _results(0) = _left % _right;
     _results(1) = _left % 5;
     _results(2) = 13 % _right;
