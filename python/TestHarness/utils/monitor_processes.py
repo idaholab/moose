@@ -133,7 +133,7 @@ def get_process_memory(process: psutil.Process) -> Optional[int]:
 
 
 class MemorySample(NamedTuple):
-    """The memory of a child process and all of its descendants."""
+    """The memory of an active process and all of its descendants."""
 
     cpu: Optional[int]
     """The CPU memory in bytes, if any process's could be read."""
@@ -142,13 +142,10 @@ class MemorySample(NamedTuple):
 
 
 class MemoryMonitor:
-    """Monitor that runs in a separate process to track children memory usage."""
+    """Monitor that runs in a separate process to track active process memory usage."""
 
-    def __init__(self, parent_pid: int, interval: float = 0.1, track_gpu: bool = False):
+    def __init__(self, interval: float = 0.1, track_gpu: bool = False):
         """Initialize state."""
-        self._parent_pid: int = parent_pid
-        """PID of the parent process to sample the children of."""
-
         self._interval: float = interval
         """How often to sample in seconds."""
 
@@ -163,9 +160,10 @@ class MemoryMonitor:
 
         self._shared: Optional[NamespaceProxy] = None
         """
-        Shared state whose "samples" attribute is the latest samples (child pid ->
-        MemorySample) and whose "gpu_error" attribute is the reason GPU memory
-        sampling failed to start, if it did, once started.
+        Shared state whose "samples" attribute is the latest samples (active pid ->
+        MemorySample), whose "active_pids" attribute is the set of pids whose
+        process trees are sampled, and whose "gpu_error" attribute is the reason
+        GPU memory sampling failed to start, if it did, once started.
         """
 
         self._stop_event = None
@@ -173,13 +171,29 @@ class MemoryMonitor:
 
     def get_samples(self) -> dict[int, MemorySample]:
         """
-        Get the last samples; child PID to cumulative memory usage.
+        Get the last samples; active PID to cumulative memory usage.
 
         Each call fetches a copy from the sampler process, so you should get
         it once and then use it many times as needed.
         """
         assert self._shared is not None
         return self._shared.samples
+
+    def set_active_pids(self, pids: set[int]) -> None:
+        """
+        Set the active pids for the sampler to use.
+
+        Each active pid and all of its descendants are sampled, and their memory is
+        reported under the active pid. Other processes are not sampled.
+
+        Arguments:
+        ---------
+        pids : set[int]
+            The pids of the running job processes.
+
+        """
+        assert self._shared is not None
+        self._shared.active_pids = pids
 
     def get_gpu_error(self) -> Optional[str]:
         """
@@ -193,7 +207,6 @@ class MemoryMonitor:
 
     @staticmethod
     def _sampler(
-        parent_pid: int,
         interval: float,
         track_gpu: bool,
         stop_event,
@@ -215,47 +228,53 @@ class MemoryMonitor:
             # Sample GPU memory before walking the process tree, so that a process
             # that NVML reports is normally also in the tree
             gpu_samples = gpu_memory.sample() if gpu_memory is not None else {}
-
-            # Get the entire flattened process tree, removing process 0 as
-            # it's the exit condition when walking up parents (on macOS, it
-            # is listed as its own parent)
-            all_processes: dict[int, psutil.Process] = {
-                p.info["pid"]: p for p in psutil.process_iter(["pid", "ppid"])
+            # Collect all of the processes in the system
+            procs: dict[int, psutil.Process] = {
+                p.pid: p for p in psutil.process_iter(["ppid"])
             }
-            if 0 in all_processes:
-                del all_processes[0]
 
-            def top_level_child(pid: int) -> Optional[int]:
-                """Get the direct child of parent_pid that pid is or descends from."""
-                while (ppid := all_processes[pid].info["ppid"]) != parent_pid:
-                    if ppid not in all_processes:
-                        return None
-                    pid = ppid
-                return pid
+            # loop over all procs and for each proc collect all of its direct children
+            children_of: dict[int, list[int]] = defaultdict(list)
+            for pid, p in procs.items():
+                ppid = p.info["ppid"]
+                # this will skip the process 0 which is its own parent
+                if ppid == pid:
+                    continue
 
-            # Accumulate the memory of each direct child and all of its descendants
+                children_of[ppid].append(pid)
+
+            all_processes: dict[int, tuple[int, psutil.Process]] = {}
+            # Collect each active pid and all of its descendants, mapped to the
+            # active pid that is the root of its tree
+            for root_pid in shared.active_pids:
+                stack = [root_pid]
+                while len(stack) > 0:
+                    pid = stack.pop()
+                    p = procs.get(pid)
+                    if p is not None:
+                        all_processes[pid] = (root_pid, p)
+                        stack.extend(children_of.get(pid, ()))
+
+            # Accumulate the memory of each active pid and all of its descendants
             cpu_result: dict[int, int] = defaultdict(int)
             gpu_result: dict[int, int] = defaultdict(int)
-            for pid, p in all_processes.items():
-                if (child := top_level_child(pid)) is None:
-                    continue
+            for pid_descendant, (root_pid, p) in all_processes.items():
                 # Counted separately, so that a process whose CPU memory cannot be
                 # read (e.g. while exiting) still contributes its GPU memory
                 if (memory := get_process_memory(p)) is not None:
-                    cpu_result[child] += memory
-                if (pid_gpu_memory := gpu_samples.get(pid)) is not None:
-                    gpu_result[child] += pid_gpu_memory
+                    cpu_result[root_pid] += memory
+                if (pid_gpu_memory := gpu_samples.get(pid_descendant)) is not None:
+                    gpu_result[root_pid] += pid_gpu_memory
 
             # And update the shared state; a single assignment, so a reader never
             # sees a partially updated set of samples
             shared.samples = {
-                child: MemorySample(
-                    cpu_result.get(child),
-                    gpu_result.get(child, 0) if gpu_memory is not None else None,
+                pid: MemorySample(
+                    cpu=cpu_result.get(pid),
+                    gpu=gpu_result.get(pid, 0) if gpu_memory is not None else None,
                 )
-                for child in cpu_result.keys() | gpu_result.keys()
+                for pid in cpu_result.keys() | gpu_result.keys()
             }
-
             # Wait out the rest of the interval, so that a slow pass (many or
             # large processes) does not lengthen the sampling period; wake early
             # if stop_event is set
@@ -270,12 +289,13 @@ class MemoryMonitor:
 
         ctx = get_context("fork")
         self._manager = ctx.Manager()
-        self._shared = self._manager.Namespace(samples={}, gpu_error=None)
+        self._shared = self._manager.Namespace(
+            samples={}, gpu_error=None, active_pids=set()
+        )
         self._stop_event = ctx.Event()
         self._process = ctx.Process(
             target=self._sampler,
             args=(
-                self._parent_pid,
                 self._interval,
                 self._track_gpu,
                 self._stop_event,
