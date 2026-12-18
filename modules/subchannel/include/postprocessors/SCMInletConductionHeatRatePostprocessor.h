@@ -10,6 +10,7 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
@@ -19,7 +20,8 @@
  * term that closes the assembly energy balance between the pin and duct heat rates and the enthalpy
  * flow rate rise of SCMTHPowerPostprocessor.
  */
-class SCMInletConductionHeatRatePostprocessor : public GeneralPostprocessor
+class SCMInletConductionHeatRatePostprocessor : public GeneralPostprocessor,
+                                                public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();

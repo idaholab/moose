@@ -1,0 +1,374 @@
+[Tests]
+  design = 'TriSubChannel1PhaseProblem.md SCMTriCoreMeshGenerator.md'
+  issues = '#34649'
+  # The steady tests write no checkpoint to recover from, the transient tests use mesh generators,
+  # which SCM cannot recover (recover = false), and SCM core meshes require a replicated mesh
+  # (mesh_mode = 'replicated')
+  [core]
+    requirement = 'The system shall solve every assembly of a subchannel core independently, so that '
+                  'each assembly reproduces the solution of the same assembly solved alone,'
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = assembly.i
+      cli_args = 'Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = assembly.i
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=large_out'
+      csvdiff = large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [identical]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core.i
+      cli_args = 'Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      prereq = core/small
+      detail = 'for a core of identical 7-pin assemblies,'
+    []
+    [mixed_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core_mixed.i
+      cli_args = 'assembly=5 Outputs/file_base=small_out'
+      csvdiff = small_out.csv
+      prereq = core/identical
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [mixed_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core_mixed.i
+      cli_args = 'Outputs/file_base=large_out'
+      csvdiff = large_out.csv
+      prereq = core/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
+  [power]
+    requirement = 'The system shall assign each assembly of a subchannel core its own total pin power '
+                  'and radial power profile, so that each assembly reproduces the solution of the '
+                  'same assembly solved alone,'
+    [ic_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i power_ic.i'
+      cli_args = 'ICs/inactive=q_prime_ic power=30000 profile=power_7_pins.txt '
+                 'Outputs/file_base=power_small_out'
+      csvdiff = power_small_out.csv
+      detail = 'for a single 7-pin assembly with an initial condition,'
+    []
+    [ic_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i power_ic.i'
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 ICs/inactive=q_prime_ic power=90000 '
+                 'profile=power_19_pins.txt Outputs/file_base=power_large_out'
+      csvdiff = power_large_out.csv
+      detail = 'for a single 19-pin assembly with an initial condition,'
+    []
+    [ic_core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_ic.i'
+      cli_args = 'assembly=5 ICs/inactive=q_prime_ic Outputs/file_base=power_small_out'
+      csvdiff = power_small_out.csv
+      prereq = power/ic_small
+      detail = 'for a 7-pin assembly of a core with an initial condition,'
+    []
+    [ic_core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_ic.i'
+      cli_args = 'ICs/inactive=q_prime_ic Outputs/file_base=power_large_out'
+      csvdiff = power_large_out.csv
+      prereq = power/ic_large
+      detail = 'for a 19-pin assembly of a core with an initial condition,'
+    []
+    [aux_core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_aux.i'
+      cli_args = 'assembly=5 ICs/inactive=q_prime_ic Outputs/file_base=power_small_out'
+      csvdiff = power_small_out.csv
+      prereq = power/ic_core_small
+      detail = 'for a 7-pin assembly of a core with an auxiliary kernel,'
+    []
+    [aux_core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_aux.i'
+      cli_args = 'ICs/inactive=q_prime_ic Outputs/file_base=power_large_out'
+      csvdiff = power_large_out.csv
+      prereq = power/ic_core_large
+      detail = 'for a 19-pin assembly of a core with an auxiliary kernel,'
+    []
+    [quad_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = quad_assembly.i
+      cli_args = 'Outputs/file_base=quad_small_out'
+      csvdiff = quad_small_out.csv
+      detail = 'for a single 3x3 square assembly,'
+    []
+    [quad_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = quad_assembly.i
+      cli_args = 'n=4 center=5 power=24000 profile=power_9_pins.txt Outputs/file_base=quad_large_out'
+      csvdiff = quad_large_out.csv
+      detail = 'for a single 4x4 square assembly,'
+    []
+    [quad_core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = quad_core.i
+      cli_args = 'Outputs/file_base=quad_small_out'
+      csvdiff = quad_small_out.csv
+      prereq = power/quad_small
+      detail = 'for a 3x3 assembly of a square core that alternates 3x3 and 4x4 assemblies, and'
+    []
+    [quad_core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = quad_core.i
+      cli_args = 'assembly=2 center=5 Outputs/file_base=quad_large_out'
+      csvdiff = quad_large_out.csv
+      prereq = power/quad_large
+      detail = 'for a 4x4 assembly of a square core that alternates 3x3 and 4x4 assemblies.'
+    []
+  []
+  [power_errors]
+    requirement = 'The system shall report an error when assigning the pin power of a subchannel core'
+    [power_count]
+      type = RunException
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_ic.i'
+      cli_args = "ICs/inactive=q_prime_ic power='30000 90000'"
+      expect_err = 'Give one power per assembly; the mesh has 7 assemblies.'
+      detail = 'if the number of powers is not the number of assemblies, and'
+    []
+    [profile_count]
+      type = RunException
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i core_power.i power_ic.i'
+      cli_args = "ICs/inactive=q_prime_ic profile='power_7_pins.txt power_19_pins.txt'"
+      expect_err = 'Give one radial power profile for all assemblies or one per assembly; the mesh '
+                   'has 7 assemblies.'
+      detail = 'if the number of radial power profiles is neither one nor the number of '
+               'assemblies.'
+    []
+  []
+  [p_out]
+    requirement = 'The system shall apply the outlet pressure of each assembly of a subchannel core, '
+                  'so that an assembly reproduces the solution of the same assembly solved alone at '
+                  'its outlet pressure,'
+    [reference]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = assembly.i
+      # The sodium properties do not depend on pressure, so a fluid whose density does is used
+      cli_args = 'outlet_pressure=2.0e5 FluidProperties/sodium/type=SimpleFluidProperties '
+                 'FluidProperties/sodium/bulk_modulus=1e8 Postprocessors/rho_out/type=SCMPlanarMean '
+                 'Postprocessors/rho_out/variable=rho Postprocessors/rho_out/height=1.145 '
+                 'Outputs/file_base=p_out_out'
+      csvdiff = p_out_out.csv
+      detail = 'for a single assembly, and'
+    []
+    [core]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core_mixed.i
+      cli_args = 'assembly=5 FluidProperties/sodium/type=SimpleFluidProperties '
+                 'FluidProperties/sodium/bulk_modulus=1e8 Postprocessors/rho_out/type=SCMPlanarMean '
+                 'Postprocessors/rho_out/variable=rho Postprocessors/rho_out/height=1.145 '
+                 'Postprocessors/rho_out/assembly=5 '
+                 'SubChannel/P_out="1.01325e5 1.01325e5 1.01325e5 1.01325e5 1.01325e5 2.0e5 1.01325e5" '
+                 'Outputs/file_base=p_out_out'
+      csvdiff = p_out_out.csv
+      prereq = p_out/reference
+      detail = 'for an assembly of a core whose assemblies have different outlet pressures.'
+    []
+  []
+  [p_out_error]
+    type = RunException
+    recover = false
+    mesh_mode = 'replicated'
+    input = core_mixed.i
+    cli_args = 'SubChannel/P_out="1.01325e5 2.0e5"'
+    expect_err = 'Give one outlet pressure for all assemblies or one per assembly; the mesh has 7 '
+                 'assemblies.'
+    requirement = 'The system shall report an error if the number of outlet pressures is neither '
+                  'one nor the number of assemblies of a subchannel core.'
+  []
+  [heat_rates]
+    requirement = 'The system shall report the heat rates from the pins and the duct of one assembly '
+                  'of a subchannel core, matching the same assembly solved alone,'
+    design = 'SCMPinPowerPostprocessor.md SCMDuctHeatRatePostprocessor.md'
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i heat_rates.i'
+      cli_args = 'Outputs/file_base=heat_rates_small_out'
+      csvdiff = heat_rates_small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i heat_rates.i'
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=heat_rates_large_out'
+      csvdiff = heat_rates_large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i heat_rates.i'
+      cli_args = 'assembly=5 Outputs/file_base=heat_rates_small_out'
+      csvdiff = heat_rates_small_out.csv
+      prereq = heat_rates/small
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'core_mixed.i heat_rates.i'
+      cli_args = 'assembly=1 Outputs/file_base=heat_rates_large_out'
+      csvdiff = heat_rates_large_out.csv
+      prereq = heat_rates/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
+  [transient]
+    requirement = 'The system shall advance the crossflow of every assembly of a subchannel core in '
+                  'time, so that each assembly reproduces the transient of the same assembly solved '
+                  'alone,'
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i transient.i'
+      cli_args = 'Outputs/file_base=transient_small_out'
+      csvdiff = transient_small_out.csv
+      detail = 'for a single 7-pin assembly,'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'assembly.i transient.i'
+      cli_args = 'nrings=3 duct_inner_ftf=0.12513552911091 Outputs/file_base=transient_large_out'
+      csvdiff = transient_large_out.csv
+      detail = 'for a single 19-pin assembly,'
+    []
+    [core_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      # A stale crossflow of the previous time step changes the outlet mass flow rate by about
+      # 3e-6, below the default tolerance. The core and the single assembly match exactly, and a
+      # repeated time step (--restep) changes the solution by about 1e-10
+      rel_err = 1e-8
+      input = 'core_mixed.i transient.i'
+      cli_args = 'assembly=5 Outputs/file_base=transient_small_out'
+      csvdiff = transient_small_out.csv
+      prereq = transient/small
+      detail = 'for a 7-pin assembly of a core that alternates 7-pin and 19-pin assemblies, and'
+    []
+    [core_large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      # A stale crossflow of the previous time step changes the outlet mass flow rate by about
+      # 3e-6, below the default tolerance. The core and the single assembly match exactly, and a
+      # repeated time step (--restep) changes the solution by about 1e-10
+      rel_err = 1e-8
+      input = 'core_mixed.i transient.i'
+      cli_args = 'Outputs/file_base=transient_large_out'
+      csvdiff = transient_large_out.csv
+      prereq = transient/large
+      detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
+    []
+  []
+  [default_dpin]
+    type = CSVDiff
+    recover = false
+    mesh_mode = 'replicated'
+    input = 'core_mixed.i default_dpin.i'
+    csvdiff = default_dpin_out.csv
+    requirement = 'The system shall initialize the pin diameter of each assembly of a subchannel core '
+                  'to the pin diameter of that assembly when no initial condition is given.'
+  []
+  [pin_positions]
+    type = JSONDiff
+    recover = false
+    mesh_mode = 'replicated'
+    input = 'core_mixed.i pin_positions.i'
+    jsondiff = pin_positions_out.json
+    design = 'SCMPinPositions.md'
+    requirement = 'The system shall list the pin positions of every assembly of a subchannel core.'
+  []
+  [slice]
+    requirement = 'The system shall print a variable on a plane of one assembly of a square subchannel '
+                  'core, matching the same assembly solved alone,'
+    design = 'QuadSubChannelNormalSliceValues.md'
+    [reference]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'quad_assembly.i slice.i'
+      cli_args = 'n=4 center=5 power=24000 profile=power_9_pins.txt Outputs/file_base=slice_main'
+      csvdiff = slice_out.csv
+      detail = 'for a single 4x4 assembly, and'
+    []
+    [core]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = 'quad_core.i slice.i'
+      cli_args = 'assembly=2 center=5 Outputs/file_base=slice_main'
+      csvdiff = slice_out.csv
+      prereq = slice/reference
+      detail = 'for a 4x4 assembly of a core that alternates 3x3 and 4x4 assemblies.'
+    []
+  []
+  [visualization]
+    type = CSVDiff
+    recover = false
+    mesh_mode = 'replicated'
+    input = core_viz.i
+    csvdiff = core_viz_out_viz0.csv
+    requirement = 'The system shall transfer the subchannel and pin solutions of every assembly of a '
+                  'subchannel core onto the same assembly of a 3D visualization core.'
+  []
+[]

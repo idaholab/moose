@@ -87,7 +87,7 @@ SCMQuadDuctMeshGenerator::generate()
 
   // Mirror the Tri variant: provide mapping hooks into the subchannel mesh
   auto & sch_mesh = cast_ref<QuadSubChannelMesh &>(*_mesh);
-  sch_mesh.setChannelToDuctMaps(duct_nodes);
+  sch_mesh.setChannelToDuctMaps(duct_nodes, 0);
 
   return mesh_base;
 }

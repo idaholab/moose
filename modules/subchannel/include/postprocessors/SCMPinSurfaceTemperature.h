@@ -10,12 +10,13 @@
 #pragma once
 
 #include "GeneralPostprocessor.h"
+#include "SCMAssemblyInterface.h"
 #include "SubChannelMesh.h"
 
 /**
  * Returns the surface temperature of a specific fuel pin at a user defined height
  */
-class SCMPinSurfaceTemperature : public GeneralPostprocessor
+class SCMPinSurfaceTemperature : public GeneralPostprocessor, public SCMAssemblyInterface
 {
 public:
   static InputParameters validParams();
