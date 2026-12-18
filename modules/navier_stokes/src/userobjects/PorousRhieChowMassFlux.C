@@ -106,10 +106,17 @@ PorousRhieChowMassFlux::PorousRhieChowMassFlux(const InputParameters & params)
   }
 
   // The velocity on each side of a baffle face is extrapolated from the adjacent cell with the
-  // velocity gradients.
+  // velocity gradients. The jump-aware velocity and pressure gradients are computed from their own
+  // previous values, so a repeated time step must restart from the ones of the last accepted step,
+  // which the old gradient state keeps.
   if (hasPressureBaffles())
+  {
     for (auto * const velocity : _vel)
-      velocity->requestCellGradients();
+      velocity->requestCellGradients(1);
+    auto & pressure =
+        dynamic_cast<MooseLinearVariableFVReal &>(_fe_problem.getVariable(_tid, _p->name()));
+    pressure.requestCellGradients(1);
+  }
 }
 
 void
@@ -262,7 +269,22 @@ PorousRhieChowMassFlux::meshChanged()
 {
   RhieChowMassFlux::meshChanged();
   _baffle_jump.clear();
+  _accepted_baffle_jump.clear();
   setupPorousMeshInformation();
+}
+
+void
+PorousRhieChowMassFlux::timestepSetup()
+{
+  if (repeatingRejectedTimeStep())
+    for (const auto & [face_id, jump] : _accepted_baffle_jump)
+      _baffle_jump[face_id] = jump;
+  else
+    for (const auto * const fi : _flow_face_info)
+      if (fi->neighborPtr() && faceIsBaffle(*fi))
+        _accepted_baffle_jump[fi->id()] = _baffle_jump[fi->id()];
+
+  RhieChowMassFlux::timestepSetup();
 }
 
 void

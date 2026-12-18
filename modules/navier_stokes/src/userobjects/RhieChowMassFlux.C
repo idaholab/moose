@@ -384,6 +384,9 @@ RhieChowMassFlux::meshChanged()
   _coupling_data_ready = false;
   _face_mass_flux.clear();
   _accepted_face_mass_flux.clear();
+  _accepted_HbyA.clear();
+  _accepted_Ainv.clear();
+  _accepted_coupling_data_ready = false;
   _grad_p_current.clear();
   setupMeshInformation();
 }
@@ -399,14 +402,47 @@ RhieChowMassFlux::timestepSetup()
   // A rejected time step restores the solution vectors but not the face mass flux, so a repeated
   // attempt restarts from the flux saved at the start of the step. Otherwise the current flux
   // belongs to the last accepted step (or to the previous fixed-point iteration of a steady solve).
+  // The H/A and 1/A fields of the last momentum predictor are read before they are recomputed in a
+  // step, so they are saved and restored the same way in transients.
   const auto * const transient = dynamic_cast<const TransientBase *>(_app.getExecutioner());
-  if (transient && transient->getTimeStepper()->justFailedTimeStep())
+  if (repeatingRejectedTimeStep())
+  {
     for (const auto & [face_id, flux] : _accepted_face_mass_flux)
       _face_mass_flux[face_id] = flux;
+
+    _coupling_data_ready = _accepted_coupling_data_ready;
+    if (_coupling_data_ready)
+    {
+      for (const auto i : index_range(_accepted_HbyA))
+      {
+        *_HbyA_raw[i] = *_accepted_HbyA[i];
+        *_Ainv_raw[i] = *_accepted_Ainv[i];
+        _HbyA_raw[i]->close();
+        _Ainv_raw[i]->close();
+      }
+      populateCouplingFunctors(_HbyA_raw, _Ainv_raw);
+    }
+  }
   else
   {
     _accepted_face_mass_flux.clear();
     _accepted_face_mass_flux.insert(_face_mass_flux.begin(), _face_mass_flux.end());
+
+    _accepted_coupling_data_ready = _coupling_data_ready;
+    if (transient && _coupling_data_ready)
+    {
+      if (_accepted_HbyA.empty())
+        for (const auto i : index_range(_HbyA_raw))
+        {
+          _accepted_HbyA.push_back(_HbyA_raw[i]->zero_clone());
+          _accepted_Ainv.push_back(_Ainv_raw[i]->zero_clone());
+        }
+      for (const auto i : index_range(_HbyA_raw))
+      {
+        *_accepted_HbyA[i] = *_HbyA_raw[i];
+        *_accepted_Ainv[i] = *_Ainv_raw[i];
+      }
+    }
   }
 
   _grad_p_current.clear();
@@ -417,6 +453,13 @@ RhieChowMassFlux::timestepSetup()
   // Seed the next attempt from the most recently accepted coupling gradient. The linear FV
   // gradient manager restores that state after rejection and checkpoints it for restart/recovery.
   reconstructedGradientMethod().resetForTimeStep(*this);
+}
+
+bool
+RhieChowMassFlux::repeatingRejectedTimeStep() const
+{
+  const auto * const transient = dynamic_cast<const TransientBase *>(_app.getExecutioner());
+  return transient && transient->getTimeStepper()->justFailedTimeStep();
 }
 
 void

@@ -158,6 +158,9 @@ public:
    */
   virtual void timestepSetup() override;
 
+  /// Whether the current time step repeats an attempt that was rejected.
+  bool repeatingRejectedTimeStep() const;
+
   /**
    * Update the momentum system-related information
    * @param momentum_systems Pointers to the momentum systems which are solved for the momentum
@@ -273,6 +276,14 @@ protected:
    * not restartable: the first step attempt after a restart or recover copies the restored flux.
    */
   std::unordered_map<dof_id_type, Real> _accepted_face_mass_flux;
+
+  /// Cell H/A and 1/A fields at the start of the current transient time step, restored when the
+  /// step is rejected and repeated, like the face mass flux.
+  std::vector<std::unique_ptr<NumericVector<Number>>> _accepted_HbyA;
+  std::vector<std::unique_ptr<NumericVector<Number>>> _accepted_Ainv;
+
+  /// Whether the cell H/A and 1/A fields held computed values at the start of the time step.
+  bool _accepted_coupling_data_ready = false;
 
   /// Coupling pressure gradient captured before the current momentum predictor is assembled.
   std::vector<std::unique_ptr<NumericVector<Number>>> _grad_p_current;
