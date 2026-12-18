@@ -62,7 +62,9 @@ GapHeatTransfer::validParams()
                         "Whether or not to do Quadrature point based gap heat "
                         "transfer.  If this is true then gap_distance and "
                         "gap_temp should NOT be provided (and will be "
-                        "ignored) however paired_boundary IS then required.");
+                        "ignored) however paired_boundary IS then required. If this is false, "
+                        "the Jacobian omits the coupling across the gap, so use PJFNK rather "
+                        "than NEWTON.");
   params.addParam<BoundaryName>("paired_boundary", "The boundary to be penetrated");
 
   MooseEnum orders(AddVariableAction::getNonlinearVariableOrders());
@@ -171,6 +173,13 @@ GapHeatTransfer::initialSetup()
 
   GapConductance::setGapGeometryParameters(
       _pars, coord_system, _fe_problem.getAxisymmetricRadialCoord(), _gap_geometry_type, _p1, _p2);
+
+  if (!_quadrature && _fe_problem.solverParams(_sys.number())._type == Moose::ST_NEWTON)
+    mooseDoOnce(paramWarning(
+        "quadrature",
+        "With 'quadrature = false' the Jacobian has no terms coupling the two sides of the gap, so "
+        "the NEWTON solve may converge slowly or diverge. Use 'quadrature = true', or the PJFNK "
+        "solve type when the node based gap values are needed (e.g. for gap offsets)."));
 }
 
 Real
