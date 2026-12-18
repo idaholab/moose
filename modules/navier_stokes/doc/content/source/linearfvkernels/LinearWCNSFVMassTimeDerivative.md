@@ -46,8 +46,11 @@ iterate $p^k$,
 \rho \approx \rho^k + \psi \left(p - p^k\right), \qquad \psi = \frac{\partial \rho}{\partial p},
 \end{equation}
 
-as in compressible pressure-based solvers. With the time derivative weight $w_0 / \Delta t$ of the
-time integrator, this adds
+as in the extension of pressure-based segregated solvers to compressible flows
+[!cite](issa1986solution,vandoormaal1987segregated,karki1989pressure,demirdzic1993collocated,moukalled2016finite).
+Only the storage term is linearized here. The all-speed methods also linearize the density in the
+convective flux, which matters near sonic speeds. With the time derivative weight
+$w_0 / \Delta t$ of the time integrator, this adds
 
 \begin{equation}
 \frac{w_0 \epsilon \psi V}{\Delta t} p
