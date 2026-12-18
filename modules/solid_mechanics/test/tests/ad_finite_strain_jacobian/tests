@@ -60,6 +60,19 @@
     requirement = 'Finite strain methods in Tensor Mechanics should be able to adequately simulate a
                    bar bending simulation in 2D using AD and calculate perfect Jacobians'
   []
+  [bending_eigen-jac]
+    type = PetscJacobianTester
+    input = 'bending_jacobian.i'
+    cli_args = 'Physics/SolidMechanics/QuasiStatic/all/decomposition_method=EigenSolution'
+    prereq = 'bending'
+    run_sim = 'True'
+    ratio_tol = 5e-8
+    difference_tol = 1
+    issues = '#14237'
+    requirement = 'Finite strain methods with AD shall compute an exact Jacobian with the
+                   EigenSolution polar decomposition, including the undeformed state where the
+                   incremental stretch has repeated eigenvalues, in a 2D bar bending simulation.'
+  []
   [bending_Bbar-jac]
     type = PetscJacobianTester
     input = 'bending_jacobian.i'
