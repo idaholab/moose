@@ -20,7 +20,7 @@ ADKernel::validParams()
 }
 
 ADKernel::ADKernel(const InputParameters & parameters)
-  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+  : KernelBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY),
     _test(),
     _grad_test(),
     _phi(),
@@ -62,7 +62,7 @@ void
 ADKernel::dispatch()
 {
   _thread.resize(_computing_jacobian ? _num_local_jacobian_threads : _num_local_residual_threads,
-                 _vars.size(),
+                 _kokkos_var.components(),
                  numKokkosBlockElements());
 
   Policy policy(0, _thread.size());

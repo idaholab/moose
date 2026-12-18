@@ -61,6 +61,10 @@ Variable::init(const std::vector<const MooseVariableBase *> & variables, const T
   if (variables.empty())
     mooseError("Cannot initialize a Kokkos variable with zero components.");
 
+  // A single (possibly array) variable expands into one component per array component
+  if (variables.size() == 1)
+    return init(*variables[0], tag);
+
   auto field_variable = dynamic_cast<const MooseVariableFieldBase *>(variables[0]);
   auto scalar_variable = dynamic_cast<const MooseVariableScalar *>(variables[0]);
 
@@ -190,6 +194,34 @@ void
 Variable::init(const std::vector<MooseVariableScalar *> & variables, const TagName & tag_name)
 {
   init(variables, variables[0]->sys().feProblem().getVectorTagID(tag_name));
+}
+
+void
+checkVariableSpecification(const MooseBase & object,
+                           const std::vector<MooseVariableFieldBase *> & variables)
+{
+  const auto & params = object.parameters();
+  const auto var_param_name = params.varParamName();
+
+  if (variables.size() > 1 && !params.get<bool>("_allow_multi_variable"))
+    object.paramError(var_param_name, "Multiple variables are not supported by this object.");
+
+  // The components of an array variable are operated on as multiple variables
+  for (const auto var : variables)
+    if (var->isArray())
+    {
+      if (!params.get<bool>("_allow_multi_variable"))
+        object.paramError(var_param_name,
+                          "The array variable '",
+                          var->name(),
+                          "' is not supported by this object.");
+
+      if (variables.size() > 1)
+        object.paramError(var_param_name,
+                          "The array variable '",
+                          var->name(),
+                          "' cannot be specified together with other variables.");
+    }
 }
 
 } // namespace Moose::Kokkos

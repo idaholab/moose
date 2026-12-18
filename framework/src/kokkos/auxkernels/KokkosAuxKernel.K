@@ -17,6 +17,7 @@ AuxKernel::validParams()
 {
   InputParameters params = ::AuxKernelBase::validParams();
   params.addPrivateParam<bool>(MooseBase::kokkos_object_param, true);
+  params.addPrivateParam<bool>("_allow_multi_variable", true);
   params.makeParamNotRequired<AuxVariableName>("variable");
   params.addParam<std::vector<AuxVariableName>>(
       "variables",
@@ -89,6 +90,8 @@ AuxKernel::getMooseVariables()
   for (const auto & name : getVariableNamesHelper(parameters()))
     vars.push_back(&_sys.getVariable(_tid, name));
 
+  checkVariableSpecification(*this, vars);
+
   for (const auto i : make_range(std::size_t(1), vars.size()))
     if (vars[0]->feType() != vars[i]->feType())
       paramError(parameters().varParamName(),
@@ -133,7 +136,7 @@ AuxKernel::setupMassFactors(const bool rebuild)
     _fe_type = kokkosAssembly().getFETypeID(_var.feType());
 
     const auto num_elems = kokkosMesh().getNumLocalElements();
-    const auto num_comps = _vars.size();
+    const auto num_comps = _kokkos_var.components();
 
     _mass_factors.create(num_elems);
     _rhs.create(num_elems);
@@ -164,7 +167,8 @@ AuxKernel::compute()
 {
   if (_nodal)
   {
-    _thread.resize(_vars.size(), _bnd ? numKokkosBoundaryNodes() : numKokkosBlockNodes());
+    _thread.resize(_kokkos_var.components(),
+                   _bnd ? numKokkosBoundaryNodes() : numKokkosBlockNodes());
 
     Policy policy(0, _thread.size());
 
@@ -175,7 +179,7 @@ AuxKernel::compute()
   }
   else
   {
-    _thread.resize(_vars.size(), numKokkosBlockElements());
+    _thread.resize(_kokkos_var.components(), numKokkosBlockElements());
 
     Policy policy(0, _thread.size());
 

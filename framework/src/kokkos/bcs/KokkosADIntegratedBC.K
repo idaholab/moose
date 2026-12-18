@@ -20,7 +20,7 @@ ADIntegratedBC::validParams()
 }
 
 ADIntegratedBC::ADIntegratedBC(const InputParameters & parameters)
-  : IntegratedBCBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD),
+  : IntegratedBCBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY),
     _test(),
     _grad_test(),
     _phi(),
@@ -62,7 +62,7 @@ void
 ADIntegratedBC::dispatch()
 {
   _thread.resize(_computing_jacobian ? _num_local_jacobian_threads : _num_local_residual_threads,
-                 _vars.size(),
+                 _kokkos_var.components(),
                  numKokkosBoundarySides());
 
   Policy policy(0, _thread.size());

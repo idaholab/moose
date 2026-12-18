@@ -17,6 +17,7 @@ VectorKernel::validParams()
 {
   InputParameters params = KernelBase::validParams();
   params.registerBase("VectorKernel");
+  params.set<bool>("_allow_multi_variable") = false;
   return params;
 }
 
@@ -29,9 +30,6 @@ VectorKernel::VectorKernel(const InputParameters & parameters)
     _u(*_vars[0]),
     _grad_u(*_vars[0])
 {
-  if (_vars.size() > 1)
-    paramError("variables", "Multiple variables are not supported by Kokkos VectorKernel.");
-
   addMooseVariableDependency(_vars);
 }
 

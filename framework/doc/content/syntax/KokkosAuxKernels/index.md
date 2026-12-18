@@ -43,6 +43,7 @@ Like [multi-variable kernels](syntax/KokkosKernels/index.md#multi-variable-kerne
 Instead of the `variable` parameter, you can specify the `variables` parameter with the variables you want the auxiliary kernel to compute.
 In the code, you can obtain which component of the variables you are currently computing using `datum.comp()`.
 The restriction is that all variables should have the same finite element shape function family and order.
+A single array variable can also be given, in which case each array component is computed as one variable; it cannot be listed together with other variables.
 
 Computing multiple variables with a single elemental auxiliary kernel is more efficient than using one kernel per variable.
 The values of elemental variables are obtained through an $L^2$ projection onto the element shape functions, which requires solving a system with the element mass matrix.

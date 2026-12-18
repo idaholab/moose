@@ -20,7 +20,7 @@ NodalBC::validParams()
 }
 
 NodalBC::NodalBC(const InputParameters & parameters)
-  : NodalBCBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD), _u(_kokkos_var, true)
+  : NodalBCBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY), _u(_kokkos_var, true)
 {
   addMooseVariableDependency(_vars);
 }
@@ -28,7 +28,7 @@ NodalBC::NodalBC(const InputParameters & parameters)
 void
 NodalBC::computeResidual()
 {
-  _thread.resize(_vars.size(), numKokkosBoundaryNodes());
+  _thread.resize(_kokkos_var.components(), numKokkosBoundaryNodes());
 
   Policy policy(0, _thread.size());
 
@@ -41,7 +41,7 @@ NodalBC::computeResidual()
 void
 NodalBC::computeJacobian()
 {
-  _thread.resize(_vars.size(), numKokkosBoundaryNodes());
+  _thread.resize(_kokkos_var.components(), numKokkosBoundaryNodes());
 
   Policy policy(0, _thread.size());
 
@@ -54,14 +54,15 @@ NodalBC::computeJacobian()
   {
     auto & sys = kokkosSystem(_kokkos_var.sys());
 
-    for (unsigned int i = 1; i < _vars.size(); ++i)
+    for (unsigned int i = 1; i < _kokkos_var.components(); ++i)
       if (sys.getFieldCoupling(_kokkos_var.var(0)).size() !=
           sys.getFieldCoupling(_kokkos_var.var(i)).size())
         mooseError("For multi-variable kernels/BCs, all variables should have the same number of "
                    "off-diagonal coupling variables.");
 
-    _thread.resize(
-        _vars.size(), sys.getFieldCoupling(_kokkos_var.var()).size(), numKokkosBoundaryNodes());
+    _thread.resize(_kokkos_var.components(),
+                   sys.getFieldCoupling(_kokkos_var.var()).size(),
+                   numKokkosBoundaryNodes());
 
     Policy policy(0, _thread.size());
 

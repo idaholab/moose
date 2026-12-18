@@ -23,7 +23,9 @@ TimeKernelValue::validParams()
 }
 
 TimeKernelValue::TimeKernelValue(const InputParameters & parameters)
-  : KernelValue(parameters), _u_dot(_vars, Moose::SOLUTION_DOT_TAG), _du_dot_du(_vars.size())
+  : KernelValue(parameters),
+    _u_dot(_vars, Moose::SOLUTION_DOT_TAG),
+    _du_dot_du(_kokkos_var.components())
 {
 }
 
@@ -33,8 +35,13 @@ TimeKernelValue::TimeKernelValue(const TimeKernelValue & object)
   // TODO: We want to use Array<Scalar<const Real>> for _du_dot_du so that it is automatically
   // synchronized, but currently there is an NVCC bug preventing it
 
-  for (const auto i : index_range(_vars))
-    _du_dot_du[i] = _vars[i]->sys().duDotDu(_vars[i]->number());
+  // Array variable components share the du_dot_du of the array variable, which the system stores
+  // under the number of the first component
+  for (const auto comp : make_range(_kokkos_var.components()))
+  {
+    const auto & var = *_kokkos_var.mooseVar(comp);
+    _du_dot_du[comp] = var.sys().duDotDu(var.number());
+  }
 
   _du_dot_du.copyToDevice();
 }
