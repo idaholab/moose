@@ -26,10 +26,31 @@ class ComputeResidualFunctor : public libMesh::NonlinearImplicitSystem::ComputeR
 private:
   FEProblemBase & _fe_problem;
 
+  /// Whether PETSc checks the Jacobian of every nonlinear iteration in the current solve
+  bool _jacobian_checks;
+
+  /// Whether PETSc is checking the Jacobian of the current nonlinear iteration
+  bool _checking_jacobian;
+
 public:
   ComputeResidualFunctor(FEProblemBase & fe_problem);
 
   void residual(const NumericVector<Number> & soln,
                 NumericVector<Number> & residual,
                 libMesh::NonlinearImplicitSystem & sys) override;
+
+  /**
+   * Set whether PETSc checks the Jacobian of every nonlinear iteration in the coming solve, which
+   * it does between assembling that Jacobian and starting the linear solve (-snes_test_jacobian,
+   * -snes_compare_explicit, ...). The residuals of such a check evaluate perturbations of the
+   * current iterate, so they are not computed as nonlinear residuals and do not update state that
+   * advances once per nonlinear residual, such as contact sets.
+   */
+  void setJacobianChecks(const bool requested);
+
+  /// Mark that the Jacobian of the current nonlinear iteration has been assembled
+  void jacobianAssembled() { _checking_jacobian = _jacobian_checks; }
+
+  /// Mark that the linear solve of the current nonlinear iteration has started
+  void linearSolveStarted() { _checking_jacobian = false; }
 };
