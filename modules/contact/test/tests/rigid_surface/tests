@@ -66,6 +66,22 @@
                   'without an interior parent, so that friction prevents the lateral expansion of '
                   'the contact surface.'
   []
+  [segment_geometry_derivatives]
+    type = CSVDiff
+    input = rigid_surface_3d.i
+    csvdiff = rigid_surface_3d_out.csv
+    # Computing the residual and Jacobian together evaluates the primary Jacobian, which is skipped
+    # otherwise because the primary displacements are prescribed
+    cli_args = 'Contact/rigid/segment_geometry_derivatives=true '
+               'Executioner/residual_and_jacobian_together=true'
+    # Reuses the gold file and output name of mortar_3d, since the option leaves residuals unchanged
+    prereq = rigid_surface/mortar_3d
+    requirement = 'The system shall include the displacement dependence of the mortar segment '
+                  'geometry in the Jacobian of mortar contact against a rigid surface mesh without '
+                  'an interior parent.'
+    design = 'AutomaticMortarGeneration.md'
+    issues = '#33990 #34177'
+  []
   [surface_blocks_node_face_error]
     type = RunException
     input = rigid_surface_2d.i

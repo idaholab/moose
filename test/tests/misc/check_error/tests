@@ -894,6 +894,17 @@
     issues = '#6561 #34039'
   []
 
+  [lower_displacement_order]
+    type = 'RunApp'
+    input = wrong_displacement_order.i
+    cli_args = 'AuxVariables/disp_x/family=LAGRANGE AuxVariables/disp_x/order=FIRST'
+    expect_out = "The displacement variable 'disp_x' has a lower order \(FIRST\) than the mesh"
+    allow_warnings = true
+    requirement = 'The system shall warn when a variable representing displacement has a lower '
+                  'order than the mesh, so that some mesh nodes are displaced by interpolation.'
+    issues = '#34177'
+  []
+
   [function_conflict]
     # Check to see if a warning is produced when a function name could evaluate to a ParsedFunction
     type = 'RunApp'
