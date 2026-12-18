@@ -242,9 +242,8 @@ limit $0.5 + Pe/12$ is used. The cell Peclet number depends on the equation:
 
 - axial momentum: $Pe = \operatorname{sign}(\dot{m}) / \left[\frac{1}{2}\left(f_w \Delta Z/Dhy + k_i\right)\right]$, from the friction and form loss of the cell;
 - enthalpy: $Pe = \operatorname{sign}(\dot{m})\, \dot{m}\, Dhy\, c_p / (k\, S)$;
-- lateral momentum, the inlet-to-outlet interpolation of $\bar{\rho}$, the flow area of the axial
-  pressure force, and the storage volume of the enthalpy equation: the fixed value $Pe = 0.5$, so
-  $\alpha \approx 0.54$ for `exponential`;
+- lateral momentum and the inlet-to-outlet interpolation of $\bar{\rho}$: the fixed value
+  $Pe = 0.5$, so $\alpha \approx 0.54$ for `exponential`;
 - axial heat conduction, for $k/c_p$ and the flow area of each face: $Pe = 0$, so $\alpha = 0.5$ for `exponential`.
 
 The quantities used to evaluate these Peclet numbers are themselves interpolated with $Pe = 0.5$.
@@ -257,40 +256,35 @@ through gap $ij$ is also a cell-center term,
 
 where $(k/c_p)_{ij,k-1/2}$ is the harmonic mean of the cell-center $k/c_p$ of the two
 subchannels, $\eta_{ij}$ is the conduction shape factor, and $L_{ij}$ is the centroid distance.
-In the enthalpy equation the weight $\alpha$ sets the cell-center enthalpy of the lateral exchange
-terms: diversion crossflow, sweep flow, turbulent mixing, and radial conduction. The enthalpy and
-$k/c_p$ of each subchannel are interpolated with the weight of that subchannel, so the heat leaving
-one subchannel enters the other. The storage term uses the outlet-face density and enthalpy for
-every scheme, since weighting it toward the inlet face makes the matrix singular at small time
-steps. For two subchannels coupled only by turbulent mixing and radial conduction, let $r$ be twice
-the mixing flow rate plus the radial conduction conductance of their gap over a cell, relative to
-the axial mass flow rate. The enthalpy difference between the two subchannels changes across a cell
-by the factor $G = (1 - \alpha r)/(1 + (1 - \alpha) r)$. With `central_difference` for the flow
-equations, the schemes of the enthalpy equation give:
+The weight applies to the lateral terms of the enthalpy equation; [enthalpy-dis] lists how each
+term is centered. With `central_difference` for the flow equations, the schemes of the enthalpy
+equation give:
 
-| `enthalpy_interpolation_scheme` | $\alpha$ | Order in $\Delta Z$ | Axial-sweep segregated | Implicit solves | Lateral exchange, factor $G$ |
-| --- | --- | --- | --- | --- | --- |
-| `upwind` | 1 | 1 | explicit march | equal to the march | $1 - r$: changes sign for $r > 1$, grows for $r > 2$ |
-| `downwind` | 0 | 1 | own outlet implicit, neighbors lagged | fully implicit | $1/(1 + r)$: decays for any $r$ |
-| `central_difference` | 0.5 | 2, less where axial conduction is significant | half implicit, neighbors lagged | half implicit | $\lvert G \rvert < 1$ for any $r$, changes sign for $r > 2$ |
-| `exponential` | from $Pe$ | 1 | as for its $\alpha$ | as for its $\alpha$ | `central_difference` at small $Pe$, `upwind` at large $Pe$ |
+| `enthalpy_interpolation_scheme` | $\alpha$ | Order in $\Delta Z$ | Axial-sweep segregated | Implicit solves |
+| --- | --- | --- | --- | --- |
+| `upwind` | 1 | 1 | lateral terms from the level below | same enthalpy as the axial-sweep solve: the lateral terms act only on the level below, except axial conduction |
+| `downwind` | 0 | 1 | lateral terms on the outlet: own subchannel solved, neighbors from the current iterate | lateral terms on the outlet unknowns |
+| `central_difference` | 0.5 | 2, 1 where axial conduction is significant | half from the level below, half on the outlet as for `downwind` | half on the level below, half on the outlet unknowns |
+| `exponential` | from $Pe$ | 1 | fraction $\alpha$ from the level below, $1 - \alpha$ on the outlet as for `downwind` | fraction $\alpha$ on the level below, $1 - \alpha$ on the outlet unknowns |
 
-The cell Peclet number of `exponential` does not depend on $\Delta Z$, so its weight stays away
-from 0.5 under mesh refinement. In the triangular assembly, `central_difference` is first order
-where axial conduction is significant, since the axial conduction term is centered on the outlet
-node (see the axial heat conduction below). In the axial-sweep segregated solve, axial conduction
-lags the enthalpy of the node above for every scheme. $r$ is proportional to the axial cell size. Setting
-`enthalpy_interpolation_scheme` to `downwind` removes the limit on $r$ while the flow equations
-keep `interpolation_scheme`.
+The cell Peclet number of `exponential` does not depend on $\Delta Z$, so its weight does not
+approach 0.5 under mesh refinement. The scheme is first order, with an error that grows with
+$\lvert \alpha - 0.5 \rvert$: close to `central_difference` at small $Pe$ and to `upwind` at large
+$Pe$. In the triangular assembly, `central_difference` is first order where axial conduction is
+significant, since the axial conduction term balances the volume around the outlet node rather than
+the cell (see the axial heat conduction below). In the axial-sweep segregated solve, axial
+conduction lags the enthalpy of the node above for every scheme.
 
 Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
 to the faces of the cell. The explicit and implicit solvers use the same weight $\alpha$ for these
-terms. The axial conduction fluxes are evaluated between adjacent nodes, so the conduction term of
-cell $k$ is centered on its outlet node rather than on the cell center. This makes the enthalpy
-equation first order in $\Delta Z$ where axial conduction is significant, for every interpolation
-scheme. A second-order cell-centered term needs the conduction flux at the nodes,
-$(h_{k+1} - h_{k-1}) / (z_{k+1} - z_{k-1})$, which does not damp node-to-node oscillations of the
-enthalpy; the compact stencil does.
+terms. The axial conduction fluxes are evaluated between adjacent nodes,
+$(h_k - h_{k-1})/\Delta Z_k$ and $(h_{k+1} - h_k)/\Delta Z_{k+1}$, which sit at the centers of cells
+$k$ and $k+1$. The conduction term of row $k$ is therefore the balance of the volume between those
+centers around node $k$, not of cell $k$. This makes the enthalpy equation first order in
+$\Delta Z$ where axial conduction is significant, for every interpolation scheme. A balance over
+cell $k$ needs the conduction fluxes at its nodes. The central node gradient
+$(h_{k+1} - h_{k-1}) / (z_{k+1} - z_{k-1})$ gives that balance but does not damp node-to-node
+oscillations of the enthalpy; the compact stencil does.
 
 - Conservation of mass:
 
@@ -509,19 +503,43 @@ has the row $w_{ij,k} = 0$. In matrix form,
 \end{equation}
 
 where $\bar{V}_{i,k} = \bar{S}_{i,k}\,\Delta Z$ with $\bar{S}_{i,k}$ as in [axial-momentum-dis], $d$
-is the donor subchannel, and $\dot{m}$, $w$, and $w'$ are those of the latest flow solve. The pin
-heat of the cell is
-$\left\langle q' \right\rangle_{i,k} \Delta Z = \sum_{pins} \phi_i\,\frac{1}{2}\left(q'_{k-1} + q'_{k}\right)\Delta Z$
-over the pins that touch subchannel $i$, inside the heated length only, where $q'$ is the pin linear
-heat rate and $\phi_i$ the fraction of the pin perimeter facing the subchannel: $1/4$ in a
-quadrilateral assembly, and $1/6$ for center and corner and $1/4$ for edge subchannels in a
-triangular assembly. The radial and axial conduction terms on the right are assembled for the
-triangular assembly only. The radial term uses the harmonic mean of $k/c_p$ at the cell centers of
-the two subchannels, the shape factor $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance
-$L_{ij}$ between the subchannel centers. The axial term has no upper part in the top cell of a
-block, so that face is adiabatic. The triangular assembly also adds the duct heat and, for
-wire-wrapped pins, the sweep flow of the peripheral subchannels to the right-hand side. In matrix
-form,
+is the donor subchannel, and $\dot{m}$, $w$, and $w'$ are those of the latest flow solve. The terms
+of [enthalpy-dis] are centered as follows:
+
+- Storage: the outlet-face density and enthalpy and the exact cell volume $\bar{V}_{i,k}$,
+  independent of $\alpha$. With the `upwind` weight the storage would act on the inlet node, which
+  leaves the outlet enthalpy without a storage coefficient and makes the matrix singular as the
+  time step goes to zero.
+- Axial advection: the enthalpies at the inlet and outlet nodes, independent of $\alpha$.
+- Diversion crossflow: the donor enthalpy at the cell center,
+  $h_{d,k-1/2} = \alpha\, h_{d,k-1} + (1 - \alpha)\, h_{d,k}$. The sweep flow of the peripheral
+  subchannels with wire-wrapped pins, triangular assembly only, brings in the cell-center enthalpy
+  of the sweep donor subchannel and carries out that of the subchannel itself.
+- Turbulent mixing: the difference of the cell-center enthalpies, $(h_i - h_j)_{k-1/2}$.
+- Radial conduction, triangular assembly only: the difference of the cell-center enthalpies, the
+  harmonic mean of $k/c_p$ at the cell centers of the two subchannels, the shape factor
+  $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance $L_{ij}$ between the subchannel
+  centers.
+- Axial conduction, triangular assembly only: the fluxes between adjacent nodes, with $k/c_p$ and
+  $S$ interpolated to the cell centers (see the axial heat conduction above). The top cell of a
+  block has no upper flux, so that face is adiabatic.
+- Pin heat:
+  $\left\langle q' \right\rangle_{i,k} \Delta Z = \sum_{pins} \phi_i\,\frac{1}{2}\left(q'_{k-1} + q'_{k}\right)\Delta Z$
+  over the pins that touch subchannel $i$, inside the heated length only, where $q'$ is the pin
+  linear heat rate and $\phi_i$ the fraction of the pin perimeter facing the subchannel: $1/4$ in a
+  quadrilateral assembly, and $1/6$ for center and corner and $1/4$ for edge subchannels in a
+  triangular assembly.
+- Duct heat, triangular assembly only: the trapezoidal average of the duct heat flux at the inlet
+  and outlet nodes, on the edge and corner subchannels.
+
+With `upwind` the lateral terms use only the inlet enthalpies, which are known from the cell below;
+with `downwind` only the outlet enthalpies, which are the unknowns of the row.
+
+!alert note
+Each subchannel interpolates $h$ and $k/c_p$ with its own weight, so the heat that radial
+conduction removes from one subchannel enters the other.
+
+In matrix form,
 
 \begin{equation}
 \label{enthalpy-dis2}
