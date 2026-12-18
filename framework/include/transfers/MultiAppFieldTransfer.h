@@ -25,11 +25,12 @@ public:
 
   virtual void initialSetup();
 
+  /// Virtual function defining variables to transfer to
+  virtual std::vector<AuxVariableName> getToVarNames() const = 0;
+
 protected:
   /// Virtual function defining variables to be transferred
   virtual std::vector<VariableName> getFromVarNames() const = 0;
-  /// Virtual function defining variables to transfer to
-  virtual std::vector<AuxVariableName> getToVarNames() const = 0;
 
   /// Returns the Problem's equation system, displaced or not
   /// Be careful! If you transfer TO a displaced system you will likely need a synchronization

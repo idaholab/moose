@@ -87,6 +87,7 @@
 #include "InternalSideIndicatorBase.h"
 #include "Transfer.h"
 #include "MultiAppTransfer.h"
+#include "MultiAppFieldTransfer.h"
 #include "MultiMooseEnum.h"
 #include "Predictor.h"
 #include "Assembly.h"
@@ -6393,6 +6394,14 @@ FEProblemBase::execMultiAppTransfers(ExecFlagType type,
 
       transfer->setCurrentDirection(direction);
       transfer->execute();
+
+      // A post-solve transfer into a solver variable invalidates time integrator data
+      if (from_multiapp && (type == EXEC_TIMESTEP_END || type == EXEC_MULTIAPP_FIXED_POINT_END))
+        if (const auto field_transfer = dynamic_cast<MultiAppFieldTransfer *>(multiapp_transfer))
+          for (const auto & var_name : field_transfer->getToVarNames())
+            if (const auto [found, sys_num] = determineSolverSystem(var_name); found)
+              for (auto & ti : _solver_systems[sys_num]->getTimeIntegrators())
+                ti->solutionChanged();
     }
 
     MooseUtils::parallelBarrierNotify(_communicator, _parallel_barrier_messaging);
@@ -9343,7 +9352,13 @@ FEProblemBase::adaptMesh()
   // We're done with all intermediate changes; now get systems ready
   // for real if necessary.
   if (mesh_changed)
+  {
     es().reinit_systems();
+
+    for (auto & sys : _solver_systems)
+      for (auto & ti : sys->getTimeIntegrators())
+        ti->meshChanged();
+  }
 
   // Execute multi-apps that need to run after adaptivity, but before the next timestep.
   execMultiApps(EXEC_POST_ADAPTIVITY);

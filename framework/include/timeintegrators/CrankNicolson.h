@@ -34,9 +34,16 @@ public:
                                 ADReal & ad_u_dotdot) const override;
   virtual void postResidual(NumericVector<Number> & residual) override;
   virtual void postStep() override;
+  virtual void meshChanged() override;
+  virtual void solutionChanged() override;
   virtual bool overridesSolve() const override { return false; }
 
 protected:
+  /**
+   * Compute the non-time residual of the current solution into _residual_old
+   */
+  void computeResidualOld();
+
   /**
    * Helper function that actually does the math for computing the time derivative
    */
@@ -46,6 +53,9 @@ protected:
   virtual Real duDotDuCoeff() const override;
 
   NumericVector<Number> * _residual_old;
+
+  /// Whether a post-solve transfer changed the solution, so postStep() recomputes _residual_old
+  bool _solution_changed;
 };
 
 template <typename T, typename T2>

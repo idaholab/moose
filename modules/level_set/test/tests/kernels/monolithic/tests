@@ -1,0 +1,45 @@
+[Tests]
+  design = 'LevelSetSignTimeDerivative.md LevelSetSignAdvection.md LevelSetDistancePenalty.md'
+  issues = '#8464'
+  # The solves use SuperLU
+  capabilities = 'superlu'
+  [conservation]
+    requirement = "The level set module shall advect a signed distance with the monolithic conservative level set method, conserving the integral of its smoothed sign,"
+    [monolithic]
+      type = CSVDiff
+      input = monolithic.i
+      csvdiff = monolithic_out.csv
+      detail = "under Crank-Nicolson with the normal recomputed at the middle of the step,"
+    []
+    [implicit_euler]
+      type = CSVDiff
+      input = monolithic.i
+      cli_args = 'Executioner/scheme=implicit-euler Outputs/file_base=implicit_euler'
+      csvdiff = implicit_euler.csv
+      detail = "under implicit Euler, and"
+    []
+    [velocity_function]
+      type = CSVDiff
+      input = 'monolithic.i monolithic_velocity_function.i'
+      csvdiff = velocity_function.csv
+      detail = "with a velocity function evaluated at the quadrature points."
+    []
+  []
+  [scheme_errors]
+    requirement = "The level set module shall report an error if a time integration scheme other than implicit Euler or Crank-Nicolson is used with"
+    [time_derivative_scheme]
+      type = RunException
+      input = monolithic.i
+      cli_args = 'Executioner/scheme=bdf2'
+      expect_err = "LevelSetSignTimeDerivative requires the implicit-euler or crank-nicolson scheme."
+      detail = "the time derivative of the smoothed sign or"
+    []
+    [penalty_scheme]
+      type = RunException
+      input = monolithic.i
+      cli_args = "Executioner/scheme=bdf2 Kernels/active='advection penalty'"
+      expect_err = "LevelSetDistancePenalty requires the implicit-euler or crank-nicolson scheme."
+      detail = "the distance penalty."
+    []
+  []
+[]
