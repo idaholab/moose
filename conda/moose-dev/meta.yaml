@@ -20,14 +20,14 @@ build:
     # things that depend on this moose-dev must use the
     # exact moose-* packages that this was built with
     - moose-build 2026.12.01 {{ mpi }}
-    - moose-libmesh 2026.12.07_6c9c3f9 {{ mpi }}_0
+    - moose-libmesh 2026.12.16_786737b {{ mpi }}_0
     - moose-wasp 2026.11.03_462fc90 build_0
     - moose-tools 2026.12.18
 
 requirements:
   run:
     - moose-build 2026.12.01 {{ mpi }}
-    - moose-libmesh 2026.12.07_6c9c3f9 {{ mpi }}_0
+    - moose-libmesh 2026.12.16_786737b {{ mpi }}_0
     - moose-wasp 2026.11.03_462fc90 build_0
     - moose-tools 2026.12.18
     # Python dependencies of the optional NEML2 build (update_and_rebuild_neml2.sh)

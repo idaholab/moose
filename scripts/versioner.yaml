@@ -62,7 +62,7 @@ packages:
       - scripts/apple-silicon-hdf5-autogen.patch
   # dependers: moose-dev
   libmesh:
-    version: 2026.12.07_6c9c3f9
+    version: 2026.12.16_786737b
     build_number: 0
     conda: conda/libmesh
     templates:
