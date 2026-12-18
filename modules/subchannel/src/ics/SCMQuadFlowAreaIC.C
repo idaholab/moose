@@ -29,6 +29,6 @@ SCMQuadFlowAreaIC::SCMQuadFlowAreaIC(const InputParameters & params) : QuadSubCh
 Real
 SCMQuadFlowAreaIC::value(const Point & p)
 {
-  auto i = _mesh.getSubchannelIndexFromPoint(p);
-  return _mesh.getSubchannelFlowArea(i, p(2));
+  auto i = _mesh.getSubchannelIndexFromPoint(p, 0);
+  return _mesh.getSubchannelFlowArea(i, p(2), 0);
 }
