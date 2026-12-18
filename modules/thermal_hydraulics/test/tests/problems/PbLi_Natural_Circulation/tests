@@ -1,0 +1,24 @@
+[Tests]
+  design = 'PbLi_Natural_Circulation/index.md'
+  issues = '#34639'
+
+  [steady]
+    type = CSVDiff
+    input = 'PbLi_Loop_steady.i'
+    csvdiff = 'PbLi_Loop_steady_out.csv'
+    abs_zero = 1e-8
+    rel_err = 1e-5
+    max_parallel = 1
+    requirement = 'The system shall be able to solve for the steady-state natural circulation of a lead-lithium loop using the path-integrated incompressible flow model.'
+  []
+
+  [transient]
+    type = CSVDiff
+    input = 'PbLi_Loop_transient.i'
+    csvdiff = 'PbLi_Loop_transient_out.csv'
+    abs_zero = 1e-8
+    rel_err = 1e-5
+    max_parallel = 1
+    requirement = 'The system shall be able to model the transient start-up of natural circulation in a lead-lithium loop using the path-integrated incompressible flow model.'
+  []
+[]
