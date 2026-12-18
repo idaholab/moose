@@ -32,7 +32,10 @@ EigenproblemEquationSystem::ApplyEssentialConstraints()
   _ess_tdof_lists.resize(1);
   _ess_bdr_markers.resize(1);
   mfem::ParGridFunction & trial_gf = *(_var_ess_constraints.at(0));
-  trial_gf.Update();
+  // Resize after any FE space updates, which may be several since the last call (e.g. refinement
+  // followed by rebalancing). The values are overwritten below, so none need transferring.
+  if (trial_gf.GetSequence() != trial_gf.ParFESpace()->GetSequence())
+    trial_gf.SetSpace(trial_gf.ParFESpace());
   trial_gf = _gfuncs->GetRef(_trial_var_names.at(0));
   // Set constrained DoF values on user-declared essential boundaries and collect their markers
   ApplyEssentialConstraint(

@@ -57,7 +57,8 @@ MFEMComplexCurlAux::execute()
 void
 MFEMComplexCurlAux::update()
 {
-  if (long sequence = _source_var.GetSequence() + _result_var.GetSequence() > _sequence)
+  if (const long sequence = _source_var.GetSequence() + _result_var.GetSequence();
+      sequence > _sequence)
   {
     _sequence = sequence;
     _curl.Update();

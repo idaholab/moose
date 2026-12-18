@@ -599,9 +599,6 @@ unit:
   - MFEMMeshTest.MFEMHighOrderMeshFormatReader
   - MFEMMeshTest.MFEMMeshFormatReader
   - MFEMMeshTest.Refinement
-  - MFEMPostprocessorTest.MFEML2Error
-  - MFEMPostprocessorTest.MFEML2ErrorCoefficient
-  - MFEMPostprocessorTest.MFEMVectorL2Error
   - MFEMSolverTest.MFEMCGSolver
   - MFEMSolverTest.MFEMCGSolverLOR
   - MFEMSolverTest.MFEMGMRESSolver

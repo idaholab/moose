@@ -45,6 +45,8 @@ private:
   mfem::ParFiniteElementSpace _rt_vector_fespace;
   mfem::ParGridFunction _rt_var;
   mfem::ParLinearForm _boundary_integrator;
+  /// FE space update counter of the variable when the RT space objects were last updated
+  long _var_sequence;
 };
 
 #endif

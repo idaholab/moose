@@ -32,6 +32,27 @@
     recover = false
     restep = false
   []
+  [MFEMScalarTimeAverageAuxSkipWithinStep]
+    type = CSVDiff
+    input = ../kernels/heattransfer.i
+    cli_args = 'AuxVariables/inactive="" '
+               'AuxKernels/inactive="" '
+               'AuxKernels/average_field/time_skip=1 '
+               'VectorPostprocessors/line_sample/variables=average_temperature '
+               'Outputs/CSV/file_base=OutputData/HeatTransferTimeAverageSkipWithinStep/ht_time_average'
+    csvdiff = 'OutputData/HeatTransferTimeAverageSkipWithinStep/ht_time_average_line_sample_0001.csv
+                OutputData/HeatTransferTimeAverageSkipWithinStep/ht_time_average_line_sample_0002.csv
+                OutputData/HeatTransferTimeAverageSkipWithinStep/ht_time_average_line_sample_0003.csv'
+    design = 'MFEMScalarTimeAverageAux.md'
+    issues = '#34742'
+    requirement = 'The system shall start a running time average of an MFEM variable at a time within '
+                  'a time step, weighting the values at the end of that step by the part of the step '
+                  'after that time only.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu cuda'
+    recover = false
+    restep = false
+  []
   [MFEMInnerProductAux]
     type = CSVDiff
     input = innerproduct.i
