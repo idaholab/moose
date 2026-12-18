@@ -26,6 +26,10 @@ GeneralFunctorFluidPropsTempl<is_ad>::validParams()
 
   params.addRequiredParam<MooseFunctorName>(NS::pressure, "Pressure");
   params.addRequiredParam<MooseFunctorName>(NS::T_fluid, "Fluid temperature");
+  params.addParam<MooseFunctorName>(
+      "T_fluid_dot",
+      "Time derivative of the fluid temperature. Defaults to the time derivative of the fluid "
+      "temperature functor, which may not exist unless the fluid temperature is a variable");
   params.addRequiredParam<MooseFunctorName>(NS::speed, "Velocity norm");
   params.addParam<MooseFunctorName>(NS::density, "Density");
   params.addParam<bool>(
@@ -87,6 +91,8 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
 
     _pressure(getFunctor<GenericReal<is_ad>>(NS::pressure)),
     _T_fluid(getFunctor<GenericReal<is_ad>>(NS::T_fluid)),
+    _T_fluid_dot(isParamValid("T_fluid_dot") ? &getFunctor<GenericReal<is_ad>>("T_fluid_dot")
+                                             : nullptr),
     _speed(getFunctor<GenericReal<is_ad>>(NS::speed)),
     _force_define_density(getParam<bool>("force_define_density")),
     _rho(getFunctor<GenericReal<is_ad>>(NS::density)),
@@ -159,7 +165,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
                                 rho,
                                 drho_dp,
                                 drho_dT);
-            return drho_dp * _pressure.dot(r, t) + drho_dT * _T_fluid.dot(r, t);
+            return drho_dp * _pressure.dot(r, t) + drho_dT * fluidTemperatureDot(r, t);
           });
     }
     else
@@ -170,7 +176,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
           {
             GenericReal<is_ad> rho, drho_dp, drho_dT;
             _fluid.rho_from_p_T(_pressure(r, t), _T_fluid(r, t), rho, drho_dp, drho_dT);
-            return drho_dp * _pressure.dot(r, t) + drho_dT * _T_fluid.dot(r, t);
+            return drho_dp * _pressure.dot(r, t) + drho_dT * fluidTemperatureDot(r, t);
           });
     }
 
@@ -183,7 +189,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
           const auto raw_T_fluid = MetaPhysicL::raw_value(_T_fluid(r, t));
           _fluid.cp_from_p_T(raw_pressure, raw_T_fluid, dummy, dcp_dp, dcp_dT);
 
-          return dcp_dp * _pressure.dot(r, t) + dcp_dT * _T_fluid.dot(r, t);
+          return dcp_dp * _pressure.dot(r, t) + dcp_dT * fluidTemperatureDot(r, t);
         });
 
     //
@@ -456,7 +462,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
                                 rho,
                                 drho_dp,
                                 drho_dT);
-            return drho_dp * _pressure.dot(r, t) + drho_dT * _T_fluid.dot(r, t);
+            return drho_dp * _pressure.dot(r, t) + drho_dT * fluidTemperatureDot(r, t);
           });
     }
     else
@@ -470,7 +476,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
                 rho(r, t) * _gravity_vec * (r.getPoint() - _reference_pressure_point);
             GenericReal<is_ad> rho, drho_dp, drho_dT;
             _fluid.rho_from_p_T(total_pressure, _T_fluid(r, t), rho, drho_dp, drho_dT);
-            return drho_dp * _pressure.dot(r, t) + drho_dT * _T_fluid.dot(r, t);
+            return drho_dp * _pressure.dot(r, t) + drho_dT * fluidTemperatureDot(r, t);
           });
     }
 
@@ -486,7 +492,7 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
           auto raw_T_fluid = MetaPhysicL::raw_value(_T_fluid(r, t));
           _fluid.cp_from_p_T(raw_pressure, raw_T_fluid, dummy, dcp_dp, dcp_dT);
 
-          return dcp_dp * _pressure.dot(r, t) + dcp_dT * _T_fluid.dot(r, t);
+          return dcp_dp * _pressure.dot(r, t) + dcp_dT * fluidTemperatureDot(r, t);
         });
 
     //
@@ -708,6 +714,15 @@ GeneralFunctorFluidPropsTempl<is_ad>::GeneralFunctorFluidPropsTempl(
         [this, &Re](const auto & r, const auto & t) -> GenericReal<is_ad>
         { return Re(r, t) / _eps(r, t); });
   }
+}
+
+template <bool is_ad>
+template <typename SpaceArg>
+GenericReal<is_ad>
+GeneralFunctorFluidPropsTempl<is_ad>::fluidTemperatureDot(const SpaceArg & r,
+                                                          const Moose::StateArg & t) const
+{
+  return _T_fluid_dot ? (*_T_fluid_dot)(r, t) : _T_fluid.dot(r, t);
 }
 
 template class GeneralFunctorFluidPropsTempl<false>;

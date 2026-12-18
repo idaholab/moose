@@ -19,6 +19,7 @@ case is used for solving with the specific enthalpy variable.
 
 - enthalpy density $\rho h$, named as "rho_h"
 - temperature of the fluid computed using the fluid properties from the specific enthalpy and pressure, named as "T_fluid"
+- time derivative of the temperature of the fluid $\dfrac{dT}{dt} = \left. \dfrac{\partial T}{\partial p} \right|_h \dfrac{dp}{dt} + \left. \dfrac{\partial T}{\partial h} \right|_p \dfrac{dh}{dt}$, named as "dT_fluid_dt"
 - time derivative of the specific enthalpy $\dfrac{dh}{dt}$, named as "dh_dt"
 
 
