@@ -128,8 +128,8 @@ distortedDragFunctionPerSpeed(const T & particle_diameter,
 }
 }
 
+registerMooseObject("NavierStokesApp", WCNSLinearFVSlipVelocityFunctorMaterial);
 registerMooseObject("NavierStokesApp", WCNSFV2PSlipVelocityFunctorMaterial);
-registerMooseObject("NavierStokesApp", ADWCNSFV2PSlipVelocityFunctorMaterial);
 
 template <bool is_ad>
 InputParameters
@@ -244,22 +244,20 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::getVelocityVariable(const std::
 {
   auto * const var = dynamic_cast<VelocityVariable *>(
       &_fe_problem.getVariable(_tid, getParam<SolverVariableName>(param_name)));
-  if (!var)
+  // Each version takes the velocities of its own discretization only. The closure reads a gradient
+  // and, in a transient, a time derivative of the velocity: on the nonlinear side both come from
+  // the functor interface, on the linear side the cell gradients have to be requested, which the
+  // constructor does.
+  const bool is_own_type =
+      var && (!is_ad || dynamic_cast<const INSFVVelocityVariable *>(var) != nullptr);
+  if (!is_own_type)
     paramError(param_name,
-               is_ad ? "The velocity must be a finite volume field variable."
+               is_ad ? "The velocity must be an INSFVVelocityVariable. Use "
+                       "WCNSLinearFVSlipVelocityFunctorMaterial for a linear finite volume "
+                       "velocity."
                      : "The velocity must be a MooseLinearVariableFVReal. Use "
-                       "ADWCNSFV2PSlipVelocityFunctorMaterial for a nonlinear finite volume "
+                       "WCNSFV2PSlipVelocityFunctorMaterial for a nonlinear finite volume "
                        "velocity.");
-
-  // The closure reads a gradient and, in a transient, a time derivative of the velocity. On the
-  // nonlinear side both come from the functor interface; on the linear side the cell gradients
-  // have to be requested, which the constructor does.
-  if constexpr (is_ad)
-    if (!dynamic_cast<const INSFVVelocityVariable *>(var) &&
-        !dynamic_cast<const MooseLinearVariableFV<Real> *>(var))
-      paramError(param_name,
-                 "The velocity must be an INSFVVelocityVariable or a linear finite volume "
-                 "variable.");
 
   return *var;
 }
@@ -536,11 +534,11 @@ WCNSFV2PSlipVelocityFunctorMaterialTempl<is_ad>::ishiiZuberSlipSpeed(
   const GenericReal<is_ad> denominator = buoyancy + m_f_inf;
   if (MetaPhysicL::raw_value(sigma) <= 0.0 || MetaPhysicL::raw_value(rho_c) <= 0.0)
     ::mooseError("The Ishii-Zuber drag law needs a positive surface tension and continuous phase "
-               "density, got ",
-               MetaPhysicL::raw_value(sigma),
-               " and ",
-               MetaPhysicL::raw_value(rho_c),
-               ".");
+                 "density, got ",
+                 MetaPhysicL::raw_value(sigma),
+                 " and ",
+                 MetaPhysicL::raw_value(rho_c),
+                 ".");
   if (MetaPhysicL::raw_value(denominator) <= 0.0 || MetaPhysicL::raw_value(one_minus) <= 0.0)
     return 0.0;
 

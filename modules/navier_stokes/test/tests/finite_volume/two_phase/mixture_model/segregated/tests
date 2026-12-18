@@ -98,7 +98,7 @@
 
   [slip_closure_verification]
     requirement = 'The system shall compute the algebraic slip velocity of a two phase mixture and the drift velocity derived from it, in agreement with their analytic values,'
-    design = 'WCNSFV2PSlipVelocityFunctorMaterial.md'
+    design = 'WCNSLinearFVSlipVelocityFunctorMaterial.md'
     # Each branch activates only its own materials and postprocessors, so a failure names the
     # branch that broke
     [prescribed_drag]
@@ -483,7 +483,7 @@
     [custom_drag_without_drag_function]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift"
@@ -494,7 +494,7 @@
     [drag_model_without_continuous_density]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
@@ -506,7 +506,7 @@
     [distorted_particle_without_surface_tension]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
@@ -518,7 +518,7 @@
     [distorted_particle_without_gravity]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
@@ -531,7 +531,7 @@
     [ishii_zuber_without_phase_fraction]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
@@ -544,7 +544,7 @@
     [swarm_exponent_without_phase_fraction]
       type = RunException
       input = 'slip-closure-verification.i'
-      cli_args = "FunctorMaterials/bare/type=WCNSFV2PSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
+      cli_args = "FunctorMaterials/bare/type=WCNSLinearFVSlipVelocityFunctorMaterial FunctorMaterials/bare/momentum_component=x
                 FunctorMaterials/bare/u=vel_x FunctorMaterials/bare/v=vel_y FunctorMaterials/bare/rho=rho_mixture
                 FunctorMaterials/bare/rho_d=200 FunctorMaterials/bare/mu=1 FunctorMaterials/bare/particle_diameter=0.01
                 FunctorMaterials/bare/slip_velocity_name=bare_slip FunctorMaterials/bare/drift_velocity_name=bare_drift
@@ -586,6 +586,14 @@
       cli_args = "h_fg=-1"
       expect_err = "A non-positive latent heat of -1 leaves the interfacial mass transfer rate undefined"
       detail = 'the interfacial mass transfer is closed with a non-positive latent heat.'
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [ad_slip_material_with_linear_velocity]
+      type = RunException
+      input = 'channel-drift-flux.i'
+      cli_args = "FunctorMaterials/mixture_slip_x/type=WCNSFV2PSlipVelocityFunctorMaterial"
+      expect_err = "The velocity must be an INSFVVelocityVariable. Use WCNSLinearFVSlipVelocityFunctorMaterial for a linear finite volume velocity."
+      detail = 'the automatic differentiation version of the slip velocity material is given a linear finite volume velocity.'
       max_threads = 1 # see libmesh issue #3808
     []
     [drag_model_with_prescribed_drag]

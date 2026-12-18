@@ -19,7 +19,7 @@ The derivation and the coefficient are the same as for the linear finite volume 
 [LinearWCNSFV2PMomentumDriftFlux.md].
 
 The user can set the slip velocity from their specific calculations.
-However, we recommend the usage of [ADWCNSFV2PSlipVelocityFunctorMaterial.md] for
+However, we recommend the usage of [WCNSFV2PSlipVelocityFunctorMaterial.md] for
 computing the slip velocity.
 
 !alert note

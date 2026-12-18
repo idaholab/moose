@@ -34,7 +34,7 @@ The kernels created are:
 
 The dispersed phase moves at the mixture velocity plus its drift velocity
 $\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, the velocity relative to the centre of mass of the mixture.
-Where a slip velocity is requested, [ADWCNSFV2PSlipVelocityFunctorMaterial.md] declares both the
+Where a slip velocity is requested, [WCNSFV2PSlipVelocityFunctorMaterial.md] declares both the
 slip and the drift velocity; the drift velocity goes to [INSFVScalarFieldAdvection.md] and the slip
 velocity to [WCNSFV2PMomentumDriftFlux.md].
 

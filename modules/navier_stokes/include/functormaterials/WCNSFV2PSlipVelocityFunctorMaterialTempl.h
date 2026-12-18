@@ -165,5 +165,5 @@ protected:
   const unsigned int _index;
 };
 
-typedef WCNSFV2PSlipVelocityFunctorMaterialTempl<false> WCNSFV2PSlipVelocityFunctorMaterial;
-typedef WCNSFV2PSlipVelocityFunctorMaterialTempl<true> ADWCNSFV2PSlipVelocityFunctorMaterial;
+typedef WCNSFV2PSlipVelocityFunctorMaterialTempl<false> WCNSLinearFVSlipVelocityFunctorMaterial;
+typedef WCNSFV2PSlipVelocityFunctorMaterialTempl<true> WCNSFV2PSlipVelocityFunctorMaterial;

@@ -1,10 +1,10 @@
 # WCNSFV2PSlipVelocityFunctorMaterial
 
 This material computes the slip velocity between a dispersed phase and the continuous phase for the
-two-phase mixture model, and optionally the drift velocity derived from it. It evaluates the
-closure in plain reals, for the velocities of the linear finite volume discretization.
-[ADWCNSFV2PSlipVelocityFunctorMaterial.md] evaluates the same closure, from the same templated
-implementation, with automatic differentiation, for the nonlinear finite volume discretization.
+two-phase mixture model, and optionally the drift velocity derived from it, with automatic
+differentiation, for the nonlinear finite volume discretization.
+[WCNSLinearFVSlipVelocityFunctorMaterial.md] evaluates the same closure, from the same templated
+implementation, without derivatives, for the linear finite volume discretization.
 
 ## The two relative velocities
 
@@ -132,9 +132,9 @@ The `automatic` option of
 particle laws and takes whichever resists more, which selects the
 regime by itself where it is not known in advance or varies across the domain.
 
-This material holds [MooseLinearVariableFV.md] velocities and computes without derivatives, for the
-linear finite volume discretization. [ADWCNSFV2PSlipVelocityFunctorMaterial.md] is the automatic
-differentiation version for nonlinear solves.
+This material computes with automatic differentiation and takes [INSFVVelocityVariable.md]
+velocities. [WCNSLinearFVSlipVelocityFunctorMaterial.md] is the version for the
+[MooseLinearVariableFV.md] velocities of the linear finite volume discretization.
 
 !alert note
 Porous medium treatment is not supported at the moment.

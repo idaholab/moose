@@ -287,7 +287,7 @@ k_d = 1
     prop_names = 'rho_mixture mu_mixture cp_mixture k_mixture'
   []
   [mixture_slip_x]
-    type = WCNSFV2PSlipVelocityFunctorMaterial
+    type = WCNSLinearFVSlipVelocityFunctorMaterial
     execute_on = ALWAYS
     gravity = '0 0 0'
     drag_model = 'schiller-naumann'
@@ -305,7 +305,7 @@ k_d = 1
     v = vel_y
   []
   [mixture_slip_y]
-    type = WCNSFV2PSlipVelocityFunctorMaterial
+    type = WCNSLinearFVSlipVelocityFunctorMaterial
     execute_on = ALWAYS
     gravity = '0 0 0'
     drag_model = 'schiller-naumann'

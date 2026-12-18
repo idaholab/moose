@@ -713,7 +713,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMaterials()
     mooseAssert(_flow_equations_physics, "We must have coupled to this");
     for (const auto dim : make_range(dimension()))
     {
-      const auto object_type = "WCNSFV2PSlipVelocityFunctorMaterial";
+      const auto object_type = "WCNSLinearFVSlipVelocityFunctorMaterial";
       auto params = getFactory().getValidParams(object_type);
       assignBlocks(params, _blocks);
       params.set<MooseFunctorName>("slip_velocity_name") = "vel_slip_" + NS::directions[dim];
@@ -763,7 +763,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addMaterials()
       }
       else
         paramError("slip_linear_friction_name",
-                   "WCNSFV2PSlipVelocityFunctorMaterial created by this Physics required a "
+                   "WCNSLinearFVSlipVelocityFunctorMaterial created by this Physics required a "
                    "scalar field linear friction factor.");
       params.set<MooseFunctorName>("particle_diameter") =
           getParam<MooseFunctorName>("particle_diameter");

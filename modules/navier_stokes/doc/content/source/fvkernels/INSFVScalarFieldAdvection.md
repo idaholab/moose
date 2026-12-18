@@ -20,8 +20,8 @@ so that the net advecting velocity is $\bm{u} + \bm{u}_{r}$, where $\bm{u}$ is t
 velocity and $\bm{u}_{r}$ is the relative velocity supplied.
 
 For the two-phase mixture model the relative velocity is the drift velocity of the dispersed phase,
-$\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, declared by [ADWCNSFV2PSlipVelocityFunctorMaterial.md] under
-[!param](/FunctorMaterials/ADWCNSFV2PSlipVelocityFunctorMaterial/drift_velocity_name).
+$\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, declared by [WCNSFV2PSlipVelocityFunctorMaterial.md] under
+[!param](/FunctorMaterials/WCNSFV2PSlipVelocityFunctorMaterial/drift_velocity_name).
 
 The two halves of the flux are interpolated separately, each upwinded on the sign of its own
 velocity, so a face whose flux is carried by the relative velocity takes its value from the right
