@@ -1,0 +1,20 @@
+[Tests]
+  design = 'syntax/ImmersedIGA/index.md'
+  issues = '#34654'
+
+  [clip]
+    type = GoogleTest
+    unit_test = ImmersedCutCellQuadratureTest.clipTriangle
+    requirement = 'The system shall clip a facet against a Cartesian half-space, keeping a vertex on the clipping plane exactly once.'
+  []
+  [cardinal]
+    type = GoogleTest
+    unit_test = ImmersedCutCellQuadratureTest.gaussCardinal
+    requirement = 'The system shall evaluate the cardinal polynomials of the volume Gauss nodes used to fit cut-cell moments.'
+  []
+  [polyhedron]
+    type = GoogleTest
+    unit_test = ImmersedCutCellQuadratureTest.polyhedronMoments
+    requirement = 'The system shall fit the cut-cell weights of a hexahedron cut by a closed triangulated surface so that they integrate the volume and the first moments of either side exactly.'
+  []
+[]

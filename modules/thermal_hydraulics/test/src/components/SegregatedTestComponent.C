@@ -81,8 +81,10 @@ SegregatedTestComponent::addMooseObjects()
   }
 
   // Boundary conditions
-  auto add_dirichlet_bc =
-      [&](const VariableName & var, const BoundaryName & boundary, Real value, const std::string & suffix)
+  auto add_dirichlet_bc = [&](const VariableName & var,
+                              const BoundaryName & boundary,
+                              Real value,
+                              const std::string & suffix)
   {
     const std::string class_name = "DirichletBC";
     InputParameters pars = _factory.getValidParams(class_name);

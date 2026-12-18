@@ -1,0 +1,29 @@
+[Tests]
+  issues = '#34654'
+  design = 'syntax/ImmersedIGA/index.md'
+  [transport]
+    requirement = 'The system shall solve manufactured advection, diffusion and reaction on a quadratic spline background trimmed by facet intersection, with a prescribed diffusive flux and upwind advective transport through an immersed cube,'
+    [inside]
+      type = Exodiff
+      input = transport.i
+      recover = false
+      cli_args = 'Outputs/file_base=transport_inside'
+      exodiff = 'transport_inside.e'
+      map = false
+      capabilities = 'mumps & method!=dbg'
+      mesh_mode = REPLICATED
+      detail = 'in the enclosed volume and'
+    []
+    [outside]
+      type = Exodiff
+      input = transport.i
+      recover = false
+      cli_args = 'domain=outside Outputs/file_base=transport_outside'
+      exodiff = 'transport_outside.e'
+      map = false
+      capabilities = 'mumps & method!=dbg'
+      mesh_mode = REPLICATED
+      detail = 'in the region between the cube and the background box.'
+    []
+  []
+[]

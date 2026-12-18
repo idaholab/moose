@@ -1,0 +1,47 @@
+[Tests]
+  issues = '#34654'
+  design = 'syntax/ImmersedIGA/index.md'
+  [linear]
+    requirement = 'The system shall reproduce a linear field on a cut bilinear background when the immersed Dirichlet data are imposed with'
+    [nonsymmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'DiracKernels/wall/formulation=nonsymmetric Outputs/file_base=nonsymmetric'
+      csvdiff = 'nonsymmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the nonsymmetric Nitsche form,'
+    []
+    [symmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'DiracKernels/wall/formulation=symmetric DiracKernels/wall/penalty=100 Outputs/file_base=symmetric'
+      csvdiff = 'symmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the symmetric Nitsche form,'
+    []
+    [tensor]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'Kernels/active=tensor_diffusion DiracKernels/active=tensor_wall Outputs/file_base=tensor'
+      csvdiff = 'tensor.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the symmetric Nitsche form of a tensor diffusivity, and'
+    []
+    [axisymmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = "exact='1-y' Mesh/coord_type=RZ DiracKernels/wall/formulation=nonsymmetric Outputs/file_base=axisymmetric"
+      csvdiff = 'axisymmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the nonsymmetric Nitsche form for axial conduction in axisymmetric coordinates, where the surface measure equals the perimeter of the square multiplied by the circumference traced by its centroid.'
+    []
+  []
+[]
