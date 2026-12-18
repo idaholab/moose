@@ -42,14 +42,14 @@ protected:
   void addFVAdvectedInterpolationMethod(const MooseEnum & interpolation_method);
 
   /**
-   * Add, if absent, a non-AD functor material defining the product of a porosity and another
-   * functor on the blocks of this Physics
-   * @param porosity the porosity functor or number
-   * @param functor the functor or number multiplied by the porosity
+   * Add, if absent, a non-AD ParsedFunctorMaterial defining the product of two functors on the
+   * blocks of this Physics
+   * @param first the first factor, a functor or number
+   * @param second the second factor, a functor or number
    * @return the name of the product functor
    */
-  MooseFunctorName addPorosityScaledFunctor(const MooseFunctorName & porosity,
-                                            const MooseFunctorName & functor);
+  MooseFunctorName addParsedProductFunctor(const MooseFunctorName & first,
+                                           const MooseFunctorName & second);
 
   /// Return the number of ghosting layers needed
   virtual unsigned short getNumberAlgebraicGhostingLayersNeeded() const = 0;

@@ -95,11 +95,11 @@ WCNSLinearFVFluidHeatTransferPhysics::addEnergyTimeKernels()
   const auto rho = flow_physics->timeDerivativeDensityName();
   MooseFunctorName factor = _solve_for_enthalpy ? rho : "rho_cp";
   if (!_solve_for_enthalpy && flow_physics->storesDensity())
-    factor = addPorosityScaledFunctor(rho, _specific_heat_name);
+    factor = addParsedProductFunctor(rho, _specific_heat_name);
   // Only the fluid fraction of the volume stores energy
   params.set<MooseFunctorName>("factor") =
       _porous_medium_treatment
-          ? addPorosityScaledFunctor(
+          ? addParsedProductFunctor(
                 _flow_equations_physics->getPorosityFunctorName(/*smoothed=*/false), factor)
           : factor;
 
@@ -155,7 +155,7 @@ WCNSLinearFVFluidHeatTransferPhysics::addEnergyHeatConductionKernels()
     // Unless the conductivity is an effective one, only the fluid fraction conducts
     params.set<MooseFunctorName>("diffusion_coeff") =
         (_porous_medium_treatment && !getParam<bool>("effective_conductivity"))
-            ? addPorosityScaledFunctor(
+            ? addParsedProductFunctor(
                   _flow_equations_physics->getPorosityFunctorName(/*smoothed=*/false),
                   diffusion_coeff)
             : diffusion_coeff;
