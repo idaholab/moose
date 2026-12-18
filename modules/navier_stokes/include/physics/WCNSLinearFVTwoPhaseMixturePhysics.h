@@ -64,8 +64,6 @@ private:
 
   /// Adds d(rho_m)/dt to the pressure equation, the storage term of mixture continuity
   void addMassDensityTransientTerm();
-  /// Builds d(rho_m)/dt once, on demand, and returns the functor name. Several equations need it.
-  MooseFunctorName buildMixtureDensityTimeDerivative();
 
   /// Adds the interfacial mass transfer source to the dispersed phase equation
   void addInterfacialMassTransferTerm();
@@ -90,9 +88,6 @@ private:
   /// Adds the enthalpy carried by the relative motion of the phases to the energy equation
   void addPhaseEnergyDriftFluxTerm();
   void addAdvectionSlipTerm();
-
-  /// Whether d(rho_m)/dt has already been constructed, so it is built at most once
-  bool _built_drho_m_dt = false;
 
   /// Fluid heat transfer physics
   const WCNSLinearFVFluidHeatTransferPhysics * _fluid_energy_physics;

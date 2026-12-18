@@ -74,62 +74,39 @@ WCNSLinearFVTwoPhaseMixturePhysics::validParams()
 
   params.addParam<MooseFunctorName>(
       "interfacial_latent_heat",
-      "Latent heat of the transition the interfacial mass transfer represents, per unit mass. "
-      "Supplied together with 'interfacial_mass_transfer' to place the energy that transfer "
-      "carries into the energy equation. Available from a TwoPhaseFluidProperties object as "
-      "h_lat(p, T), which is why it is taken as a functor rather than a constant.");
+      "Latent heat of the transition the interfacial mass transfer represents, per unit mass, "
+      "absorbed from the energy equation by that transfer.");
   params.addParam<MooseFunctorName>(
       "interfacial_mass_transfer",
-      "Rate at which mass is transferred into the dispersed phase per unit mixture volume, the "
-      "Gamma of the dispersed phase mass balance, prescribed rather than closed. Positive "
-      "generates "
-      "the dispersed phase. Supplying it directly lets the coupling be exercised against a rate "
-      "with an analytic answer; supply 'interfacial_area' and 'T_saturation' instead to have the "
-      "rate computed from the transported area. Note that no counterpart is needed in the mixture "
-      "mass or momentum equations: mass and momentum are conserved in the exchange, and the volume "
-      "the phase change creates reaches the pressure equation through the phase fraction, by way "
-      "of 'add_mass_density_transient'.");
+      "Prescribed rate of mass transfer into the dispersed phase per unit mixture volume, "
+      "positive when the dispersed phase is generated. Alternatively, supply 'interfacial_area' "
+      "and 'T_saturation' to close the rate on the transported interfacial area.");
   params.addParam<MooseFunctorName>(
       "interfacial_area",
-      "Interfacial area concentration of the dispersed phase, normally the variable of an "
-      "interfacial area transport equation. Supplying it together with 'T_saturation' and "
-      "'interfacial_latent_heat' closes the interfacial mass transfer rate on the solved area "
-      "instead of taking it as prescribed, so that the phase equation and the area equation are "
-      "driven by one rate rather than two independently supplied ones. The computed rate is "
-      "declared as '<name of this Physics block>_interfacial_mass_transfer_rate', which is the "
-      "name to give the 'mass_transfer_rate' of the interfacial area source and sink so that it "
-      "reads the same rate the phase equation is given.");
+      "Interfacial area concentration of the dispersed phase. With 'T_saturation' and "
+      "'interfacial_latent_heat', closes the interfacial mass transfer rate on it, declared as "
+      "'<Physics block name>_interfacial_mass_transfer_rate' for the interfacial area equation "
+      "to use.");
   params.addParam<MooseFunctorName>(
       "T_saturation",
-      "Saturation temperature of the transition the interfacial mass transfer represents. Supplied "
-      "together with 'interfacial_area' to close that transfer. Available from a "
-      "TwoPhaseFluidProperties object as T_sat(p), which is why it is taken as a functor.");
+      "Saturation temperature of the transition the interfacial mass transfer represents, used "
+      "with 'interfacial_area' to close that transfer.");
   params.addParamNamesToGroup(
       "interfacial_latent_heat interfacial_mass_transfer interfacial_area T_saturation",
       "Phase change");
   params.addParam<MooseFunctorName>(
       "phase_1_density_time_derivative",
-      "Time derivative of the continuous phase density. Optional counterpart of "
-      "'phase_2_density_time_derivative'. It is zero for every case reported so far, but the "
-      "formulation does not assume it.");
+      "Time derivative of the continuous phase density, used by the storage term of "
+      "'add_mass_density_transient'. Zero when unset.");
   params.addParam<bool>(
       "add_mass_density_transient",
       false,
-      "Whether to add the storage term d(rho_m)/dt to the pressure equation. Mixture continuity is "
-      "d(rho_m)/dt + div(rho_m u_m) = 0, and the pressure equation of the segregated algorithm "
-      "realises the second term alone, which is exact in a steady state and not otherwise. Setting "
-      "this lets a cell accumulate mass rather than pass a divergence free mass flux at every "
-      "instant, which is what a compressible SIMPLE does and an incompressible one cannot. It is "
-      "the only addition mixture continuity needs: the pressure equation is assembled on the "
-      "mass flux rho_m u_m, so the dilatation the relative motion of the phases produces is "
-      "already inside its divergence.");
+      "Whether to add the storage term d(rho_m)/dt of mixture continuity to the pressure "
+      "equation, which otherwise holds div(rho_m u_m) = 0, exact in a steady state only.");
   params.addParam<MooseFunctorName>(
       "phase_2_density_time_derivative",
-      "Time derivative of the dispersed phase density, needed by the mixture density storage term "
-      "of 'add_mass_density_transient' and by nothing else. The phase equation does not need it: "
-      "its LinearFVTimeDerivative is assembled in conservative form and takes the whole of "
-      "d(rho_d alpha)/dt from the multiplier's own state history. Leaving this unset asserts that "
-      "the dispersed phase density does not change in time.");
+      "Time derivative of the dispersed phase density, used by the storage term of "
+      "'add_mass_density_transient'. Zero when unset.");
 
   // This is added to match a nonlinear test result. If the underlying issue is fixed, remove it
   params.addParam<bool>("add_gravity_term_in_slip_velocity",
@@ -344,13 +321,9 @@ WCNSLinearFVTwoPhaseMixturePhysics::addFVKernels()
   // derivative, and the phase fraction can leave [0, 1].
   if (_add_phase_equation && !isTransient())
     mooseInfoRepeated(
-        "The phase transport equation is being solved without a time derivative. Its boundedness "
-        "is not guaranteed in that form and the phase fraction may leave [0, 1], which in turn "
-        "drives the mixture properties and the slip closure outside their range of validity. "
-        "Whether it bites depends on how large the drift flux is: it is benign when the slip is "
-        "small, as it is without gravity, and it is not when the slip is a significant part of "
-        "the transport. Prefer a transient executioner, marching to steady state if a steady "
-        "answer is wanted.");
+        "The phase transport equation is solved without a time derivative, so the phase "
+        "fraction may leave [0, 1] where the drift flux is large. Prefer marching a transient to "
+        "steady state.");
 
   if (_add_phase_equation && isParamSetByUser("alpha_exchange"))
     addPhaseInterfaceTerm();
@@ -453,46 +426,6 @@ WCNSLinearFVTwoPhaseMixturePhysics::addLatentHeatTransferTerm()
   }
 }
 
-MooseFunctorName
-WCNSLinearFVTwoPhaseMixturePhysics::buildMixtureDensityTimeDerivative()
-{
-  // d(rho_m)/dt = (rho_d - rho_c) d(alpha)/dt + alpha d(rho_d)/dt + (1 - alpha) d(rho_c)/dt. The
-  // phase fraction derivative is the variable's dot(), the same discrete operator as the time
-  // derivative of the phase equation. The density derivatives are user supplied and default to
-  // zero.
-  const auto drho_m_dt = prefix() + "drho_m_dt";
-  if (_built_drho_m_dt)
-    return drho_m_dt;
-
-  const auto alpha_dot = prefix() + "alpha_dot";
-  {
-    auto params = getFactory().getValidParams("GenericFunctorTimeDerivativeMaterial");
-    assignBlocks(params, _blocks);
-    params.set<std::vector<std::string>>("prop_names") = {alpha_dot};
-    params.set<std::vector<MooseFunctorName>>("prop_values") = {_phase_2_fraction_name};
-    getProblem().addMaterial("GenericFunctorTimeDerivativeMaterial", alpha_dot + "_mat", params);
-  }
-  addParsedFunctorMaterial(
-      drho_m_dt + "_mat",
-      drho_m_dt,
-      "(rho_d - rho_c) * alpha_dot + alpha * drho_d_dt + (1 - alpha) * drho_c_dt",
-      {_phase_2_density,
-       _phase_1_density,
-       alpha_dot,
-       _phase_2_fraction_name,
-       isParamValid("phase_2_density_time_derivative")
-           ? getParam<MooseFunctorName>("phase_2_density_time_derivative")
-           : MooseFunctorName("0"),
-       isParamValid("phase_1_density_time_derivative")
-           ? getParam<MooseFunctorName>("phase_1_density_time_derivative")
-           : MooseFunctorName("0")},
-      {"rho_d", "rho_c", "alpha_dot", "alpha", "drho_d_dt", "drho_c_dt"},
-      false);
-
-  _built_drho_m_dt = true;
-  return drho_m_dt;
-}
-
 void
 WCNSLinearFVTwoPhaseMixturePhysics::addInterfacialMassTransferRateMaterial()
 {
@@ -504,7 +437,7 @@ WCNSLinearFVTwoPhaseMixturePhysics::addInterfacialMassTransferRateMaterial()
   params.set<MooseFunctorName>("fraction_dispersed") = _phase_2_fraction_name;
   params.set<MooseFunctorName>(NS::T_fluid) = _fluid_energy_physics->getFluidTemperatureName();
   params.set<MooseFunctorName>("T_saturation") = getParam<MooseFunctorName>("T_saturation");
-  params.set<MooseFunctorName>("latent_heat") =
+  params.set<MooseFunctorName>(NS::latent_heat) =
       getParam<MooseFunctorName>("interfacial_latent_heat");
   params.set<MooseFunctorName>(NS::continuous_phase_density) = _phase_1_density;
   params.set<MooseFunctorName>(NS::continuous_phase_viscosity) = _phase_1_viscosity;
@@ -539,10 +472,36 @@ WCNSLinearFVTwoPhaseMixturePhysics::addInterfacialMassTransferTerm()
 void
 WCNSLinearFVTwoPhaseMixturePhysics::addMassDensityTransientTerm()
 {
-  // Mixture continuity is d(rho_m)/dt + div(rho_m u_m) = 0. The pressure equation realises the
-  // divergence alone, so this supplies the storage term, built by
-  // buildMixtureDensityTimeDerivative().
-  const auto drho_m_dt = buildMixtureDensityTimeDerivative();
+  // Mixture continuity is d(rho_m)/dt + div(rho_m u_m) = 0, and the pressure equation realises the
+  // divergence alone. The storage term is
+  // d(rho_m)/dt = (rho_d - rho_c) d(alpha)/dt + alpha d(rho_d)/dt + (1 - alpha) d(rho_c)/dt, with
+  // d(alpha)/dt the phase fraction's dot() and the density derivatives user supplied, zero by
+  // default.
+  const auto drho_m_dt = prefix() + "drho_m_dt";
+  const auto alpha_dot = prefix() + "alpha_dot";
+  {
+    auto params = getFactory().getValidParams("GenericFunctorTimeDerivativeMaterial");
+    assignBlocks(params, _blocks);
+    params.set<std::vector<std::string>>("prop_names") = {alpha_dot};
+    params.set<std::vector<MooseFunctorName>>("prop_values") = {_phase_2_fraction_name};
+    getProblem().addMaterial("GenericFunctorTimeDerivativeMaterial", alpha_dot + "_mat", params);
+  }
+  addParsedFunctorMaterial(
+      drho_m_dt + "_mat",
+      drho_m_dt,
+      "(rho_d - rho_c) * alpha_dot + alpha * drho_d_dt + (1 - alpha) * drho_c_dt",
+      {_phase_2_density,
+       _phase_1_density,
+       alpha_dot,
+       _phase_2_fraction_name,
+       isParamValid("phase_2_density_time_derivative")
+           ? getParam<MooseFunctorName>("phase_2_density_time_derivative")
+           : MooseFunctorName("0"),
+       isParamValid("phase_1_density_time_derivative")
+           ? getParam<MooseFunctorName>("phase_1_density_time_derivative")
+           : MooseFunctorName("0")},
+      {"rho_d", "rho_c", "alpha_dot", "alpha", "drho_d_dt", "drho_c_dt"},
+      false);
 
   // The factor is negative: LinearFVDivergence and LinearFVSource use opposite right hand side
   // sign conventions, and a positive factor doubles the mass imbalance instead of closing it.
