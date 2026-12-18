@@ -72,11 +72,6 @@ std::unique_ptr<MeshBase>
 ParsedGenerateSideset::generate()
 {
   std::unique_ptr<MeshBase> mesh = std::move(_input);
-  if (!mesh->is_replicated())
-    mooseWarning(
-        "ParsedGenerateSideset is not implemented for distributed meshes. Make sure the "
-        "parsed sideset does NOT cross any mesh distribution boundaries, using the ProcessorAux");
-
   setup(*mesh);
 
   // Get a reference to our BoundaryInfo object for later use

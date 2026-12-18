@@ -11,6 +11,8 @@
 #include "THMUtils.h"
 #include "ActionFactory.h"
 
+#include "DiscreteLineSegmentInterface.h"
+
 #include <numeric>
 
 InputParameters
@@ -36,6 +38,8 @@ HeatStructure2DAC::validParams()
   params.addParam<Real>(
       "n_units", 1.0, "Number of units (rods, plates, etc.) represented by this heat structure");
   params.deprecateParam("num_rods", "n_units", "06/01/2027");
+  params.addParam<Real>("T_rel_step_tol", 1e-5, "Temperature relative step tolerance");
+  params.addParam<Real>("res_tol", 1e-5, "Residual tolerance");
 
   params.addRequiredRangeCheckedParam<std::vector<Real>>(
       "length", "length > 0", "Length of each axial section of the heat structure [m]");
@@ -51,6 +55,14 @@ HeatStructure2DAC::validParams()
                      "orientation",
                      "Direction to orient the heat structure with, assuming it is initially "
                      "oriented along the X-axis (1, 0, 0).");
+
+  // As in the classic heat structures, the rotation is a roll angle about the axis of the heat
+  // structure instead of the three angles of the helper
+  params.remove("rotation");
+  params.addParam<Real>("rotation",
+                        0.0,
+                        "Angle of rotation about the axis of the heat structure [degrees]. This is "
+                        "applied before the heat structure is oriented and translated.");
 
   return params;
 }
@@ -113,6 +125,12 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
   addRequiredTask("init_component_physics");
   addRequiredTask("add_material");
   addRequiredTask("check_integrity");
+  if (isParamValid("solid_properties"))
+  {
+    addRequiredTask("add_functor_material");
+    addRequiredTask("add_postprocessor");
+    addRequiredTask("add_convergence");
+  }
 
   createPhysics(params, _second_order);
 }
@@ -120,14 +138,12 @@ HeatStructure2DAC::HeatStructure2DAC(const InputParameters & params)
 void
 HeatStructure2DAC::addMeshGenerators()
 {
-  // StackGenerator (multiple regions) and ParsedGenerateSideset (axial regions) are not implemented
-  // for distributed meshes
-  if (_awh.getMesh()->isDistributedMesh() && (_region_names.size() > 1 || _has_axial_regions))
+  // StackGenerator (multiple regions) is not implemented for distributed meshes
+  if (_awh.getMesh()->isDistributedMesh() && _region_names.size() > 1)
     mooseError("The heat structure '",
                name(),
-               "' does not support distributed mesh with multiple radial regions or axial "
-               "regions: it requires StackGenerator and ParsedGenerateSideset, which are not "
-               "implemented for distributed meshes.");
+               "' does not support distributed mesh with multiple radial regions: it "
+               "requires StackGenerator, which is not implemented for distributed meshes.");
 
   std::vector<MeshGeneratorName> region_mg_names;
   for (unsigned int i = 0; i < _region_names.size(); i++)
@@ -318,6 +334,22 @@ HeatStructure2DAC::addMeshGenerators()
 
   _top_mg_name = current;
 
+  // Roll the heat structure about its axis (the x axis, along which it is generated) before it is
+  // oriented
+  if (const auto rotation = getParam<Real>("rotation"); rotation != 0.0)
+  {
+    const std::string step_name = genSafeName(name(), "rotation");
+    InputParameters params = _factory.getValidParams("TransformGenerator");
+    params.set<MeshGeneratorName>("input") = current;
+    params.set<MooseEnum>("transform") = "ROTATE_WITH_MATRIX";
+    params.set<RealTensorValue>("rotation_matrix") =
+        DiscreteLineSegmentInterface::computeXRotationTransformationTensor(rotation);
+    _app.getMeshGeneratorSystem().addMeshGenerator("TransformGenerator", step_name, params);
+    _mg_names.push_back(step_name);
+    current = step_name;
+    _top_mg_name = current;
+  }
+
   ComponentMeshTransformHelper::addMeshGenerators();
 }
 
@@ -377,6 +409,64 @@ HeatStructure2DAC::buildExteriorBoundaries() const
   return boundaries;
 }
 
+bool
+HeatStructure2DAC::hasBoundary(const BoundaryName & boundary) const
+{
+  if (hasExteriorBoundary(boundary))
+    return true;
+  for (const auto i : make_range(std::size_t(1), _region_names.size()))
+    if (boundary == genName(name(), _region_names[i - 1], _region_names[i]))
+      return true;
+  if (_has_axial_regions)
+    for (const auto & region_name : _region_names)
+      for (const auto i : make_range(std::size_t(1), _axial_region_names.size()))
+        if (boundary ==
+            genName(name(), region_name, _axial_region_names[i - 1] + ":" + _axial_region_names[i]))
+          return true;
+  return false;
+}
+
+Real
+HeatStructure2DAC::getBoundaryArea(const BoundaryName & boundary) const
+{
+  const Real total_width = totalWidth();
+  if (boundary == genName(name(), "inner"))
+    return computeRadialBoundaryArea(_length, 0.0);
+  if (boundary == genName(name(), "outer"))
+    return computeRadialBoundaryArea(_length, total_width);
+  if (boundary == genName(name(), "start") || boundary == genName(name(), "end"))
+    return computeAxialBoundaryArea(0.0, total_width);
+
+  if (_has_axial_regions)
+    for (const auto i : index_range(_axial_region_names))
+    {
+      if (boundary == genName(name(), _axial_region_names[i], "inner"))
+        return computeRadialBoundaryArea(_lengths[i], 0.0);
+      if (boundary == genName(name(), _axial_region_names[i], "outer"))
+        return computeRadialBoundaryArea(_lengths[i], total_width);
+    }
+
+  Real y_min = 0.0;
+  for (const auto j : index_range(_region_names))
+  {
+    const Real y_max = y_min + _widths[j];
+    if (boundary == genName(name(), _region_names[j], "start") ||
+        boundary == genName(name(), _region_names[j], "end"))
+      return computeAxialBoundaryArea(y_min, y_max);
+    if (j + 1 < _region_names.size() &&
+        boundary == genName(name(), _region_names[j], _region_names[j + 1]))
+      return computeRadialBoundaryArea(_length, y_max);
+    if (_has_axial_regions)
+      for (const auto i : make_range(std::size_t(1), _axial_region_names.size()))
+        if (boundary == genName(name(),
+                                _region_names[j],
+                                _axial_region_names[i - 1] + ":" + _axial_region_names[i]))
+          return computeAxialBoundaryArea(y_min, y_max);
+    y_min = y_max;
+  }
+  mooseError(name(), ": '", boundary, "' is not a boundary of this heat structure.");
+}
+
 HeatStructure2DAC::ExteriorBoundaryType
 HeatStructure2DAC::getExteriorBoundaryType(const BoundaryName & boundary) const
 {
@@ -404,4 +494,95 @@ HeatStructure2DAC::getExteriorBoundaryType(const BoundaryName & boundary) const
         return ExteriorBoundaryType::OUTER;
     }
   mooseError(name(), ": '", boundary, "' is not an exterior boundary of this heat structure.");
+}
+
+std::optional<ConvergenceName>
+HeatStructure2DAC::nonlinearConvergenceName() const
+{
+  if (!isParamValid("solid_properties"))
+    mooseError("ComponentsConvergence may only be used if 'solid_properties' is provided for '",
+               name(),
+               "'.");
+
+  return ConvergenceName(genName(name(), "nlconv"));
+}
+
+void
+HeatStructure2DAC::actOnAdditionalTasks()
+{
+  if (isParamValid("solid_properties") &&
+      (_current_task == "add_functor_material" || _current_task == "add_postprocessor" ||
+       _current_task == "add_convergence"))
+    addConvergence();
+}
+
+void
+HeatStructure2DAC::addConvergence()
+{
+  const auto & T_name = getPhysics().getParam<VariableName>("temperature_name");
+  const auto sp_names = getParam<std::vector<UserObjectName>>("solid_properties");
+  const auto T_ref = getParam<std::vector<Real>>("solid_properties_T_ref");
+  const std::string step_property = genName(name(), "hs_T_step");
+
+  if (_current_task == "add_functor_material")
+  {
+    // all regions share one functor material
+    THM::addNonlinearStepFunctorMaterial(getProblem(),
+                                         _factory,
+                                         genName(name(), "hs_T_step_fmat"),
+                                         _blocks,
+                                         T_name,
+                                         step_property,
+                                         true);
+  }
+  else if (_current_task == "add_postprocessor")
+  {
+    for (const auto i : index_range(_blocks))
+    {
+      THM::addMaximumFunctorPostprocessor(
+          getProblem(), _factory, step_property, _blocks[i] + "_T_step", T_ref[i], {_blocks[i]});
+
+      {
+        const std::string class_name = "AverageElementSize";
+        InputParameters params = _factory.getValidParams(class_name);
+        params.set<std::vector<SubdomainName>>("block") = {_blocks[i]};
+        params.set<ExecFlagEnum>("execute_on") = EXEC_INITIAL;
+        params.set<std::vector<OutputName>>("outputs") = {"none"};
+        getProblem().addPostprocessor(class_name, _blocks[i] + "_havg", params);
+      }
+      {
+        const std::string class_name = "NormalizedHeatStructureResidualNorm";
+        InputParameters params = _factory.getValidParams(class_name);
+        params.set<VariableName>("variable") = T_name;
+        params.set<std::vector<SubdomainName>>("block") = {_blocks[i]};
+        params.set<MooseEnum>("norm_type") = "l_inf";
+        params.set<Real>("T_ref") = T_ref[i];
+        params.set<UserObjectName>("solid_properties") = sp_names[i];
+        params.set<PostprocessorName>("ref_elem_size") = _blocks[i] + "_havg";
+        params.set<ExecFlagEnum>("execute_on") = EXEC_NONLINEAR_CONVERGENCE;
+        params.set<std::vector<OutputName>>("outputs") = {"none"};
+        getProblem().addPostprocessor(class_name, _blocks[i] + "_res", params);
+      }
+    }
+  }
+  else if (_current_task == "add_convergence")
+  {
+    std::vector<PostprocessorName> pp_names;
+    std::vector<std::string> descriptions;
+    std::vector<Real> tolerances;
+    for (const auto & block : _blocks)
+    {
+      pp_names.push_back(block + "_T_step");
+      descriptions.push_back("T step (" + block + ")");
+      tolerances.push_back(getParam<Real>("T_rel_step_tol"));
+    }
+    for (const auto & block : _blocks)
+    {
+      pp_names.push_back(block + "_res");
+      descriptions.push_back("residual (" + block + ")");
+      tolerances.push_back(getParam<Real>("res_tol"));
+    }
+    THM::addMultiPostprocessorConvergence(
+        getProblem(), _factory, *nonlinearConvergenceName(), pp_names, descriptions, tolerances);
+  }
 }

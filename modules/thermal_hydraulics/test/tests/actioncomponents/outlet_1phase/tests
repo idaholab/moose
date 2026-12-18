@@ -12,7 +12,7 @@
     max_threads = 1
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to model an outlet connected to a sealed pipe with '
-                  '1D single phase compressible flow in a flow channel ActionComponent, using the '
+                  '1D single phase compressible flow in a flow channel action component, using the '
                   'same input and reference results as the classic Outlet1Phase Component.'
   []
   [jacobian]
@@ -23,7 +23,7 @@
     cli_args = 'Debug/check_jacobian=true'
     max_parallel = 1
     requirement = 'The system shall be able to compute numerically accurate Jacobians for '
-                  '1D single phase flow in a flow channel ActionComponent with a pressure outlet, '
+                  '1D single phase flow in a flow channel action component with a pressure outlet, '
                   'using the same input as the classic Outlet1Phase Component.'
   []
 
@@ -33,6 +33,6 @@
     csvdiff = 'clg.ctrl_p_3eqn_out.csv'
     gold_dir = '../../components/outlet_1phase/gold'
     restep = false # Test is prescribed to abort on failed timestep
-    requirement = 'The system shall be able to control the pressure at a pressure outlet of a flow channel ActionComponent dynamically during a 1D single phase flow simulation, using the same input and reference results as the classic Outlet1Phase Component.'
+    requirement = 'The system shall be able to control the pressure at a pressure outlet of a flow channel action component dynamically during a 1D single phase flow simulation, using the same input and reference results as the classic Outlet1Phase Component.'
   []
 []
