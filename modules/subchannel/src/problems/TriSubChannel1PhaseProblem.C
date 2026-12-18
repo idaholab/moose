@@ -496,7 +496,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         // whose enthalpy is the unknown of this row
         const auto diff_out = computeConductionDiffusivity(node_out);
         const auto cond_down =
-            computeInterpolatedValue(diff_out, computeConductionDiffusivity(node_in)) * 0.5 *
+            interpolateEnthalpyFaceValue(diff_out, computeConductionDiffusivity(node_in)) * 0.5 *
             ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out)) / dz;
         diagonal += cond_down;
         rhs += cond_down * h_in;
@@ -508,7 +508,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
           auto dz_up = z_grid[iz + 1] - z_grid[iz];
           const auto cond_up =
-              computeInterpolatedValue(computeConductionDiffusivity(node_top), diff_out) * 0.5 *
+              interpolateEnthalpyFaceValue(computeConductionDiffusivity(node_top), diff_out) * 0.5 *
               ((*_S_flow_soln)(node_out) + (*_S_flow_soln)(node_top)) / dz_up;
           diagonal += cond_up;
           rhs += cond_up * (*_h_soln)(node_top);
@@ -675,8 +675,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           // Exact cell averages of the linearly varying flow area
           auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
           auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
-          auto diff_up = computeInterpolatedValue(diff_top, diff_center);
-          auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
+          auto diff_up = interpolateEnthalpyFaceValue(diff_top, diff_center);
+          auto diff_down = interpolateEnthalpyFaceValue(diff_center, diff_bottom);
 
           // Diagonal  value
           PetscInt row_at = i_ch + _n_channels * iz_ind;
@@ -745,8 +745,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           // Exact cell averages of the linearly varying flow area
           auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
           auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
-          auto diff_up = computeInterpolatedValue(diff_top, diff_center);
-          auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
+          auto diff_up = interpolateEnthalpyFaceValue(diff_top, diff_center);
+          auto diff_down = interpolateEnthalpyFaceValue(diff_center, diff_bottom);
 
           // Diagonal value
           PetscInt row_at = i_ch + _n_channels * iz_ind;
