@@ -417,10 +417,12 @@ MooseMesh::prepare()
   if (_moose_mesh_prepared)
     return;
 
-  // Collect (local) subdomain IDs
+  // Collect subdomain IDs across all processors.
   _mesh_subdomains.clear();
   for (const auto & elem : getMesh().element_ptr_range())
     _mesh_subdomains.insert(elem->subdomain_id());
+  if (!getMesh().is_serial())
+    _communicator.set_union(_mesh_subdomains);
 
   // add explicitly requested subdomains
   if (isParamValid("add_subdomain_ids") && !isParamValid("add_subdomain_names"))
@@ -468,7 +470,7 @@ MooseMesh::prepare()
   // Make sure nodesets have been generated
   buildNodeListFromSideList();
 
-  // Collect (local) boundary IDs
+  // Collect boundary IDs across all processors.
   const std::set<BoundaryID> & local_bids = getMesh().get_boundary_info().get_boundary_ids();
   _mesh_boundary_ids.insert(local_bids.begin(), local_bids.end());
 
@@ -479,6 +481,13 @@ MooseMesh::prepare()
   const std::set<BoundaryID> & local_side_bids =
       getMesh().get_boundary_info().get_side_boundary_ids();
   _mesh_sideset_ids.insert(local_side_bids.begin(), local_side_bids.end());
+
+  if (!getMesh().is_serial())
+  {
+    _communicator.set_union(_mesh_boundary_ids);
+    _communicator.set_union(_mesh_nodeset_ids);
+    _communicator.set_union(_mesh_sideset_ids);
+  }
 
   // Add explicitly requested sidesets/nodesets
   // This is done *after* the side boundaries (e.g. "right", ...) have been generated.
@@ -535,15 +544,6 @@ MooseMesh::prepare()
   add_sets(true, _mesh_sideset_ids);
   add_sets(false, _mesh_nodeset_ids);
 
-  // Communicate subdomain and boundary IDs if this is a parallel mesh
-  if (!getMesh().is_serial())
-  {
-    _communicator.set_union(_mesh_subdomains);
-    _communicator.set_union(_mesh_boundary_ids);
-    _communicator.set_union(_mesh_nodeset_ids);
-    _communicator.set_union(_mesh_sideset_ids);
-  }
-
   if (!_built_from_other_mesh)
   {
     if (!_coord_system_set)
@@ -555,6 +555,10 @@ MooseMesh::prepare()
           "Either remove your coordinate system type information from the input file, or contact "
           "your application developer");
   }
+
+  if (!_built_from_other_mesh)
+    for (const auto sid : meshSubdomains())
+      _coord_sys.emplace(sid, Moose::COORD_XYZ);
 
   // Set general axisymmetric axes if provided
   if (isParamValid("rz_coord_blocks") && isParamValid("rz_coord_origins") &&
@@ -4286,6 +4290,8 @@ MooseMesh::setCoordSystem(const std::vector<SubdomainName> & blocks,
                                 : Moose::stringToEnum<Moose::CoordinateSystemType>(coord_sys[0]);
     for (const auto sid : meshSubdomains())
       _coord_sys[sid] = coord_type;
+    _coord_system_set = true;
+    updateCoordTransform();
     return;
   }
 
@@ -4295,22 +4301,20 @@ MooseMesh::setCoordSystem(const std::vector<SubdomainName> & blocks,
                "setCoordSystem() method. If you want to set the same coordinate system for all "
                "blocks, use ANY_BLOCK_ID as the only block.");
 
-  auto subdomains = meshSubdomains();
   // It's possible that a user has called this API before the mesh is prepared and consequently we
-  // don't yet have the subdomains in meshSubdomains()
+  // don't yet have the subdomains in meshSubdomains(), so the named blocks are resolved directly
+  std::set<SubdomainID> named_subdomains;
   for (const auto & sub_name : blocks)
-  {
-    const auto sub_id = getSubdomainID(sub_name);
-    subdomains.insert(sub_id);
-  }
+    named_subdomains.insert(getSubdomainID(sub_name));
 
   if (coord_sys.size() <= 1)
   {
-    // We will specify the same coordinate system for all blocks
+    // We will specify the same coordinate system for the named blocks, or for all subdomains if no
+    // blocks were named
     const auto coord_type = coord_sys.size() == 0
                                 ? Moose::COORD_XYZ
                                 : Moose::stringToEnum<Moose::CoordinateSystemType>(coord_sys[0]);
-    for (const auto sid : subdomains)
+    for (const auto sid : (blocks.empty() ? meshSubdomains() : named_subdomains))
       _coord_sys[sid] = coord_type;
   }
   else
@@ -4319,18 +4323,15 @@ MooseMesh::setCoordSystem(const std::vector<SubdomainName> & blocks,
       mooseError("Number of blocks and coordinate systems does not match.");
 
     for (const auto i : index_range(blocks))
-    {
-      SubdomainID sid = getSubdomainID(blocks[i]);
-      Moose::CoordinateSystemType coord_type =
+      _coord_sys[getSubdomainID(blocks[i])] =
           Moose::stringToEnum<Moose::CoordinateSystemType>(coord_sys[i]);
-      _coord_sys[sid] = coord_type;
-    }
-
-    for (const auto & sid : subdomains)
-      if (_coord_sys.find(sid) == _coord_sys.end())
-        mooseError("Subdomain '" + Moose::stringify(sid) +
-                   "' does not have a coordinate system specified.");
   }
+
+  // Subdomains that are not named keep any coordinate system set by an earlier call; otherwise
+  // they are Cartesian. This allows this method to be called several times, each for different
+  // blocks.
+  for (const auto sid : meshSubdomains())
+    _coord_sys.emplace(sid, Moose::COORD_XYZ);
 
   _coord_system_set = true;
 
@@ -4418,16 +4419,6 @@ MooseMesh::setGeneralAxisymmetricCoordAxes(
     }
   }
 
-  // Make sure there are no RZ blocks that still do not have axes
-  const auto all_subdomain_ids = meshSubdomains();
-  for (const auto subdomain_id : all_subdomain_ids)
-    if (getCoordSystem(subdomain_id) == Moose::COORD_RZ &&
-        !_subdomain_id_to_rz_coord_axis.count(subdomain_id))
-      mooseError("The block '",
-                 getSubdomainName(subdomain_id),
-                 "' was specified to use the 'RZ' coordinate system but was not given in "
-                 "setGeneralAxisymmetricCoordAxes().");
-
   updateCoordTransform();
 }
 
@@ -4472,6 +4463,17 @@ MooseMesh::getAxisymmetricRadialCoord() const
 void
 MooseMesh::checkCoordinateSystems()
 {
+  // Make sure there are no RZ blocks that still do not have axes. This is checked here rather than
+  // in setGeneralAxisymmetricCoordAxes() so that the axes may be set by several calls.
+  if (usingGeneralAxisymmetricCoordAxes())
+    for (const auto subdomain_id : meshSubdomains())
+      if (getCoordSystem(subdomain_id) == Moose::COORD_RZ &&
+          !_subdomain_id_to_rz_coord_axis.count(subdomain_id))
+        mooseError("The block '",
+                   getSubdomainName(subdomain_id),
+                   "' was specified to use the 'RZ' coordinate system but was not given in "
+                   "setGeneralAxisymmetricCoordAxes().");
+
   for (const auto & elem : getMesh().element_ptr_range())
   {
     SubdomainID sid = elem->subdomain_id();

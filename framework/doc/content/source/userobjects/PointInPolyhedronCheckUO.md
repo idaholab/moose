@@ -35,9 +35,9 @@ there and must be left unset for the other methods. `obb_file_name` and
 
 Set `builder` to the name of a [BoundaryMeshBuilder.md] user object. `tolerance`
 controls how close to the surface a point is treated as on it, and
-`leaf_max_size` tunes the KD-tree used by the ray-casting backends. Because the
-in-out test requires a closed, replicated surface mesh, run these cases with
-`mesh_mode = REPLICATED`.
+`leaf_max_size` tunes the KD-tree used by the ray-casting backends. The surface
+must be closed. [BoundaryMeshBuilder.md] accepts both replicated and distributed
+boundary meshes.
 
 The containment result is available through the standard spatial user object
 interface. A [SpatialUserObjectAux.md] evaluates it at mesh nodes or element
@@ -56,7 +56,7 @@ closed surface to a composite geometry.
 The following complete input creates a closed surface, configures a
 `PointInPolyhedronCheckUO`, stores mesh-wide classifications in the `inside`
 auxiliary variable, and evaluates one interior and one exterior point with a
-vector postprocessor:
+vector postprocessor.
 
 !listing test/tests/userobjects/point_in_polyhedron/fixed_x_ray.i
 

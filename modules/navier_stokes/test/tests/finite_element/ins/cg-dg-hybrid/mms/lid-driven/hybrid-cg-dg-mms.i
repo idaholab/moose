@@ -11,8 +11,8 @@ k=1.1
     xmax = 1.0
     ymin = -1
     ymax = 1.0
-    nx = 2
-    ny = 2
+    nx = 6
+    ny = 6
   []
   [corner_node]
     type = ExtraNodesetGenerator

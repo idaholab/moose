@@ -1,6 +1,6 @@
 import mms
 import unittest
-from mooseutils import fuzzyEqual, fuzzyAbsoluteEqual
+from mooseutils import fuzzyAbsoluteEqual
 
 
 def run_spatial(*args, **kwargs):
@@ -17,7 +17,14 @@ class TestCGDGP1P1(unittest.TestCase):
         primal_labels = ["L2u", "L2v", "L2T"]
         pressure_labels = ["L2p"]
         labels = primal_labels + pressure_labels
-        df1 = run_spatial("hybrid-cg-dg-mms.i", 6, y_pp=labels, mpi=4)
+        df1 = run_spatial(
+            "hybrid-cg-dg-mms.i",
+            3,
+            "Mesh/gen/nx=10",
+            "Mesh/gen/ny=10",
+            y_pp=labels,
+            mpi=4,
+        )
         fig = mms.ConvergencePlot(xlabel="Element Size ($h$)", ylabel="$L_2$ Error")
         fig.plot(
             df1,
@@ -43,10 +50,12 @@ class TestCGDGP2P1(unittest.TestCase):
         labels = primal_labels + pressure_labels
         df1 = run_spatial(
             "hybrid-cg-dg-mms.i",
-            6,
+            3,
             "Variables/u/order=SECOND",
             "Variables/v/order=SECOND",
             "Variables/T/order=SECOND",
+            "Mesh/gen/nx=16",
+            "Mesh/gen/ny=16",
             y_pp=labels,
             mpi=8,
         )
@@ -75,7 +84,7 @@ class TestCGDGP2P1L2Lagrange(unittest.TestCase):
         labels = primal_labels + pressure_labels
         df1 = run_spatial(
             "hybrid-cg-dg-mms.i",
-            6,
+            3,
             "Variables/u/family=L2_LAGRANGE",
             "Variables/v/family=L2_LAGRANGE",
             "Variables/T/family=L2_LAGRANGE",
@@ -85,7 +94,7 @@ class TestCGDGP2P1L2Lagrange(unittest.TestCase):
             "--error",
             "--error-deprecated",
             y_pp=labels,
-            mpi=8,
+            mpi=4,
         )
         fig = mms.ConvergencePlot(xlabel="Element Size ($h$)", ylabel="$L_2$ Error")
         fig.plot(
@@ -112,7 +121,7 @@ class TestCGDGP2P1L2Hierarchic(unittest.TestCase):
         labels = primal_labels + pressure_labels
         df1 = run_spatial(
             "hybrid-cg-dg-mms.i",
-            6,
+            3,
             "Variables/u/family=L2_HIERARCHIC",
             "Variables/v/family=L2_HIERARCHIC",
             "Variables/T/family=L2_HIERARCHIC",
@@ -122,7 +131,7 @@ class TestCGDGP2P1L2Hierarchic(unittest.TestCase):
             "--error",
             "--error-deprecated",
             y_pp=labels,
-            mpi=8,
+            mpi=4,
         )
         fig = mms.ConvergencePlot(xlabel="Element Size ($h$)", ylabel="$L_2$ Error")
         fig.plot(

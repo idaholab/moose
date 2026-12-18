@@ -32,8 +32,8 @@ those tests to assign elements to surrogate subdomains. Alternatively, surrogate
 can be constructed directly in the `[Mesh]` block using dedicated mesh generators:
 [`SubdomainInterceptedGenerator`](source/meshgenerators/SubdomainInterceptedGenerator.md)
 classifies elements based on analytical signed distance functions, while
-[`SubdomainGrainIDGenerator`](source/meshgenerators/SubdomainGrainIDGenerator.md)
-assigns grain subdomain IDs from closed surface boundary meshes.
+[`SubdomainsFromBoundaryMeshGenerator`](source/meshgenerators/SubdomainsFromBoundaryMeshGenerator.md)
+assigns subdomain IDs from closed surface boundary meshes.
 Faces separating active and inactive elements form a surrogate boundary. For polycrystalline
 finite element models, faces separating elements assigned to different grains form surrogate
 grain interfaces.

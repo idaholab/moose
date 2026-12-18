@@ -6,10 +6,11 @@ coincident faces with the same vertices between each pair, and builds a k-d tree
 normal queries on each detected interface. The interface meshes must therefore be conformal; partial
 face overlaps are not treated as complete interface elements.
 
-The source mesh must be replicated, have dimension one less than the solving mesh, and use
-subdomain IDs that identify the enclosed regions. Each per-subdomain surface must use
-outward-facing element normals. A query for `(first, second)` returns the normal from the
-first subdomain toward the second; reversing the pair reverses that normal.
+Like [SurfaceMeshBySubdomainBuilder.md], the manager accepts replicated and distributed surface
+meshes. The surface mesh must have one fewer dimension than the solving mesh and use subdomain IDs
+that identify the enclosed regions. Each per-subdomain surface must use outward-facing element
+normals. A query for `(first, second)` returns the normal from the first subdomain toward the
+second. Reversing the pair reverses that normal.
 
 Set `complete_interface_mesh` to a mesh retained by a `MeshGenerator` with `save_with_name`. The
 `tolerance` parameter is relative to the largest dimension of the complete surface mesh and

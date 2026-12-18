@@ -264,6 +264,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
     for (const auto iz : make_range(first_node, last_node + 1))
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
+      // Cell-center interpolation weight of every channel. A term that couples two channels
+      // interpolates the enthalpy of each with its own weight, so the enthalpy leaving one channel
+      // through a gap is the enthalpy the other receives
+      std::vector<PetscScalar> alpha_ch(_n_channels);
+      for (const auto i_ch : make_range(_n_channels))
+        alpha_ch[i_ch] = computeEnthalpyInterpolationWeight(i_ch, iz);
+
       for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -273,9 +280,6 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         // Exact volume of the cell, whose flow area varies linearly between its two faces
         auto volume = 0.5 * dz * ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out));
         auto mdot_out = (*_mdot_soln)(node_out);
-        // Weight of the inlet node in the cell-center values
-        const auto alpha = computeEnthalpyInterpolationWeight(i_ch, iz);
-
         // Solve the row of the implicit system for the outlet enthalpy of this channel. Its own
         // outlet-node coefficients go to the diagonal; the outlet-node enthalpies of the other
         // channels are taken from _h_soln, which already holds the new values of the channels
@@ -286,12 +290,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
         // Adds coef times the cell-center enthalpy of channel ch, alpha h_in + (1 - alpha) h_out
-        // with alpha the interpolation weight of the inlet enthalpy, to the left-hand side of this
-        // row. Only the outlet enthalpy of this channel is an unknown of the row, so its
-        // coefficient goes to the diagonal; the inlet enthalpies and the outlet enthalpies of the
-        // other channels are known values and go to the right-hand side
+        // with alpha the interpolation weight of the inlet enthalpy of channel ch, to the left-hand
+        // side of this row. Only the outlet enthalpy of this channel is an unknown of the row, so
+        // its coefficient goes to the diagonal; the inlet enthalpies and the outlet enthalpies of
+        // the other channels are known values and go to the right-hand side
         const auto add_term = [&](Real coef, unsigned int ch)
         {
+          const auto alpha = alpha_ch[ch];
           rhs -= coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1));
           if (ch == i_ch)
             diagonal += coef * (1.0 - alpha);
@@ -346,6 +351,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
     {
       auto dz = _z_grid[iz] - _z_grid[iz - 1];
       auto iz_ind = iz - first_node;
+      // Cell-center interpolation weight of every channel. A term that couples two channels
+      // interpolates the enthalpy of each with its own weight, so the enthalpy leaving one channel
+      // through a gap is the enthalpy the other receives
+      std::vector<PetscScalar> alpha_ch(_n_channels);
+      for (const auto i_ch : make_range(_n_channels))
+        alpha_ch[i_ch] = computeEnthalpyInterpolationWeight(i_ch, iz);
+
       for (const auto i_ch : make_range(_n_channels))
       {
         auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
@@ -356,7 +368,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         auto volume = 0.5 * dz * (S_in + S_out);
 
         // interpolation weight coefficient
-        auto alpha = computeEnthalpyInterpolationWeight(i_ch, iz);
+        const auto alpha = alpha_ch[i_ch];
 
         // Keep temporal storage independent of the spatial interpolation scheme. Applying the
         // upwind coefficient to this term puts the storage on the upstream node and makes the
@@ -414,7 +426,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha *
+              PetscScalar value_vec_ct = -1.0 * alpha_ch[ii_ch] *
                                          _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                          _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
@@ -423,14 +435,15 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+              PetscScalar value_ct = alpha_ch[ii_ch] *
+                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                      _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
-            PetscScalar value_ct = (1.0 - alpha) *
+            PetscScalar value_ct = (1.0 - alpha_ch[ii_ch]) *
                                    _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
@@ -443,7 +456,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha *
+              PetscScalar value_vec_ct = -1.0 * alpha_ch[jj_ch] *
                                          _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                          _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
@@ -452,14 +465,15 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             }
             else
             {
-              PetscScalar value_ct = alpha * _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+              PetscScalar value_ct = alpha_ch[jj_ch] *
+                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                      _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
-            PetscScalar value_ct = (1.0 - alpha) *
+            PetscScalar value_ct = (1.0 - alpha_ch[jj_ch]) *
                                    _subchannel_mesh.getCrossflowSign(i_ch, counter) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
@@ -473,8 +487,8 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
           {
             PetscScalar value_vec_ct =
                 -2.0 * alpha * (*_h_soln)(node_in)*_WijPrime(i_gap, cross_index);
-            value_vec_ct += alpha * (*_h_soln)(node_in_j)*_WijPrime(i_gap, cross_index);
-            value_vec_ct += alpha * (*_h_soln)(node_in_i)*_WijPrime(i_gap, cross_index);
+            value_vec_ct += alpha_ch[jj_ch] * (*_h_soln)(node_in_j)*_WijPrime(i_gap, cross_index);
+            value_vec_ct += alpha_ch[ii_ch] * (*_h_soln)(node_in_i)*_WijPrime(i_gap, cross_index);
             PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
             LibmeshPetscCall(
                 VecSetValues(_hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
@@ -487,13 +501,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             LibmeshPetscCall(MatSetValues(
                 _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_center_ct, ADD_VALUES));
 
-            PetscScalar value_left_ct = -1.0 * alpha * _WijPrime(i_gap, cross_index);
+            PetscScalar value_left_ct = -1.0 * alpha_ch[jj_ch] * _WijPrime(i_gap, cross_index);
             row_ct = i_ch + _n_channels * iz_ind;
             col_ct = jj_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
                 _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_left_ct, ADD_VALUES));
 
-            PetscScalar value_right_ct = -1.0 * alpha * _WijPrime(i_gap, cross_index);
+            PetscScalar value_right_ct = -1.0 * alpha_ch[ii_ch] * _WijPrime(i_gap, cross_index);
             row_ct = i_ch + _n_channels * iz_ind;
             col_ct = ii_ch + _n_channels * (iz_ind - 1);
             LibmeshPetscCall(MatSetValues(
@@ -505,13 +519,15 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
           LibmeshPetscCall(MatSetValues(
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_center_ct, ADD_VALUES));
 
-          PetscScalar value_left_ct = -1.0 * (1.0 - alpha) * _WijPrime(i_gap, cross_index);
+          PetscScalar value_left_ct =
+              -1.0 * (1.0 - alpha_ch[jj_ch]) * _WijPrime(i_gap, cross_index);
           row_ct = i_ch + _n_channels * iz_ind;
           col_ct = jj_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(
               _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_left_ct, ADD_VALUES));
 
-          PetscScalar value_right_ct = -1.0 * (1.0 - alpha) * _WijPrime(i_gap, cross_index);
+          PetscScalar value_right_ct =
+              -1.0 * (1.0 - alpha_ch[ii_ch]) * _WijPrime(i_gap, cross_index);
           row_ct = i_ch + _n_channels * iz_ind;
           col_ct = ii_ch + _n_channels * iz_ind;
           LibmeshPetscCall(MatSetValues(

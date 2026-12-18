@@ -2,6 +2,11 @@
 
 !syntax description /BCs/ADExternalAppConvectionHeatTransferBC
 
+!alert warning title=Deprecated
+This object is deprecated. Use [ADConvectionHeatTransferBC.md] instead, passing the variables
+provided by the external application as the functors [!param](/BCs/ADConvectionHeatTransferBC/T_ambient)
+and [!param](/BCs/ADConvectionHeatTransferBC/htc_ambient).
+
 The contribution to the residual $R_i$ for the weak form of the energy equation is computed as:
 
 \begin{equation}

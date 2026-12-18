@@ -40,6 +40,12 @@ public:
   std::vector<dof_id_type> & getSecondaryNodeId() { return _connected_nodes; }
 
   /**
+   * Get the formulation used to enforce this constraint
+   * @return penalty or kinematic
+   */
+  Moose::ConstraintFormulationType getFormulation() const { return _formulation; }
+
+  /**
    * Fill _primary_node_vector and _connected_nodes for this constraint.
    *
    * updateConstrainedNodes() clears both lists, calls this method, and then ghosts what the

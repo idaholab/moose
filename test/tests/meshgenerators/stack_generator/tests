@@ -25,6 +25,39 @@
       detail = "three dimensions and"
     []
 
+    [block_names]
+      type = 'Exodiff'
+      input = 'stack_generator_block_names.i'
+      cli_args = '--mesh-only'
+      exodiff = 'stack_generator_block_names_in.e'
+      mesh_mode = 'REPLICATED'
+      recover = false
+
+      detail = "preserve the subdomain names of the meshes being stacked, and"
+    []
+
+    [interfaces]
+      type = 'Exodiff'
+      input = 'stack_generator_interfaces.i'
+      cli_args = '--mesh-only'
+      exodiff = 'stack_generator_interfaces_in.e'
+      mesh_mode = 'REPLICATED'
+      recover = false
+
+      detail = "keep the interfaces between the stacked meshes, and rename the boundaries at the ends of the stack, and"
+    []
+
+    [error_interfaces_size]
+      type = 'RunException'
+      input = 'stack_generator_interfaces.i'
+      cli_args = 'Mesh/stack_them/interface_boundaries=only_one'
+      expect_err = "Must have one entry per pair of consecutive inputs \(2\)"
+      mesh_mode = 'REPLICATED'
+      recover = false
+
+      detail = "error if the number of interface boundaries does not match the number of interfaces."
+    []
+
     [error_dims]
       type = 'RunException'
       input = 'mismatched_dims.i'
