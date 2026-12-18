@@ -531,6 +531,7 @@ MechanicalContactConstraint::computeContactForce(const Node & node,
     // Increment the lock count every time the node comes back into contact from not being in
     // contact.
     if (_formulation == ContactFormulation::KINEMATIC ||
+        _formulation == ContactFormulation::PENALTY ||
         _formulation == ContactFormulation::TANGENTIAL_PENALTY)
       ++pinfo->_locked_this_step;
   }
