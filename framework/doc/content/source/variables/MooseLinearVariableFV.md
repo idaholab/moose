@@ -20,6 +20,21 @@ Similarly to [MooseVariableFV.md], this variable describes a field which has bee
 using the cell-centered finite volume method and can be evaluated using the
 [functor system in MOOSE](Functors/index.md).
 
+## Time derivative
+
+The time derivative of the variable is available through the functor `dot()`. In a cell it is
+built from the same discrete operator [LinearFVTimeDerivative.md] assembles, so that it carries
+the order of the time integrator. On an internal face the two adjacent cell time derivatives are
+interpolated like the values. On a boundary face, where the boundary condition writes the face
+value as $u_f = m\,u_C + r$ with $u_C$ the adjacent cell value, the face time derivative is taken
+as $m\,\partial u_C/\partial t$.
+
+!alert note
+The time derivative of $r$ is not included, as in [MooseVariableFV.md], which returns zero on a
+Dirichlet face. The face time derivative is therefore incomplete wherever the boundary data change
+in time, for instance a Dirichlet value given by a time dependent function, and where a two-term
+expansion carries the time variation of the cell gradient.
+
 
 ## Example Input File Syntax
 

@@ -26,9 +26,6 @@ LinearFVScalarAdvection::validParams()
   params.addRequiredParam<InterpolationMethodName>(
       "advected_interp_method_name",
       "Name of the FVInterpolationMethod to use for the advected quantity.");
-  params.addParam<MooseFunctorName>("u_slip", "The slip-velocity in the x direction.");
-  params.addParam<MooseFunctorName>("v_slip", "The slip-velocity in the y direction.");
-  params.addParam<MooseFunctorName>("w_slip", "The slip-velocity in the z direction.");
   return params;
 }
 
@@ -36,16 +33,12 @@ LinearFVScalarAdvection::LinearFVScalarAdvection(const InputParameters & params)
   : LinearFVFluxKernel(params),
     FVInterpolationMethodInterface(this),
     _mass_flux_provider(getUserObject<RhieChowMassFlux>("rhie_chow_user_object")),
+    _volumetric_face_flux(0.0),
     _adv_interp_method(getFVAdvectedInterpolationMethod(
         getParam<InterpolationMethodName>("advected_interp_method_name"))),
     _gradient_field(_adv_interp_method.needsGradients()
                         ? &_var.requestCellGradients(_adv_interp_method.gradientMethodName())
-                        : nullptr),
-    _volumetric_face_flux(0.0),
-    _u_slip(isParamValid("u_slip") ? &getFunctor<ADReal>("u_slip") : nullptr),
-    _v_slip(isParamValid("v_slip") ? &getFunctor<ADReal>("v_slip") : nullptr),
-    _w_slip(isParamValid("w_slip") ? &getFunctor<ADReal>("w_slip") : nullptr),
-    _add_slip_model(isParamValid("u_slip") ? true : false)
+                        : nullptr)
 {
   // The boundary contributions rely on the Rhie-Chow flux being oriented outward from this
   // variable's cell, which only holds if the variable's one-sided faces are one-sided for the
@@ -110,30 +103,6 @@ LinearFVScalarAdvection::setupFaceData(const FaceInfo * face_info)
   // Caching the velocity on the face which will be reused in the advection term's matrix and right
   // hand side contributions
   _volumetric_face_flux = _mass_flux_provider.getVolumetricFaceFlux(*face_info);
-
-  // Adjust volumetric face flux using the slip velocity
-  // TODO: add boundaries
-  if (_u_slip && face_info->neighborPtr())
-  {
-    const auto state = determineState();
-    Moose::FaceArg face_arg;
-    // TODO Add boundary treatment to be able select two-term expansion if desired
-    face_arg = Moose::FaceArg{face_info,
-                              Moose::FV::LimiterType::CentralDifference,
-                              true,
-                              false,
-                              face_info->neighborPtr(),
-                              nullptr};
-
-    RealVectorValue velocity_slip_vel_vec;
-    if (_u_slip)
-      velocity_slip_vel_vec(0) = (*_u_slip)(face_arg, state).value();
-    if (_v_slip)
-      velocity_slip_vel_vec(1) = (*_v_slip)(face_arg, state).value();
-    if (_w_slip)
-      velocity_slip_vel_vec(2) = (*_w_slip)(face_arg, state).value();
-    _volumetric_face_flux += velocity_slip_vel_vec * face_info->normal();
-  }
 
   // Only internal faces need advected interpolation results; boundary contributions are handled
   // through the linear FV boundary conditions.

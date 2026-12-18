@@ -43,6 +43,10 @@ protected:
 
   /// Whether to bound the phase fraction between 0 and 1 to avoid outlandish properties
   const bool _limit_pf;
+
+  /// Phase densities, which weight the mass weighted properties. Null when not supplied.
+  const Moose::Functor<GenericReal<is_ad>> * const _phase_1_density;
+  const Moose::Functor<GenericReal<is_ad>> * const _phase_2_density;
 };
 
 typedef NSFVMixtureFunctorMaterialTempl<false> WCNSLinearFVMixtureFunctorMaterial;

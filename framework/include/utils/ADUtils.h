@@ -11,6 +11,7 @@
 
 #include "MooseError.h"
 #include "MooseTypes.h"
+#include "metaphysicl/raw_type.h"
 
 class SubProblem;
 class SystemBase;
@@ -154,15 +155,27 @@ globalDofIndexToDerivative(const T & ad_real_container,
 bool doDerivatives(const SubProblem & subproblem, const SystemBase & sys);
 
 /**
+ * Converts a value of an automatically differentiated type, such as an ADReal or an
+ * ADRealVectorValue, to its generic counterpart: the value itself if is_ad, and its value without
+ * derivatives otherwise
+ */
+template <bool is_ad, typename T>
+auto
+ADToGeneric(const T & u_ad)
+{
+  if constexpr (is_ad)
+    return u_ad;
+  else
+    return MetaPhysicL::raw_value(u_ad);
+}
+
+/**
  * Converts an ADReal to a GenericReal<is_ad>
  */
 template <bool is_ad>
 GenericReal<is_ad>
 ADRealToGenericReal(const ADReal & u_ad)
 {
-  if constexpr (is_ad)
-    return u_ad;
-  else
-    return u_ad.value();
+  return ADToGeneric<is_ad>(u_ad);
 }
 }

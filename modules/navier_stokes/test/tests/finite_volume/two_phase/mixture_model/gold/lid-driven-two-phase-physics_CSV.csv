@@ -1,1 +1,2 @@
-lid-driven-two-phase_CSV.csv
+time,average_void,max_drag_coefficient,max_x_slip_velocity,max_x_velocity,max_y_slip_velocity,max_y_velocity,min_x_velocity,min_y_velocity
+100000000,0.50199668550102,1.0742914929712,0.0017361188426582,0.17565533812853,0.035848272434924,0.21078155423406,-0.19707088849681,-0.16257307516456

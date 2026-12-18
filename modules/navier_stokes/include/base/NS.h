@@ -48,6 +48,10 @@ static const std::string velocity_x = "vel_x";
 static const std::string velocity_y = "vel_y";
 static const std::string velocity_z = "vel_z";
 const std::string velocity_vector[3] = {velocity_x, velocity_y, velocity_z};
+/// Parameter names of the velocity components on objects that take them one by one
+const std::string velocity_component_params[3] = {"u", "v", "w"};
+/// Parameter names of the dispersed phase velocity components on objects that take them one by one
+const std::string dispersed_velocity_component_params[3] = {"u_d", "v_d", "w_d"};
 static const std::string superficial_velocity_x = "superficial_vel_x";
 static const std::string superficial_velocity_y = "superficial_vel_y";
 static const std::string superficial_velocity_z = "superficial_vel_z";
@@ -149,6 +153,9 @@ static const std::string speed = "speed";
 static const std::string sound_speed = "sound_speed";
 
 // Two phase mixture materials
+static const std::string continuous_phase_density = "rho_c";
+static const std::string dispersed_phase_density = "rho_d";
+static const std::string continuous_phase_viscosity = "mu_c";
 static const std::string latent_heat = "latent_heat";
 static const std::string T_liquidus = "T_liquidus";
 static const std::string T_solidus = "T_solidus";
@@ -211,6 +218,9 @@ static constexpr Real mu_t_low_limit = 1.0e-8;
 static constexpr Real epsilon_low_limit = 1.0e-8;
 // Lower limit for y_plus
 static constexpr Real min_y_plus = 1e-10;
+// Dispersed phase fraction below which the interfacial mass transfer, which divides by it, is
+// dropped: a millimetre-scale particle population is then below one particle per cubic metre
+static constexpr Real min_mass_transfer_phase_fraction = 1e-10;
 
 // Boundary condition types
 enum class MomentumInletTypes

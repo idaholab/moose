@@ -7,4 +7,37 @@
     input = mixture.i
     csvdiff = "mixture_out_cp_0001.csv mixture_out_k_0001.csv"
   []
+  [mass-weighted]
+    requirement = 'The system shall be able to compute mass-weighted phase averages of selected properties, weighting each phase by its volume fraction times its density.'
+    type = CSVDiff
+    input = mixture.i
+    cli_args = "FunctorMaterials/eff_cp/mass_weighted_prop_names=cp_mixture FunctorMaterials/eff_cp/phase_1_density=2 FunctorMaterials/eff_cp/phase_2_density=1 Outputs/file_base=mixture-mass-weighted"
+    csvdiff = "mixture-mass-weighted_cp_0001.csv mixture-mass-weighted_k_0001.csv"
+    issues = '#22637'
+  []
+  [errors]
+    requirement = 'The system shall report an error'
+    issues = '#22637'
+    [mass_weighted_unknown_property]
+      type = RunException
+      input = mixture.i
+      cli_args = "FunctorMaterials/eff_cp/mass_weighted_prop_names=rho_mixture FunctorMaterials/eff_cp/phase_1_density=2 FunctorMaterials/eff_cp/phase_2_density=1"
+      expect_err = "Property 'rho_mixture' is not one of the mixture properties in 'prop_names'."
+      detail = 'if a mass-weighted property is not one of the mixture properties,'
+    []
+    [mass_weighted_without_densities]
+      type = RunException
+      input = mixture.i
+      cli_args = "FunctorMaterials/eff_cp/mass_weighted_prop_names=cp_mixture"
+      expect_err = "Mass weighted properties require 'phase_1_density' and 'phase_2_density'."
+      detail = 'if mass-weighted properties are requested without the phase densities,'
+    []
+    [densities_without_mass_weighted]
+      type = RunException
+      input = mixture.i
+      cli_args = "FunctorMaterials/eff_cp/phase_1_density=2"
+      expect_err = "The phase densities are only used by the mass weighted properties, and 'mass_weighted_prop_names' is empty."
+      detail = 'or if phase densities are given without any mass-weighted property to use them.'
+    []
+  []
 []

@@ -20,7 +20,8 @@ The phase advection-diffusion equation is:
 where:
 
 - $\phi$ is the phase fraction
-- $\mathbf{v}$ is the advecting velocity
+- $\mathbf{v}$ is the advecting velocity, the mixture velocity plus the drift velocity of the
+  dispersed phase
 - $k$ the phase diffusivity
 - $\alpha$ is the phase exchange coefficient
 
@@ -30,6 +31,12 @@ The kernels created are:
 - [INSFVScalarFieldAdvection.md] for the scalar advection term
 - [FVDiffusion.md] for the scalar diffusion term
 - [NSFVMixturePhaseInterface.md] for the phase exchange term if a phase exchange coefficient is specified
+
+The dispersed phase moves at the mixture velocity plus its drift velocity
+$\bm{u}_{Md} = \bm{u}_d - \bm{u}_m$, the velocity relative to the centre of mass of the mixture.
+Where a slip velocity is requested, [WCNSFV2PSlipVelocityFunctorMaterial.md] declares both the
+slip and the drift velocity; the drift velocity goes to [INSFVScalarFieldAdvection.md] and the slip
+velocity to [WCNSFV2PMomentumDriftFlux.md].
 
 The momentum equations, if defined using a [WCNSFVFlowPhysics.md], are modified in the presence of a two-phase
 mixture. Density and viscosity should be set to their mixture values, see [#materials] for more information.

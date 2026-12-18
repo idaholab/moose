@@ -28,8 +28,8 @@ PINSFVScalarFieldAdvection::PINSFVScalarFieldAdvection(const InputParameters & p
   : INSFVScalarFieldAdvection(params), _eps(getFunctor<ADReal>(NS::porosity))
 
 {
-  if (_add_slip_model)
-    mooseError("Slip model and porous medium treatment is not currently supported");
+  if (_add_drift)
+    mooseError("Drift velocity and porous medium treatment is not currently supported");
 }
 
 ADReal
