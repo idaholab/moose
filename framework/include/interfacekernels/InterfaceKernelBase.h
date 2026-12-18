@@ -36,12 +36,11 @@ public:
   virtual const MooseVariableFEBase & neighborVariable() const = 0;
 
   /**
-   * Whether the variable with number \p var_num in the system of this interface kernel is a
-   * variable on the secondary side that this interface kernel assembles residual rows for.
-   * Kernels with several secondary-side variables override this so that each of them gets its
-   * Jacobian rows assembled.
+   * Whether the variable with number \p var_num in a system \p sys_num is a
+   * variable on the secondary side of this interface kernel.
+   * Kernels with several secondary-side variables override this.
    */
-  virtual bool isNeighborVariable(unsigned int var_num) const;
+  virtual bool isNeighborVariable(const unsigned int sys_num, const unsigned int var_num) const;
 
   /// Selects the correct Jacobian type and routine to call for the primary variable jacobian
   virtual void computeElementOffDiagJacobian(unsigned int jvar) = 0;

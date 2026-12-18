@@ -38,7 +38,8 @@ public:
     return *_neighbor_standard_vars[0];
   }
 
-  virtual bool isNeighborVariable(unsigned int var_num) const override;
+  virtual bool isNeighborVariable(const unsigned int sys_num,
+                                  const unsigned int var_num) const override;
 
   virtual void computeElemNeighResidual(Moose::DGResidualType type) override;
   virtual void computeElemNeighJacobian(Moose::DGJacobianType type) override;
@@ -100,8 +101,8 @@ private:
   std::vector<const MooseVariable *> getStandardNeighborVariables() const;
 
   /// Index into _neighbor_standard_vars of the neighbor variable with number \p var_num in the
-  /// system of this kernel, or -1 if none
-  int neighborVariableIndex(unsigned int var_num) const;
+  /// system of \p sys_num, or -1 if none
+  int neighborVariableIndex(const unsigned int sys_num, const unsigned int var_num) const;
 
   /// Stacks the values and gradients of the standard neighbor variables into the neighbor arrays
   void stackNeighborValues();

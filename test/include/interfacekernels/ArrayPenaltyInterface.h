@@ -59,6 +59,7 @@ protected:
   using Base::_phi;
   using Base::_phi_neighbor;
   using Base::_qp;
+  using Base::_sys;
   using Base::_test;
   using Base::_test_neighbor;
   using Base::_u;

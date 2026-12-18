@@ -100,7 +100,7 @@ ArrayPenaltyInterfaceTempl<Base>::computeQpArrayOffDiagJacobian(Moose::DGJacobia
                                                                 const MooseVariableFEBase & jvar)
 {
   const bool primary_jvar = jvar.number() == _var.number();
-  const bool neighbor_jvar = isNeighborVariable(jvar.number());
+  const bool neighbor_jvar = isNeighborVariable(_sys.number(), jvar.number());
   const bool primary_coupled_jvar = jvar.number() == _primary_coupled_num;
   const bool secondary_coupled_jvar = jvar.number() == _secondary_coupled_num;
   const Real penalty = _penalty * penaltyScale();

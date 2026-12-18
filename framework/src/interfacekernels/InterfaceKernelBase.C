@@ -113,11 +113,10 @@ InterfaceKernelBase::getNeighborElemVolume()
 }
 
 bool
-InterfaceKernelBase::isNeighborVariable(const unsigned int var_num) const
+InterfaceKernelBase::isNeighborVariable(const unsigned int sys_num,
+                                        const unsigned int var_num) const
 {
-  // Variable numbers are local to a system, and var_num belongs to the system of this kernel
-  return neighborVariable().number() == var_num &&
-         neighborVariable().sys().number() == _sys.number();
+  return neighborVariable().number() == var_num && neighborVariable().sys().number() == sys_num;
 }
 
 void

@@ -93,18 +93,19 @@ ArrayToStandardInterfaceKernel::getStandardNeighborVariables() const
 }
 
 bool
-ArrayToStandardInterfaceKernel::isNeighborVariable(const unsigned int var_num) const
+ArrayToStandardInterfaceKernel::isNeighborVariable(const unsigned int sys_num,
+                                                   const unsigned int var_num) const
 {
-  return neighborVariableIndex(var_num) >= 0;
+  return neighborVariableIndex(sys_num, var_num) >= 0;
 }
 
 int
-ArrayToStandardInterfaceKernel::neighborVariableIndex(const unsigned int var_num) const
+ArrayToStandardInterfaceKernel::neighborVariableIndex(const unsigned int sys_num,
+                                                      const unsigned int var_num) const
 {
-  // Variable numbers are local to a system, and var_num belongs to the system of this kernel
   for (const auto k : index_range(_neighbor_standard_vars))
     if (_neighbor_standard_vars[k]->number() == var_num &&
-        _neighbor_standard_vars[k]->sys().number() == _sys.number())
+        _neighbor_standard_vars[k]->sys().number() == sys_num)
       return k;
   return -1;
 }
@@ -211,8 +212,8 @@ ArrayToStandardInterfaceKernel::computeElemNeighJacobianBlock(Moose::DGJacobianT
 
   // The qp blocks have all neighbor components as rows on the secondary side and as columns for a
   // neighbor jvar, of which the component of each standard variable is selected
-  const int ivar_index = elem_row ? -1 : neighborVariableIndex(ivar.number());
-  const int jvar_index = elem_col ? -1 : neighborVariableIndex(jvar.number());
+  const int ivar_index = elem_row ? -1 : neighborVariableIndex(_sys.number(), ivar.number());
+  const int jvar_index = elem_col ? -1 : neighborVariableIndex(_sys.number(), jvar.number());
 
   for (_qp = 0; _qp < _qrule->n_points(); _qp++)
   {
@@ -278,7 +279,7 @@ ArrayToStandardInterfaceKernel::computeQpArrayOffDiagJacobian(Moose::DGJacobianT
 {
   const bool elem_row = (type == Moose::ElementElement || type == Moose::ElementNeighbor);
   const bool elem_col = (type == Moose::ElementElement || type == Moose::NeighborElement);
-  const bool neighbor_jvar = !elem_col && isNeighborVariable(jvar.number());
+  const bool neighbor_jvar = !elem_col && isNeighborVariable(_sys.number(), jvar.number());
   if ((type == Moose::ElementElement && jvar.number() == _var.number()) ||
       (type == Moose::NeighborNeighbor && neighbor_jvar))
     return computeQpArrayJacobian(type).asDiagonal();
@@ -319,7 +320,7 @@ ArrayToStandardInterfaceKernel::computeElementOffDiagJacobian(const unsigned int
     precalculateJacobian();
     computeElemNeighJacobianBlock(Moose::ElementElement, _var, jvar, true);
   }
-  else if (isNeighborVariable(jvar_num))
+  else if (isNeighborVariable(_sys.number(), jvar_num))
   {
     if (_same_system)
     {
@@ -365,7 +366,7 @@ ArrayToStandardInterfaceKernel::computeNeighborRowOffDiagJacobian(const unsigned
     precalculateJacobian();
     computeElemNeighJacobianBlock(Moose::NeighborElement, ivar, jvar, true);
   }
-  else if (isNeighborVariable(jvar_num))
+  else if (isNeighborVariable(_sys.number(), jvar_num))
   {
     precalculateJacobian();
     computeElemNeighJacobianBlock(Moose::NeighborNeighbor, ivar, jvar, true);
@@ -402,7 +403,7 @@ ArrayToStandardInterfaceKernel::computeResidualAndJacobian()
     if (_var.number() == ivar)
       computeElementOffDiagJacobian(jvar);
 
-    if (_same_system && isNeighborVariable(ivar))
+    if (isNeighborVariable(_sys.number(), ivar))
       computeNeighborRowOffDiagJacobian(ivar, jvar);
   }
 }
