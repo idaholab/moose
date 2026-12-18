@@ -43,7 +43,7 @@ pytest
 pytest-cov
 pyyaml
 requests
-ruff==0.17.6
+ruff==0.17.8
 scikit-image
 setuptools
 sympy
