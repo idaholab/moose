@@ -20,6 +20,7 @@ InputParameters
 SCMTHPowerPostprocessor::validParams()
 {
   InputParameters params = GeneralPostprocessor::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addClassDescription(
       "Calculates the total power of the subchannel assembly $[W]$ via the "
       "thermal-hydraulic enthalpy flow rate balance between inlet and outlet.");
@@ -28,6 +29,7 @@ SCMTHPowerPostprocessor::validParams()
 
 SCMTHPowerPostprocessor::SCMTHPowerPostprocessor(const InputParameters & parameters)
   : GeneralPostprocessor(parameters),
+    SCMAssemblyInterface(this),
     _mesh(SCM::getConstMesh<SubChannelMesh>(_fe_problem.mesh())),
     _value(0)
 {
@@ -37,18 +39,22 @@ SCMTHPowerPostprocessor::SCMTHPowerPostprocessor(const InputParameters & paramet
 void
 SCMTHPowerPostprocessor::execute()
 {
-  const auto n_channels = _mesh.getNumOfChannels();
-  auto n_cells = _mesh.getNumOfAxialCells();
+  const auto n_channels = _mesh.getNumOfChannels(_scm_assembly);
+  auto n_cells = _mesh.getNumOfAxialCells(_scm_assembly);
   auto mdot_soln = SolutionHandle(_fe_problem.getVariable(0, "mdot"));
   auto h_soln = SolutionHandle(_fe_problem.getVariable(0, "h"));
+  // Creating a solution handle is collective, so it must happen on every processor
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
+    return;
 
   Real power_in = 0.0;
   Real power_out = 0.0;
 
   for (const auto i_ch : make_range(n_channels))
   {
-    auto * node_in = _mesh.getChannelNode(i_ch, 0);
-    auto * node_out = _mesh.getChannelNode(i_ch, n_cells);
+    auto * node_in = _mesh.getChannelNode(i_ch, 0, _scm_assembly);
+    auto * node_out = _mesh.getChannelNode(i_ch, n_cells, _scm_assembly);
 
     const Real mdot_in = mdot_soln(node_in);
     const Real h_in = h_soln(node_in);
@@ -65,8 +71,8 @@ SCMTHPowerPostprocessor::execute()
 void
 SCMTHPowerPostprocessor::finalize()
 {
-  // The subchannel solution is only available on processor 0
-  _communicator.broadcast(_value);
+  // The solution of the assembly is only available on the rank that owns it
+  _communicator.broadcast(_value, scmAssemblyProcessorId());
 }
 
 Real

@@ -38,23 +38,23 @@ QuadSubChannel1PhaseProblem::initializeSolution()
   {
     _console << " =========== DEFORMATION RECALCULATION ACTIVATED ============== " << std::endl;
     Real standard_area, additional_area, wetted_perimeter, displaced_area;
-    auto pitch = _subchannel_mesh.getPitch();
-    auto side_gap = _subchannel_mesh.getSideGap();
-    auto z_blockage = _subchannel_mesh.getZBlockage();
-    auto index_blockage = _subchannel_mesh.getIndexBlockage();
-    auto reduction_blockage = _subchannel_mesh.getReductionBlockage();
+    auto pitch = _subchannel_mesh.getPitch(_scm_assembly);
+    auto side_gap = _subchannel_mesh.getSideGap(_scm_assembly);
+    auto z_blockage = _subchannel_mesh.getZBlockage(_scm_assembly);
+    auto index_blockage = _subchannel_mesh.getIndexBlockage(_scm_assembly);
+    auto reduction_blockage = _subchannel_mesh.getReductionBlockage(_scm_assembly);
     for (const auto iz : make_range(_n_cells + 1))
     {
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+        auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
+        auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
         auto Z = _z_grid[iz];
         Real rod_area = 0.0;
         Real rod_perimeter = 0.0;
-        for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch))
+        for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, _scm_assembly))
         {
-          auto * pin_node = _subchannel_mesh.getPinNode(i_pin, iz);
+          auto * pin_node = _subchannel_mesh.getPinNode(i_pin, iz, _scm_assembly);
           rod_area += 0.25 * 0.25 * M_PI * (*_Dpin_soln)(pin_node) * (*_Dpin_soln)(pin_node);
           rod_perimeter += 0.25 * M_PI * (*_Dpin_soln)(pin_node);
         }
@@ -89,18 +89,18 @@ QuadSubChannel1PhaseProblem::initializeSolution()
         /// Correct subchannel area and wetted perimeter in case of overlapping pins
         auto overlapping_pin_area = 0.0;
         auto overlapping_wetted_perimeter = 0.0;
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
+          auto gap_pins = _subchannel_mesh.getGapPins(i_gap, _scm_assembly);
           auto pin_1 = gap_pins.first;
           auto pin_2 = gap_pins.second;
-          auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz);
-          auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz);
+          auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz, _scm_assembly);
+          auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz, _scm_assembly);
           auto Diameter1 = (*_Dpin_soln)(pin_node_1);
           auto Radius1 = Diameter1 / 2.0;
           auto Diameter2 = (*_Dpin_soln)(pin_node_2);
           auto Radius2 = Diameter2 / 2.0;
-          auto pitch = _subchannel_mesh.getPitch();
+          auto pitch = _subchannel_mesh.getPitch(_scm_assembly);
 
           if (pitch < (Radius1 + Radius2)) // overlapping pins
           {
@@ -143,19 +143,19 @@ QuadSubChannel1PhaseProblem::initializeSolution()
     {
       for (const auto i_gap : make_range(_n_gaps))
       {
-        auto gap_pins = _subchannel_mesh.getGapPins(i_gap);
+        auto gap_pins = _subchannel_mesh.getGapPins(i_gap, _scm_assembly);
         auto pin_1 = gap_pins.first;
         auto pin_2 = gap_pins.second;
-        auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz);
-        auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz);
+        auto * pin_node_1 = _subchannel_mesh.getPinNode(pin_1, iz, _scm_assembly);
+        auto * pin_node_2 = _subchannel_mesh.getPinNode(pin_2, iz, _scm_assembly);
         if (pin_1 == pin_2) // Corner or edge gap
         {
           auto displacement = 0.0;
           auto counter = 0.0;
-          for (auto i_ch : _subchannel_mesh.getPinChannels(pin_1))
+          for (auto i_ch : _subchannel_mesh.getPinChannels(pin_1, _scm_assembly))
           {
-            auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
-            auto * node = _subchannel_mesh.getChannelNode(i_ch, iz);
+            auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, _scm_assembly);
+            auto * node = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
             if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
             {
               displacement += (*_displacement_soln)(node);
@@ -163,17 +163,23 @@ QuadSubChannel1PhaseProblem::initializeSolution()
             }
           }
           displacement = displacement / counter;
-          _subchannel_mesh.setGapWidth(
-              iz, i_gap, (pitch - (*_Dpin_soln)(pin_node_1)) / 2.0 + side_gap + displacement);
+          _subchannel_mesh.setGapWidth(iz,
+                                       i_gap,
+                                       (pitch - (*_Dpin_soln)(pin_node_1)) / 2.0 + side_gap +
+                                           displacement,
+                                       _scm_assembly);
         }
         else // center gap
         {
-          _subchannel_mesh.setGapWidth(
-              iz, i_gap, pitch - (*_Dpin_soln)(pin_node_1) / 2.0 - (*_Dpin_soln)(pin_node_2) / 2.0);
+          _subchannel_mesh.setGapWidth(iz,
+                                       i_gap,
+                                       pitch - (*_Dpin_soln)(pin_node_1) / 2.0 -
+                                           (*_Dpin_soln)(pin_node_2) / 2.0,
+                                       _scm_assembly);
         }
         // if pins come in contact, the gap is zero
-        if (_subchannel_mesh.getGapWidth(iz, i_gap) <= 0.0)
-          _subchannel_mesh.setGapWidth(iz, i_gap, 0.0);
+        if (_subchannel_mesh.getGapWidth(iz, i_gap, _scm_assembly) <= 0.0)
+          _subchannel_mesh.setGapWidth(iz, i_gap, 0.0, _scm_assembly);
       }
     }
   }
@@ -182,28 +188,27 @@ QuadSubChannel1PhaseProblem::initializeSolution()
   {
     for (const auto i_ch : make_range(_n_channels))
     {
-      auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
-      auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
+      auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
+      auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
       _mdot_soln->set(node_out, (*_mdot_soln)(node_in));
     }
   }
-
-  // We must do a global assembly to make sure data is parallel consistent before we do things
-  // like compute L2 norms
-  _aux->solution().close();
 }
 
 Real
-QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const
+QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch,
+                                                 unsigned int iz,
+                                                 unsigned int assembly) const
 {
+  const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   if (!_pin_mesh_exist)
     return 0.0;
 
   // Compute axial location of nodes.
-  auto z2 = _z_grid[iz];
-  auto z1 = _z_grid[iz - 1];
-  auto heated_length = _subchannel_mesh.getHeatedLength();
-  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry();
+  auto z2 = z_grid[iz];
+  auto z1 = z_grid[iz - 1];
+  auto heated_length = _subchannel_mesh.getHeatedLength(assembly);
+  auto unheated_length_entry = _subchannel_mesh.getHeatedLengthEntry(assembly);
   if (MooseUtils::absoluteFuzzyGreaterThan(z2, unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessThan(z1, unheated_length_entry + heated_length))
   {
@@ -211,10 +216,10 @@ QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int
     auto dz = z2 - z1;
     auto heat_rate_in = 0.0;
     auto heat_rate_out = 0.0;
-    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch))
+    for (auto i_pin : _subchannel_mesh.getChannelPins(i_ch, assembly))
     {
-      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1);
-      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz);
+      auto * node_in = _subchannel_mesh.getPinNode(i_pin, iz - 1, assembly);
+      auto * node_out = _subchannel_mesh.getPinNode(i_pin, iz, assembly);
       heat_rate_out += 0.25 * (*_q_prime_soln)(node_out);
       heat_rate_in += 0.25 * (*_q_prime_soln)(node_in);
     }
@@ -225,14 +230,15 @@ QuadSubChannel1PhaseProblem::computeAddedHeatPin(unsigned int i_ch, unsigned int
 }
 
 Real
-QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch) const
+QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                              unsigned int assembly) const
 {
-  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+  auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
   if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
   {
-    auto width = _subchannel_mesh.getPitch();
+    auto width = _subchannel_mesh.getPitch(assembly);
     if (subch_type == EChannelType::CORNER)
-      width += 2.0 * _subchannel_mesh.getSideGap();
+      width += 2.0 * _subchannel_mesh.getSideGap(assembly);
     return width;
   }
   else
@@ -248,8 +254,8 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
-      auto * node = _subchannel_mesh.getChannelNode(i_ch, 0);
-      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + _P_out, (*_T_soln)(node));
+      auto * node = _subchannel_mesh.getChannelNode(i_ch, 0, _scm_assembly);
+      auto h_out = _fp->h_from_p_T((*_P_soln)(node) + getOutletPressure(), (*_T_soln)(node));
       if (h_out < 0)
       {
         mooseError(
@@ -273,8 +279,8 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
 
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto mdot_in = (*_mdot_soln)(node_in);
         auto h_in = (*_h_soln)(node_in); // J/kg
         // Exact volume of the cell, whose flow area varies linearly between its two faces
@@ -287,7 +293,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         // the level, converged by the outer iterations; with upwind (alpha = 1) the outlet-node
         // enthalpies of the other channels drop out and the level is marched exactly
         Real diagonal = mdot_out + _TR * (*_rho_soln)(node_out)*volume / _dt;
-        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz) +
+        Real rhs = mdot_in * h_in + computeAddedHeatPin(i_ch, iz, _scm_assembly) +
                    _TR * _rho_soln->old(node_out) * _h_soln->old(node_out) * volume / _dt;
         // Adds coef times the cell-center enthalpy of channel ch, alpha h_in + (1 - alpha) h_out
         // with alpha the interpolation weight of the inlet enthalpy of channel ch, to the left-hand
@@ -297,26 +303,32 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         const auto add_term = [&](Real coef, unsigned int ch)
         {
           const auto alpha = alpha_ch[ch];
-          rhs -= coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1));
+          rhs -=
+              coef * alpha * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz - 1, _scm_assembly));
           if (ch == i_ch)
             diagonal += coef * (1.0 - alpha);
           else
-            rhs -= coef * (1.0 - alpha) * (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz));
+            rhs -= coef * (1.0 - alpha) *
+                   (*_h_soln)(_subchannel_mesh.getChannelNode(ch, iz, _scm_assembly));
         };
         // Calculate sum of crossflow into channel i from channels j around i
         unsigned int counter = 0;
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto chans = _subchannel_mesh.getGapChannels(i_gap);
+          auto chans = _subchannel_mesh.getGapChannels(i_gap, _scm_assembly);
           unsigned int ii_ch = chans.first;
           // i is always the smallest and first index in the mapping
           unsigned int jj_ch = chans.second;
           // Diversion crossflow with the donor enthalpy
           // take care of the sign by applying the map, use donor cell
           if (_Wij(i_gap, iz) > 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), ii_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     ii_ch);
           else if (_Wij(i_gap, iz) < 0.0)
-            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter) * _Wij(i_gap, iz), jj_ch);
+            add_term(_subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                         _Wij(i_gap, iz),
+                     jj_ch);
           // Turbulent mixing
           add_term(2.0 * _WijPrime(i_gap, iz), i_ch);
           add_term(-_WijPrime(i_gap, iz), jj_ch);
@@ -360,8 +372,8 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
 
       for (const auto i_ch : make_range(_n_channels))
       {
-        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz);
+        auto * node_in = _subchannel_mesh.getChannelNode(i_ch, iz - 1, _scm_assembly);
+        auto * node_out = _subchannel_mesh.getChannelNode(i_ch, iz, _scm_assembly);
         auto S_in = (*_S_flow_soln)(node_in);
         auto S_out = (*_S_flow_soln)(node_out);
         // Exact volume of the cell, whose flow area varies linearly between its two faces
@@ -412,13 +424,13 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         /// Cross derivative term
         unsigned int counter = 0;
         unsigned int cross_index = iz; // iz-1;
-        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch))
+        for (auto i_gap : _subchannel_mesh.getChannelGaps(i_ch, _scm_assembly))
         {
-          auto chans = _subchannel_mesh.getGapChannels(i_gap);
+          auto chans = _subchannel_mesh.getGapChannels(i_gap, _scm_assembly);
           unsigned int ii_ch = chans.first;
           unsigned int jj_ch = chans.second;
-          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1);
-          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1);
+          auto * node_in_i = _subchannel_mesh.getChannelNode(ii_ch, iz - 1, _scm_assembly);
+          auto * node_in_j = _subchannel_mesh.getChannelNode(jj_ch, iz - 1, _scm_assembly);
           PetscScalar h_star;
           // figure out donor axial velocity
           if (_Wij(i_gap, cross_index) > 0.0)
@@ -426,25 +438,27 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_i);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[ii_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[ii_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[ii_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = ii_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
             PetscScalar value_ct = (1.0 - alpha_ch[ii_ch]) *
-                                   _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+                                   _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
             PetscInt col_ct = ii_ch + _n_channels * iz_ind;
@@ -456,25 +470,27 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
             if (iz == first_node)
             {
               h_star = (*_h_soln)(node_in_j);
-              PetscScalar value_vec_ct = -1.0 * alpha_ch[jj_ch] *
-                                         _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                         _Wij(i_gap, cross_index) * h_star;
+              PetscScalar value_vec_ct =
+                  -1.0 * alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index) * h_star;
               PetscInt row_vec_ct = i_ch + _n_channels * iz_ind;
               LibmeshPetscCall(VecSetValues(
                   _hc_cross_derivative_rhs, 1, &row_vec_ct, &value_vec_ct, ADD_VALUES));
             }
             else
             {
-              PetscScalar value_ct = alpha_ch[jj_ch] *
-                                     _subchannel_mesh.getCrossflowSign(i_ch, counter) *
-                                     _Wij(i_gap, cross_index);
+              PetscScalar value_ct =
+                  alpha_ch[jj_ch] *
+                  _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
+                  _Wij(i_gap, cross_index);
               PetscInt row_ct = i_ch + _n_channels * iz_ind;
               PetscInt col_ct = jj_ch + _n_channels * (iz_ind - 1);
               LibmeshPetscCall(MatSetValues(
                   _hc_cross_derivative_mat, 1, &row_ct, 1, &col_ct, &value_ct, ADD_VALUES));
             }
             PetscScalar value_ct = (1.0 - alpha_ch[jj_ch]) *
-                                   _subchannel_mesh.getCrossflowSign(i_ch, counter) *
+                                   _subchannel_mesh.getCrossflowSign(i_ch, counter, _scm_assembly) *
                                    _Wij(i_gap, cross_index);
             PetscInt row_ct = i_ch + _n_channels * iz_ind;
             PetscInt col_ct = jj_ch + _n_channels * iz_ind;
@@ -536,7 +552,7 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         }
 
         /// Added heat enthalpy
-        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz);
+        PetscScalar added_enthalpy = computeAddedHeatPin(i_ch, iz, _scm_assembly);
         PetscInt row_vec_ht = i_ch + _n_channels * iz_ind;
         LibmeshPetscCall(
             VecSetValues(_hc_added_heat_rhs, 1, &row_vec_ht, &added_enthalpy, ADD_VALUES));

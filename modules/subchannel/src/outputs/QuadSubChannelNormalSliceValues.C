@@ -18,6 +18,7 @@ InputParameters
 QuadSubChannelNormalSliceValues::validParams()
 {
   InputParameters params = FileOutput::validParams();
+  params += SCMAssemblyInterface::validParams();
   params.addRequiredParam<VariableName>("variable", "Variable you want the value of");
   params.addRequiredParam<Real>("height", "Axial location of normal slice [m]");
   params.addClassDescription("Prints out a user selected value at a user selected axial height in "
@@ -31,15 +32,16 @@ QuadSubChannelNormalSliceValues::validParams()
 
 QuadSubChannelNormalSliceValues::QuadSubChannelNormalSliceValues(const InputParameters & parameters)
   : FileOutput(parameters),
+    SCMAssemblyInterface(this),
     _mesh(SCM::getConstMesh<QuadSubChannelMesh>(*_mesh_ptr)),
     _variable(getParam<VariableName>("variable")),
     _height(getParam<Real>("height"))
 {
-  if (MooseUtils::absoluteFuzzyLessThan(_height, _mesh.getZGrid().front()))
-    paramError(
-        "height", _height, " is below the inlet of the mesh at ", _mesh.getZGrid().front(), ".");
-  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height);
-  _exit_value.resize(_mesh.getNy(), _mesh.getNx());
+  const auto & z_grid = _mesh.getZGrid(_scm_assembly);
+  if (MooseUtils::absoluteFuzzyLessThan(_height, z_grid.front()))
+    paramError("height", _height, " is below the inlet of the mesh at ", z_grid.front(), ".");
+  std::tie(_iz, _weight) = _mesh.getAxialInterpolation(_height, _scm_assembly);
+  _exit_value.resize(_mesh.getNy(_scm_assembly), _mesh.getNx(_scm_assembly));
 }
 
 void
@@ -47,13 +49,14 @@ QuadSubChannelNormalSliceValues::output()
 {
   // Accessing new solution handles should be done in parallel
   auto val_soln = SolutionHandle(_problem_ptr->getVariable(0, _variable));
-  if (processor_id() > 0)
+  // Only the rank that owns the assembly holds its solution
+  if (!ownsSCMAssembly())
     return;
-  const auto nx = _mesh.getNx();
-  for (const auto i_ch : make_range(_mesh.getNumOfChannels()))
+  const auto nx = _mesh.getNx(_scm_assembly);
+  for (const auto i_ch : make_range(_mesh.getNumOfChannels(_scm_assembly)))
   {
-    const auto * node_in = _mesh.getChannelNode(i_ch, _iz);
-    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1);
+    const auto * node_in = _mesh.getChannelNode(i_ch, _iz, _scm_assembly);
+    const auto * node_out = _mesh.getChannelNode(i_ch, _iz + 1, _scm_assembly);
     const unsigned int i = i_ch / nx;     // row
     const unsigned int j = i_ch - i * nx; // column
     _exit_value(i, j) = val_soln.interpolate(node_in, node_out, _weight);

@@ -25,13 +25,18 @@ public:
 
 protected:
   virtual void initializeSolution() override;
-  virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const override;
-  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch) const override;
+  virtual Real
+  computeAddedHeatPin(unsigned int i_ch, unsigned int iz, unsigned int assembly) const override;
+  virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch,
+                                                unsigned int assembly) const override;
   /// Conduction diffusivity k / cp at a node, which turns the conductive heat flux into an
   /// enthalpy gradient
   Real computeConductionDiffusivity(const Node * node) const;
   virtual void solveh(int iblock) override;
   PetscErrorCode cleanUp();
+  /// Create the heat conduction matrices and vectors, sized for the solved assembly
+  void createTriSolverStorage();
+  void resizeSolverStorage() override;
   TriSubChannelMesh & _tri_sch_mesh;
   // Extra objects for heat conduction, which is important with metal coolants
   Mat _hc_axial_heat_conduction_mat;
