@@ -229,7 +229,7 @@ class MemoryMonitor:
             # Sample GPU memory before walking the process tree, so that a process
             # that NVML reports is normally also in the tree
             gpu_samples = gpu_memory.sample() if gpu_memory is not None else {}
-            # collect all the proces that are parents in the system
+            # Collect all of the processes in the system
             procs: dict[int, psutil.Process] = {
                 p.pid: p for p in psutil.process_iter(["ppid"])
             }
@@ -245,9 +245,8 @@ class MemoryMonitor:
                 children_of[ppid].append(pid)
 
             all_processes: dict[int, tuple[int, psutil.Process]] = {}
-            # we collect the all of the nodes in the tree where the
-            # known parent_pids are the root of the tree to collect
-            # all of the decendents
+            # Collect each active pid and all of its descendants, mapped to the
+            # active pid that is the root of its tree
             for ppid_root in shared.active_pids:
                 stack = [ppid_root]
                 while len(stack) > 0:
@@ -257,13 +256,15 @@ class MemoryMonitor:
                         all_processes[pid] = (ppid_root, p)
                         stack.extend(children_of.get(pid, ()))
 
-            # Accumulate the memory of each direct child and all of its descendants
+            # Accumulate the memory of each active pid and all of its descendants
             cpu_result: dict[int, int] = defaultdict(int)
             gpu_result: dict[int, int] = defaultdict(int)
-            for pid_decendent, (ppid_root, p) in all_processes.items():
+            for pid_descendant, (ppid_root, p) in all_processes.items():
+                # Counted separately, so that a process whose CPU memory cannot be
+                # read (e.g. while exiting) still contributes its GPU memory
                 if (memory := get_process_memory(p)) is not None:
                     cpu_result[ppid_root] += memory
-                if (pid_gpu_memory := gpu_samples.get(pid_decendent)) is not None:
+                if (pid_gpu_memory := gpu_samples.get(pid_descendant)) is not None:
                     gpu_result[ppid_root] += pid_gpu_memory
 
             # And update the shared state; a single assignment, so a reader never
