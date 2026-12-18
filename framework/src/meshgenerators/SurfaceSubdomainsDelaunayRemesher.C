@@ -150,7 +150,14 @@ SurfaceSubdomainsDelaunayRemesher::generate()
   for (const auto i : make_range(_num_groups))
   {
     auto mesh_2d = buildReplicatedMesh();
-    MooseMeshUtils::convertBlockToMesh(*mesh_3d, *mesh_2d, _subdomain_names[i]);
+    try
+    {
+      MooseMeshUtils::convertBlockToMesh(*mesh_3d, *mesh_2d, _subdomain_names[i]);
+    }
+    catch (MooseException & e)
+    {
+      paramError("subdomain_names", e.what());
+    }
 
     // Mesh the subdomains by groups
     // TODO: holes for each subdomain are not currently supported
