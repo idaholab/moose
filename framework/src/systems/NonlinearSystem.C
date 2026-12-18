@@ -40,6 +40,67 @@ compute_jacobian(const NumericVector<Number> & soln,
   FEProblemBase * p =
       sys.get_equation_systems().parameters.get<FEProblemBase *>("_fe_problem_base");
   p->computeJacobianSys(sys, soln, jacobian);
+  // Until the linear solve starts, PETSc evaluates residuals only to check this Jacobian. The
+  // residual object is not a ComputeResidualFunctor if an application replaces it, or if the
+  // residual and Jacobian are computed together, where only the coloring setup calls this function.
+  if (auto * const residual_functor =
+          dynamic_cast<ComputeResidualFunctor *>(sys.nonlinear_solver->residual_object))
+    residual_functor->jacobianAssembled();
+}
+
+PetscErrorCode
+pre_linear_solve(KSP /*ksp*/, Vec /*rhs*/, Vec /*solution*/, void * ctx)
+{
+  static_cast<ComputeResidualFunctor *>(ctx)->linearSolveStarted();
+  return PETSC_SUCCESS;
+}
+
+void
+pre_nonlinear_solve(NonlinearImplicitSystem & sys)
+{
+  auto * const residual_functor =
+      dynamic_cast<ComputeResidualFunctor *>(sys.nonlinear_solver->residual_object);
+  if (!residual_functor)
+    return;
+
+  // PETSc checks the Jacobian of a nonlinear iteration after the Jacobian callback and before the
+  // linear solve, which ends the check. PETSc offers no query for whether it will check, so these
+  // are the options of SNESComputeJacobian() in PETSc 3.26 that evaluate residuals for a check;
+  // the residuals of a check that is not listed are computed as nonlinear residuals.
+  SNES snes = cast_ref<libMesh::PetscNonlinearSolver<Number> &>(*sys.nonlinear_solver).snes();
+  PetscOptions options;
+  const char * prefix;
+  LibmeshPetscCallA(sys.comm().get(), PetscObjectGetOptions((PetscObject)snes, &options));
+  LibmeshPetscCallA(sys.comm().get(), SNESGetOptionsPrefix(snes, &prefix));
+  bool jacobian_checks = false;
+  for (const char * option : {"-snes_test_jacobian",
+                              "-snes_compare_explicit",
+                              "-snes_compare_explicit_draw",
+                              "-snes_compare_explicit_draw_contour",
+                              "-snes_compare_coloring",
+                              "-snes_compare_coloring_display",
+                              "-snes_compare_coloring_draw",
+                              "-snes_compare_coloring_draw_contour",
+                              "-snes_compare_coloring_threshold"})
+  {
+    PetscBool set;
+    LibmeshPetscCallA(sys.comm().get(), PetscOptionsHasName(options, prefix, option, &set));
+    jacobian_checks = jacobian_checks || set;
+  }
+
+  // The SNES of a nonlinear preconditioner calls the same Jacobian callback, but has its own KSP
+  PetscBool has_npc;
+  LibmeshPetscCallA(sys.comm().get(), SNESHasNPC(snes, &has_npc));
+  jacobian_checks = jacobian_checks && !has_npc;
+
+  // This also clears the mark of a Jacobian computed before the solve, such as for coloring
+  residual_functor->setJacobianChecks(jacobian_checks);
+  if (jacobian_checks)
+  {
+    KSP ksp;
+    LibmeshPetscCallA(sys.comm().get(), SNESGetKSP(snes, &ksp));
+    LibmeshPetscCallA(sys.comm().get(), KSPSetPreSolve(ksp, pre_linear_solve, residual_functor));
+  }
 }
 
 void
@@ -103,6 +164,7 @@ NonlinearSystem::NonlinearSystem(FEProblemBase & fe_problem, const std::string &
 {
   nonlinearSolver()->residual_object = &_nl_residual_functor;
   nonlinearSolver()->jacobian = Moose::compute_jacobian;
+  nonlinearSolver()->user_presolve = Moose::pre_nonlinear_solve;
   nonlinearSolver()->bounds = Moose::compute_bounds;
   nonlinearSolver()->nullspace = Moose::compute_nullspace;
   nonlinearSolver()->transpose_nullspace = Moose::compute_transpose_nullspace;
