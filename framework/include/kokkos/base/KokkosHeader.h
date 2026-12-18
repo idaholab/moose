@@ -32,6 +32,8 @@
 
 // Architecture-dependent execution spaces
 #ifdef MOOSE_ENABLE_KOKKOS_GPU
+/// GPU builds use the host/device macros provided by Kokkos, so there is no flag to set
+#define KOKKOS_ENTER_DEVICE_REGION()
 #ifdef KOKKOS_ENABLE_CUDA
 #define MemSpace ::Kokkos::CudaSpace
 #define ExecSpace ::Kokkos::Cuda
@@ -59,18 +61,41 @@
 #define KOKKOS_INLINE_FUNCTION inline
 #define KOKKOS_VIRTUAL virtual
 #define KOKKOS_OVERRIDE override
+
+namespace Moose::Kokkos
+{
+/**
+ * Whether the calling thread runs inside the body of a Kokkos parallel dispatch. Querying the
+ * OpenMP runtime (omp_get_level()) on every array access is expensive, so each dispatch body sets
+ * this flag for its duration. It stays false while Kokkos copies the functor on the host, which
+ * must take the host branches.
+ */
+inline thread_local bool t_in_device_region = false;
+
+/**
+ * Sets the device-region flag of the calling thread for the lifetime of a dispatch body
+ */
+struct DeviceRegionScope
+{
+  DeviceRegionScope() { t_in_device_region = true; }
+  ~DeviceRegionScope() { t_in_device_region = false; }
+};
+} // namespace Moose::Kokkos
+
 #undef KOKKOS_IF_ON_HOST
 #define KOKKOS_IF_ON_HOST(code)                                                                    \
-  if (!omp_get_level())                                                                            \
+  if (!::Moose::Kokkos::t_in_device_region)                                                        \
   {                                                                                                \
     code                                                                                           \
   }
 #undef KOKKOS_IF_ON_DEVICE
 #define KOKKOS_IF_ON_DEVICE(code)                                                                  \
-  if (omp_get_level())                                                                             \
+  if (::Moose::Kokkos::t_in_device_region)                                                         \
   {                                                                                                \
     code                                                                                           \
   }
+/// To be placed at the start of every device body
+#define KOKKOS_ENTER_DEVICE_REGION() ::Moose::Kokkos::DeviceRegionScope _device_region_scope
 #endif
 
 namespace Moose::Kokkos

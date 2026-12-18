@@ -89,6 +89,7 @@ public:
    */
   KOKKOS_FUNCTION void operator()(const ThreadID tid) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _functor_device(Operation{}, tid, _functor_device);
   }
 
@@ -152,6 +153,7 @@ public:
    */
   KOKKOS_FUNCTION void operator()(const ThreadID tid, value_type result) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _functor_device(Operation{}, tid, _functor_device, result);
   }
 
@@ -161,6 +163,7 @@ public:
   ///@{
   KOKKOS_FUNCTION void join(value_type result, const value_type source) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _functor_device.template join<Object>(result, source);
   }
   KOKKOS_FUNCTION void init(value_type result) const
