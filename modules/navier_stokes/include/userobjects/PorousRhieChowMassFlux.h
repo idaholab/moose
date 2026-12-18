@@ -113,7 +113,16 @@ public:
   /// Clear face-indexed baffle-jump data after a mesh change.
   void meshChanged() override;
 
+  /// Save the baffle jumps at the start of a time step, or restore them when a rejected step is
+  /// repeated, before the base class rebuilds the face fields that depend on them.
+  void timestepSetup() override;
+
 private:
+  /// Populate the face H/A and 1/A fields, with the H/A flux on baffle faces from the one-sided
+  /// momentum relations.
+  void populateCouplingFunctors(const std::vector<NumericVector<Number> *> & raw_hbya,
+                                const std::vector<NumericVector<Number> *> & raw_Ainv) override;
+
   /// Overwrite the cached cell fluid volumes with cell volume times porosity.
   void setupPorousMeshInformation();
 
@@ -137,4 +146,8 @@ private:
 
   /// Restartable face field storing pressure as non-owner minus owner.
   FaceCenteredMapFunctor<Real, std::unordered_map<dof_id_type, Real>> & _baffle_jump;
+
+  /// Baffle jumps at the start of the current time step, restored when the step is rejected and
+  /// repeated. Only baffle faces are stored.
+  std::unordered_map<dof_id_type, Real> _accepted_baffle_jump;
 };
