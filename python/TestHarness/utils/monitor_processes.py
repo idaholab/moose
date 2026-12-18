@@ -246,25 +246,25 @@ class MemoryMonitor:
             all_processes: dict[int, tuple[int, psutil.Process]] = {}
             # Collect each active pid and all of its descendants, mapped to the
             # active pid that is the root of its tree
-            for ppid_root in shared.active_pids:
-                stack = [ppid_root]
+            for root_pid in shared.active_pids:
+                stack = [root_pid]
                 while len(stack) > 0:
                     pid = stack.pop()
                     p = procs.get(pid)
                     if p is not None:
-                        all_processes[pid] = (ppid_root, p)
+                        all_processes[pid] = (root_pid, p)
                         stack.extend(children_of.get(pid, ()))
 
             # Accumulate the memory of each active pid and all of its descendants
             cpu_result: dict[int, int] = defaultdict(int)
             gpu_result: dict[int, int] = defaultdict(int)
-            for pid_descendant, (ppid_root, p) in all_processes.items():
+            for pid_descendant, (root_pid, p) in all_processes.items():
                 # Counted separately, so that a process whose CPU memory cannot be
                 # read (e.g. while exiting) still contributes its GPU memory
                 if (memory := get_process_memory(p)) is not None:
-                    cpu_result[ppid_root] += memory
+                    cpu_result[root_pid] += memory
                 if (pid_gpu_memory := gpu_samples.get(pid_descendant)) is not None:
-                    gpu_result[ppid_root] += pid_gpu_memory
+                    gpu_result[root_pid] += pid_gpu_memory
 
             # And update the shared state; a single assignment, so a reader never
             # sees a partially updated set of samples
