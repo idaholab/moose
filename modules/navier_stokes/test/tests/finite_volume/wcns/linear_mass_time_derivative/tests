@@ -9,6 +9,7 @@
     requirement = 'The system shall conserve mass and energy to the solver tolerance in a heated weakly-compressible ideal-gas channel solved with the linear finite volume PIMPLE solver,'
     [implicit_euler]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = heated_channel.i
       csvdiff = heated_channel_out.csv
       abs_zero = 1e-7
@@ -16,6 +17,7 @@
     []
     [bdf2]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = heated_channel.i
       cli_args = 'Executioner/scheme=bdf2 Outputs/file_base=heated_channel_bdf2'
       csvdiff = heated_channel_bdf2.csv
@@ -24,6 +26,7 @@
     []
     [pressure_dependent_density]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = heated_channel.i
       cli_args = 'density_pressure=pressure Outputs/file_base=heated_channel_p'
       csvdiff = heated_channel_p.csv
@@ -32,6 +35,7 @@
     []
     [porous]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = heated_channel.i
       cli_args = 'eps=0.4 vel=superficial_vel_x rc=pins_rhie_chow_interpolator '
                  'Physics/NavierStokes/FlowSegregated/flow/porous_medium_treatment=true '
@@ -43,6 +47,7 @@
     []
     [enthalpy]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = enthalpy.i
       csvdiff = enthalpy_out.csv
       abs_zero = 1e-7
@@ -50,6 +55,7 @@
     []
     [enthalpy_reference]
       type = CSVDiff
+      max_threads = 1 # see libmesh issue #3808
       input = enthalpy.i
       cli_args = 'h_ref=5e6 Outputs/file_base=enthalpy_shifted_reference'
       csvdiff = enthalpy_shifted_reference.csv
@@ -59,6 +65,7 @@
   []
   [pressure_flux_inlet]
     type = CSVDiff
+    max_threads = 1 # see libmesh issue #3808
     input = heated_channel.i
     # The boundary density at the solved pressure reads the boundary pressure, which this
     # boundary condition reconstructs from a flux that contains the same boundary density
@@ -78,6 +85,7 @@
   []
   [closed_cavity]
     type = CSVDiff
+    max_threads = 1 # see libmesh issue #3808
     input = closed_cavity.i
     csvdiff = closed_cavity_out.csv
     abs_zero = 1e-8
@@ -87,6 +95,7 @@
     requirement = 'The system shall report an error'
     [closed_domain_without_pressure_dependence]
       type = RunException
+      max_threads = 1 # see libmesh issue #3808
       input = closed_cavity.i
       cli_args = 'Physics/NavierStokes/FlowSegregated/flow/density_pressure_derivative=0'
       expect_err = 'A weakly-compressible transient without a pressure boundary needs a density that '
@@ -95,6 +104,7 @@
     []
     [pressure_pin]
       type = RunException
+      max_threads = 1 # see libmesh issue #3808
       input = closed_cavity.i
       cli_args = "Executioner/pin_pressure=true Executioner/pressure_pin_point='0.5 0 0'"
       expect_err = 'The pressure cannot be pinned with the weakly-compressible mass time derivative'
@@ -103,6 +113,7 @@
   []
   [single_outer_iteration]
     type = RunApp
+    max_threads = 1 # see libmesh issue #3808
     input = heated_channel.i
     cli_args = 'Executioner/num_iterations=1 Executioner/num_steps=1 Outputs/csv=false'
     expect_out = 'The weakly-compressible mass time derivative needs at least two outer iterations'
