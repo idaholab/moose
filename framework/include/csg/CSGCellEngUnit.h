@@ -75,6 +75,7 @@ protected:
   /// is defined by the derived class and produced only via expandUnit().
   ///@{
   void resetCellFill() = delete;
+  void updateCellFill(const CSGMaterial &) = delete;
   void updateCellFill(const std::string &) = delete;
   void updateCellFill(const CSGUniverse *) = delete;
   void updateCellFill(const CSGLattice *) = delete;
