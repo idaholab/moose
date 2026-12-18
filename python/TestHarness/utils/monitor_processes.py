@@ -133,7 +133,7 @@ def get_process_memory(process: psutil.Process) -> Optional[int]:
 
 
 class MemorySample(NamedTuple):
-    """The memory of a child process and all of its descendants."""
+    """The memory of an active process and all of its descendants."""
 
     cpu: Optional[int]
     """The CPU memory in bytes, if any process's could be read."""
@@ -142,7 +142,7 @@ class MemorySample(NamedTuple):
 
 
 class MemoryMonitor:
-    """Monitor that runs in a separate process to track children memory usage."""
+    """Monitor that runs in a separate process to track active process memory usage."""
 
     def __init__(self, interval: float = 0.1, track_gpu: bool = False):
         """Initialize state."""
@@ -160,9 +160,10 @@ class MemoryMonitor:
 
         self._shared: Optional[NamespaceProxy] = None
         """
-        Shared state whose "samples" attribute is the latest samples (child pid ->
-        MemorySample) and whose "gpu_error" attribute is the reason GPU memory
-        sampling failed to start, if it did, once started.
+        Shared state whose "samples" attribute is the latest samples (active pid ->
+        MemorySample), whose "active_pids" attribute is the set of pids whose
+        process trees are sampled, and whose "gpu_error" attribute is the reason
+        GPU memory sampling failed to start, if it did, once started.
         """
 
         self._stop_event = None
@@ -170,7 +171,7 @@ class MemoryMonitor:
 
     def get_samples(self) -> dict[int, MemorySample]:
         """
-        Get the last samples; child PID to cumulative memory usage.
+        Get the last samples; active PID to cumulative memory usage.
 
         Each call fetches a copy from the sampler process, so you should get
         it once and then use it many times as needed.
@@ -178,19 +179,17 @@ class MemoryMonitor:
         assert self._shared is not None
         return self._shared.samples
 
-    def set_active_pids(self: "MemoryMonitor", pids: set[int]) -> None:
+    def set_active_pids(self, pids: set[int]) -> None:
         """
-        Update the list of pids for the sampler to use.
+        Set the active pids for the sampler to use.
 
-        Update the list of root pids that the sampler will use to build the
-        list of processes that will be sampled
+        Each active pid and all of its descendants are sampled, and their memory is
+        reported under the active pid. Other processes are not sampled.
 
-        Parameters
-        ----------
-        self: MemoryMonitor
-              The instance that is being used to monitor test resource usage
-        pids: set[int]
-              A list of pids that serve as the root pids for all the current test
+        Arguments:
+        ---------
+        pids : set[int]
+            The pids of the running job processes.
 
         """
         assert self._shared is not None
