@@ -366,8 +366,8 @@ class TestMemoryMonitor(unittest.TestCase):
         finally:
             monitor.stop()
 
-        # Samples are keyed by direct children of the monitored process only, so
-        # the forked process is not sampled on its own
+        # Samples are keyed by the active pids only, so the forked process is not
+        # sampled on its own
         self.assertNotIn(forked_pid, samples)
         self.assertAlmostEqual(samples[pid].cpu, expected, delta=TOLERANCE)
         # GPU memory is not sampled unless requested
