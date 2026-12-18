@@ -1,3 +1,12 @@
+# This file is part of the MOOSE framework
+# https://mooseframework.inl.gov
+#
+# All rights reserved, see COPYRIGHT for full restrictions
+# https://github.com/idaholab/moose/blob/master/COPYRIGHT
+#
+# Licensed under LGPL 2.1, please see LICENSE for details
+# https://www.gnu.org/licenses/lgpl-2.1.html
+
 import math
 import os
 import subprocess
@@ -95,7 +104,11 @@ def check_temporal_convergence(
     for label in labels:
         value = _order(rows, label)
         print("%s, %f" % (label, value))
-        assert value > min_order, "%s converges at %f, below %f" % (label, value, min_order)
+        assert value > min_order, "%s converges at %f, below %f" % (
+            label,
+            value,
+            min_order,
+        )
 
 
 class TestAllTermsBDF2(unittest.TestCase):

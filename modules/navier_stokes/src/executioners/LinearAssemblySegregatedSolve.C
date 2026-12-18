@@ -905,7 +905,6 @@ LinearAssemblySegregatedSolve::LinearAssemblySegregatedSolve(Executioner & ex)
                                   "turbulence_absolute_tolerance"},
                                  false);
 
-
   if (!_should_solve_momentum && _should_solve_pressure)
     paramError("should_solve_momentum",
                "Pressure correction requires solving the momentum equations.");
