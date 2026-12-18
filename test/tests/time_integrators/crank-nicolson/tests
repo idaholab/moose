@@ -38,6 +38,8 @@
       type = 'CSVDiff'
       input = 'cranic_reexecute.i'
       csvdiff = 'cranic_reexecute_out.csv'
+      # A recovered FullSolveMultiApp starts its sub-app from the initial condition again
+      recover = false
       detail = "when a transient is executed again on a system that has already solved, and"
     []
     [transfer_old_residual]
