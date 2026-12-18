@@ -303,9 +303,7 @@ WCNSLinearFVFlowPhysics::addAuxiliaryVariables()
   if (!storesDensity())
     return;
 
-  // A regular finite volume variable, because the auxiliary system's time integrator provides
-  // its time derivative, which linear finite volume variables do not
-  const std::string var_type = "MooseVariableFVReal";
+  const std::string var_type = "MooseLinearVariableFVReal";
   auto params = getFactory().getValidParams(var_type);
   addSharedAuxVariable(var_type, timeDerivativeDensityName(), params);
 }
