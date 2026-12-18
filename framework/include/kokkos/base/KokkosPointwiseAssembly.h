@@ -106,13 +106,17 @@ template <bool is_vector,
           typename Grad,
           typename Curl>
 KOKKOS_FUNCTION auto
-pointwiseTerms(AssemblyDatum & datum, const unsigned int qp, Value value, Grad grad, Curl curl)
+pointwiseTerms(AssemblyDatum & datum,
+               const unsigned int qp,
+               [[maybe_unused]] Value value,
+               [[maybe_unused]] Grad grad,
+               [[maybe_unused]] Curl curl)
 {
   using Field = PointwiseField<is_vector>;
 
   PointwiseTerms<typename Field::Coefficient, typename Field::GradCoefficient> terms{};
 
-  const auto JxW = datum.JxW(qp);
+  [[maybe_unused]] const auto JxW = datum.JxW(qp);
 
   if constexpr (has_value)
     terms.value = JxW * value();
@@ -131,8 +135,8 @@ template <bool is_vector, bool has_value, bool has_grad, bool has_curl, typename
 KOKKOS_FUNCTION Real
 contractTerms(const Terms & terms,
               AssemblyDatum & datum,
-              const unsigned int i,
-              const unsigned int qp)
+              [[maybe_unused]] const unsigned int i,
+              [[maybe_unused]] const unsigned int qp)
 {
   using Field = PointwiseField<is_vector>;
 
@@ -252,7 +256,9 @@ struct TrialQuantities<true>
 
 template <bool vector_trial, bool value, bool grad, bool curl>
 KOKKOS_FUNCTION TrialQuantities<vector_trial>
-trialQuantities(AssemblyDatum & datum, const unsigned int j, const unsigned int qp)
+trialQuantities(AssemblyDatum & datum,
+                [[maybe_unused]] const unsigned int j,
+                [[maybe_unused]] const unsigned int qp)
 {
   TrialQuantities<vector_trial> trial{};
 
