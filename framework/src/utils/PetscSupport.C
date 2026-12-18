@@ -414,7 +414,7 @@ petscSetOptions(const PetscOptions & po,
 }
 
 void
-petscSetUserOptions(const PetscOptions & po, const FEProblemBase & problem)
+petscSetExternalSolverOptions(const PetscOptions & po, const FEProblemBase & problem)
 {
   // The database is not cleared, so options set when PETSc was initialized, such as those of
   // PETSC_OPTIONS or a .petscrc file, are kept; the options below override them. The options are

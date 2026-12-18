@@ -104,14 +104,14 @@ void petscSetOptions(const PetscOptions & po,
                      FEProblemBase * problem);
 
 /**
- * A function for setting in PETSc only the options the user supplied to MOOSE, in the input file
- * or on the command line. Unlike petscSetOptions, it omits the options MOOSE derives for its own
- * nonlinear solve (solve type, line search, converged-reason flags), keeps the options already in
- * the database, such as those of PETSC_OPTIONS, and does not apply vector or matrix types to the
- * libMesh systems, so it suits a solver that MOOSE does not set up, such as the one of an
- * ExternalProblem.
+ * A function for setting in PETSc the options of a solver outside MOOSE's libMesh systems, such as
+ * the one of an ExternalProblem. It inserts only the options the user supplied to MOOSE, in the
+ * input file or on the command line. Unlike petscSetOptions, it omits the options MOOSE derives
+ * for its own solves (solve type, line search, converged-reason flags, preconditioner defaults),
+ * keeps the options already in the database, such as those of PETSC_OPTIONS, and does not apply
+ * vector or matrix types to the libMesh systems. MOOSE solves must use petscSetOptions instead.
  */
-void petscSetUserOptions(const PetscOptions & po, const FEProblemBase & problem);
+void petscSetExternalSolverOptions(const PetscOptions & po, const FEProblemBase & problem);
 
 /**
  * Set the default options for a KSP
