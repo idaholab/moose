@@ -82,7 +82,10 @@ together, by default with a field-split preconditioner and crossflow damping
   `central_difference` one; the solve then diverges, often with a negative enthalpy or a growing
   pressure error. Refining the axial mesh or using `central_difference` restores a converging solve.
 - +Other options+ of the monolithic solve can be passed as PETSc options prefixed with
-  `-scm_monolithic_`, for example `-scm_monolithic_ksp_monitor` to follow its convergence.
+  `-scm_monolithic_`, for example `-scm_monolithic_ksp_monitor` to follow its convergence. With
+  `fieldsplit_lu`, the factorization of a split can be replaced, for example with
+  `-scm_monolithic_fieldsplit_0_pc_type ilu`. The prefixes of the other solvers are listed in
+  [PETSc options of the SCM solvers](petsc_options.md).
 
 ## The displacement variable
 
