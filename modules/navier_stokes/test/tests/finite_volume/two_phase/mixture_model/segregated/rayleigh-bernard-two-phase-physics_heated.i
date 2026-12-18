@@ -1,6 +1,6 @@
-# Heated two-phase Rayleigh-Benard cavity with the linear FV discretization. This is the only
-# linear FV test where the two-phase mixture Physics drives an enthalpy solve (mixture rho, cp and
-# k, with buoyancy from a temperature-dependent density).
+# Heated two-phase Rayleigh-Benard cavity with the linear FV discretization. In this test the
+# two-phase mixture Physics drives an enthalpy solve (mixture rho, cp and k, with buoyancy from a
+# temperature-dependent density).
 #
 # The density depends on temperature only and the cavity is sealed, so total mass cannot be
 # conserved while the temperature changes: no pressure can absorb the density change. The flow is

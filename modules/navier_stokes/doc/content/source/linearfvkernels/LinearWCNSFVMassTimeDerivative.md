@@ -11,10 +11,16 @@ This elemental kernel adds the mass storage term of the weakly-compressible cont
 \end{equation}
 
 to the pressure equation of the segregated [SIMPLE.md] and [PIMPLE.md] solvers, with $\epsilon$
-the porosity. Without it the pressure equation enforces $\nabla \cdot (\rho \mathbf{u}) = 0$, and
-the conservative time derivatives of the momentum and energy equations gain a spurious
-$\phi \, \partial \rho / \partial t$ term. For a gas with nearly constant $\rho h$, such as helium,
-this term cancels almost all of the fluid heat capacity.
+the porosity. Without it the pressure equation enforces $\nabla \cdot (\rho \mathbf{u}) = 0$.
+The conservative storage term of a transported quantity $\phi$, such as the velocity or the
+specific enthalpy $h$, expands as
+$\partial (\rho \phi) / \partial t = \rho \, \partial \phi / \partial t + \phi \, \partial \rho / \partial t$.
+The continuity equation should cancel the second term against $\phi \nabla \cdot (\rho \mathbf{u})$
+from the advection term, but with $\nabla \cdot (\rho \mathbf{u}) = 0$ it remains. The energy
+storage term is then $\partial (\rho h) / \partial t$ instead of $\rho \, \partial h / \partial t$.
+For an ideal gas at nearly constant pressure, such as helium, $\rho \propto 1 / T$, so
+$\rho h = \rho c_p T$ is nearly constant while the temperature changes. The storage term, and with
+it the fluid heat capacity, then nearly vanishes.
 
 The density time derivative is that of the stored density
 [!param](/LinearFVKernels/LinearWCNSFVMassTimeDerivative/rho), which must come from the same
