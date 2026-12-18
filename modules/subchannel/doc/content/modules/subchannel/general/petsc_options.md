@@ -65,13 +65,28 @@ PETSc solver for them.
 | `scm_monolithic_` | Flow KSP of the monolithic algorithm | FGMRES, [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) |
 | `scm_enthalpy_` | Enthalpy KSP of the implicit algorithms | GMRES, Jacobi preconditioner |
 
-### Segregated algorithms
+### Segregated algorithms id=segregated-algorithms
 
 In both segregated algorithms, the crossflow is the only nonlinear PETSc solve. The SNES applies
 Newton's method with a backtracking line search to the crossflow residual. Its Jacobian is never
 formed: each linear Newton step is solved with GMRES and no preconditioner, and the action of the
 Jacobian is approximated by finite differences of the residual (Jacobian-free Newton-Krylov,
 JFNK).
+
+The crossflow solver reads both nonlinear options, such as `-scm_crossflow_snes_rtol`, and the
+options of the linear solve of each Newton step, such as `-scm_crossflow_ksp_rtol`. Because the
+Jacobian exists only as a matrix-free operator, the choices are restricted:
+
+- `-scm_crossflow_snes_type` can be `newtonls`, the default, or `ksponly`, which takes a single
+  Newton step. The trust-region method `newtontr` needs the transpose of the Jacobian, which the
+  matrix-free operator does not provide, and the Newton-free methods (`qn`, `ngmres`, `anderson`,
+  `nrichardson`, `ncg`) are not supported.
+- The linear Newton steps need GMRES with a long restart; the default restart is 1000. Changing
+  `-scm_crossflow_ksp_type` resets the restart to the PETSc default of 30, so `fgmres` also needs
+  `-scm_crossflow_ksp_gmres_restart 1000`. Methods without a restart, such as `bcgs`, are not
+  suited to this Jacobian.
+- `-scm_crossflow_pc_type` must stay `none`: there is no assembled matrix to factor, and the
+  matrix-free operator does not provide the diagonal that `jacobi` needs.
 
 In the axial-sweep algorithm, the residual evaluation marches downstream cell by cell. The
 crossflow solver is the only PETSc solver. The latest crossflow iterate is used to update the
@@ -96,9 +111,9 @@ There is no Newton solve: each monolithic solve is one Picard step, a linear sol
 coefficients are evaluated at the previous iterate. The axial momentum equation sees the
 crossflow, and the lateral momentum equation the mass flow, only through such coefficients. The
 advective flux and the friction factor use the previous mass flow, and the density, viscosity,
-and turbulent crossflow come from the previous enthalpy and mass flow. The outer temperature and
-pressure iterations repeat these solves until the lagged values converge; see
-[Monolithic algorithm](subchannel_theory.md#monolithic).
+and turbulent crossflow come from the previous enthalpy and mass flow. The outer iterations
+alternate the monolithic solve of mass, axial momentum, and crossflow with the enthalpy solve until
+the lagged values converge; see [Monolithic algorithm](subchannel_theory.md#monolithic).
 
 With the `fieldsplit_ilu` and `fieldsplit_lu` preconditioners, PETSc gives each split a prefix of
 its own, listed in [scm-petsc-fieldsplit-prefixes]. With `fieldsplit_lu`, SCM sets the diagonal block of each split to an
@@ -160,14 +175,13 @@ defaults, so a PETSc option of the same solver overrides them.
 
 ## Examples
 
-Tighter linear tolerance and a longer restart for the monolithic solver:
+Residual history and convergence reason of the monolithic solver, whose tolerances and restart are
+set with the problem parameters above:
 
 ```
 [Executioner]
   type = Steady
-  petsc_options = '-scm_monolithic_ksp_converged_reason'
-  petsc_options_iname = '-scm_monolithic_ksp_rtol -scm_monolithic_ksp_gmres_restart'
-  petsc_options_value = '1e-8 200'
+  petsc_options = '-scm_monolithic_ksp_monitor_true_residual -scm_monolithic_ksp_converged_reason'
 []
 ```
 
@@ -182,33 +196,37 @@ An exact factorization of the pressure split and ILU(1) on the crossflow split, 
 []
 ```
 
-Tolerances, iteration limit, and line search of the crossflow solver of the segregated algorithms:
+Tolerance, iteration limit, and line search of the crossflow solver of the segregated algorithms,
+and the tolerance of its linear Newton steps:
 
 ```
 [Executioner]
   type = Steady
   petsc_options = '-scm_crossflow_snes_converged_reason'
-  petsc_options_iname = '-scm_crossflow_snes_rtol -scm_crossflow_snes_max_it -scm_crossflow_snes_linesearch_type'
-  petsc_options_value = '1e-8 50 basic'
+  petsc_options_iname = '-scm_crossflow_snes_rtol -scm_crossflow_snes_max_it -scm_crossflow_snes_linesearch_type -scm_crossflow_ksp_rtol'
+  petsc_options_value = '1e-8 50 basic 1e-6'
 []
 ```
 
-Mass flow, pressure, and enthalpy solvers of the implicit-segregated algorithm:
+Krylov solvers and preconditioners of the mass flow, pressure, and enthalpy solves of the
+implicit-segregated algorithm:
 
 ```
 [Executioner]
   type = Transient
-  petsc_options_iname = '-scm_mdot_ksp_type -scm_mdot_pc_type -scm_pressure_pc_type -scm_enthalpy_pc_type'
-  petsc_options_value = 'bcgs ilu lu ilu'
+  petsc_options_iname = '-scm_mdot_ksp_type -scm_mdot_pc_type -scm_pressure_ksp_type -scm_pressure_pc_type -scm_enthalpy_ksp_type -scm_enthalpy_pc_type'
+  petsc_options_value = 'bcgs ilu gmres lu bcgs ilu'
 []
 ```
 
 ## Limitations
 
-- The crossflow solver is matrix-free, so there is no matrix to build a preconditioner from;
-  `-scm_crossflow_pc_type` must stay `none`.
-- The monolithic matrix is a nested PETSc matrix, which only MUMPS can factor. With
-  `monolithic_preconditioner = lu`, `-scm_monolithic_pc_factor_mat_solver_type` cannot select
-  another solver.
+- The crossflow Jacobian is matrix-free, which restricts the nonlinear method, the Krylov
+  method, and the preconditioner of the crossflow solver; see
+  [Segregated algorithms](#segregated-algorithms).
+- The monolithic matrix is a nested PETSc matrix (MATNEST). Of PETSc's LU solvers, only MUMPS
+  factors it directly; SuperLU_DIST, STRUMPACK, and PETSc's own LU reject it. With
+  `monolithic_preconditioner = lu`, `-scm_monolithic_pc_factor_mat_solver_type` therefore cannot
+  select another solver.
 - `-log_view` is read when PETSc is initialized, before the input file, so it can only be passed
   on the command line.
