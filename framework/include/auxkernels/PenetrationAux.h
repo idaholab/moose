@@ -66,6 +66,9 @@ protected:
   const bool _has_mapped_primary_gap_offset;
   MooseVariable * _mapped_primary_gap_offset_var;
 
+  /// Sum of the gap offsets given as numbers instead of variables
+  const Real _constant_gap_offset;
+
 public:
   static const Real NotPenetrated;
 };
