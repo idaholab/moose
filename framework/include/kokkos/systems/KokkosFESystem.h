@@ -446,8 +446,14 @@ FESystem::getVectorDofADValue(const dof_id_type dof, TagID tag, const Real seed)
 {
   ADReal value = _vectors[tag][dof];
 
+  // The value has no derivatives yet, so the seeded DOF is the only entry
   if (seed != 0)
-    value.derivatives().insert(dof) = seed;
+  {
+    auto & derivatives = value.derivatives();
+    derivatives.resize(1);
+    derivatives.raw_index(0) = dof;
+    derivatives.raw_at(0) = seed;
+  }
 
   return value;
 }
