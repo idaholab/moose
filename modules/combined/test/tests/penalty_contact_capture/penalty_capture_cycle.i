@@ -136,6 +136,9 @@
   solve_type = NEWTON
   # The default line search diverges on this problem
   line_search = none
+  # Converges well above the roundoff level of the residual (about 1e-8), so that the number of
+  # nonlinear iterations does not depend on the platform
+  nl_abs_tol = 1e-5
   # Exact linear solves make the nonlinear iteration count independent of the partitioning
   petsc_options_iname = '-pc_type'
   petsc_options_value = 'lu'
