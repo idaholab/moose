@@ -9,6 +9,7 @@
     required_python_packages = 'sympy'
     capabilities = 'mumps'
     heavy = True
+    min_slots = 2 # 307 MB per slot observed during https://civet.inl.gov/job/4470779/ during step Heavy test moose found in recipe file recipes/moosebuild/moose/branch_next/Test_heavy.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [p2p1]
     type = MMSTest
@@ -18,6 +19,7 @@
     required_python_packages = 'sympy'
     capabilities = 'mumps'
     heavy = True
+    min_slots = 2 # 308 MB per slot observed during https://civet.inl.gov/job/4470779/ during step Heavy test moose found in recipe file recipes/moosebuild/moose/branch_next/Test_heavy.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [p2p0]
     type = MMSTest
@@ -27,6 +29,7 @@
     required_python_packages = 'sympy'
     capabilities = 'mumps'
     heavy = True
+    min_slots = 2 # 309 MB per slot observed during https://civet.inl.gov/job/4470779/ during step Heavy test moose found in recipe file recipes/moosebuild/moose/branch_next/Test_heavy.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [p1p1]
     type = MMSTest

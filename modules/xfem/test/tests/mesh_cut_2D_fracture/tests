@@ -72,7 +72,7 @@
     csvdiff = 'inclined_center_crack_out.csv'
     # XFEM requires --enable-unique-ids in libmesh
     capabilities = 'unique_id & method=opt'
-    min_slots = 2 # significant memory usage
+    min_slots = 3 # 359 MB per slot observed during https://civet.inl.gov/job/4470791/ during step Test xfem restep found in recipe file recipes/moosebuild/moose/branch_next/Modules_restep.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     requirement = 'The XFEM module shall reproduce results from literature of interaction integrals for an '
                   'inclined crack in a plate under a far-field load.'
   []

@@ -132,6 +132,7 @@
       abs_zero = 1e-8
       detail = 'with a quadrilateral mesh in XY geometry, with mass flow measured using either a variable or material property,'
       cli_args = "Outputs/file_base='diverging_PINSFV_quad_xy'"
+      min_slots = 2 # 315 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [pinsfv_quad_rz]
       type = CSVDiff

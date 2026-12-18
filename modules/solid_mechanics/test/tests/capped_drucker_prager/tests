@@ -87,5 +87,6 @@
     abs_zero = 1.0E-5
     cli_args = '--no-trap-fpe Mesh/nx=100 Mesh/ny=55 Mesh/xmax=100 Mesh/ymax=55'
     heavy = true
+    min_slots = 2 # 432 MB per slot observed during https://civet.inl.gov/job/4470779/ during step Heavy Test Modules found in recipe file recipes/moosebuild/moose/branch_next/Test_heavy.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

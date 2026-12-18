@@ -33,5 +33,6 @@
     requirement = 'The system shall provide an ability to solve a 2D flux divergence problem with nonlinear diffusivity.'
     issues = '#31531'
     design = 'kernels/ADFluxDivergence.md materials/ADFluxFromGradientMaterial.md'
+    min_slots = 2 # 305 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

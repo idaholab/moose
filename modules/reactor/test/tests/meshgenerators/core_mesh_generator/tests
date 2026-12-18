@@ -379,6 +379,7 @@
     csvdiff = 'core_with_drum_depletion_id_pin_type_out_region_volumes_0002.csv'
     recover = false
     mesh_mode = REPLICATED
+    min_slots = 2 # 392 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [csg]
     requirement = 'The system shall generate the Constructive Solid Geometry (CSG) representation of a '
@@ -412,6 +413,7 @@
                   Mesh/pin2/duct_halfpitch='0.6'
                   Outputs/file_base=core_hex_duct_het_empty_out
                   --csg-only"
+      min_slots = 2 # 353 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [core_hex_periphery]
       detail = '3D hexagonal core surrounded by a peripheral ring'

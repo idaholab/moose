@@ -14,6 +14,7 @@
                                                     291   2     3'"
       capabilities = 'method=opt'
       detail = "nearest point surrogate, "
+      min_slots = 2 # 407 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [poly_chaos_uniform_mc]
       type = CheckFiles
@@ -30,6 +31,7 @@
       check_files = 'uniform_quad_poly_chaos_avg.rd/data uniform_quad_poly_chaos_max.rd/data'
       capabilities = 'method=opt'
       detail = "polynomial chaos with uniform parameter distribution and quadrature sampling, "
+      min_slots = 2 # 406 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [poly_chaos_normal_mc]
       type = CheckFiles
@@ -46,6 +48,7 @@
       check_files = 'normal_quad_poly_chaos_avg.rd/data normal_quad_poly_chaos_max.rd/data'
       capabilities = 'method=opt'
       detail = "and polynomial chaos with normal parameter distribution and quadrature sampling."
+      min_slots = 2 # 406 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [evaluate_uniform]

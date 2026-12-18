@@ -452,6 +452,7 @@
     requirement = 'The system shall, when modeling a Peaceman borehole, reproduce the constant-unit_weight wellbore pressure when the temperature-dependent fluid density is constant (thermal_expansion=0), since the trapezoidal density integral then telescopes to the constant-unit_weight formula'
     design = 'porous_flow/tests/dirackernels/dirackernels_tests.md porous_flow/sinks.md PorousFlowPeacemanBorehole.md'
     issues = '#33700'
+    min_slots = 2 # 395 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [bh07]
     type = 'CSVDiff'
@@ -485,6 +486,7 @@
     requirement = 'The system shall be able to model multiple Peaceman boreholes to inject and extract fluid in different locations'
     design = 'porous_flow/tests/dirackernels/dirackernels_tests.md porous_flow/sinks.md PorousFlowPeacemanBorehole.md'
     issues = '#7992 #8139'
+    min_slots = 2 # 397 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [strain_at_nearest_qp]
     type = RunApp

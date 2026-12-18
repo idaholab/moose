@@ -133,6 +133,7 @@
       scale_refine = 5
       detail = "with automatic differentiation, and"
       cli_args = 'AD=AD Outputs/file_base=ad_matdiffusion_out'
+      min_slots = 2 # 307 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
   [matdiffusion_coupled]
@@ -153,6 +154,7 @@
       scale_refine = 5
       detail = "with automatic differentiation, and"
       cli_args = 'AD=AD Outputs/file_base=ad_matdiffusion_coupled_out'
+      min_slots = 2 # 308 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
 []

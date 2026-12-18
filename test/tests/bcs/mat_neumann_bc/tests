@@ -12,5 +12,6 @@
     input = 'ad_mat_neumann.i'
     exodiff = 'ad_mat_neumann_out.e'
     requirement = 'The system shall support applying a material property as a Neumann boundary condition using AD.'
+    min_slots = 2 # 308 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []
