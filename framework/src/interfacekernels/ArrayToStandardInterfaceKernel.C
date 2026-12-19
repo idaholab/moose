@@ -216,8 +216,11 @@ ArrayToStandardInterfaceKernel::computeElemNeighJacobianBlock(Moose::DGJacobianT
 
   // The qp blocks have all neighbor components as rows on the secondary side and as columns for a
   // neighbor jvar, of which the component of each standard variable is selected
-  const int ivar_index = elem_row ? -1 : neighborVariableIndex(ivar.number());
-  const int jvar_index = elem_col ? -1 : neighborVariableIndex(jvar.number());
+  const auto ivar_index = elem_row ? libMesh::invalid_uint : neighborVariableIndex(ivar.number());
+  const auto jvar_index = elem_col ? libMesh::invalid_uint : neighborVariableIndex(jvar.number());
+  mooseAssert((ivar_index == libMesh::invalid_uint || ivar.sys().number() == _sys.number()) &&
+                  (jvar_index == libMesh::invalid_uint || jvar.sys().number() == _sys.number()),
+              "Should not try to assemble for another system at this time");
 
   for (_qp = 0; _qp < _qrule->n_points(); _qp++)
   {
@@ -229,10 +232,10 @@ ArrayToStandardInterfaceKernel::computeElemNeighJacobianBlock(Moose::DGJacobianT
       for (_j = 0; _j < nphi; _j++)
       {
         const RealEigenMatrix block = computeQpArrayOffDiagJacobian(type, jvar);
-        _work_matrix = block.block(ivar_index < 0 ? 0 : ivar_index,
-                                   jvar_index < 0 ? 0 : jvar_index,
-                                   ivar_index < 0 ? block.rows() : 1,
-                                   jvar_index < 0 ? block.cols() : 1) *
+        _work_matrix = block.block(ivar_index == libMesh::invalid_uint ? 0 : ivar_index,
+                                   jvar_index == libMesh::invalid_uint ? 0 : jvar_index,
+                                   ivar_index == libMesh::invalid_uint ? block.rows() : 1,
+                                   jvar_index == libMesh::invalid_uint ? block.cols() : 1) *
                        _JxW[_qp] * _coord[_qp];
         _assembly.saveFullLocalArrayJacobian(
             _local_ke, _i, ntest, _j, nphi, ivar.number(), jvar.number(), _work_matrix);
