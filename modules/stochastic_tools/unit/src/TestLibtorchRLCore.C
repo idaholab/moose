@@ -166,9 +166,8 @@ TEST(LibtorchRLCoreTest, PPOLossUsesStoredLogProbabilityAndValueTarget)
   LibtorchRLMiniBatch batch;
   batch.observations = torch::zeros({1, 1}, torch::TensorOptions().dtype(torch::kDouble));
   batch.actions = torch::zeros({1, 1}, torch::TensorOptions().dtype(torch::kDouble));
-  batch.old_log_probabilities =
-      torch::tensor({{-0.5 * std::log(2.0 * libMesh::pi)}},
-                    torch::TensorOptions().dtype(torch::kDouble));
+  batch.old_log_probabilities = torch::tensor({{-0.5 * std::log(2.0 * libMesh::pi)}},
+                                              torch::TensorOptions().dtype(torch::kDouble));
   batch.value_targets = torch::tensor({{1.5}}, torch::TensorOptions().dtype(torch::kDouble));
   batch.advantages = torch::tensor({{2.0}}, torch::TensorOptions().dtype(torch::kDouble));
 
@@ -404,8 +403,7 @@ TEST(LibtorchRLCoreTest, TrajectoryBufferFlattensTrajectoriesInOrder)
   EXPECT_TRUE(torch::equal(batch.actions, torch::tensor({{-10.0}, {-11.0}, {-20.0}}, options)));
   EXPECT_TRUE(torch::equal(batch.log_probabilities, torch::zeros({3, 1}, options)));
   EXPECT_TRUE(torch::equal(batch.rewards, torch::tensor({{10.0}, {11.0}, {20.0}}, options)));
-  EXPECT_TRUE(
-      torch::equal(batch.value_targets, torch::tensor({{0.10}, {0.11}, {0.20}}, options)));
+  EXPECT_TRUE(torch::equal(batch.value_targets, torch::tensor({{0.10}, {0.11}, {0.20}}, options)));
   EXPECT_TRUE(torch::equal(batch.advantages, torch::tensor({{1.0}, {1.1}, {2.0}}, options)));
 
   buffer.clear();

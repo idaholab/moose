@@ -1,17 +1,18 @@
 # TriangleManifold
 
-`TriangleManifold` classifies points against a closed, consistently oriented
-triangulated (`TRI3`) surface mesh in 3-D. Given a prepared 2-D surface mesh it
+`TriangleManifold` classifies points against closed triangulated (`TRI3`) shells
+in 3-D. The facets of each shell must be consistently oriented. Given a prepared 2-D surface mesh it
 validates that the mesh forms a closed 2-manifold, builds a lightweight yz-plane
 acceleration grid, and answers point-in-solid queries.
 
-Containment is resolved in three stages:
-
-1. a cheap global bounding-box rejection;
-2. near-surface detection via a pre-built point locator (points within
-   `surface_tolerance` of the surface are treated as on the surface);
-3. odd/even parity counting along a fixed +x ray, with an automatic fallback to a
-   solid-angle accumulation test when the ray grazes a triangle edge or vertex.
+The classifier first rejects points outside the global bounding box expanded by
+`surface_tolerance`. It then queries the yz grid and checks the distance to the
+candidate triangles. Points within `surface_tolerance` of a triangle are on the
+surface. At other points it counts intersections along a fixed +x ray. An odd
+count indicates the interior. When the ray grazes an edge or vertex, the
+classifier sums the oriented solid angles, divides by $4\pi$, and takes the
+parity of the nearest integer. Reversing an entire shell preserves this parity,
+including for nested shells around a cavity.
 
 The class exposes `contains()`, which returns true for interior and on-surface
 points, and `sideness()`, which returns `SurfaceSide::INSIDE`, `::OUTSIDE`, or

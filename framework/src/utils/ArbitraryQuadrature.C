@@ -30,7 +30,7 @@ void
 ArbitraryQuadrature::setPoints(const std::vector<Point> & points)
 {
   _points = points;
-  _weights.resize(points.size(), 1.0);
+  _weights.assign(points.size(), 1.0);
 }
 
 void

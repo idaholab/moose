@@ -277,6 +277,51 @@ TEST_F(TriangleManifoldTest, sidenessOnEdge)
   EXPECT_EQ(manifold.sideness(Point(1.0, 0.0, 0.5)), SurfaceGeometry::SurfaceSide::ON);
 }
 
+TEST_F(TriangleManifoldTest, nestedShellParity)
+{
+  // The decimal coordinates of the hollow-box benchmark exercise roundoff on a face diagonal.
+  const std::array<Point, 2> outer_bounds = {Point(0.12, 0.15, 0.21), Point(0.88, 0.85, 0.79)};
+  const std::array<Point, 2> inner_bounds = {Point(0.28, 0.32, 0.38), Point(0.72, 0.68, 0.62)};
+  for (const bool reverse_outer : {false, true})
+    for (const bool reverse_inner : {false, true})
+    {
+      libMesh::ReplicatedMesh mesh(_app->comm());
+      mesh.set_mesh_dimension(2);
+      mesh.set_spatial_dimension(3);
+      const auto outer = addCubeNodes(mesh, Point(0, 0, 0));
+      std::array<libMesh::Node *, 8> inner;
+      for (const auto i : index_range(outer))
+      {
+        Point inner_point;
+        for (const auto d : make_range(3u))
+        {
+          const bool upper = (*outer[i])(d) != 0.0;
+          inner_point(d) = inner_bounds[upper](d);
+          (*outer[i])(d) = outer_bounds[upper](d);
+        }
+        inner[i] = mesh.add_point(inner_point);
+      }
+      for (const auto & face : cube_faces)
+      {
+        addTri(mesh,
+               outer[face[0]],
+               outer[face[reverse_outer ? 2 : 1]],
+               outer[face[reverse_outer ? 1 : 2]]);
+        addTri(mesh,
+               inner[face[0]],
+               inner[face[reverse_inner ? 2 : 1]],
+               inner[face[reverse_inner ? 1 : 2]]);
+      }
+      mesh.prepare_for_use();
+      TriangleManifold manifold(mesh, 1e-6);
+
+      // The probes at y == z bisect face diagonals. The offset cavity probe is a clean crossing.
+      EXPECT_FALSE(manifold.contains(Point(0.5, 0.5, 0.5)));
+      EXPECT_FALSE(manifold.contains(Point(0.5, 0.501, 0.5)));
+      EXPECT_TRUE(manifold.contains(Point(0.8, 0.5, 0.5)));
+    }
+}
+
 TEST_F(TriangleManifoldTest, multiCrossingTwoCubes)
 {
   auto mesh = makeTwoCubesMesh(_app->comm());

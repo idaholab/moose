@@ -244,4 +244,3 @@ TEST_F(IdealRealGasMixtureFluidPropertiesTest, threeComponents)
 
   Moose::_throw_on_warning = original_throw_on_warning;
 }
-

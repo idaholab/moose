@@ -35,6 +35,7 @@ FSI                         := no
 FUNCTIONAL_EXPANSION_TOOLS  := no
 GEOCHEMISTRY                := no
 HEAT_TRANSFER               := no
+IMMERSED_BOUNDARY_METHOD    := no
 LEVEL_SET                   := no
 MISC                        := no
 NAVIER_STOKES               := no
