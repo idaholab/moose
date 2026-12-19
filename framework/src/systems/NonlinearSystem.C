@@ -90,6 +90,15 @@ compute_postcheck(const NumericVector<Number> & old_soln,
   p->computePostCheck(
       sys, old_soln, search_direction, new_soln, changed_search_direction, changed_new_soln);
 }
+
+void
+reinit_libmesh_dirichlet_values(NonlinearImplicitSystem & sys)
+{
+  FEProblemBase * p =
+      sys.get_equation_systems().parameters.get<FEProblemBase *>("_fe_problem_base");
+  const bool only_if_time_changed = true;
+  p->getNonlinearSystemBase(sys.number()).reinitLibmeshDirichletValues(only_if_time_changed);
+}
 } // namespace Moose
 
 NonlinearSystem::NonlinearSystem(FEProblemBase & fe_problem, const std::string & name)
@@ -153,6 +162,11 @@ NonlinearSystem::solve()
   if (_fe_problem.hasDampers() || _fe_problem.shouldUpdateSolution() ||
       _fe_problem.needsPreviousNewtonIteration())
     _nl_implicit_sys.nonlinear_solver->postcheck = Moose::compute_postcheck;
+
+  // A multi-stage time integrator takes each stage solve at its own time. libMesh calls this hook
+  // before each nonlinear solve, so the libMesh Dirichlet values follow the stage time.
+  if (hasTimeDependentLibmeshDirichletBCs())
+    _nl_implicit_sys.nonlinear_solver->user_presolve = Moose::reinit_libmesh_dirichlet_values;
 
   if (shouldEvaluatePreSMOResidual())
   {
