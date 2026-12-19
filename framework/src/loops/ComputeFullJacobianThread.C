@@ -276,6 +276,8 @@ ComputeFullJacobianThread::computeOnInterface(BoundaryID bnd_id)
         if (interface_kernel->variable().number() == ivar)
           interface_kernel->computeElementOffDiagJacobian(jvar);
 
+        // we check both the index being for a neighbor variable, and the system
+        // of the variable being the system of the interface kernel
         if (interface_kernel->isNeighborVariable(_nl.number(), ivar))
           interface_kernel->computeNeighborRowOffDiagJacobian(ivar, jvar);
       }

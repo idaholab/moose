@@ -96,18 +96,22 @@ bool
 ArrayToStandardInterfaceKernel::isNeighborVariable(const unsigned int sys_num,
                                                    const unsigned int var_num) const
 {
-  return neighborVariableIndex(sys_num, var_num) >= 0;
+  const auto k = neighborVariableIndex(var_num);
+  if (k == libMesh::invalid_uint)
+    return false;
+  // in case the system index passed did not match the system of the neighbor variable
+  return _neighbor_standard_vars[k]->sys().number() == sys_num;
 }
 
-int
-ArrayToStandardInterfaceKernel::neighborVariableIndex(const unsigned int sys_num,
-                                                      const unsigned int var_num) const
+unsigned int
+ArrayToStandardInterfaceKernel::neighborVariableIndex(const unsigned int var_num) const
 {
   for (const auto k : index_range(_neighbor_standard_vars))
-    if (_neighbor_standard_vars[k]->number() == var_num &&
-        _neighbor_standard_vars[k]->sys().number() == sys_num)
+    // we impose for all the neighbors to be in the same system so we
+    // don't need to worry about multiple variables with the same number in different systems
+    if (_neighbor_standard_vars[k]->number() == var_num)
       return k;
-  return -1;
+  return libMesh::invalid_uint;
 }
 
 void
@@ -212,8 +216,8 @@ ArrayToStandardInterfaceKernel::computeElemNeighJacobianBlock(Moose::DGJacobianT
 
   // The qp blocks have all neighbor components as rows on the secondary side and as columns for a
   // neighbor jvar, of which the component of each standard variable is selected
-  const int ivar_index = elem_row ? -1 : neighborVariableIndex(_sys.number(), ivar.number());
-  const int jvar_index = elem_col ? -1 : neighborVariableIndex(_sys.number(), jvar.number());
+  const int ivar_index = elem_row ? -1 : neighborVariableIndex(ivar.number());
+  const int jvar_index = elem_col ? -1 : neighborVariableIndex(jvar.number());
 
   for (_qp = 0; _qp < _qrule->n_points(); _qp++)
   {

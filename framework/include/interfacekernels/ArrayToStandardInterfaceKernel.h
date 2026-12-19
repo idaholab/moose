@@ -100,9 +100,11 @@ private:
   /// The standard variables in 'neighbor_var', checked for consistency
   std::vector<const MooseVariable *> getStandardNeighborVariables() const;
 
-  /// Index into _neighbor_standard_vars of the neighbor variable with number \p var_num in the
-  /// system of \p sys_num, or -1 if none
-  int neighborVariableIndex(const unsigned int sys_num, const unsigned int var_num) const;
+  /// Index into _neighbor_standard_vars of the neighbor variable with number \p var_num
+  /// This API does not distinguish between systems, it's the caller's responsibility to verify
+  /// \p var_num is the index into the system of the neighbor variables
+  /// Returns libMesh::invalid_uint if not a neighbor
+  unsigned int neighborVariableIndex(const unsigned int var_num) const;
 
   /// Stacks the values and gradients of the standard neighbor variables into the neighbor arrays
   void stackNeighborValues();

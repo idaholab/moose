@@ -38,7 +38,7 @@ public:
   /**
    * Whether the variable with number \p var_num in a system \p sys_num is a
    * variable on the secondary side of this interface kernel.
-   * Kernels with several secondary-side variables override this.
+   * We check the system because the neighbors could be in a different system than the kernel
    */
   virtual bool isNeighborVariable(const unsigned int sys_num, const unsigned int var_num) const;
 
