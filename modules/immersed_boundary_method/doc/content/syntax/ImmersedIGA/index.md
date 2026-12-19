@@ -137,7 +137,7 @@ cells are not part of the geometry; boundary data belong on the immersed surface
 
 !table id=immersed-parameters caption=Defaults.
 | Object | Parameter | Default | Note |
-| :- | :- | :- |
+| :- | :- | :- | :- |
 | `[ImmersedIGA]` | [!param](/ImmersedIGA/ImmersedIGAAction/volume_quadrature) | `moments` | `indicator` works on any background, at lower accuracy. |
 | `[ImmersedIGA]` | [!param](/ImmersedIGA/ImmersedIGAAction/outside_factor) | $10^{-10}$ | Must be positive. |
 | [ImmersedNitscheBC](ImmersedNitscheBC.md) | [!param](/DiracKernels/ImmersedNitscheBC/penalty) | 20 | Scalar problems. The symmetric form lost stability below 10 to 20 for linear and quadratic splines. |
