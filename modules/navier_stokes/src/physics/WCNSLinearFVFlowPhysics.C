@@ -25,6 +25,8 @@ registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_gradient_me
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_linear_fv_kernel");
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_linear_fv_bc");
 registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_functor_material");
+registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_aux_variable");
+registerMooseAction("NavierStokesApp", WCNSLinearFVFlowPhysics, "add_aux_kernel");
 
 InputParameters
 WCNSLinearFVFlowPhysics::validParams()
@@ -98,6 +100,15 @@ WCNSLinearFVFlowPhysics::validParams()
   // No other options so far
   params.set<MooseEnum>("velocity_interpolation") = "rc";
   params.suppressParameter<MooseEnum>("velocity_interpolation");
+
+  params.addParam<MooseFunctorName>(
+      "density_pressure_derivative",
+      "The derivative of the density with respect to the pressure, which makes the mass time "
+      "derivative implicit in the pressure in weakly-compressible transients. It only affects the "
+      "convergence of the outer iterations. Defaults to the 'd<density>/dpressure' functor of the "
+      "fluid properties material. Set it to 0 if the density does not depend on the solved "
+      "pressure.");
+  params.addParamNamesToGroup("density_pressure_derivative", "Material properties");
 
   // Rhie-Chow
   params.transferParam<MooseEnum>(RhieChowMassFlux::validParams(), "pressure_projection_method");
@@ -274,6 +285,47 @@ WCNSLinearFVFlowPhysics::addSolverVariables()
                    ") supplied to the WCNSLinearFVFlowPhysics does not exist!");
 }
 
+bool
+WCNSLinearFVFlowPhysics::storesDensity() const
+{
+  return _has_flow_equations && isTransient() && _compressibility == "weakly-compressible";
+}
+
+MooseFunctorName
+WCNSLinearFVFlowPhysics::timeDerivativeDensityName() const
+{
+  return storesDensity() ? MooseFunctorName(prefix() + NS::density + "_stored") : _density_name;
+}
+
+void
+WCNSLinearFVFlowPhysics::addAuxiliaryVariables()
+{
+  if (!storesDensity())
+    return;
+
+  const std::string var_type = "MooseLinearVariableFVReal";
+  auto params = getFactory().getValidParams(var_type);
+  addSharedAuxVariable(var_type, timeDerivativeDensityName(), params);
+}
+
+void
+WCNSLinearFVFlowPhysics::addAuxiliaryKernels()
+{
+  if (!storesDensity())
+    return;
+
+  // Auxiliary variables are computed before every linear system assembly and at the end of every
+  // outer iteration, so the stored density is always that of the current iterate and its old
+  // state is the converged density of the previous time step
+  const std::string kernel_type = "FunctorAux";
+  InputParameters params = getFactory().getValidParams(kernel_type);
+  assignBlocks(params, _blocks);
+  params.set<AuxVariableName>("variable") = timeDerivativeDensityName();
+  params.set<MooseFunctorName>("functor") = _density_name;
+  params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_NONLINEAR};
+  getProblem().addAuxKernel(kernel_type, prefix() + "store_density", params);
+}
+
 void
 WCNSLinearFVFlowPhysics::addFVKernels()
 {
@@ -337,6 +389,42 @@ WCNSLinearFVFlowPhysics::addPressureCorrectionKernels()
 
     getProblem().addLinearFVKernel(kernel_type, kernel_name, params);
   }
+  if (storesDensity())
+  {
+    std::string kernel_type = "LinearWCNSFVMassTimeDerivative";
+    std::string kernel_name = prefix() + "mass_time";
+
+    InputParameters params = getFactory().getValidParams(kernel_type);
+    assignBlocks(params, _blocks);
+    params.set<LinearVariableName>("variable") = _pressure_name;
+    params.set<MooseFunctorName>(NS::density) = timeDerivativeDensityName();
+    const auto drho_dp = isParamValid("density_pressure_derivative")
+                             ? getParam<MooseFunctorName>("density_pressure_derivative")
+                             : MooseFunctorName("d" + _density_name + "/d" + NS::pressure);
+    params.set<MooseFunctorName>("drho_dp") = drho_dp;
+    if (_porous_medium_treatment)
+      params.set<MooseFunctorName>(NS::porosity) = _flow_porosity_functor_name;
+
+    // Without a pressure boundary, summing the continuity equation over the domain gives
+    // dM/dt = 0. A density that does not depend on the pressure cannot satisfy it while the
+    // temperature changes.
+    bool has_pressure_boundary = false;
+    for (const auto & [_, type] : _momentum_outlet_types)
+      if (type == "fixed-pressure" || type == "fixed-pressure-zero-gradient")
+        has_pressure_boundary = true;
+    for (const auto & [_, type] : _momentum_inlet_types)
+      if (type == "fixed-pressure")
+        has_pressure_boundary = true;
+    if (!has_pressure_boundary && MooseUtils::parsesToReal(drho_dp) &&
+        MooseUtils::convert<Real>(drho_dp) == 0)
+      paramError("density_pressure_derivative",
+                 "A weakly-compressible transient without a pressure boundary needs a density "
+                 "that depends on the pressure: the total mass is fixed, so a density that only "
+                 "depends on the temperature has no solution. Use 'incompressible' for a "
+                 "variable-density flow without the mass time derivative.");
+
+    getProblem().addLinearFVKernel(kernel_type, kernel_name, params);
+  }
 }
 
 void
@@ -347,7 +435,7 @@ WCNSLinearFVFlowPhysics::addMomentumTimeKernels()
 
   InputParameters params = getFactory().getValidParams(kernel_type);
   assignBlocks(params, _blocks);
-  params.set<MooseFunctorName>("factor") = _density_name;
+  params.set<MooseFunctorName>("factor") = timeDerivativeDensityName();
 
   for (const auto d : make_range(dimension()))
   {

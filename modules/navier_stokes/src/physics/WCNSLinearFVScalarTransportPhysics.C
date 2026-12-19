@@ -57,7 +57,7 @@ WCNSLinearFVScalarTransportPhysics::fluidFractionScaled(const MooseFunctorName &
   // The scalars are concentrations per unit fluid volume, so storage, diffusion and sources act on
   // the fluid fraction of the volume. Advection uses the superficial face flux unscaled.
   return _porous_medium_treatment
-             ? addPorosityScaledFunctor(
+             ? addParsedProductFunctor(
                    _flow_equations_physics->getPorosityFunctorName(/*smoothed=*/false), functor)
              : functor;
 }

@@ -59,6 +59,11 @@ pressure gradient enters the next momentum predictor. Thus, every cell-velocity 
 consistent with the latest continuity-preserving face flux without requiring another momentum solve
 inside the PISO sequence.
 
+In weakly-compressible transients, the pressure equation also contains the mass storage term
+described in [WCNSLinearFVFlowPhysics.md]. The density at the new temperature only enters from the
+second outer iteration of a time step on, so [!param](/Executioner/PIMPLE/num_iterations) must be
+at least 2.
+
 ## Example Input Syntax
 
 The problem setup is exactly the same as discussed for [SIMPLE.md], only the executioner

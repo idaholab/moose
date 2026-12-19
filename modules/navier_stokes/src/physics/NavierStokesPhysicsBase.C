@@ -53,10 +53,10 @@ NavierStokesPhysicsBase::addFVAdvectedInterpolationMethod(const MooseEnum & inte
 }
 
 MooseFunctorName
-NavierStokesPhysicsBase::addPorosityScaledFunctor(const MooseFunctorName & porosity,
-                                                  const MooseFunctorName & functor)
+NavierStokesPhysicsBase::addParsedProductFunctor(const MooseFunctorName & first,
+                                                 const MooseFunctorName & second)
 {
-  const MooseFunctorName product_name = prefix() + porosity + "_times_" + functor;
+  const MooseFunctorName product_name = prefix() + first + "_times_" + second;
   if (getProblem().hasFunctor(product_name, /*thread_id=*/0))
     return product_name;
 
@@ -65,7 +65,7 @@ NavierStokesPhysicsBase::addPorosityScaledFunctor(const MooseFunctorName & poros
   std::vector<std::string> functor_names;
   std::vector<std::string> functor_symbols;
   std::vector<std::string> factors;
-  for (const auto & name : {porosity, functor})
+  for (const auto & name : {first, second})
     if (MooseUtils::parsesToReal(name))
       factors.push_back(name);
     else
