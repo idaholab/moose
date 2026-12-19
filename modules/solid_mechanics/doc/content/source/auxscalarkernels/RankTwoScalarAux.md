@@ -36,13 +36,16 @@ Results will have different quality based on the AuxVariable:
   support higher-order elemental variables, these AuxVariables are output by libMesh as nodal variables for visualization
   purposes. Using higher order monomial variables in this way can produce smoother visualizations of results for a properly
   converged simulation.
-- +Nodal Lagrange+ Using an AuxVariable with `family = LAGRANGE` will result in a smooth nodal field of the material property,
-  constructed using [nodal patch recovery](nodal_patch_recovery.md optional=True).
-  `patch_polynomial_order` is set to equal the order of the AuxVariable by default.
-  Use this option for the best (smoothest, most accurate) results, but there is
-  some additional computational cost. Furthermore, this method is suitable +only
-  for serial simulations+ at present.
+- +Nodal Lagrange+ Using `RankTwoScalarAux` with an AuxVariable with `family = LAGRANGE` is
+  deprecated. For a smooth nodal field of a scalar quantity, compute it as a material property with
+  [RankTwoInvariant](RankTwoInvariant.md) or a similar material, then recover it with a
+  [NodalPatchRecoveryMaterialProperty](NodalPatchRecoveryMaterialProperty.md) UserObject and a
+  [NodalPatchRecoveryAux](NodalPatchRecoveryAux.md) AuxKernel. This nodal patch recovery
+  supports block restriction and parallel runs. It reads non-AD properties only; convert an AD
+  property with [MaterialADConverter](MaterialADConverter.md) first, as in the following input.
 !alert-end!
+
+!listing modules/solid_mechanics/test/tests/action/material_output_first_lagrange_manual.i block=Materials/vonmises Materials/vonmises_nonad UserObjects AuxKernels
 
 !syntax parameters /AuxKernels/RankTwoScalarAux
 

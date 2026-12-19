@@ -9,6 +9,7 @@
 
 """Test TestHarness.utils.monitor_processes."""
 
+import mmap
 import os
 import subprocess
 import sys
@@ -289,12 +290,70 @@ class TestProcessMemory(unittest.TestCase):
 class TestMemoryMonitor(unittest.TestCase):
     """Test MemoryMonitor on real processes."""
 
+    def testNoSample(self):
+        """Test that a process will not be sampled unless we add it."""
+        monitor = MemoryMonitor(interval=0.05)
+        monitor.start()
+        try:
+            with run_child("tree", SIZE) as (_, _):
+                all_pids: list[int] = [p.pid for p in psutil.process_iter(["pid"])]
+                time.sleep(0.1)
+                samples = monitor.get_samples()
+                for pid in all_pids:
+                    self.assertIsNone(samples.get(pid))
+        finally:
+            monitor.stop()
+
+    def testNotSampledBeforeExec(self):
+        """Test that a child is not sampled while it is still a fork of this process."""
+        # Memory in this process that a forked child maps until it execs; large
+        # next to SIZE so that sampling the child before exec is detected
+        ballast = bytearray(4 * SIZE)
+        ballast[:: mmap.PAGESIZE] = bytes([1]) * len(
+            range(0, len(ballast), mmap.PAGESIZE)
+        )
+
+        # Sampler passes start at t = 0, 0.4, 0.8 s, and the child is launched just
+        # after t = 0 and delays its exec until about t = 0.6 s, which is otherwise
+        # too short a window to hit reliably. So the pass at t = 0.4 s is the only
+        # one that can see the child before exec, and the next pass does not start
+        # until 0.2 s after Popen returns; a monitor that samples the child before
+        # exec therefore reports that sample first
+        monitor = MemoryMonitor(interval=0.4)
+        monitor.start()
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-c", CHILD, "none", "0", ""],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                preexec_fn=lambda: time.sleep(0.6),
+            )
+            try:
+                # As RunLocal does, only activate the pid once Popen returns,
+                # which is after the exec
+                monitor.set_active_pids({process.pid})
+                deadline = time.monotonic() + 10
+                while (sample := monitor.get_samples().get(process.pid)) is None:
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.01)
+            finally:
+                assert process.stdin is not None
+                process.stdin.close()
+                process.wait(timeout=10)
+        finally:
+            monitor.stop()
+
+        # The first sample is of the exec'd interpreter, which uses a few MiB
+        assert sample.cpu is not None
+        self.assertLess(sample.cpu, SIZE)
+
     def testTree(self):
         """Test that the memory of a child's descendants is added to the child."""
-        monitor = MemoryMonitor(os.getpid(), interval=0.05)
+        monitor = MemoryMonitor(interval=0.05)
         monitor.start()
         try:
             with run_child("tree", SIZE) as (pid, forked_pid):
+                monitor.set_active_pids(set([pid]))
                 expected = measure(pid) + measure(forked_pid)
                 # Wait for a sample taken after the forked process allocated;
                 # sampling takes well under a second, so 10 s is generous
@@ -307,8 +366,8 @@ class TestMemoryMonitor(unittest.TestCase):
         finally:
             monitor.stop()
 
-        # Samples are keyed by direct children of the monitored process only, so
-        # the forked process is not sampled on its own
+        # Samples are keyed by the active pids only, so the forked process is not
+        # sampled on its own
         self.assertNotIn(forked_pid, samples)
         self.assertAlmostEqual(samples[pid].cpu, expected, delta=TOLERANCE)
         # GPU memory is not sampled unless requested
@@ -335,7 +394,7 @@ class TestMemoryMonitor(unittest.TestCase):
         def process_memory(process):
             return None if process.pid in unreadable else measure(process.pid)
 
-        monitor = MemoryMonitor(os.getpid(), interval=0.05, track_gpu=True)
+        monitor = MemoryMonitor(interval=0.05, track_gpu=True)
         with (
             patch("TestHarness.utils.monitor_processes.NvidiaGPUMemory", FakeGPUMemory),
             patch(
@@ -345,6 +404,7 @@ class TestMemoryMonitor(unittest.TestCase):
             monitor.start()
         try:
             with run_child("tree", SIZE) as (pid, forked_pid):
+                monitor.set_active_pids(set([pid]))
                 unreadable.append(forked_pid)
                 gpu_pids.extend([pid, forked_pid])
                 deadline = time.monotonic() + 10
@@ -368,11 +428,12 @@ class TestMemoryMonitor(unittest.TestCase):
         def fail():
             raise RuntimeError("NVML failed")
 
-        monitor = MemoryMonitor(os.getpid(), interval=0.05, track_gpu=True)
+        monitor = MemoryMonitor(interval=0.05, track_gpu=True)
         with patch("TestHarness.utils.monitor_processes.NvidiaGPUMemory", fail):
             monitor.start()
         try:
             with run_child("none") as (pid,):
+                monitor.set_active_pids(set([pid]))
                 deadline = time.monotonic() + 10
                 while (sample := monitor.get_samples().get(pid)) is None:
                     self.assertLess(time.monotonic(), deadline)

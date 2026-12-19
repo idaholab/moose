@@ -69,4 +69,15 @@
       mesh_mode = 'replicated'
     []
   []
+
+  [same_block_twice]
+    type = RunException
+    input = conv_2dblock.i
+    cli_args = "Mesh/blockToMesh/target_blocks='1 2 1'"
+    expect_err = "The block '1' is listed more than once."
+    # The generator does not support distributed meshes
+    mesh_mode = 'replicated'
+    requirement = 'The system shall return an error if a block is listed more than once in the blocks to extract into a new mesh.'
+    issues = '#34716'
+  []
 []

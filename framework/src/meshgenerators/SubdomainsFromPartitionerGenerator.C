@@ -68,6 +68,9 @@ SubdomainsFromPartitionerGenerator::generate()
 
       restricted_ids.insert(MooseMeshUtils::getSubdomainID(name, *mesh));
     }
+
+    if (const auto repeated = MooseMeshUtils::findRepeatedSubdomain(*mesh, names))
+      paramError("included_subdomains", MooseMeshUtils::repeatedSubdomainMessage(*repeated));
   }
 
   // Extract the mesh

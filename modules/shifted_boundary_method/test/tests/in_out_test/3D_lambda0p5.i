@@ -15,28 +15,18 @@ cz = 2.05
 []
 
 [Mesh]
-  [ball]
-    type = SphereMeshGenerator
-    radius = 1.0
-    nr = 1
-    elem_type = TET4
-  []
-  [shell]
-    type = LowerDBlockFromSidesetGenerator
-    input = ball
-    sidesets = '0'
-    new_block_id = 100
-  []
-  [extract]
-    type = BlockToMeshConverterGenerator
-    input = shell
-    target_blocks = '100'
+  # TRI3 surface of a SphereMeshGenerator unit sphere (radius = 1, nr = 1, TET4). It is read from
+  # file because the generated triangulation depends on node IDs, which differ between replicated
+  # and distributed meshes.
+  [sphere]
+    type = FileMeshGenerator
+    file = unit_sphere_surface.e
   []
   [scale]
     type = TransformGenerator
     transform = SCALE
     vector_value = '${ax} ${ay} ${az}'
-    input = extract
+    input = sphere
   []
   [shift_boundary_mesh]
     type = TransformGenerator

@@ -38,6 +38,11 @@ derivatives, such as the Spline Base Table Lookup fluid properties, you can use 
 to neglect the derivatives with regards to the nonlinear variables (usually pressure, temperature)
 of the time derivative of the density.
 
+The time derivatives are computed with the chain rule from the pressure and fluid temperature
+time derivatives. If the fluid temperature is not a variable, for example when it is computed from
+the specific enthalpy by [INSFVEnthalpyFunctorMaterial.md], its time derivative must be passed with
+the [!param](/FunctorMaterials/GeneralFunctorFluidProps/T_fluid_dot) parameter.
+
 !syntax parameters /FunctorMaterials/GeneralFunctorFluidProps
 
 !syntax inputs /FunctorMaterials/GeneralFunctorFluidProps

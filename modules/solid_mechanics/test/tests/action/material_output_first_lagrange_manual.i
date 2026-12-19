@@ -28,16 +28,36 @@
   use_automatic_differentiation = true
 []
 
+[UserObjects]
+  [vonmises_patch]
+    type = NodalPatchRecoveryMaterialProperty
+    property = vonmises_nonad
+    patch_polynomial_order = FIRST
+  []
+[]
+
 [AuxKernels]
   [vonmises_stress]
-    type = ADRankTwoScalarAux
+    type = NodalPatchRecoveryAux
     variable = vonmises_stress
-    rank_two_tensor = stress
-    scalar_type = VonMisesStress
+    nodal_patch_recovery_uo = vonmises_patch
+    execute_on = 'TIMESTEP_END'
   []
 []
 
 [Materials]
+  [vonmises]
+    type = ADRankTwoInvariant
+    rank_two_tensor = stress
+    property_name = vonmises
+    invariant = VonMisesStress
+  []
+  # NodalPatchRecoveryMaterialProperty reads non-AD properties only
+  [vonmises_nonad]
+    type = MaterialADConverter
+    ad_props_in = vonmises
+    reg_props_out = vonmises_nonad
+  []
   [elasticity_tensor]
     type = ADComputeIsotropicElasticityTensor
     youngs_modulus = 1e6

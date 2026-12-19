@@ -42,7 +42,6 @@
     type = 'RunException'
     input = 'fixed_x_ray_non_tri3.i'
     expect_err = 'fixed_x_ray .* supports only TRI3 surface elements'
-    mesh_mode = REPLICATED # BlockToMeshConverterGenerator does not support distributed meshes
     recover = false
     requirement = 'The system shall report an error when the fixed x-direction ray point-in-polyhedron method '
                   'is applied to a surface mesh that contains element types other than linear triangular elements, since '
@@ -157,7 +156,6 @@
       input = 'fixed_x_ray.i'
       cli_args = 'UserObjects/in_out_test/leaf_max_size=0'
       expect_err = 'leaf_max_size.*must be greater than zero'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'a non-positive KD-tree leaf size,'
     []
@@ -166,7 +164,6 @@
       input = 'fixed_x_ray.i'
       cli_args = 'UserObjects/in_out_test/tolerance=-1'
       expect_err = 'tolerance.*must be greater than zero'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'a negative surface tolerance,'
     []
@@ -175,7 +172,6 @@
       input = 'fixed_x_ray.i'
       cli_args = 'UserObjects/in_out_test/tolerance=0'
       expect_err = 'tolerance.*must be greater than zero'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'a zero surface tolerance,'
     []
@@ -184,7 +180,6 @@
       input = 'fixed_x_ray.i'
       cli_args = 'UserObjects/in_out_test/point_containment_method=user_selected_ray'
       expect_err = 'ray_direction.*must be set to a non-zero vector'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'the user-specified ray method without a ray direction, and'
     []
@@ -193,7 +188,6 @@
       input = 'fixed_x_ray.i'
       cli_args = 'UserObjects/in_out_test/ray_direction="1 0 0"'
       expect_err = 'ray_direction.*is only used by point_containment_method = user_selected_ray'
-      mesh_mode = REPLICATED
       recover = false
       detail = 'a ray direction supplied when user-specified ray selection is not enabled.'
     []

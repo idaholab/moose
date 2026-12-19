@@ -18,6 +18,8 @@
  * elemental (monomial) AuxVariables, this class falls back on the standard techniques in
  * AuxKernel.C to compute either constant or higher-order monomials, depending on the order of the
  * AuxVariable.
+ * The nodal path is deprecated in favor of NodalPatchRecoveryMaterialProperty with
+ * NodalPatchRecoveryAux.
  * Zienkiewicz, O. C. and Zhu, J. Z. (1992), The superconvergent patch recovery and a
  * posteriori error estimates. Part 1: The recovery technique. Int. J. Numer. Meth. Engng., 33:
  * 1331-1364. doi:10.1002/nme.1620330702

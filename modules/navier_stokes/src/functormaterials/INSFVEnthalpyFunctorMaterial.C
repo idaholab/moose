@@ -111,6 +111,21 @@ INSFVEnthalpyFunctorMaterial::INSFVEnthalpyFunctorMaterial(const InputParameters
     addFunctorProperty<ADReal>(NS::T_fluid,
                                [this](const auto & r, const auto & t) -> ADReal
                                { return _fp->T_from_p_h((*_pressure)(r, t), (*_h)(r, t)); });
+
+    // The temperature is not a variable, so its time derivative is defined from the pressure and
+    // specific enthalpy time derivatives. The partial derivatives are not differentiated with
+    // respect to the solution variables.
+    addFunctorProperty<ADReal>(NS::time_deriv(NS::T_fluid),
+                               [this](const auto & r, const auto & t) -> ADReal
+                               {
+                                 Real T, dT_dp, dT_dh;
+                                 _fp->T_from_p_h(MetaPhysicL::raw_value((*_pressure)(r, t)),
+                                                 MetaPhysicL::raw_value((*_h)(r, t)),
+                                                 T,
+                                                 dT_dp,
+                                                 dT_dh);
+                                 return dT_dp * _pressure->dot(r, t) + dT_dh * _h->dot(r, t);
+                               });
   }
   // We did not specify h, or assume a constant cp, we are solving for temperature but using h(p,T)
   else

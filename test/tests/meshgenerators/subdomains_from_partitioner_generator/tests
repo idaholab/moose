@@ -1,6 +1,18 @@
 [Tests]
   design = 'SubdomainsFromPartitionerGenerator.md'
   issues = '#32456'
+  [same_block_twice]
+    type = RunException
+    input = 'test.i'
+    cli_args = "Mesh/repartition_one_domain_into_two_more/included_subdomains='1 1'"
+    expect_err = "The block '1' is listed more than once."
+    # The generator warns when num_partitions differs from the number of processes
+    allow_warnings = true
+    # Centroid partitioner returns "not implemented" on distributed mesh
+    mesh_mode = replicated
+    requirement = 'The system shall return an error if a block is listed more than once in the blocks to assign subdomains to with the partitioner.'
+    issues = '#34716'
+  []
   [split]
     type = Exodiff
     input = 'test.i'

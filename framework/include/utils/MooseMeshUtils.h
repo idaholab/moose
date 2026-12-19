@@ -10,6 +10,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 
 #include "libmesh/replicated_mesh.h"
 #include "libmesh/boundary_info.h"
@@ -154,6 +155,26 @@ std::vector<subdomain_id_type> getSubdomainIDs(const libMesh::MeshBase & mesh,
                                                const std::vector<SubdomainName> & subdomain_name);
 std::set<subdomain_id_type> getSubdomainIDs(const libMesh::MeshBase & mesh,
                                             const std::set<SubdomainName> & subdomain_name);
+
+/**
+ * Find two entries of a subdomain list that refer to the same subdomain,
+ * for example once by name and once by id. Non-numeric names that the mesh does not define
+ * are skipped.
+ *
+ * @param mesh The mesh
+ * @param subdomain_names The subdomain names or ids
+ * @return The first two entries that name the same subdomain, if any
+ */
+std::optional<std::pair<SubdomainName, SubdomainName>>
+findRepeatedSubdomain(const libMesh::MeshBase & mesh,
+                      const std::vector<SubdomainName> & subdomain_names);
+
+/**
+ * @param repeated Two entries of a subdomain list that name the same subdomain, as returned by
+ * findRepeatedSubdomain()
+ * @return The error message for a subdomain listed more than once
+ */
+std::string repeatedSubdomainMessage(const std::pair<SubdomainName, SubdomainName> & repeated);
 
 /**
  * Get all subdomain names and ids from a mesh

@@ -30,6 +30,14 @@
       rel_err = 1e-5
     []
   []
+  [1d-transient-nonlinearFV]
+    type = CSVDiff
+    input = 1d_test_h_fp-nonlinearFV-transient.i
+    csvdiff = 1d_test_h_fp-nonlinearFV-transient_out.csv
+    requirement = 'The system shall be able to solve a transient one-dimensional enthalpy conservation equation with the nonlinear finite volume implementation, computing the time derivative of the fluid properties from the pressure and specific enthalpy time derivatives.'
+    design = 'GeneralFunctorFluidProps.md'
+    issues = '#31043'
+  []
   [2d-fp]
     type = 'Exodiff'
     input = 'enthalpy_equation.i'

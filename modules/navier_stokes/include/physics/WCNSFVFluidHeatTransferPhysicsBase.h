@@ -56,6 +56,8 @@ public:
 
   /// Whether the physics is actually creating the heat equation
   bool hasEnergyEquation() const { return _has_energy_equation; }
+  /// Whether the physics solves for the specific enthalpy instead of the fluid temperature
+  bool solveForEnthalpy() const { return _solve_for_enthalpy; }
 
 protected:
   void actOnAdditionalTasks() override;

@@ -28,6 +28,10 @@ public:
   GeneralFunctorFluidPropsTempl(const InputParameters & parameters);
 
 protected:
+  /// Time derivative of the fluid temperature, from the 'T_fluid_dot' functor if provided
+  template <typename SpaceArg>
+  GenericReal<is_ad> fluidTemperatureDot(const SpaceArg & r, const Moose::StateArg & t) const;
+
   const SinglePhaseFluidProperties & _fluid;
 
   /// Porosity
@@ -51,6 +55,8 @@ protected:
   /// variables
   const Moose::Functor<GenericReal<is_ad>> & _pressure;
   const Moose::Functor<GenericReal<is_ad>> & _T_fluid;
+  /// Fluid temperature time derivative, for when the temperature functor does not provide one
+  const Moose::Functor<GenericReal<is_ad>> * const _T_fluid_dot;
   const Moose::Functor<GenericReal<is_ad>> & _speed;
 
   /// A parameter to force definition of a functor material property for density
