@@ -37,6 +37,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     _result[0] = _evaluator.eval(0, Moose::Kokkos::Real3(0));
   }
 
