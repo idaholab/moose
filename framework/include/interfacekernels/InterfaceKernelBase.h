@@ -35,25 +35,32 @@ public:
   /// The neighbor variable number that this interface kernel operates on
   virtual const MooseVariableFEBase & neighborVariable() const = 0;
 
+  /**
+   * Whether the variable with number \p var_num in a system \p sys_num is a
+   * variable on the secondary side of this interface kernel.
+   * We check the system because the neighbors could be in a different system than the kernel
+   */
+  virtual bool isNeighborVariable(const unsigned int sys_num, const unsigned int var_num) const;
+
   /// Selects the correct Jacobian type and routine to call for the primary variable jacobian
   virtual void computeElementOffDiagJacobian(unsigned int jvar) = 0;
 
   /// Selects the correct Jacobian type and routine to call for the secondary variable jacobian
   virtual void computeNeighborOffDiagJacobian(unsigned int jvar) = 0;
 
+  /**
+   * Computes the Jacobian rows of the secondary-side variable \p ivar with respect to \p jvar.
+   * Kernels with a single secondary-side variable ignore \p ivar.
+   */
+  virtual void computeNeighborRowOffDiagJacobian(unsigned int /* ivar */, unsigned int jvar)
+  {
+    computeNeighborOffDiagJacobian(jvar);
+  }
+
   void prepareShapes(unsigned int var_num) override final;
 
 protected:
   bool usesFaceCoupledValues() const override { return true; }
-
-  /// Compute jacobians at quadrature points
-  virtual Real computeQpJacobian(Moose::DGJacobianType /*type*/) { return 0; }
-
-  /// compute off-diagonal jacobian components at quadrature points
-  virtual Real computeQpOffDiagJacobian(Moose::DGJacobianType /*type*/, unsigned int /*jvar*/)
-  {
-    return 0;
-  }
 
   /// The volume of the current neighbor
   const Real & getNeighborElemVolume();

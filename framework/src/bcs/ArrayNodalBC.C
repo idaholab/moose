@@ -83,14 +83,17 @@ ArrayNodalBC::computeOffDiagJacobian(const unsigned int jvar_num)
   // Note: this only works for Lagrange variables...
   const dof_id_type cached_col = _current_node->dof_number(_sys.number(), jvar_num, 0);
 
-  // Cache the user's computeQpJacobian() value for later use.
+  // Cache the user's computeQpJacobian() value for later use. Component pairs that are not coupled
+  // in the coupling matrix are skipped because they are not in the sparsity pattern, e.g. the
+  // components of an array variable with each other under diagonal coupling.
   for (const auto i : make_range(_var.count()))
     for (const auto j : make_range(jvar.count()))
-      addJacobianElement(_fe_problem.assembly(0, _sys.number()),
-                         cached_val(i, j),
-                         cached_row + i,
-                         cached_col + j,
-                         /*scaling_factor=*/1);
+      if (_fe_problem.areCoupled(_var.number() + i, jvar_num + j, _sys.number()))
+        addJacobianElement(_fe_problem.assembly(0, _sys.number()),
+                           cached_val(i, j),
+                           cached_row + i,
+                           cached_col + j,
+                           /*scaling_factor=*/1);
 }
 
 RealEigenVector
