@@ -1,0 +1,22 @@
+[Tests]
+  design = 'ADVectorDGKernel.md'
+  issues = '#34692'
+  [ad_vector_dg_diffusion]
+    requirement = 'The system shall support discontinuous Galerkin kernels on vector variables with '
+                  'automatic differentiation'
+    [solution]
+      type = CSVDiff
+      input = 'ad_vector_dg_diffusion.i'
+      csvdiff = 'ad_vector_dg_diffusion_out.csv'
+      abs_zero = 1e-9
+      detail = 'giving, for each component of a vector variable, the solution of the corresponding '
+               'scalar interior penalty diffusion problem, and'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'ad_vector_dg_diffusion.i'
+      run_sim = True
+      detail = 'with an exact Jacobian.'
+    []
+  []
+[]
