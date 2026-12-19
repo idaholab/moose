@@ -320,11 +320,13 @@ ifneq (,$(findstring g95,$(mpif77_command)))
 endif
 
 # compile with gcov support if using the gcc compiler suite
+gtest_LIBS :=
 ifeq ($(coverage),true)
 	libmesh_CXXFLAGS += -DCOVERAGE_ENABLED -fprofile-arcs -ftest-coverage
 	ifeq (,$(findstring clang++,$(cxx_compiler)))
 		libmesh_LDFLAGS += -lgcov
 		libmesh_LIBS += -lgcov
+		gtest_LIBS += -lgcov
 	endif
 endif
 
