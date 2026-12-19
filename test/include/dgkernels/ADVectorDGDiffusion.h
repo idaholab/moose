@@ -30,6 +30,7 @@ public:
 
 protected:
   virtual ADReal computeQpResidual(Moose::DGResidualType type) override;
+  virtual void initQpResidual(Moose::DGResidualType type) override;
 
   /// Gradients of the test functions on the element and neighbor sides
   const VectorVariableTestGradient & _grad_test;
@@ -43,4 +44,6 @@ protected:
   const Real _sigma;
   const ADMaterialProperty<Real> & _diff;
   const ADMaterialProperty<Real> & _diff_neighbor;
+
+  Real _h_elem;
 };

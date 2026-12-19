@@ -36,7 +36,7 @@ _grad_test_neighbor(_var.gradPhiFaceNeighbor())
 class can override `initQpResidual(type)`, which is called once per quadrature point before
 the loop over the test functions, to compute quantities that do not depend on the test function (a
 numerical face flux, for example) once per point. This is the same hook as in
-[ArrayDGKernel](/ArrayDGKernel.md).
+`ArrayDGKernel`.
 
 ### Saving the residual and the Jacobian
 

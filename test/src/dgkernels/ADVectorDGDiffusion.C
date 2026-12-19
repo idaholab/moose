@@ -35,17 +35,21 @@ ADVectorDGDiffusion::ADVectorDGDiffusion(const InputParameters & parameters)
     _epsilon(getParam<Real>("epsilon")),
     _sigma(getParam<Real>("sigma")),
     _diff(getADMaterialProperty<Real>("diff")),
-    _diff_neighbor(getNeighborADMaterialProperty<Real>("diff"))
+    _diff_neighbor(getNeighborADMaterialProperty<Real>("diff")),
+    _h_elem(0)
 {
+}
+
+void
+ADVectorDGDiffusion::initQpResidual(Moose::DGResidualType /*type*/)
+{
+  const int elem_b_order = std::max(libMesh::Order(1), _var.order());
+  _h_elem = _current_elem_volume / _current_side_volume * 1.0 / Utility::pow<2>(elem_b_order);
 }
 
 ADReal
 ADVectorDGDiffusion::computeQpResidual(Moose::DGResidualType type)
 {
-  const int elem_b_order = std::max(libMesh::Order(1), _var.order());
-  const Real h_elem =
-      _current_elem_volume / _current_side_volume * 1.0 / Utility::pow<2>(elem_b_order);
-
   // average normal flux {D grad(u) n} and jump [u]
   const ADRealVectorValue flux =
       0.5 * (_diff[_qp] * _grad_u[_qp] * _normals[_qp] +
@@ -58,14 +62,14 @@ ADVectorDGDiffusion::computeQpResidual(Moose::DGResidualType type)
     case Moose::Element:
       r -= flux * _test[_i][_qp];
       r += _epsilon * 0.5 * jump * (_diff[_qp] * _grad_test[_i][_qp] * _normals[_qp]);
-      r += _sigma / h_elem * jump * _test[_i][_qp];
+      r += _sigma / _h_elem * jump * _test[_i][_qp];
       break;
 
     case Moose::Neighbor:
       r += flux * _test_neighbor[_i][_qp];
       r += _epsilon * 0.5 * jump *
            (_diff_neighbor[_qp] * _grad_test_neighbor[_i][_qp] * _normals[_qp]);
-      r -= _sigma / h_elem * jump * _test_neighbor[_i][_qp];
+      r -= _sigma / _h_elem * jump * _test_neighbor[_i][_qp];
       break;
   }
 
