@@ -413,6 +413,31 @@ petscSetOptions(const PetscOptions & po,
   petscSetOptionsHelper(po, problem);
 }
 
+void
+petscSetExternalSolverOptions(const PetscOptions & po, const FEProblemBase & problem)
+{
+  // The database is not cleared, so options set when PETSc was initialized, such as those of
+  // PETSC_OPTIONS or a .petscrc file, are kept; the options below override them. The options are
+  // set directly rather than with setSinglePetscOption, whose vector- and matrix-type handling
+  // applies to the assembled libMesh systems rather than to the objects of the external solver.
+  const auto set_option = [&problem](const std::string & name, const std::string & value)
+  {
+    LibmeshPetscCallA(problem.comm().get(),
+                      PetscOptionsSetValue(LIBMESH_PETSC_NULLPTR,
+                                           name.c_str(),
+                                           value.empty() ? LIBMESH_PETSC_NULLPTR : value.c_str()));
+  };
+  for (const auto & flag : po.flags)
+    if (po.user_set_options.contains(flag.name()))
+      set_option(flag.rawName(), "");
+  for (const auto & [name, value] : po.pairs)
+    if (po.user_set_options.contains(name))
+      set_option(name, value);
+  // Inserted last so that the command line overrides the input file. Without a problem, the
+  // libMesh vector- and matrix-type handling is skipped.
+  addPetscOptionsFromCommandline(nullptr);
+}
+
 PetscErrorCode
 petscSetupOutput(CommandLine * cmd_line)
 {
