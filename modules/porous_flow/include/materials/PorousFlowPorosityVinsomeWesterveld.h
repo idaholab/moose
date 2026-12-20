@@ -91,6 +91,9 @@ protected:
   /// Old value of the heat content
   const MaterialProperty<Real> & _heat_content_old;
 
+  /// d(heat content)/d(PorousFlow variable), used by PorousFlowVinsomeWesterveldHeatExchange
+  MaterialProperty<std::vector<Real>> & _dheat_content_dvar;
+
   /// For a matrix layer of finite thickness: the moments mu_k = int_0^s x^k exp(-x) dx (k = 0, 1, 2)
   std::array<Real, 3> _mu;
 

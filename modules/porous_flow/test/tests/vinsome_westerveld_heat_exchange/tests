@@ -1,0 +1,33 @@
+[Tests]
+  issues = '#34592'
+  design = 'PorousFlowVinsomeWesterveldHeatExchange.md'
+  [step]
+    type = CSVDiff
+    input = heat_exchange_step.i
+    csvdiff = heat_exchange_step_out.csv
+    requirement = 'The system shall calculate conductive heat exchange between a lower-dimensional fracture and a semi-infinite matrix, using the matrix heat content computed by the Vinsome-Westerveld method, in agreement with a hand calculation and an independent calculation, while conserving energy.'
+  []
+  [step_thickness]
+    type = CSVDiff
+    input = heat_exchange_step.i
+    cli_args = 'Materials/porosity/matrix_thickness=1 Outputs/file_base=heat_exchange_step_thickness_out'
+    csvdiff = heat_exchange_step_thickness_out.csv
+    requirement = 'The system shall calculate conductive heat exchange between a lower-dimensional fracture and a matrix layer of finite thickness with an insulated far side, in agreement with an independent calculation and approaching the equilibrium temperature set by energy conservation.'
+  []
+  [jacobian]
+    type = PetscJacobianTester
+    input = heat_exchange_jacobian.i
+    ratio_tol = 1E-6
+    difference_tol = 1E10
+    cli_args = 'Executioner/abort_on_solve_fail=true'
+    requirement = 'The system shall be able to calculate the analytic Jacobian of systems that include Vinsome-Westerveld heat exchange between a fracture and a semi-infinite matrix.'
+  []
+  [jacobian_thickness]
+    type = PetscJacobianTester
+    input = heat_exchange_jacobian.i
+    ratio_tol = 1E-6
+    difference_tol = 1E10
+    cli_args = 'Executioner/abort_on_solve_fail=true Materials/porosity/matrix_thickness=0.2'
+    requirement = 'The system shall be able to calculate the analytic Jacobian of systems that include Vinsome-Westerveld heat exchange between a fracture and a matrix layer of finite thickness.'
+  []
+[]

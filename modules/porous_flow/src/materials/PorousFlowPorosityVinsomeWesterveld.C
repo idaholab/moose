@@ -117,6 +117,10 @@ PorousFlowPorosityVinsomeWesterveld::PorousFlowPorosityVinsomeWesterveld(
     _heat_content_old(_nodal_material
                           ? getMaterialPropertyOld<Real>("PorousFlow_vw_heat_content_nodal")
                           : getMaterialPropertyOld<Real>("PorousFlow_vw_heat_content_qp")),
+    _dheat_content_dvar(
+        _nodal_material
+            ? declareProperty<std::vector<Real>>("dPorousFlow_vw_heat_content_nodal_dvar")
+            : declareProperty<std::vector<Real>>("dPorousFlow_vw_heat_content_qp_dvar")),
     _profile_matrix(3, 3),
     _profile_rhs(3),
     _profile_drhs(3),
@@ -243,7 +247,10 @@ PorousFlowPorosityVinsomeWesterveld::computeUnboundedPorosityQp()
   }
 
   _porosity[_qp] -= _thermal_opening_coeff * _heat_content[_qp];
+  _dheat_content_dvar[_qp].resize(_num_var);
   for (unsigned int pvar = 0; pvar < _num_var; ++pvar)
-    (*_dporosity_dvar)[_qp][pvar] -=
-        _thermal_opening_coeff * dI_dT * (*_dtemperature_dvar)[_qp][pvar];
+  {
+    _dheat_content_dvar[_qp][pvar] = dI_dT * (*_dtemperature_dvar)[_qp][pvar];
+    (*_dporosity_dvar)[_qp][pvar] -= _thermal_opening_coeff * _dheat_content_dvar[_qp][pvar];
+  }
 }
