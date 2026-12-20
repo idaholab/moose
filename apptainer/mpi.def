@@ -21,13 +21,13 @@
     ubuntu24_gccmin:   moose-mpi-ubuntu24-gccmin:24.04-gcc9.5.0-mpich5.0.2-20261219
 -#}
 {%- set FROM_IMAGES = {
-  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky8-gcc@sha256:be4cdc8993acb092233b869c7273038ba3abefbdfbd7f35a029c0d31bb67423e",
-  "rocky8_oneapi":     "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky8-oneapi@sha256:604cf3fa4a9eca2e27ed21b2d7ee6c9c27c6de088f8472c0b54985c929ba8e21",
-  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/staging-moose-mpi-rocky9-gcc@sha256:7388d1118a07c64b80c029435cbaf07deb368fcb0b4d72024ef2c4b11e73d428",
-  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-clang@sha256:c51e787a8e5b078936cb823d8db38f638e13a1668c3f45a4d3d4c09c201789ba",
-  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-cuda-gcc@sha256:e896454353c1aafb7ce4199e74d311dde743dd993f4445e833b509c8fd6fa71e",
-  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-gcc@sha256:d598170e3180d2a5e5c82a323cf5ad733641416df2141a923c9d0988d5f02cae",
-  "ubuntu24_gccmin":   "ghcr.io/idaholab/moose-containers/staging-moose-mpi-ubuntu24-gccmin@sha256:e52e7c033094b6d0ead126c108d2b5dc3606dbbe97b191df1bc6e848157eb418"
+  "rocky8_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-gcc@sha256:07c9271a453b064e71e11cd88af1745e3334dbf5ea25081ccbc48d7af1f09a3b",
+  "rocky8_oneapi":     "ghcr.io/idaholab/moose-containers/moose-mpi-rocky8-oneapi@sha256:0112d1511e9d82ef610687af4a087fca83ecf2ba0da015b0d22dfdb656d77106",
+  "rocky9_gcc":        "ghcr.io/idaholab/moose-containers/moose-mpi-rocky9-gcc@sha256:70af8b2c272a6b68778d301d5ab0eb247f81738ba6ffbb1f18db5da8ed9bc676",
+  "ubuntu24_clang":    "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-clang@sha256:a39ff1867407531bf5e6c44467f455c07cbe128f912666d2ac6e36b651a02a49",
+  "ubuntu24_cuda_gcc": "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-cuda-gcc@sha256:29d587d0b532269333cec6baa685fba4db36c2be8504a210f58eab6d22f9ff75",
+  "ubuntu24_gcc":      "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gcc@sha256:80e368e59195f969312bedc45979585ba1a6df48e9a2551111b6d82202b5cd07",
+  "ubuntu24_gccmin":   "ghcr.io/idaholab/moose-containers/moose-mpi-ubuntu24-gccmin@sha256:658d4d397a061ef0bf6a99666f83f7a7b80da16b12525b735a611dac204dc762"
 } -%}
 
 Bootstrap: docker
