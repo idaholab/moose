@@ -352,6 +352,9 @@
     design = 'WCNSFV2PInterfacialMassTransferFunctorMaterial.md'
     requirement = 'The system shall form the particle Reynolds number of the interfacial mass transfer closure built by the Physics from the slip velocity of the dispersed phase, giving the same rate as the closure declared in the input with the slip velocity.'
     max_threads = 1 # see libmesh issue #3808
+    # Only the initial state is evaluated (num_steps = 0), so there is no step to recover or repeat
+    recover = false
+    restep = false
   []
   [phase_change_energy]
     type = CSVDiff
