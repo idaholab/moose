@@ -75,14 +75,37 @@ equation. When
 is also given and an energy equation is present, the sink $-\Gamma h_{lat}$ is added to the energy
 equation, which must then be solved for the temperature.
 
-The pressure equation of the segregated algorithm enforces $\nabla \cdot (\rho_m \bm{u}_m) = 0$.
-When the mixture density changes in time, for instance through phase change, setting
+The pressure equation of the segregated algorithm enforces $\nabla \cdot (\rho_m \bm{u}_m) = 0$,
+which holds only while the mixture density does not change in time. Setting
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/add_mass_density_transient)
-adds the storage term $\partial \rho_m / \partial t$ to it, with the phase density time
-derivatives given by
+adds the storage term of mixture continuity to it,
+
+!equation
+\dfrac{\partial \rho_m}{\partial t} = (\rho_d - \rho_c) \dfrac{\partial \alpha_d}{\partial t}
+  + \alpha_d \dfrac{\partial \rho_d}{\partial t} + (1 - \alpha_d) \dfrac{\partial \rho_c}{\partial t}
+
+with the phase density time derivatives given by
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_2_density_time_derivative)
 and
 [!param](/Physics/NavierStokes/TwoPhaseMixtureSegregated/WCNSLinearFVTwoPhaseMixturePhysics/phase_1_density_time_derivative).
+The first term is present wherever the phase fraction changes in time, even with constant phase
+densities, so the storage term belongs in any transient in which the phases separate, mix or change
+phase. Without it the mixture velocity cannot respond to the change of density: in a closed column,
+a light dispersed phase then rises with the flux $\alpha_d \bm{u}_{Md}$ rather than the
+$\alpha_d (1 - \alpha_d) \bm{u}_{Md}$ of a mixture that sinks to replace it, overpredicting the
+separation by a factor $1/(1 - \alpha_d)$.
+
+!alert note
+The storage term couples the phase fraction to the pressure equation through the density difference
+of the phases, which is large for a gas and a liquid. The phase fraction must then be under-relaxed
+within the outer iterations, with an
+[!param](/Executioner/SIMPLE/active_scalar_equation_relaxation) of 0.7 or below. With 0.9, the outer
+iterations of a closed column with a density ratio of 1000 stall and the phase fraction exceeds one.
+
+!alert note
+With the storage term, the mass of a domain bounded by walls can only change if mass crosses those
+walls. A phase fraction fixed on a wall together with a phase diffusivity carries the dispersed phase
+through that wall, and the pressure equation then has no consistent solution.
 
 !alert note
 The advection slip momentum term is currently not supported in the linear finite volume discretization.

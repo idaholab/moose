@@ -102,7 +102,8 @@ WCNSLinearFVTwoPhaseMixturePhysics::validParams()
       "add_mass_density_transient",
       false,
       "Whether to add the storage term d(rho_m)/dt of mixture continuity to the pressure "
-      "equation, which otherwise holds div(rho_m u_m) = 0, exact in a steady state only.");
+      "equation, which otherwise holds div(rho_m u_m) = 0, exact in a steady state only. It "
+      "requires the phase fraction to be under-relaxed, see the documentation.");
   params.addParam<MooseFunctorName>(
       "phase_2_density_time_derivative",
       "Time derivative of the dispersed phase density, used by the storage term of "
