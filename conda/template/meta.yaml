@@ -30,14 +30,14 @@ requirements:
     - {{ compiler('fortran') }}
     - {{ stdlib('c') }}
     # for libmesh libtool
-    - moose-libmesh 2026.12.07_6c9c3f9 mpich_0
+    - moose-libmesh 2026.12.16_786737b mpich_0
     # build utilities
     - make
     - packaging
     - patchelf # [linux]
     # python; for doc build + premake
     - python 3.14.*
-    - moose-tools 2026.12.01
+    - moose-tools 2026.12.20
   host:
     # should eventually become 'mpich {{ mpich_version }}'
     - mpich 5.0.2
@@ -46,13 +46,13 @@ requirements:
     # see libfabric entry in conda/conda_build_config.yaml
     - libfabric {{ libfabric }} # [linux]
     - libpng
-    - moose-libmesh 2026.12.07_6c9c3f9 mpich_0
+    - moose-libmesh 2026.12.16_786737b mpich_0
     - moose-wasp 2026.11.03_462fc90 build_0
     - zlib
   run:
     # should eventually become 'mpich {{ mpich_version }}'
     - mpich 5.0.2
-    - moose-libmesh 2026.12.07_6c9c3f9 mpich_0
+    - moose-libmesh 2026.12.16_786737b mpich_0
     - moose-wasp 2026.11.03_462fc90 build_0
     # c++ compiler for jit
     - gxx_linux-64 {{ cxx_compiler_version }}.*               # [linux]
@@ -63,7 +63,7 @@ requirements:
     # hit.so is compiled against the build python and must run on the same one
     - python 3.14.*
     # for testharness/python utilities
-    - moose-tools 2026.12.01
+    - moose-tools 2026.12.20
     # for running app --copy-inputs
     - rsync
   run_constrained:

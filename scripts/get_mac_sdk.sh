@@ -9,16 +9,17 @@ fi
 # Determine Xcode and SDK version
 #
 # These requirements come from developer.apple.com/xcode/system-requirements,
-# to which we don't yet support Xcode 26.4
+# to which we don't yet support Xcode 26.4. macOS 27 uses the same Xcode and
+# SDK as macOS 26.
 #
 # When updating/bumping these, you should also update
-# conda/mpi/base_build.sh to use the newer versions
+# conda/build/build.sh to use the newer versions
 PRODUCT_VERSION="$(sw_vers -productVersion)"
 IFS='.' read -r OS_MAJOR OS_MINOR _ _ <<< "$PRODUCT_VERSION"
 UNAME="$(uname -m)"
 XCODE_DOWNLOAD_SUFFIX=
 if [ "$OS_MAJOR" -le 12 ]; then
-    echo "$ERROR: Mac OS ${PRODUCT_VERESION} is not supported" >&2
+    echo "ERROR: Mac OS ${PRODUCT_VERSION} is not supported" >&2
     exit 1
 fi
 if [ "$OS_MAJOR" == "13" ] && [ "$OS_MINOR" -lt 5 ]; then
@@ -27,12 +28,13 @@ if [ "$OS_MAJOR" == "13" ] && [ "$OS_MINOR" -lt 5 ]; then
     SDK_VERSION="13.3"
 elif [ "$OS_MAJOR" == "13" ]; then
     XCODE_VERSION="15.2"
+    XCODE_SHASUM="04e93680c6ddbec84666531be412de778afc8eac6ab2037f4c2be7290818b59b"
     SDK_VERSION="14.2"
-elif [ "$OS_MAJOR" == "14" ] && [ "$OS_MAJOR" -lt 5 ]; then
+elif [ "$OS_MAJOR" == "14" ] && [ "$OS_MINOR" -lt 5 ]; then
     XCODE_VERSION="15.4"
     XCODE_SHASUM="82d3d61804ff3f4c7c82085e91dc701037ddaa770e542848b2477e22f4e8aa7a"
     SDK_VERSION="14.5"
-elif [ "$OS_MAJOR" == "14" ] || { [ "$OS_MAJOR" == "15" ]; [ "$OS_MINOR" == "1" ]; }; then
+elif [ "$OS_MAJOR" == "14" ] || { [ "$OS_MAJOR" == "15" ] && [ "$OS_MINOR" -lt 2 ]; }; then
     XCODE_VERSION="16.2"
     XCODE_SHASUM="0e367d06eb7c334ea143bada5e4422f56688aabff571bedf0d2ad9434b7290de"
     SDK_VERSION="15.2"
@@ -44,7 +46,7 @@ elif [ "$OS_MAJOR" == "15" ]; then
     XCODE_VERSION="16.4"
     XCODE_SHASUM="2dbf65ba28fb85b34e72c14c529a42d5c3189ab0f11fb29fdebd5f4ee6c87900"
     SDK_VERSION="15.5"
-elif [ "$OS_MAJOR" == "26" ]; then
+elif [ "$OS_MAJOR" == "26" ] || [ "$OS_MAJOR" == "27" ]; then
     XCODE_VERSION="26.3"
     if [ "$UNAME" == "arm64" ]; then
         XCODE_DOWNLOAD_SUFFIX="_Apple_silicon"
@@ -54,6 +56,9 @@ elif [ "$OS_MAJOR" == "26" ]; then
         XCODE_SHASUM="cf87232e0419785170edcfa070b750f28808ec00b489ab540c08b7d197c79ae4"
     fi
     SDK_VERSION="26.2"
+else
+    echo "ERROR: Mac OS ${PRODUCT_VERSION} is not supported" >&2
+    exit 1
 fi
 
 # Destination where we're going to unload just the SDK from Xcode,

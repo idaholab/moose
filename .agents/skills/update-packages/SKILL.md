@@ -92,6 +92,8 @@ a coordinated change elsewhere:
 - **Base container images** (`apptainer/mpi.def` `FROM_IMAGES`) come from the separate
   `idaholab/moose-containers` repository. New digests must exist there *first*. A CUDA
   or compiler bump here can remove support for specific INL hardware — call that out.
+  Update them only when the user asks, and follow `references/containers.md`, which
+  covers the staging-to-production workflow.
 - **Compiler and system pins** (`conda/conda_build_config.yaml`,
   `conda/build/conda_build_config.yaml`) track `conda-forge-pinning-feedstock`. Moving
   them can break the MPI stack on one platform only; expect Mac-specific fallout.

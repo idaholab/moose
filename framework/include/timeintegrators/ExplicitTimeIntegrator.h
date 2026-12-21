@@ -87,11 +87,12 @@ protected:
   /// For computing the mass matrix
   TagID _Ke_time_tag;
 
+  /// For solving with lumped preconditioning. Declared before _linear_solver so that it is
+  /// destroyed after the solver, which keeps a pointer to it and touches it on destruction.
+  std::unique_ptr<LumpedPreconditioner> _preconditioner;
+
   /// For solving with the consistent matrix
   std::unique_ptr<libMesh::LinearSolver<Number>> _linear_solver;
-
-  /// For solving with lumped preconditioning
-  std::unique_ptr<LumpedPreconditioner> _preconditioner;
 
   /// Save off current time to reset it back and forth
   Real _current_time;
