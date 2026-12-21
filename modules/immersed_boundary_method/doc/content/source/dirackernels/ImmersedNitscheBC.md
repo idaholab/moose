@@ -22,6 +22,9 @@ where $s=-1$ for the default nonsymmetric form and $s=1$ for the symmetric form
 the background cell that owns the surface point, which is the cell diagonal on a Cartesian grid.
 The ghost penalty of [ImmersedDerivativeJump](ImmersedDerivativeJump.md) uses the edge length
 instead.
+On a flow wall, the pressure half of the adjoint term is added by
+[ImmersedINSWall](ImmersedINSWall.md), which must use the same `formulation`; the run stops with an
+error otherwise.
 
 The nonsymmetric form is coercive for any $\beta > 0$. The symmetric form, which is adjoint
 consistent, needs $\beta$ above the constant of the discrete trace inequality on the worst cut
@@ -29,7 +32,8 @@ cell. The ghost penalty of
 [ImmersedDerivativeJump](ImmersedDerivativeJump.md) keeps that constant bounded on small cuts.
 For linear and quadratic splines the measured threshold was 10 to 20 at both degrees. The trace
 constant of a $C^0$ element grows like $p^2$, so on a $C^0$ Lagrange
-background of degree $p$, scale the penalty with $p^2$. The default is 20. The [ImmersedIGA system page](syntax/ImmersedIGA/index.md#choosing-the-parameters) discusses both
+background of degree $p$, scale the penalty with $p^2$. The default of 20 is for scalar problems; the
+[ImmersedFlowWall](syntax/ImmersedFlowWall/index.md) block uses 160 for flow walls. The [ImmersedIGA system page](syntax/ImmersedIGA/index.md#choosing-the-parameters) discusses both
 and gives the references for this page.
 
 ## Coefficients that depend on the solution
@@ -40,7 +44,9 @@ Its derivatives then enter the Jacobian.
 ## Finite cell weight of the wall fluxes
 
 With an active `[ImmersedIGA]` block, the consistency and adjoint fluxes are multiplied by
-$1-\epsilon$, where $\epsilon$ is [!param](/ImmersedIGA/ImmersedIGAAction/outside_factor). The penalty is not scaled. The
+$1-\epsilon$, where $\epsilon$ is [!param](/ImmersedIGA/ImmersedIGAAction/outside_factor), the same factor that
+[ImmersedINSWall](ImmersedINSWall.md) and
+[ImmersedINSPressureTraction](ImmersedINSPressureTraction.md) use. The penalty is not scaled. The
 surface quadrature must use the same classifier and physical side as the volume weights.
 Without `[ImmersedIGA]` the factor is one.
 
@@ -70,6 +76,10 @@ surface point.
 ## Example input syntax
 
 !listing modules/immersed_boundary_method/test/tests/immersed_iga/flower.i block=DiracKernels/nitsche
+
+For a vector problem, the no slip condition on the sphere uses one kernel per velocity component:
+
+!listing modules/combined/test/tests/immersed_boundary_method/sphere.i block=DiracKernels/no_slip_ux
 
 !syntax parameters /DiracKernels/ImmersedNitscheBC
 

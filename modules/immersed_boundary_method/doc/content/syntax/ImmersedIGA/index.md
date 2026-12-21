@@ -93,7 +93,8 @@ with $s=1$ for the symmetric and $s=-1$ for the nonsymmetric form. The factor $1
 jump of $\alpha$ across $\Gamma$. Integrating the weighted volume operator by parts leaves it on
 every surface flux, so all flux terms of the module carry it; the penalty term does not.
 [ImmersedFluxBC](ImmersedFluxBC.md) prescribes the flux $k\,\partial_n u$ and
-[ImmersedAdvectiveFluxBC](ImmersedAdvectiveFluxBC.md) the upwind advective flux.
+[ImmersedAdvectiveFluxBC](ImmersedAdvectiveFluxBC.md) the upwind advective flux. Flow walls are
+described on the [ImmersedFlowWall](syntax/ImmersedFlowWall/index.md) page.
 
 ### Ghost penalty
 
@@ -143,6 +144,7 @@ cells are not part of the geometry; boundary data belong on the immersed surface
 | `[ImmersedIGA]` | [!param](/ImmersedIGA/ImmersedIGAAction/volume_quadrature) | `moments` | `indicator` works on any background, at lower accuracy. |
 | `[ImmersedIGA]` | [!param](/ImmersedIGA/ImmersedIGAAction/outside_factor) | $10^{-10}$ | Must be positive. |
 | [ImmersedNitscheBC](ImmersedNitscheBC.md) | [!param](/DiracKernels/ImmersedNitscheBC/penalty) | 20 | Scalar problems. The symmetric form lost stability below 10 to 20 for linear and quadratic splines. |
+| `[ImmersedFlowWall]` | [!param](/ImmersedFlowWall/ImmersedFlowWallAction/penalty) | 160 | Flow walls. On a 3D Stokes sphere, 20 gave 2 to 3 times the wall slip of 160. |
 | [ImmersedNitscheBC](ImmersedNitscheBC.md) | [!param](/DiracKernels/ImmersedNitscheBC/formulation) | `nonsymmetric` | Flow walls use `symmetric`. |
 | [ImmersedDerivativeJump](ImmersedDerivativeJump.md) | [!param](/DGKernels/ImmersedDerivativeJump/ghost_penalty) | 0.01 | Without a ghost penalty a quadratic flow case failed to converge. |
 | [ImmersedDerivativeJump](ImmersedDerivativeJump.md) | [!param](/DGKernels/ImmersedDerivativeJump/second_ghost_penalty) | 0.001 | The only active term for quadratic splines. |
@@ -233,3 +235,5 @@ drag error fell from 5.7% to 0.24%.
 - [ImmersedNitscheBC](ImmersedNitscheBC.md), [ImmersedFluxBC](ImmersedFluxBC.md) and
   [ImmersedAdvectiveFluxBC](ImmersedAdvectiveFluxBC.md): scalar boundary conditions.
 - [ImmersedDerivativeJump](ImmersedDerivativeJump.md): ghost penalty.
+- [ImmersedINSWall](ImmersedINSWall.md), [ImmersedINSPressureTraction](ImmersedINSPressureTraction.md)
+  and the [ImmersedFlowWall](syntax/ImmersedFlowWall/index.md) block: incompressible flow walls.

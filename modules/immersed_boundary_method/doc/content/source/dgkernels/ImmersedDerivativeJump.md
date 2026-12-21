@@ -45,7 +45,8 @@ pressure of the incompressible Navier-Stokes equations, with $k = \mu$ the dynam
 -\int_F \frac{\gamma_1 h^3}{\mu}\, [\partial_n p][\partial_n q]
   + \frac{\gamma_2 h^5}{\mu}\, [\partial_{nn} p][\partial_{nn} q]\, dS .
 
-The negative sign matches the pressure stabilization (PSPG) of `INSMass`.
+The negative sign matches the pressure stabilization (PSPG) of `INSMass`. The [ImmersedFlowWall](syntax/ImmersedFlowWall/index.md) block
+leaves it off by default.
 
 ## Example input syntax
 
@@ -53,6 +54,11 @@ In this example, the ghost penalty acts on the scalar `u` on the faces of the cu
 42 of a quadratic spline background, so only the second derivative term is active:
 
 !listing modules/immersed_boundary_method/test/tests/immersed_iga/flower.i block=DGKernels
+
+In this example, the three velocity components of a sphere flow each receive a ghost penalty
+scaled by the viscosity:
+
+!listing modules/combined/test/tests/immersed_boundary_method/sphere.i block=DGKernels
 
 !syntax parameters /DGKernels/ImmersedDerivativeJump
 

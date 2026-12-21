@@ -41,6 +41,7 @@ ImmersedBoundaryMethodApp::registerAll(Factory & f, ActionFactory & af, Syntax &
   registerTask("setup_immersed_iga", false);
   syntax.addDependency("setup_immersed_iga", "add_user_object");
   registerSyntax("ImmersedIGAAction", "ImmersedIGA");
+  registerSyntax("ImmersedFlowWallAction", "ImmersedFlowWall/*");
 }
 
 void

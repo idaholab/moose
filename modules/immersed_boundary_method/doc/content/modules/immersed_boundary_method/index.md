@@ -29,6 +29,9 @@ true faceted surface and the cut cells.
 - +Scalar boundary conditions+: prescribed values with [ImmersedNitscheBC](ImmersedNitscheBC.md),
   fluxes with [ImmersedFluxBC](ImmersedFluxBC.md) and upwind advective fluxes with
   [ImmersedAdvectiveFluxBC](ImmersedAdvectiveFluxBC.md).
+- +Incompressible flow walls+: the [ImmersedFlowWall](syntax/ImmersedFlowWall/index.md) block adds
+  a no slip or moving wall for the finite element Navier-Stokes kernels `INSMass` and
+  `INSMomentumLaplaceForm`.
 - +Stabilization+: the ghost penalty [ImmersedDerivativeJump](ImmersedDerivativeJump.md).
 
 ## Scope
@@ -47,3 +50,6 @@ cover:
 - exact cut cell moments in 2D and 3D, including a torus;
 - Nitsche conditions in Cartesian and axisymmetric coordinates;
 - transport on a trimmed spline mesh.
+
+Flow past a sphere and a cylinder, which couples the wall terms with the Navier-Stokes module, is in
+`modules/combined/test/tests/immersed_boundary_method`.

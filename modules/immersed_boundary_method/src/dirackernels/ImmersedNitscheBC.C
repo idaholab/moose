@@ -40,7 +40,8 @@ ImmersedNitscheBC::validParams()
       "formulation",
       formulation,
       "Sign of the adjoint term. symmetric is adjoint consistent and gives a symmetric matrix "
-      "for a symmetric diffusivity; it needs a penalty above the stability threshold.");
+      "for a symmetric diffusivity; it needs a penalty above the stability threshold. On a "
+      "flow wall it must match the ImmersedINSWall objects on that surface.");
   params.addRangeCheckedParam<Real>(
       "penalty",
       20.0,
