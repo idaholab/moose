@@ -1,0 +1,11 @@
+[Tests]
+  design = 'syntax/Kokkos/index.md'
+  issues = '#34685'
+
+  [different_matrix]
+    type = GoogleTest
+    unit_test = KokkosMatrix.DifferentMatrix
+    requirement = 'The system shall enforce one PETSc matrix per tag within each Kokkos system '
+                  'after COO preallocation, even when libMesh swaps the underlying PETSc matrices.'
+  []
+[]
