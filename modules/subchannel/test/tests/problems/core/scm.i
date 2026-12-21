@@ -1,6 +1,6 @@
 # Problem shared by assembly.i, core.i, and core_mixed.i. The including input defines the mesh, in
-# which every assembly has a duct, 'inlet' (the inlet boundaries), and 'assembly' (the assembly
-# that the postprocessors report).
+# which every assembly has a duct unless a test removes it, 'inlet' (the inlet boundaries), and
+# 'assembly' (the assembly that the postprocessors report).
 T_in = 667.15
 outlet_pressure = 1.01325e5
 q_prime = 1000.0

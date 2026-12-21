@@ -56,6 +56,46 @@
       detail = 'for a 19-pin assembly of a core that alternates 7-pin and 19-pin assemblies.'
     []
   []
+  [mixed_duct]
+    requirement = 'The system shall solve a subchannel core that mixes assemblies with and without '
+                  'ducts, so that each assembly reproduces the solution of the same assembly solved '
+                  'alone,'
+    [bare_small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = assembly.i
+      cli_args = 'TriSubChannelMesh/inactive=duct ICs/inactive=duct_heat_flux_ic '
+                 'Outputs/file_base=bare_small_out'
+      csvdiff = bare_small_out.csv
+      detail = 'for a single 7-pin assembly without a duct,'
+    []
+    [small]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core_mixed.i
+      cli_args = "TriSubChannelMesh/inactive=small_duct TriSubChannelMesh/core/inputs='small "
+                 "large_duct' assembly=5 Outputs/file_base=bare_small_out"
+      csvdiff = bare_small_out.csv
+      allow_warnings = true
+      prereq = mixed_duct/bare_small
+      detail = 'for a 7-pin assembly without a duct in a core whose 19-pin assemblies have ducts, '
+               'and'
+    []
+    [large]
+      type = CSVDiff
+      recover = false
+      mesh_mode = 'replicated'
+      input = core_mixed.i
+      cli_args = "TriSubChannelMesh/inactive=small_duct TriSubChannelMesh/core/inputs='small "
+                 "large_duct' Outputs/file_base=large_out"
+      csvdiff = large_out.csv
+      allow_warnings = true
+      prereq = 'core/large mixed_duct/small'
+      detail = 'for a ducted 19-pin assembly in a core whose 7-pin assemblies have no ducts.'
+    []
+  []
   [power]
     requirement = 'The system shall assign each assembly of a subchannel core its own total pin power '
                   'and radial power profile, so that each assembly reproduces the solution of the '

@@ -2436,7 +2436,8 @@ SubChannel1PhaseProblem::computeAddedHeatDuct(unsigned int i_ch,
 {
   const auto & z_grid = _subchannel_mesh.getZGrid(assembly);
   mooseAssert(iz > 0, "Trapezoidal rule requires starting at index 1 at least");
-  if (_duct_mesh_exist)
+  // A core may mix ducted and unducted assemblies
+  if (_subchannel_mesh.ductMeshExist(assembly))
   {
     auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, assembly);
     if (subch_type == EChannelType::EDGE || subch_type == EChannelType::CORNER)
@@ -3258,7 +3259,7 @@ SubChannel1PhaseProblem::solveAssembly()
   }
 
   /// Assigning temperatures to duct
-  if (_duct_mesh_exist && processor_id() == 0)
+  if (_subchannel_mesh.ductMeshExist(_scm_assembly) && processor_id() == 0)
   {
     _console << "Commencing calculation of duct surface temperature " << std::endl;
     auto duct_nodes = _subchannel_mesh.getDuctNodes(_scm_assembly);
