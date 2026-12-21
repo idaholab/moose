@@ -37,8 +37,16 @@ protected:
   std::vector<SubdomainName> meshBlocks(const std::vector<SubdomainName> & blocks) const;
 
 public:
-  /// Whether \p name is the assembly block \p block, or its copy <block>_<k> in an SCM core
-  static bool isAssemblyBlock(const SubdomainName & name, const SubdomainName & block);
+  /**
+   * Whether the subdomain \p name is the subdomain \p block of a single assembly, or its copy
+   * <block>_<k> for assembly k of a core
+   * @param name the subdomain name to test
+   * @param block the subdomain name of the assembly
+   * @param n_assemblies the number of assemblies of the mesh; only k < n_assemblies is accepted
+   */
+  static bool isAssemblyBlock(const SubdomainName & name,
+                              const SubdomainName & block,
+                              unsigned int n_assemblies);
 
   /// FE family of the aux variables added by this action
   const MooseEnum _fe_family;

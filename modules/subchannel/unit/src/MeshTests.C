@@ -94,17 +94,23 @@ TEST(MeshTests, triRodCoordinates)
 
 TEST(SubChannelAddVariablesActionTest, isAssemblyBlock)
 {
+  // the mesh of all but the last checks is a core of 13 assemblies, indexed 0..12
   // the block of a single assembly
-  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel", "subchannel"));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel", "subchannel", 13));
   // the copies of the block in an SCM core, including alternating assembly types
-  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_0", "subchannel"));
-  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_4", "small_duct"));
-  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("large_duct_3", "large_duct"));
-  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_12", "subchannel"));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_0", "subchannel", 13));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_4", "small_duct", 13));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("large_duct_3", "large_duct", 13));
+  EXPECT_TRUE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_12", "subchannel", 13));
   // other blocks that only share a prefix
-  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_3", "large_duct"));
-  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("duct_wall", "duct"));
-  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_", "subchannel"));
-  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannels", "subchannel"));
-  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("fuel_pins_0", "subchannel"));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("small_duct_3", "large_duct", 13));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("duct_wall", "duct", 13));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_", "subchannel", 13));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannels", "subchannel", 13));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("fuel_pins_0", "subchannel", 13));
+  // copies for assemblies the mesh does not hold, including suffixes that overflow an integer
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_13", "subchannel", 13));
+  EXPECT_FALSE(SubChannelAddVariablesAction::isAssemblyBlock("subchannel_1", "subchannel", 1));
+  EXPECT_FALSE(
+      SubChannelAddVariablesAction::isAssemblyBlock("subchannel_99999999999", "subchannel", 13));
 }

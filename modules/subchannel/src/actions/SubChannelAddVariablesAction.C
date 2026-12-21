@@ -15,6 +15,7 @@
 #include "SubChannelApp.h"
 #include "AddMeshGeneratorAction.h"
 #include "MooseUtils.h"
+#include "SubChannelMesh.h"
 
 registerMooseAction("SubChannelApp", SubChannelAddVariablesAction, "add_aux_variable");
 
@@ -54,7 +55,8 @@ SubChannelAddVariablesAction::addAuxVariable(const std::string & var_name,
 
 bool
 SubChannelAddVariablesAction::isAssemblyBlock(const SubdomainName & name,
-                                              const SubdomainName & block)
+                                              const SubdomainName & block,
+                                              const unsigned int n_assemblies)
 {
   if (name == block)
     return true;
@@ -62,18 +64,23 @@ SubChannelAddVariablesAction::isAssemblyBlock(const SubdomainName & name,
   const auto prefix = block + "_";
   if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
     return false;
-  return MooseUtils::isDigits(name.substr(prefix.size()));
+  const auto suffix = name.substr(prefix.size());
+  // A suffix longer than the largest assembly index would also overflow the conversion
+  if (!MooseUtils::isDigits(suffix) || suffix.size() > std::to_string(n_assemblies).size())
+    return false;
+  return std::stoul(suffix) < n_assemblies;
 }
 
 std::vector<SubdomainName>
 SubChannelAddVariablesAction::meshBlocks(const std::vector<SubdomainName> & blocks) const
 {
+  const auto n_assemblies = dynamic_cast<const SubChannelMesh &>(*_mesh).getNumAssemblies();
   std::vector<SubdomainName> mesh_blocks;
   for (const auto id : _mesh->meshSubdomains())
   {
     const auto & name = _mesh->getSubdomainName(id);
     for (const auto & block : blocks)
-      if (isAssemblyBlock(name, block))
+      if (isAssemblyBlock(name, block, n_assemblies))
         mesh_blocks.push_back(name);
   }
   return mesh_blocks;
