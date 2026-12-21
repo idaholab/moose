@@ -147,9 +147,6 @@ protected:
   const unsigned int _count;
 
 private:
-  /// The first variable in 'neighbor_var', checked to be a finite element variable
-  const MooseVariableFEBase & getNeighborFieldVariable() const;
-
   /**
    * Assembles the Jacobian block of the given type with respect to \p jvar. \p interface_jvar
    * indicates whether \p jvar is one of the two interface variables, which selects the

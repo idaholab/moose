@@ -39,8 +39,12 @@ ArrayInterfaceKernelBase::ArrayInterfaceKernelBase(const InputParameters & param
     _test(_var.phiFace()),
     _grad_test(_var.gradPhiFace()),
     _array_grad_test(_var.arrayGradPhiFace()),
-    // neighborVariable() cannot be called before the derived class is constructed
-    _same_system(_var.sys().number() == getNeighborFieldVariable().sys().number()),
+    // neighborVariable() cannot be called before the derived class is constructed, so the system
+    // is taken from the first neighbor variable. Derived classes with several neighbor variables
+    // require all of them to be in the same system, so any of them will do. A null variable means
+    // a constant was passed, which the constructor body rejects before _same_system is used.
+    _same_system(getFieldVar("neighbor_var", 0) &&
+                 getFieldVar("neighbor_var", 0)->sys().number() == _var.sys().number()),
     _count(_var.count())
 {
   // Neighbor variable dependency is added by
@@ -50,6 +54,10 @@ ArrayInterfaceKernelBase::ArrayInterfaceKernelBase(const InputParameters & param
   if (!parameters.isParamValid("boundary"))
     mooseError(
         "In order to use an interface kernel, you must specify a boundary where it will live.");
+
+  const auto * const neighbor_var = getFieldVar("neighbor_var", 0);
+  if (!neighbor_var || neighbor_var->isFV())
+    paramError("neighbor_var", "The neighbor variable must be a finite element variable");
 
   if (!_save_in_strings.empty())
     paramError("save_in",
@@ -64,15 +72,6 @@ ArrayInterfaceKernelBase::ArrayInterfaceKernelBase(const InputParameters & param
   _has_secondary_residuals_saved_in = false;
   _has_primary_jacobians_saved_in = false;
   _has_secondary_jacobians_saved_in = false;
-}
-
-const MooseVariableFEBase &
-ArrayInterfaceKernelBase::getNeighborFieldVariable() const
-{
-  const auto * const var = getFieldVar("neighbor_var", 0);
-  if (!var || var->isFV())
-    paramError("neighbor_var", "The neighbor variable must be a finite element variable");
-  return *var;
 }
 
 void
