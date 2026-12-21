@@ -296,8 +296,12 @@ hibikiIshiiAreaSources(const T & f_d,
   const T prefactor = Utility::pow<2>(f_d_over_xi) * u_t / (pow(d_b, 11. / 3.) * packing);
   const T s_rc = -prefactor * gamma_c * Utility::pow<2>(f_d) *
                  exp(-k_c * pow(d_b, 5. / 6.) * sqrt(rho_c / sigma) * u_t);
-  const T s_ti = prefactor * gamma_b * f_d * (1.0 - f_d) *
-                 exp(-k_b * sigma / (rho_c * pow(d_b, 5. / 3.) * Utility::pow<2>(u_t)));
+  // The breakage exponent divides by u_t^2. Without turbulence the term and all its derivatives
+  // vanish, so that limit is taken directly rather than through a division by zero.
+  const T s_ti = (u_t > 0)
+                     ? T(prefactor * gamma_b * f_d * (1.0 - f_d) *
+                         exp(-k_b * sigma / (rho_c * pow(d_b, 5. / 3.) * Utility::pow<2>(u_t))))
+                     : T(0);
   return {s_rc, s_ti};
 }
 
