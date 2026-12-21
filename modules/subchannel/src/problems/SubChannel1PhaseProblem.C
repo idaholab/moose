@@ -2940,6 +2940,11 @@ SubChannel1PhaseProblem::externalSolve()
   if (_P_maxit > 0)
     P_it_max = _P_maxit;
 
+  // Temperature change of the previous iteration of each block; zero until its first iteration.
+  // It is kept across outer iterations so that the first iteration of a block in a later outer
+  // iteration still has a contraction estimate and does not stop on the change alone
+  std::vector<Real> T_change_old(_n_blocks, 0.0);
+
   while ((P_error > _P_tol && P_it < P_it_max))
   {
     P_it += 1;
@@ -3014,6 +3019,22 @@ SubChannel1PhaseProblem::externalSolve()
 
           // All processes must have the same iteration count
           comm().max(T_block_error);
+
+          // A fixed-point iteration that reduces its error by a factor rho per iteration is
+          // change * rho / (1 - rho) away from its limit, which for rho close to 1, as in the axial
+          // Gauss-Seidel sweep of the explicit enthalpy solve at low cell Peclet number, is much
+          // larger than the change. Estimate rho from the ratio of successive changes and test that
+          // distance. The test is never looser than the change itself, and without a contraction
+          // estimate (first iteration, or a change that did not decrease) it is the change.
+          const Real T_change = T_block_error;
+          if (T_change_old[iblock] > 0.0)
+          {
+            const Real contraction = T_change / T_change_old[iblock];
+            if (contraction < 1.0)
+              T_block_error = T_change * std::max(1.0, contraction / (1.0 - contraction));
+          }
+          T_change_old[iblock] = T_change;
+          V("Estimated temperature error: " + std::to_string(T_block_error));
         }
       }
       const bool block_converged = T_block_error <= _T_tol;
