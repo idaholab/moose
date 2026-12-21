@@ -298,20 +298,30 @@ ExplicitTimeIntegrator::checkLinearConvergence()
 }
 
 void
-ExplicitTimeIntegrator::projectStageDirichletValues(const Real stage_time)
+ExplicitTimeIntegrator::computeExplicitResidual(const NumericVector<Number> & old_solution,
+                                                const Real old_time,
+                                                const Real new_time)
 {
-  // libMesh projects the Dirichlet values at the time of the problem
-  const Real time = _fe_problem.time();
-  _fe_problem.time() = stage_time;
-  _nl->reinitLibmeshDirichletValues();
-  _fe_problem.time() = time;
+  // One element loop computes the time and non-time residuals at the old solution and the old
+  // time. The time derivatives differentiate the current solution, which is what leads to the
+  // implicit system with the mass matrix operator.
+  _fe_problem.time() = old_time;
+  _nl->setSolution(old_solution);
+  _fe_problem.computeResidualTags({_nl->timeVectorTag(), _nl->nonTimeVectorTag()});
+
+  _fe_problem.time() = new_time;
+  _nl->setSolution(*_nonlinear_implicit_system->current_local_solution);
+  *_explicit_residual = *_Re_time;
+  *_explicit_residual += *_Re_non_time;
+  _explicit_residual->close();
+  _nl->computeNodalBCsResidual(*_explicit_residual);
+  _explicit_residual->close();
 }
 
-void
-ExplicitTimeIntegrator::imposeStageConstraints(NumericVector<Number> & solution) const
+const NumericVector<Number> &
+ExplicitTimeIntegrator::currentSolutionUsedInTimeDerivatives() const
 {
-  // An integrator of the auxiliary system has no constraints
-  if (_nonlinear_implicit_system)
-    _nonlinear_implicit_system->get_dof_map().enforce_constraints_exactly(
-        *_nonlinear_implicit_system, &solution);
+  // An integrator of the auxiliary system has no nonlinear system
+  return _nonlinear_implicit_system ? *_nonlinear_implicit_system->current_local_solution
+                                    : *_solution;
 }

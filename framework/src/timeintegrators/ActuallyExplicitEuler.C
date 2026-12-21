@@ -46,8 +46,7 @@ ActuallyExplicitEuler::computeTimeDerivatives()
                "set uDotRequested() to true in FEProblemBase before requesting `u_dot`.");
 
   NumericVector<Number> & u_dot = *_sys.solutionUDot();
-  u_dot = *_solution;
-  imposeStageConstraints(u_dot);
+  u_dot = currentSolutionUsedInTimeDerivatives();
   computeTimeDerivativeHelper(u_dot, _solution_old);
   u_dot.close();
   computeDuDotDu();
@@ -60,39 +59,31 @@ ActuallyExplicitEuler::solve()
   _n_nonlinear_iterations = 0;
   _n_linear_iterations = 0;
 
+  // NonlinearSystemBase::setInitialSolution() has made the solution the initial guess
   _current_time = _fe_problem.time();
-  projectStageDirichletValues(_current_time);
 
-  // Set time to the time at which to evaluate the residual
-  _fe_problem.time() = _fe_problem.timeOld();
-  _nonlinear_implicit_system->update();
-
-  // Compute the residual
-  _explicit_residual->zero();
-  _fe_problem.computeResidual(
-      *_nonlinear_implicit_system->current_local_solution, *_explicit_residual, _nl->number());
-
-  // Move the residual to the RHS
-  *_explicit_residual *= -1.0;
-
-  // Compute the mass matrix. The cached matrix is not checkpointed, so on the first time step
-  // after a recover it must be rebuilt once even though _t_step itself resumes past 1 in that
-  // case. Guard on _recomputed_mass_matrix_after_recover so later time steps still reuse it.
+  // Compute the mass matrix at the old solution and the old time, as the residual. The cached
+  // matrix is not checkpointed, so on the first time step after a recover it must be rebuilt once
+  // even though _t_step itself resumes past 1 in that case. Guard on
+  // _recomputed_mass_matrix_after_recover so later time steps still reuse it.
   auto & mass_matrix = _nonlinear_implicit_system->get_system_matrix();
   const bool recompute_after_recover =
       _app.isRecovering() && !_recomputed_mass_matrix_after_recover;
   if (!_constant_mass || (_constant_mass && (_t_step == 1 || recompute_after_recover)))
   {
-    _fe_problem.computeJacobianTag(
-        *_nonlinear_implicit_system->current_local_solution, mass_matrix, _Ke_time_tag);
+    _fe_problem.time() = _fe_problem.timeOld();
+    _fe_problem.computeJacobianTag(_solution_old, mass_matrix, _Ke_time_tag);
     _recomputed_mass_matrix_after_recover = true;
   }
+
+  // Compute the residual, evaluating the explicit terms at the old solution, and move it to the RHS
+  computeExplicitResidual(_solution_old, _fe_problem.timeOld(), _current_time);
+  *_explicit_residual *= -1.0;
 
   // Perform the linear solve
   bool converged = performExplicitSolve(mass_matrix);
 
   // Update the solution
-  *_nonlinear_implicit_system->solution = _nl->solutionOld();
   *_nonlinear_implicit_system->solution += *_solution_update;
 
   // Constraints may be solved in an uncoupled way. For example, momentum-balance equations may be
@@ -118,7 +109,4 @@ ActuallyExplicitEuler::postResidual(NumericVector<Number> & residual)
   residual += *_Re_time;
   residual += *_Re_non_time;
   residual.close();
-
-  // Reset time to the time at which to evaluate nodal BCs, which comes next
-  _fe_problem.time() = _current_time;
 }

@@ -29,11 +29,7 @@ ExplicitSSPRungeKutta::validParams()
 }
 
 ExplicitSSPRungeKutta::ExplicitSSPRungeKutta(const InputParameters & parameters)
-  : ExplicitTimeIntegrator(parameters),
-    _order(getParam<MooseEnum>("order")),
-    _stage(0),
-    _solution_intermediate_stage(addVector("solution_intermediate_stage", false, GHOSTED)),
-    _stage_time(0)
+  : ExplicitTimeIntegrator(parameters), _order(getParam<MooseEnum>("order")), _stage(0)
 {
   // For SSPRK methods up to order 3, the number of stages equals the order
   _n_stages = _order;
@@ -60,6 +56,9 @@ ExplicitSSPRungeKutta::ExplicitSSPRungeKutta(const InputParameters & parameters)
     mooseError("Invalid time integration order.");
 
   _solution_stage.resize(_n_stages + 1, nullptr);
+  for (const auto stage : make_range(1u, _n_stages))
+    _solution_intermediate_stages.push_back(
+        addVector("solution_intermediate_stage_" + std::to_string(stage), false, GHOSTED));
 }
 
 void
@@ -73,8 +72,7 @@ ExplicitSSPRungeKutta::computeTimeDerivatives()
                  "Please set uDotRequested() to true in FEProblemBase before requesting `u_dot`.");
 
     NumericVector<Number> & u_dot = *_sys.solutionUDot();
-    u_dot = *_solution;
-    imposeStageConstraints(u_dot);
+    u_dot = currentSolutionUsedInTimeDerivatives();
     for (unsigned int k = 0; k <= _stage; k++)
       u_dot.add(-_a[_stage][k], *(_solution_stage[k]));
     u_dot *= 1.0 / (_b[_stage] * _dt);
@@ -91,33 +89,18 @@ ExplicitSSPRungeKutta::solve()
   _n_linear_iterations = 0;
 
   _current_time = _fe_problem.time();
-  const Real time_old = _fe_problem.timeOld();
-  const Real dt = _current_time - time_old;
 
   bool converged = false;
 
   _solution_stage[0] = &_solution_old;
   for (_stage = 0; _stage < _n_stages; _stage++)
   {
-    if (_stage == 0)
+    if (_stage > 0)
     {
-      // Nothing needs to be done
+      auto & stage_solution = *_solution_intermediate_stages[_stage - 1];
+      stage_solution = *_solution;
+      _solution_stage[_stage] = &stage_solution;
     }
-    else if (_stage == _n_stages - 1)
-    {
-      _solution_stage[_stage] = _solution;
-    }
-    else
-    {
-      // Else must be the intermediate stage of the 3-stage method
-      *_solution_intermediate_stage = *_solution;
-      _solution_intermediate_stage->close();
-      _solution_stage[_stage] = _solution_intermediate_stage;
-    }
-
-    // Set stage time for residual evaluation
-    _fe_problem.time() = time_old + _c[_stage] * dt;
-    _nonlinear_implicit_system->update();
 
     converged = solveStage();
     if (!converged)
@@ -136,31 +119,27 @@ ExplicitSSPRungeKutta::solveStage()
 {
   // The last stage computes the solution at the end of the step. An earlier stage computes the
   // solution at the time of the next stage.
-  const Real dt = _current_time - _fe_problem.timeOld();
-  _stage_time =
-      _stage + 1 < _n_stages ? _fe_problem.timeOld() + _c[_stage + 1] * dt : _current_time;
-  projectStageDirichletValues(_stage_time);
+  const Real time_old = _fe_problem.timeOld();
+  const Real dt = _current_time - time_old;
+  const Real new_time = _stage + 1 < _n_stages ? time_old + _c[_stage + 1] * dt : _current_time;
+  const Real stage_time = time_old + _c[_stage] * dt;
+  _fe_problem.time() = new_time;
+  _nl->setInitialSolution();
 
-  // Compute the mass matrix
-  computeTimeDerivatives();
+  // Compute the mass matrix at the previous stage solution, as the residual
   auto & mass_matrix = _nonlinear_implicit_system->get_system_matrix();
-  _fe_problem.computeJacobianTag(
-      *_nonlinear_implicit_system->current_local_solution, mass_matrix, _Ke_time_tag);
+  _fe_problem.time() = stage_time;
+  _fe_problem.computeJacobianTag(*_solution_stage[_stage], mass_matrix, _Ke_time_tag);
 
-  // Compute RHS vector using previous stage solution in steady-state residual
-  _explicit_residual->zero();
-  _fe_problem.computeResidual(
-      *_nonlinear_implicit_system->current_local_solution, *_explicit_residual, _nl->number());
-
-  // Move the residual to the RHS
+  // Compute the residual, evaluating the explicit terms at the previous stage solution, and move
+  // it to the RHS
+  computeExplicitResidual(*_solution_stage[_stage], stage_time, new_time);
   *_explicit_residual *= -1.0;
 
   // Perform the linear solve
   bool converged = performExplicitSolve(mass_matrix);
 
   // Update the solution: u^(s) = u^(s-1) + du^(s)
-  (*_nonlinear_implicit_system->solution).zero();
-  *_nonlinear_implicit_system->solution = *(_solution_stage[_stage]);
   *_nonlinear_implicit_system->solution += *_solution_update;
 
   // Enforce contraints on the solution
@@ -179,14 +158,9 @@ ExplicitSSPRungeKutta::solveStage()
 void
 ExplicitSSPRungeKutta::postResidual(NumericVector<Number> & residual)
 {
-  // The time residual evaluates the stage time derivative element by element. So it includes the
-  // coupling of each degree of freedom to the change in a constrained boundary value.
   residual += *_Re_time;
   residual += *_Re_non_time;
   residual.close();
-
-  // Evaluate the nodal BCs at the time of the solution that the stage computes
-  _fe_problem.time() = _stage_time;
 }
 
 Real

@@ -220,6 +220,9 @@ prefactor_psi = ${fparse -epsilon*epsilon}
   # below measure convergence rather than the units of the equations.
   automatic_scaling = true
   resid_vs_jac_scaling_param = 1
+  # The pf residual is zero at the initial condition, where its time derivative and advection
+  # vanish. A residual-based factor for pf would divide by round-off, so pf keeps unit scaling.
+  ignore_variables_for_autoscaling = 'pf'
   nl_rel_tol = 1e-8
   nl_abs_tol = 1e-8
   nl_max_its = 30

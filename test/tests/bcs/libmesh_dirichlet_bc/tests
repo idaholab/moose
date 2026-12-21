@@ -79,8 +79,7 @@
                  'Executioner/TimeIntegrator/type=ActuallyExplicitEuler '
                  'Outputs/file_base=explicit_euler'
       csvdiff = 'explicit_euler.csv'
-      detail = 'for an explicit Euler time integrator, which does not use the nonlinear solver, '
-               'and'
+      detail = 'for an explicit Euler time integrator, and'
     []
     [explicit_ssp_runge_kutta]
       type = 'CSVDiff'
@@ -96,6 +95,45 @@
                  'Executioner/TimeIntegrator/order=3 Outputs/file_base=explicit_ssp_runge_kutta'
       csvdiff = 'explicit_ssp_runge_kutta.csv'
       detail = 'for an explicit strong stability preserving Runge-Kutta time integrator.'
+    []
+  []
+  [explicit_nodal]
+    requirement = "The system shall impose a time-dependent nodal Dirichlet boundary condition in an "
+                  "explicit time integrator, and reproduce an exact solution that is linear in space "
+                  "and time"
+    design = 'ActuallyExplicitEuler.md ExplicitSSPRungeKutta.md'
+    [explicit_euler_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'Outputs/file_base=explicit_euler_preset'
+      csvdiff = 'explicit_euler_preset.csv'
+      detail = 'with a preset value and an explicit Euler time integrator,'
+    []
+    [explicit_euler_not_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'BCs/all/preset=false Outputs/file_base=explicit_euler_not_preset'
+      csvdiff = 'explicit_euler_not_preset.csv'
+      detail = 'without a preset value and an explicit Euler time integrator,'
+    []
+    [explicit_ssp_runge_kutta_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'Executioner/TimeIntegrator/type=ExplicitSSPRungeKutta '
+                 'Executioner/TimeIntegrator/order=3 Outputs/file_base=explicit_ssp_runge_kutta_preset'
+      csvdiff = 'explicit_ssp_runge_kutta_preset.csv'
+      detail = 'with a preset value and an explicit strong stability preserving Runge-Kutta time '
+               'integrator, and'
+    []
+    [explicit_ssp_runge_kutta_not_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'BCs/all/preset=false Executioner/TimeIntegrator/type=ExplicitSSPRungeKutta '
+                 'Executioner/TimeIntegrator/order=3 '
+                 'Outputs/file_base=explicit_ssp_runge_kutta_not_preset'
+      csvdiff = 'explicit_ssp_runge_kutta_not_preset.csv'
+      detail = 'without a preset value and an explicit strong stability preserving Runge-Kutta '
+               'time integrator.'
     []
   []
   [errors]

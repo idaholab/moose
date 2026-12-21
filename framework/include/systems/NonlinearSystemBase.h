@@ -307,6 +307,12 @@ public:
   void setInitialSolution();
 
   /**
+   * Enforces nodal boundary conditions. The boundary condition will be implemented
+   * in the residual using all the tags in the system.
+   */
+  void computeNodalBCsResidual(NumericVector<Number> & residual);
+
+  /**
    * Build an essential boundary condition imposed through libMesh's \p DofMap. We register the
    * constraint, a \p DirichletBoundary, on the \p DofMap during this object's \p initialSetup().
    * @param bc_name The type of the boundary condition
@@ -827,12 +833,6 @@ protected:
    */
   void computeKokkosNodalBCsResidual(const std::set<TagID> & tags);
 #endif
-
-  /**
-   * Enforces nodal boundary conditions. The boundary condition will be implemented
-   * in the residual using all the tags in the system.
-   */
-  void computeNodalBCsResidual(NumericVector<Number> & residual);
 
   /**
    * Form a residual for BCs that at least has one of the given tags.

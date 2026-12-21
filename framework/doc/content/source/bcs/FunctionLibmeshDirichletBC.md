@@ -9,9 +9,9 @@ degree of freedom values. [LibmeshDirichletBC](LibmeshDirichletBC.md) describes 
 and how it differs from the nodal assignment of [FunctionDirichletBC](FunctionDirichletBC.md).
 
 Before each nonlinear solve, MOOSE has libMesh project $g$ again, at the time of that solve. For a
-multi-stage time integrator, each stage solve uses the time of that stage. A time integrator that
-does not use the nonlinear solver, such as [ExplicitSSPRungeKutta](ExplicitSSPRungeKutta.md),
-projects $g$ in each stage at the time of the solution that the stage computes.
+multi-stage time integrator, each stage solve uses the time of that stage. An explicit time
+integrator, such as [ExplicitSSPRungeKutta](ExplicitSSPRungeKutta.md), projects $g$ in each stage
+at the time of the solution that the stage computes.
 
 The projection of the $g$ [!param](/BCs/FunctionLibmeshDirichletBC/function), depending on the type
 of the function, may use postprocessor and scalar variables. The values of these quantities used at

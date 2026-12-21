@@ -1037,18 +1037,7 @@ NonlinearSystemBase::setInitialSolution()
       _console << " Skipping predictor this step" << std::endl;
   }
 
-  // An explicit time integrator imposes a nodal Dirichlet value through the linear solve of each
-  // stage. The Jacobian row of a nodal boundary condition is an identity row, so the solution
-  // update moves the boundary value to the prescribed one, and the mass matrix couples that change
-  // to the interior. The stage evaluates its non-time residual at its start solution, including the
-  // boundary values of that solution. A preset value would make the boundary update zero and give
-  // the non-time residual the boundary values of a later time.
-  const bool explicit_solve = std::any_of(_time_integrators.begin(),
-                                          _time_integrators.end(),
-                                          [](const auto & ti) { return ti->isExplicit(); });
-
   // do nodal BC
-  if (!explicit_solve)
   {
     TIME_SECTION("initialBCs", 2, "Applying BCs To Initial Condition");
 
@@ -1084,11 +1073,16 @@ NonlinearSystemBase::setInitialSolution()
   }
 
 #ifdef MOOSE_KOKKOS_ENABLED
-  if (!explicit_solve && _kokkos_preset_nodal_bcs.hasObjects())
+  if (_kokkos_preset_nodal_bcs.hasObjects())
     setKokkosInitialSolution();
 #endif
 
   _sys.solution->close();
+
+  // Impose the libMesh Dirichlet values at the current time and the other DofMap constraints, as
+  // libMesh does on each Newton iterate
+  reinitLibmeshDirichletValues();
+  _sys.get_dof_map().enforce_constraints_exactly(_sys, _sys.solution.get());
 
   update();
 

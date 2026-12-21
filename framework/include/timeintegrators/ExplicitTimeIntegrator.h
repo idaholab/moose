@@ -65,20 +65,27 @@ protected:
   bool checkLinearConvergence();
 
   /**
-   * Project the libMesh Dirichlet values of an explicit stage
-   * @param stage_time The time of the solution that the stage computes
+   * Compute the residual of a stage into _explicit_residual, as a Newton solve would at the
+   * initial guess, except that the explicit terms use the old solution:
+   * - The time and non-time residuals use the old solution at the old time. The time derivatives
+   *   differentiate the current solution, see currentSolutionUsedInTimeDerivatives().
+   * - The nodal boundary conditions use the initial guess at the new time. They replace their
+   *   rows of the sum.
+   * @param old_solution The solution at which the method evaluates its explicit terms
+   * @param old_time The time of old_solution
+   * @param new_time The time of the solution that the stage computes
    */
-  void projectStageDirichletValues(Real stage_time);
+  void
+  computeExplicitResidual(const NumericVector<Number> & old_solution, Real old_time, Real new_time);
 
   /**
-   * Impose the DofMap constraints on a copy of the start solution of the stage, with the libMesh
-   * Dirichlet values of the stage. Only the Dirichlet values change the copy. Constraints without
-   * values, such as hanging-node and periodic constraints, already hold for the start solution.
-   * The time derivative of the stage uses this copy, so the change in a Dirichlet value couples
-   * to the other degrees of freedom through the time residual.
-   * @param solution A copy of the start solution of the stage
+   * @returns The current solution of the libMesh system, which the time derivatives
+   * differentiate. This is what leads to the implicit system with the mass matrix operator. It
+   * holds the initial guess for the single Newton iteratue peformed within the explicit integrator.
+   * The guess is computed from \p NonlinearSystemBase::setInitialSolution() so it includes the
+   * effect of predictors and nodal boundary conditions evaluated at the \emph current time.
    */
-  void imposeStageConstraints(NumericVector<Number> & solution) const;
+  const NumericVector<Number> & currentSolutionUsedInTimeDerivatives() const;
 
   /**
    * @returns the mass matrix tag ID

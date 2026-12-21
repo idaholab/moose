@@ -53,8 +53,7 @@ protected:
   /// Pointer to solution vector for each stage
   std::vector<const NumericVector<Number> *> _solution_stage;
 
-  /// Solution vector for intermediate stage
-  NumericVector<Number> * _solution_intermediate_stage;
-  /// The time of the solution that the current stage computes
-  Real _stage_time;
+  /// Copies of the stage solutions u^(1), ..., u^(n-1). The initial guess of a stage overwrites
+  /// the current solution, and later stages evaluate these solutions.
+  std::vector<NumericVector<Number> *> _solution_intermediate_stages;
 };

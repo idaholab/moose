@@ -68,8 +68,8 @@ CentralDifference::computeTimeDerivatives()
   auto & u_dot = *_sys.solutionUDot();
   auto & u_dotdot = *_sys.solutionUDotDot();
 
-  u_dot = *_solution;
-  u_dotdot = *_solution;
+  u_dot = currentSolutionUsedInTimeDerivatives();
+  u_dotdot = currentSolutionUsedInTimeDerivatives();
 
   // Computing derivatives
   computeTimeDerivativeHelper(u_dot, u_dotdot, _solution_old, _solution_older);
