@@ -22,8 +22,11 @@
  */
 struct TriAssemblyData : SCMAssemblyData
 {
-  /// The node tables of the assembly, which hold nodes of the mesh
-  std::array<std::vector<std::vector<Node *>> *, 2> nodeTables() { return {&nodes, &pin_nodes}; }
+  /**
+   * Pointers to the subchannel and pin node arrays of the assembly, indexed [index][axial level],
+   * so a core mesh generator can point every entry at its copy of the node
+   */
+  std::array<std::vector<std::vector<Node *>> *, 2> nodeArrays() { return {&nodes, &pin_nodes}; }
 
   /// subchannel nodes, indexed by channel and then by axial level
   std::vector<std::vector<Node *>> nodes;

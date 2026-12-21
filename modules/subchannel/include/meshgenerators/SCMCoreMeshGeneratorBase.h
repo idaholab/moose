@@ -43,7 +43,7 @@ protected:
   /**
    * Store the connectivity record of placed assembly \p k in the subchannel mesh, if the core is
    * built for one. The record is a copy of the record of input \p input, centered at \p center,
-   * with node tables pointing at the copy's nodes in \p mesh, whose ids are those of the input
+   * with node arrays pointing at the copy's nodes in \p mesh, whose ids are those of the input
    * mesh shifted by \p node_offset.
    */
   virtual void storeAssembly(unsigned int k,
@@ -105,14 +105,14 @@ SCMCoreMeshGeneratorBase::storeAssemblyRecord(const unsigned int k,
   data.center = center;
   // The record's nodes belong to the input mesh; its copy in the core has the same node ids shifted
   // by node_offset
-  const auto remap = [&mesh, node_offset](std::vector<std::vector<Node *>> & table)
+  const auto remap = [&mesh, node_offset](std::vector<std::vector<Node *>> & nodes)
   {
-    for (auto & column : table)
+    for (auto & column : nodes)
       for (auto & node : column)
         node = mesh.node_ptr(node->id() + node_offset);
   };
-  for (auto * const table : data.nodeTables())
-    remap(*table);
+  for (auto * const nodes : data.nodeArrays())
+    remap(*nodes);
   sch_mesh->setAssembly(k, data);
   // The assembly generator computes these on the mesh record, not on the record it hands out
   sch_mesh->computeGapCenterDistances(k);

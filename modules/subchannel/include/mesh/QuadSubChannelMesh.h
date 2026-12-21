@@ -23,18 +23,16 @@
  */
 struct QuadAssemblyData : SCMAssemblyData
 {
-  /// The node tables of the assembly, which hold nodes of the mesh
-  std::array<std::vector<std::vector<Node *>> *, 3> nodeTables()
-  {
-    return {&nodes, &pin_nodes, &gapnodes};
-  }
+  /**
+   * Pointers to the subchannel and pin node arrays of the assembly, indexed [index][axial level],
+   * so a core mesh generator can point every entry at its copy of the node
+   */
+  std::array<std::vector<std::vector<Node *>> *, 2> nodeArrays() { return {&nodes, &pin_nodes}; }
 
   /// vector of subchannel nodes
   std::vector<std::vector<Node *>> nodes;
   /// vector of fuel pin nodes
   std::vector<std::vector<Node *>> pin_nodes;
-  /// vector of gap (interface between pairs of neighboring subchannels) nodes
-  std::vector<std::vector<Node *>> gapnodes;
   /// map relating gap index to subchannel index
   std::vector<std::pair<unsigned int, unsigned int>> gap_to_chan_map;
   /// map relating gap index to fuel pin index

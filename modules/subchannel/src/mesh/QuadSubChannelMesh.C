@@ -248,7 +248,6 @@ QuadSubChannelMesh::buildAssembly(QuadAssemblyData & data, const std::vector<Rea
   // Defining the size of the maps
   data.gap_to_chan_map.resize(data.n_gaps);
   data.gap_to_pin_map.resize(data.n_gaps);
-  data.gapnodes.resize(data.n_gaps);
   data.chan_to_gap_map.resize(data.n_channels);
   data.chan_to_pin_map.resize(data.n_channels);
   data.pin_to_chan_map.resize(data.n_pins);
