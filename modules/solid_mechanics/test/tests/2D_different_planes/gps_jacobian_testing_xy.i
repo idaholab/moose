@@ -32,7 +32,7 @@
 [Materials]
   [elasticity_tensor]
     type = ComputeIsotropicElasticityTensor
-    poissons_ratio = 0.0
+    poissons_ratio = 0.3
     youngs_modulus = 1
   []
   [stress]
