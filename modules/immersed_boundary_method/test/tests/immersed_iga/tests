@@ -130,4 +130,49 @@
     expect_err = 'needs 5 Gauss points per direction on cut cells for variables of order 2'
     requirement = 'The moment rule shall warn when a cut cell rule has fewer than 2p+1 Gauss points per direction for variables of degree p.'
   []
+  [wall_contrast]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'Outputs/file_base=wall_contrast'
+    csvdiff = 'wall_contrast.csv'
+    abs_zero = 1e-8
+    requirement = 'The mass and pressure wall terms shall inherit the finite cell contrast and balance prescribed fluxes and upwind transport.'
+  []
+  [subdivided_wall]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'UserObjects/rule/partition_on_grid=false Outputs/file_base=subdivided_wall'
+    csvdiff = 'subdivided_wall.csv'
+    abs_zero = 1e-8
+    requirement = 'The uniformly subdivided wall rule shall integrate the perimeter and balance the prescribed fluxes and upwind transport at every surface point.'
+  []
+  [inconsistent_pressure]
+    type = RunException
+    input = wall.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'DiracKernels/pressure/outside_factor=0.2'
+    expect_err = 'The wall weight must match ImmersedIGA/outside_factor'
+    requirement = 'The pressure wall term shall reject an explicit contrast different from the volume mask.'
+  []
+  [inconsistent_mass]
+    type = RunException
+    input = wall.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'DiracKernels/mass/outside_factor=0.2'
+    expect_err = 'The wall weight must match ImmersedIGA/outside_factor'
+    requirement = 'The mass wall term shall reject an explicit contrast different from the volume mask.'
+  []
+  [explicit_contrast]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'DiracKernels/pressure/outside_factor=0.1 DiracKernels/mass/outside_factor=0.1 Outputs/file_base=explicit_contrast'
+    csvdiff = 'explicit_contrast.csv'
+    abs_zero = 1e-8
+    requirement = 'Explicit wall weights consistent with the volume mask shall give the same balanced fields as inherited weights.'
+  []
 []
