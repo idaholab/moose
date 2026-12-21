@@ -1,6 +1,6 @@
 [Tests]
   design = 'Quadrature/index.md'
-  issues = '#34654'
+  issues = '#34781'
 
   [set_points_resets_weights]
     type = GoogleTest

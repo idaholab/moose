@@ -1,5 +1,5 @@
 [Tests]
-  issues = '#34654'
+  issues = '#34781'
   design = 'Quadrature/index.md'
   [measures]
     type = CSVDiff
