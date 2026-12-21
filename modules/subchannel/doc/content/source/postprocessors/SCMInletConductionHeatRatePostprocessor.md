@@ -9,14 +9,17 @@
 The user needs to specify a subchannel problem, either a [QuadSubChannel1PhaseProblem.md] or a
 [TriSubChannel1PhaseProblem.md]. The postprocessor calculates the surface-integrated heat flux that
 axial conduction carries out of the assembly through the inlet, against the flow, [inlet_conduction], where $i$ is
-the subchannel index, $k$ the thermal conductivity, $c_p$ the specific heat, $S$ the flow area and
-$\Delta z$ the height of the first axial cell. Face values use the weight of the interpolation scheme at $Pe = 0$, as
-in the enthalpy equation.
+the subchannel index, $k$ the thermal conductivity, $c_p$ the specific heat and $S$ the flow area,
+all evaluated at the inlet node 0. The enthalpy gradient is the one-sided second-order derivative
+through nodes 0, 1 and 2 that the enthalpy equation uses at the inlet face, with $z$ the axial node
+locations.
 
 \begin{equation}
 \label{inlet_conduction}
-\sum_{i} \left(\frac{k}{c_p}\right)_{i,face} S_{i,face}
-\frac{h_i(1) - h_i(0)}{\Delta z}
+\sum_{i} \left(\frac{k}{c_p}\right)_{i,0} S_{i,0} \left[
+\frac{2 z_0 - z_1 - z_2}{(z_0 - z_1)(z_0 - z_2)} h_i(0)
++ \frac{z_0 - z_2}{(z_1 - z_0)(z_1 - z_2)} h_i(1)
++ \frac{z_0 - z_1}{(z_2 - z_0)(z_2 - z_1)} h_i(2) \right]
 \end{equation}
 
 The inlet enthalpy is prescribed with the inlet temperature. Where the first axial cell is heated,
@@ -27,8 +30,8 @@ refinement rather than growing, because refining the mesh resolves the inlet gra
 changing it. An unheated entry length removes it, since the first cell then sits at the inlet
 temperature and the boundary gradient vanishes. A positive value leaves the assembly.
 
-The outlet needs no matching term: the conduction stencil of the last cell couples it only to the
-cell below, so the outlet face is adiabatic. This neglects conduction into an outlet plenum, which is
+The outlet needs no matching term: the enthalpy equation sets the conduction flux through the
+outlet face to zero, so that face is adiabatic. This neglects conduction into an outlet plenum, which is
 not part of the domain, and the enthalpy the flow carries out of the outlet is already in the
 advective term.
 

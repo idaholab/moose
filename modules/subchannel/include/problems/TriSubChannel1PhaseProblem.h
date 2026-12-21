@@ -11,6 +11,8 @@
 
 #include "SubChannel1PhaseProblem.h"
 
+#include <array>
+
 class TriSubChannel1PhaseProblem;
 class TriSubChannelMesh;
 /**
@@ -22,6 +24,13 @@ public:
   TriSubChannel1PhaseProblem(const InputParameters & params);
 
   virtual ~TriSubChannel1PhaseProblem();
+
+  /**
+   * Weights of the second-order three-point derivative d/dz at axial node iz. The derivative is
+   * sum_m weights[m] * h(first + m). It is central (first = iz - 1) at interior nodes and one-sided
+   * (first = 0) at the inlet node iz = 0.
+   */
+  std::pair<unsigned int, std::array<Real, 3>> computeAxialGradientWeights(unsigned int iz) const;
 
 protected:
   virtual void initializeSolution() override;

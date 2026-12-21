@@ -111,13 +111,6 @@ public:
   /// Whether the flow and enthalpy equations are solved implicitly
   bool isImplicit() const { return _implicit_bool; }
 
-  /// Interpolate a face value from its top and bottom nodes with the configured scheme
-  PetscScalar interpolateFaceValue(PetscScalar topValue, PetscScalar botValue) const
-  {
-    const PetscScalar alpha = computeInterpolationCoefficients();
-    return alpha * botValue + (1.0 - alpha) * topValue;
-  }
-
 protected:
   /// Pure virtual: daughters provide different implementations
   virtual Real computeAddedHeatPin(unsigned int i_ch, unsigned int iz) const = 0;
