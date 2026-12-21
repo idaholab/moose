@@ -49,4 +49,87 @@
       detail = 'and with elements of differing node counts written in a different order, matching them by location.'
     []
   []
+  [polyhedra]
+    issues = '#32159'
+    requirement = 'The system shall be able to compare Exodus files holding polyhedra, which Exodus '
+                  'stores as lists of faces held in a separate face block,'
+    [mapped]
+      type = Exodiff
+      input = 'polyhedra_exodus.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_exodus_in.e'
+      recover = false
+      detail = 'matching elements by their location,'
+    []
+    [file_order]
+      type = Exodiff
+      input = 'polyhedra_exodus.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_exodus_in.e'
+      map = false
+      exodiff_opts = '-pedantic'
+      recover = false
+      detail = 'comparing their face connectivity in file order,'
+    []
+    [many_faces]
+      type = Exodiff
+      input = 'polyhedra_many_faces.i'
+      cli_args = '--mesh-only'
+      exodiff = 'polyhedra_many_faces_in.e'
+      exodiff_opts = '-pedantic'
+      recover = false
+      detail = 'and including the sidesets of polyhedra with more than eight faces.'
+    []
+  []
+  [polyhedron_variables]
+    issues = '#32159'
+    requirement = 'The system shall be able to compare nodal and elemental variables on a polyhedron mesh,'
+    [same_order]
+      type = Exodiff
+      input = 'polyhedra_variables.i'
+      exodiff = 'polyhedra_variables_out.e'
+      detail = 'with the elements in the same order in both files,'
+    []
+    [reordered]
+      type = Exodiff
+      input = 'polyhedra_variables_reordered.i'
+      exodiff = 'polyhedra_variables_out.e'
+      cli_args = 'Outputs/file_base=polyhedra_variables_out'
+      prereq = 'polyhedron_variables/same_order'
+      detail = 'and with elements of differing face counts written in a different order, matching them by location.'
+    []
+  []
+  [polyhedron_differences]
+    issues = '#32159'
+    requirement = 'The system shall report a difference between two Exodus files holding polyhedra '
+                  'that differ in'
+    [face_connectivity]
+      type = RunCommand
+      # skip test if test is being run out-of-tree, paths aren't detected well
+      capabilities = 'installation_type=in_tree'
+      command = './exodiff_detects.py "Face connectivities in block id 0 are not the same" '
+                'polyhedra_exodus.i gold/polyhedra_exodus_in.e '
+                '"Mesh/tet/polygon_faces_connectivity=0 1 2; 0 1 3; 1 2 3; 2 0 3"'
+      detail = 'how the nodes of an element are divided into faces, which leaves the set of nodes '
+               'the element is built from unchanged,'
+    []
+    [face_count]
+      type = RunCommand
+      # skip test if test is being run out-of-tree, paths aren't detected well
+      capabilities = 'installation_type=in_tree'
+      command = './exodiff_detects.py "total number of faces doesn\'t agree" '
+                'polyhedra_exodus.i gold/polyhedra_exodus_in.e '
+                '"Mesh/prism/polygon_faces_connectivity=0 2 1; 0 1 4; 0 4 3; 1 2 5 4; 2 0 3 5; 3 4 5"'
+      detail = 'the number of faces of an element, here splitting one quadrilateral face of a prism '
+               'into two triangles,'
+    []
+    [element_nodes]
+      type = RunCommand
+      # skip test if test is being run out-of-tree, paths aren't detected well
+      capabilities = 'installation_type=in_tree'
+      command = './exodiff_detects.py "number of nodes in local element 1 doesn\'t agree" '
+                'polyhedra_variables_reordered.i gold/polyhedra_exodus_in.e'
+      detail = 'and the number of nodes of the element at a given position in the file.'
+    []
+  []
 []
