@@ -310,15 +310,38 @@ PorousRhieChowMassFlux::updateBaffleJumps()
   for (auto & fi : _flow_face_info)
   {
     const auto * const pressure_jump_model = getPressureJumpModel(*fi);
-    if (!pressure_jump_model || !fi->neighborPtr())
-      continue;
-    if (!hasBlocks(fi->elemPtr()->subdomain_id()) || !hasBlocks(fi->neighborPtr()->subdomain_id()))
-      continue;
 
-    const Real new_jump =
-        pressure_jump_model->computePressureJump(*fi, _face_mass_flux.evaluate(fi));
-    _baffle_jump[fi->id()] = _pressure_jump_relaxation * new_jump +
-                             (1.0 - _pressure_jump_relaxation) * _baffle_jump[fi->id()];
+    /// We must check whether the face has periodic boundary first
+    if (fi->isPeriodic())
+    {
+      if (pressure_jump_model)
+      {
+        const Real new_jump =
+            pressure_jump_model->computePressureJump(*fi, _face_mass_flux.evaluate(fi));
+        _baffle_jump[fi->id()] = _pressure_jump_relaxation * new_jump +
+                                 (1.0 - _pressure_jump_relaxation) * _baffle_jump[fi->id()];
+      }
+      else
+      {
+        continue;
+      }
+    }
+    else
+    {
+      if (pressure_jump_model && !fi->neighborPtr())
+        mooseInfo("Jump face ", fi->id(), " skipped: no neighbor");
+
+      if (!pressure_jump_model || !fi->neighborPtr())
+        continue;
+      if (!hasBlocks(fi->elemPtr()->subdomain_id()) ||
+          !hasBlocks(fi->neighborPtr()->subdomain_id()))
+        continue;
+
+      const Real new_jump =
+          pressure_jump_model->computePressureJump(*fi, _face_mass_flux.evaluate(fi));
+      _baffle_jump[fi->id()] = _pressure_jump_relaxation * new_jump +
+                               (1.0 - _pressure_jump_relaxation) * _baffle_jump[fi->id()];
+    }
   }
 }
 
@@ -326,6 +349,15 @@ bool
 PorousRhieChowMassFlux::faceIsBaffle(const FaceInfo & fi) const
 {
   return getPressureJumpModel(fi) != nullptr;
+}
+
+RealVectorValue
+PorousRhieChowMassFlux::cellToFaceVector(const FaceInfo & fi, const bool elem_side) const
+{
+  /// Avoid the distance from cell to face (that has periodic boundary) to be
+  /// overestimated. By default, elements sharing periodic boundary face have distance
+  /// equal the length of the simulation domain
+  return fi.faceCentroid() - (elem_side ? fi.elemCentroid() : fi.neighborCentroid());
 }
 
 RealVectorValue
@@ -343,7 +375,9 @@ PorousRhieChowMassFlux::baffleFaceVelocity(const FaceInfo & fi, const bool elem_
   if (_velocity_gradients.empty())
     return velocity;
 
-  const auto cell_to_face = fi.faceCentroid() - cell_info.centroid();
+  // const auto cell_to_face = fi.faceCentroid() - cell_info.centroid();
+  const auto cell_to_face = cellToFaceVector(fi, elem_side);
+
   for (const auto component : index_range(_vel))
     velocity(component) += _velocity_gradients[component]->gradient(cell_info) * cell_to_face;
 
@@ -428,9 +462,11 @@ PorousRhieChowMassFlux::pressureJumpInterfaceData(const FaceInfo & fi,
         neighbor_rho * (*_HbyA_raw[component])(neighbor_info.dofIndices()[system_number][0]);
   }
 
+  /// We now update the pressureJumpInterfaceData with correct distances for periodic boundaries
+  /// (if exist)
   data = NS::FV::pressureJumpInterfaceData(fi.normal(),
-                                           fi.faceCentroid() - elem_info.centroid(),
-                                           neighbor_info.centroid() - fi.faceCentroid(),
+                                           cellToFaceVector(fi, /*elem_side=*/true),
+                                           -cellToFaceVector(fi, /*elem_side=*/false),
                                            elem_diffusion,
                                            neighbor_diffusion,
                                            elem_gradient,
@@ -455,7 +491,9 @@ const PressureJumpModel *
 PorousRhieChowMassFlux::getPressureJumpModel(const FaceInfo & fi) const
 {
   const PressureJumpModel * face_model = nullptr;
+
   for (const auto * const model : _pressure_jump_models)
+  {
     if (model->appliesTo(fi))
     {
       // The models act on disjoint boundaries, but a face can still carry boundaries of two
@@ -465,6 +503,14 @@ PorousRhieChowMassFlux::getPressureJumpModel(const FaceInfo & fi) const
                       " lies on boundaries of more than one pressure jump model.");
       face_model = model;
     }
+
+    /// We return the pressure jump model if the face has periodic boundary
+    if (fi.isPeriodic())
+    {
+      // Face info is peridic, direclty apply pressure jump model
+      face_model = model;
+    }
+  }
 
   return face_model;
 }

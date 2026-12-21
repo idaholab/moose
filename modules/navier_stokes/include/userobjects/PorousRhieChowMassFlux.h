@@ -65,6 +65,9 @@ public:
   /// Whether at least one pressure-jump model is configured.
   bool hasPressureBaffles() const { return !_pressure_jump_models.empty(); }
 
+  /// We need this for the case periodic boundaries exist
+  RealVectorValue cellToFaceVector(const FaceInfo & fi, const bool elem_side) const;
+
   /**
    * Return the superficial velocity at a baffle face as seen from one side.
    *
