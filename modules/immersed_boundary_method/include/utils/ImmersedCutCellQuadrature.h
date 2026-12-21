@@ -112,7 +112,7 @@ public:
 
 private:
   /// The interpolation nodes
-  const std::vector<double> & _nodes;
+  const std::vector<double> _nodes;
   /// Inverse of the product of the node differences of each cardinal polynomial
   std::vector<double> _inverse;
 };

@@ -443,9 +443,7 @@ ImmersedIGA::checkGaussPoints(const std::size_t n) const
   }
   if (n < 2 * p + 1)
   {
-    // Warn once per run, not once per cut cell
-    static std::once_flag warned;
-    std::call_once(warned,
+    std::call_once(_gauss_warning,
                    [&]()
                    {
                      mooseWarning(

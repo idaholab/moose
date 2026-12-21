@@ -110,6 +110,8 @@ private:
   void polyhedronWeights(CachedWeights & entry, const Elem & elem, const libMesh::QBase & rule);
   /// Builds the oriented triangle set once, on the first 3D cut cell
   std::once_flag _polyhedron_setup;
+  /// Warns once per object about too few Gauss points on cut cells
+  mutable std::once_flag _gauss_warning;
   /// Surface triangles oriented out of the solid that the surface encloses
   std::vector<ImmersedPolygonQuadrature::Triangle> _triangles;
   /// Centers of the xy bounding boxes of the triangles. KDTree's point adaptor references this
