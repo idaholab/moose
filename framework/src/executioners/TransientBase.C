@@ -297,6 +297,13 @@ TransientBase::preExecute()
     const auto & tis = getTimeIntegrators();
     for (auto & ti : tis)
       ti->init();
+
+    // The auxiliary system's time integrators take no part in the solve, so they are not in
+    // getTimeIntegrators(), but AuxiliarySystem::compute() still asks them for the time derivatives
+    // of the auxiliary variables. They need their variable restriction set up all the same, as it
+    // is init() that allocates the sub-vectors a restricted integrator works on.
+    for (auto & ti : _problem.getAuxiliarySystem().getTimeIntegrators())
+      ti->init();
   }
 }
 

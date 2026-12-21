@@ -171,6 +171,18 @@ TimeIntegrator::integratesVar(const unsigned int var_num) const
   if (!_var_restriction)
     return true;
 
+  // init() resolves 'variables' into the variable numbers held in _vars, but time integrators are
+  // built before the variables they name exist, and MooseVariableData caches the answer to this
+  // query as the variables are being added, long before init() runs. Fall back on the names until
+  // _vars is populated. The answer cannot be cached here: the system is still incomplete, so
+  // whether this integrator covers all of its variables is not yet known.
+  if (_vars.empty())
+  {
+    const auto & var_names = getParam<std::vector<VariableName>>("variables");
+    const auto & name = _sys.system().variable_name(var_num);
+    return std::find(var_names.begin(), var_names.end(), name) != var_names.end();
+  }
+
   return _vars.count(var_num);
 }
 
