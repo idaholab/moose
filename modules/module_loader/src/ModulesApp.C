@@ -37,6 +37,9 @@
 #ifdef HEAT_TRANSFER_ENABLED
 #include "HeatTransferApp.h"
 #endif
+#ifdef IMMERSED_BOUNDARY_METHOD_ENABLED
+#include "ImmersedBoundaryMethodApp.h"
+#endif
 #ifdef LEVEL_SET_ENABLED
 #include "LevelSetApp.h"
 #endif
@@ -141,6 +144,10 @@ ModulesApp::registerApps()
 
 #ifdef HEAT_TRANSFER_ENABLED
   HeatTransferApp::registerApps();
+#endif
+
+#ifdef IMMERSED_BOUNDARY_METHOD_ENABLED
+  ImmersedBoundaryMethodApp::registerApps();
 #endif
 
 #ifdef LEVEL_SET_ENABLED
@@ -249,6 +256,10 @@ ModulesApp::registerAll(Factory & f, ActionFactory & af, Syntax & s)
 
 #ifdef HEAT_TRANSFER_ENABLED
   HeatTransferApp::registerAll(f, af, s);
+#endif
+
+#ifdef IMMERSED_BOUNDARY_METHOD_ENABLED
+  ImmersedBoundaryMethodApp::registerAll(f, af, s);
 #endif
 
 #ifdef LEVEL_SET_ENABLED
