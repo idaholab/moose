@@ -63,10 +63,10 @@ public:
   const std::vector<NumericVector<Number> *> & basePressureGradientComponents() const;
 
   /// Get the momentum-layout H/A component vectors.
-  const std::vector<std::unique_ptr<NumericVector<Number>>> & HbyAComponents() const;
+  const std::vector<NumericVector<Number> *> & HbyAComponents() const;
 
   /// Get the momentum-layout 1/A component vectors.
-  const std::vector<std::unique_ptr<NumericVector<Number>>> & AinvComponents() const;
+  const std::vector<NumericVector<Number> *> & AinvComponents() const;
 
   /// Variable number of the pressure variable reconstructed by this object.
   unsigned int pressureVariableNumber() const;
@@ -158,6 +158,9 @@ public:
    */
   virtual void timestepSetup() override;
 
+  /// Whether the current time step repeats an attempt that was rejected.
+  bool repeatingRejectedTimeStep() const;
+
   /**
    * Update the momentum system-related information
    * @param momentum_systems Pointers to the momentum systems which are solved for the momentum
@@ -200,9 +203,8 @@ protected:
   void setupMeshInformation();
 
   /// Populate the face values of the H/A and 1/A fields
-  void
-  populateCouplingFunctors(const std::vector<std::unique_ptr<NumericVector<Number>>> & raw_hbya,
-                           const std::vector<std::unique_ptr<NumericVector<Number>>> & raw_Ainv);
+  virtual void populateCouplingFunctors(const std::vector<NumericVector<Number> *> & raw_hbya,
+                                        const std::vector<NumericVector<Number> *> & raw_Ainv);
 
   /// Get the prescribed velocity value on a Dirichlet boundary face
   Real velocityBoundaryValue(unsigned int component,
@@ -240,9 +242,10 @@ protected:
 
   /**
    * We hold on to the cell-based HbyA vectors so that we can easily reconstruct the
-   * cell velocities as well.
+   * cell velocities as well. They are stored on the momentum systems so they are checkpointed:
+   * the first pressure-gradient update of a time step uses them before they are recomputed.
    */
-  std::vector<std::unique_ptr<NumericVector<Number>>> _HbyA_raw;
+  std::vector<NumericVector<Number> *> _HbyA_raw;
 
   /**
    * A map functor from faces to $(1/A)_f$. Where $A_i$ is the diagonal of the system matrix
@@ -252,9 +255,12 @@ protected:
 
   /**
    * We hold on to the cell-based 1/A vectors so that we can easily reconstruct the
-   * cell velocities as well.
+   * cell velocities as well. They are stored on the momentum systems so they are checkpointed.
    */
-  std::vector<std::unique_ptr<NumericVector<Number>>> _Ainv_raw;
+  std::vector<NumericVector<Number> *> _Ainv_raw;
+
+  /// Whether _HbyA_raw and _Ainv_raw hold values computed from a momentum system
+  bool & _coupling_data_ready;
 
   std::unique_ptr<NumericVector<Number>> _A_avg;
 
@@ -270,6 +276,14 @@ protected:
    * not restartable: the first step attempt after a restart or recover copies the restored flux.
    */
   std::unordered_map<dof_id_type, Real> _accepted_face_mass_flux;
+
+  /// Cell H/A and 1/A fields at the start of the current transient time step, restored when the
+  /// step is rejected and repeated, like the face mass flux.
+  std::vector<std::unique_ptr<NumericVector<Number>>> _accepted_HbyA;
+  std::vector<std::unique_ptr<NumericVector<Number>>> _accepted_Ainv;
+
+  /// Whether the cell H/A and 1/A fields held computed values at the start of the time step.
+  bool _accepted_coupling_data_ready = false;
 
   /// Coupling pressure gradient captured before the current momentum predictor is assembled.
   std::vector<std::unique_ptr<NumericVector<Number>>> _grad_p_current;

@@ -115,7 +115,7 @@ void
 LinearSystem::initSolutionState()
 {
   SolverSystem::initSolutionState();
-  LinearFVGradientManager::initializeLinearFVGradientHistoryStorage();
+  LinearFVGradientManager::initializeLinearFVGradientStateStorage();
 }
 
 void

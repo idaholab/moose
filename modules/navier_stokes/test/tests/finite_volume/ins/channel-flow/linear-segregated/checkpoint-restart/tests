@@ -38,6 +38,55 @@
       recover = false # restart is the behavior under test
     []
   []
+  [pimple_reconstructed]
+    type = CSVDiff
+    input = 'common.i pimple.i reconstructed.i'
+    cli_args = 'Outputs/file_base=pimple_reconstructed_out'
+    csvdiff = pimple_reconstructed_out_sample_0006.csv
+    # Recovery reproduces the uninterrupted run to roundoff; the coupling gradient lost on restart
+    # changes the pressure by 7e-2 relative. The transverse velocity passes through zero, so
+    # differences below 1e-12 are accepted regardless of their relative size.
+    rel_err = 1e-10
+    abs_err = 1e-12
+    requirement = "The system shall solve a transient PIMPLE problem with the linear finite volume "
+                  "system and a reconstructed pressure-coupling gradient, and reproduce the "
+                  "solution when recovering from a checkpoint in the middle of the transient."
+    design = 'FVReconstructedPressureGradient.md'
+    max_threads = 1 # see libmesh issue #3808
+  []
+  [pimple_baffle]
+    requirement = "The system shall solve a transient PIMPLE problem of porous medium flow through "
+                  "pressure baffles on a nonorthogonal mesh with the linear finite volume system, "
+                  "and reproduce the solution when recovering from a checkpoint in the middle of the "
+                  "transient,"
+    design = 'PorousRhieChowMassFlux.md FVReconstructedPressureGradient.md '
+             'FVPressureJumpGreenGaussGradient.md FVVelocityJumpGreenGaussGradient.md'
+    # Recovery reproduces the uninterrupted runs to roundoff. The transverse velocity passes through
+    # zero, so differences below 1e-12 are accepted regardless of their relative size.
+    [orthogonality_correction]
+      type = CSVDiff
+      input = pimple_baffle.i
+      cli_args = 'Outputs/file_base=pimple_baffle_out'
+      csvdiff = pimple_baffle_out_sample_0008.csv
+      rel_err = 1e-10
+      abs_err = 1e-12
+      detail = "with nonorthogonal correction, which uses the restored Rhie-Chow H/A and 1/A "
+               "fields, and"
+      max_threads = 1 # see libmesh issue #3808
+    []
+    [no_orthogonality_correction]
+      type = CSVDiff
+      input = pimple_baffle.i
+      cli_args = 'Physics/NavierStokes/FlowSegregated/flow/orthogonality_correction=false '
+                 'Outputs/file_base=pimple_baffle_no_orthogonality_correction_out'
+      csvdiff = pimple_baffle_no_orthogonality_correction_out_sample_0008.csv
+      rel_err = 1e-10
+      abs_err = 1e-12
+      detail = "without nonorthogonal correction, where only the baffle faces use the restored "
+               "velocity gradients."
+      max_threads = 1 # see libmesh issue #3808
+    []
+  []
   [simple]
     requirement = "The system shall reproduce an uninterrupted steady SIMPLE solution with the "
                   "linear finite volume system when restarting from a checkpoint by"
