@@ -90,8 +90,7 @@ R_\Gamma(u, v) = \int_\Gamma \left[-(1-\epsilon)\, k\,\partial_n u\, v
 
 with $s=1$ for the symmetric and $s=-1$ for the nonsymmetric form. The factor $1-\epsilon$ is the
 jump of $\alpha$ across $\Gamma$. Integrating the weighted volume operator by parts leaves it on
-every surface flux, so all flux terms of the module carry it; the penalty term does not. It also
-makes the symmetric form exactly symmetric.
+every surface flux, so all flux terms of the module carry it; the penalty term does not.
 [ImmersedFluxBC](ImmersedFluxBC.md) prescribes the flux $k\,\partial_n u$ and
 [ImmersedAdvectiveFluxBC](ImmersedAdvectiveFluxBC.md) the upwind advective flux.
 

@@ -118,6 +118,7 @@
     abs_zero = 1e-9
     mesh_mode = REPLICATED
     requirement = 'The moment rule and the immersed wall rule shall integrate a closed genus one surface, where a coordinate ray in its plane that passes through the hole meets the surface four times, and the immersed Nitsche condition shall reproduce a linear field on the cut cells of its interior.'
+    capabilities = 'mumps'
   []
   [too_few_gauss_points]
     type = RunException
