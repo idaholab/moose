@@ -510,16 +510,18 @@ where $\bar{V}_{i,k} = \bar{S}_{i,k}\,\Delta Z$ with $\bar{S}_{i,k}$ as in [axia
 is the donor subchannel, and $\dot{m}$, $w$, and $w'$ are those of the latest flow solve. The terms
 of [enthalpy-dis] are centered as follows:
 
-- Storage: the outlet-face density and enthalpy and the exact cell volume $\bar{V}_{i,k}$,
+- Storage/Time derivative: the outlet-face density and enthalpy and the exact cell volume $\bar{V}_{i,k}$,
   independent of $\alpha$. With the `upwind` weight the storage would act on the inlet node, which
   leaves the outlet enthalpy without a storage coefficient and makes the matrix singular as the
   time step goes to zero.
 - Axial advection: the enthalpies at the inlet and outlet nodes, independent of $\alpha$.
-- Diversion crossflow: the donor enthalpy at the cell center,
-  $h_{d,k-1/2} = \alpha\, h_{d,k-1} + (1 - \alpha)\, h_{d,k}$. The sweep flow of the peripheral
+- Diversion crossflow: the donor enthalpy at the cell center, with the weight of the donor,
+  $h_{d,k-1/2} = \alpha_d\, h_{d,k-1} + (1 - \alpha_d)\, h_{d,k}$. The sweep flow of the peripheral
   subchannels with wire-wrapped pins, triangular assembly only, brings in the cell-center enthalpy
   of the sweep donor subchannel and carries out that of the subchannel itself.
-- Turbulent mixing: the difference of the cell-center enthalpies, $(h_i - h_j)_{k-1/2}$.
+- Turbulent mixing, a radial exchange through the gap: the difference of the cell-center
+  enthalpies of the two subchannels, $(h_i - h_j)_{k-1/2}$, each interpolated with the weight of
+  its own subchannel.
 - Radial conduction, triangular assembly only: the difference of the cell-center enthalpies, the
   harmonic mean of $k/c_p$ at the cell centers of the two subchannels, the shape factor
   $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance $L_{ij}$ between the subchannel
@@ -540,8 +542,8 @@ With `upwind` the lateral terms use only the inlet enthalpies, which are known f
 with `downwind` only the outlet enthalpies, which are the unknowns of the row.
 
 !alert note
-Each subchannel interpolates $h$ and $k/c_p$ with its own weight, so the heat that radial
-conduction removes from one subchannel enters the other.
+Each subchannel interpolates $h$ and $k/c_p$ with its own weight in every lateral term, so what a
+lateral term removes from one subchannel enters the other.
 
 In matrix form,
 
