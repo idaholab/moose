@@ -68,10 +68,10 @@ PETSc solver for them.
 ### Segregated algorithms id=segregated-algorithms
 
 In both segregated algorithms, the crossflow is the only nonlinear PETSc solve. The SNES applies
-Newton's method with a backtracking line search to the crossflow residual. Its Jacobian is never
-formed: each linear Newton step is solved with GMRES and no preconditioner, and the action of the
-Jacobian is approximated by finite differences of the residual (Jacobian-free Newton-Krylov,
-JFNK).
+an inexact Newton method with a backtracking line search to the crossflow residual. Its Jacobian
+is never formed: each linear Newton step is solved with GMRES and no preconditioner, and the action
+of the Jacobian is approximated by finite differences of the residual (Jacobian-free
+Newton-Krylov, JFNK).
 
 The crossflow solver reads both nonlinear options, such as `-scm_crossflow_snes_rtol`, and the
 options of the linear solve of each Newton step, such as `-scm_crossflow_ksp_rtol`. Because the
@@ -102,9 +102,9 @@ crossflow solve.
 
 ### Monolithic algorithm
 
-Mass flow, pressure, and crossflow are solved together as one linear system per block, with the
-monolithic solver (`scm_monolithic_`). This solver is FGMRES, a Krylov method that iterates on that
-linear system and applies the preconditioner set by
+Mass flow, pressure, and crossflow are solved together as one linear system per axial block, with
+the monolithic solver (`scm_monolithic_` prefix). This solver is FGMRES, a Krylov method that
+iterates on that linear system and applies the preconditioner set by
 [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) at every iteration.
 FGMRES is used because it allows the preconditioner to change between iterations.
 
@@ -220,7 +220,7 @@ implicit-segregated algorithm:
 []
 ```
 
-## Limitations
+## Known Limitations
 
 - The crossflow Jacobian is matrix-free, which restricts the nonlinear method, the Krylov
   method, and the preconditioner of the crossflow solver; see
