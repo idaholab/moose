@@ -108,15 +108,17 @@ checkCore(const SubChannelMesh & mesh, const std::vector<Point> & centers)
     EXPECT_NEAR((*channel_node)(2), (*duct_node)(2), tol);
   }
 
-  // The axial cell containing a height and the weight within it, on the grid {0, 0.5, 1} m
+  // The axial cell containing a height and the weight within it, on the grid {0, 0.5, 1} m of
+  // every assembly
   const std::vector<std::pair<Real, std::pair<unsigned int, Real>>> heights = {
       {-1.0, {0, 0.0}}, {0.0, {0, 0.0}}, {0.25, {0, 0.5}}, {0.5, {1, 0.0}}, {1.0, {1, 1.0}}};
-  for (const auto & [z, expected] : heights)
-  {
-    const auto [iz, w] = mesh.getAxialInterpolation(z);
-    EXPECT_EQ(iz, expected.first) << "z = " << z;
-    EXPECT_NEAR(w, expected.second, tol) << "z = " << z;
-  }
+  for (const auto k : index_range(centers))
+    for (const auto & [z, expected] : heights)
+    {
+      const auto [iz, w] = mesh.getAxialInterpolation(z, k);
+      EXPECT_EQ(iz, expected.first) << "assembly " << k << ", z = " << z;
+      EXPECT_NEAR(w, expected.second, tol) << "assembly " << k << ", z = " << z;
+    }
 }
 }
 
