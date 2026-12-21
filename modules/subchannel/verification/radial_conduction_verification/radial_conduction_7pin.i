@@ -59,7 +59,12 @@ duct_flux = 2.0e4 # W/m2
   compute_viscosity = false
   compute_power = true
   implicit = true
-  segregated = true
+  segregated = false
+  # The outer iterations of the monolithic solve test only the pressure and temperature, so the
+  # nearly zero crossflow converges only with tight tolerances; at the defaults it stops about 50
+  # times larger than its converged value (#34480)
+  P_tol = 1e-10
+  T_tol = 1e-10
   rtol = 1e-10
   atol = 1e-10
   friction_closure = 'Chen'
