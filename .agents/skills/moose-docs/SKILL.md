@@ -2,7 +2,7 @@
 name: moose-docs
 description: >-
   Use when writing or editing any MooseDocs markdown page in the MOOSE
-  framework or a MOOSE-based application - a new object's documentation page or stub, a syntax
+  repository or a MOOSE-based application - a new object's documentation page or stub, a syntax
   or system index page, a newsletter entry, or prose added to an existing page.
 ---
 
