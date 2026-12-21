@@ -107,29 +107,46 @@ void
 ADRankTwoTensor::symmetricEigenvaluesEigenvectors(std::vector<ADReal> & eigvals,
                                                   ADRankTwoTensor & eigvecs) const
 {
-  typedef Eigen::Matrix<ADReal, N, N> RankTwoMatrix;
-  RankTwoMatrix self;
-  for (const auto i : make_range(N))
-    for (unsigned int j = i; j < N; ++j)
-    {
-      auto & v = self(j, i);
-      v = (*this)(i, j);
-      if (i != j && MooseUtils::absoluteFuzzyEqual(v, 0.0))
-        v.value() = 0.0;
-    }
+  // Eigenvalues lambda_i and eigenvectors q_i of the value of the symmetric part A of this tensor,
+  // with the first-order perturbation derivatives
+  //   dlambda_i = q_i^T dA q_i,  dq_i = sum_{j != i} q_j (q_j^T dA q_i) / (lambda_i - lambda_j).
+  // Eigenvectors that share an eigenvalue are not differentiable with respect to each other, so
+  // the pairs (i, j) with lambda_i == lambda_j (to the tolerance below) are left out of dq_i.
+  std::vector<Real> lambda;
+  RankTwoTensor Q;
+  MetaPhysicL::raw_value(*this).symmetricEigenvaluesEigenvectors(lambda, Q);
 
-  Eigen::SelfAdjointEigenSolver<RankTwoMatrix> es;
-  es.compute(self);
+  // Q^T A Q: value diag(lambda), derivative Q^T dA Q
+  const ADRankTwoTensor A_Q = Q.transpose() * (0.5 * (*this + this->transpose())) * Q;
 
-  const auto & lambda = es.eigenvalues();
+  // Relative gap below which two eigenvalues count as equal and the coupling of their eigenvectors
+  // is left out. The computed eigenvectors are accurate to about machine epsilon * |A| / gap, i.e.
+  // to about 2e-4 at this tolerance, so the derivatives kept just above it are still accurate,
+  // while a larger tolerance would drop them altogether.
+  const Real repeated_tol =
+      libMesh::TOLERANCE * libMesh::TOLERANCE *
+      std::max({std::abs(lambda[0]), std::abs(lambda[1]), std::abs(lambda[2])});
+
   eigvals.resize(N);
+  eigvecs = Q;
   for (const auto i : make_range(N))
-    eigvals[i] = lambda(i);
-
-  const auto & v = es.eigenvectors();
-  for (const auto i : make_range(N))
+  {
+    eigvals[i] = A_Q(i, i);
+    eigvals[i].value() = lambda[i];
     for (const auto j : make_range(N))
-      eigvecs(i, j) = v(i, j);
+      if (j != i && std::abs(lambda[i] - lambda[j]) > repeated_tol)
+      {
+        // Q diagonalizes the value of A, so the value of A_Q(j, i) is zero up to a roundoff of
+        // about machine epsilon * |A|. Subtracting it gives c a zero value, which keeps the
+        // eigenvector values those of Q, and the derivative
+        //   (q_j^T dA q_i) / (lambda_i - lambda_j).
+        mooseAssert(std::abs(MetaPhysicL::raw_value(A_Q(j, i))) <= repeated_tol,
+                    "The eigenvectors do not diagonalize the tensor to the eigenvalue tolerance");
+        const ADReal c = (A_Q(j, i) - MetaPhysicL::raw_value(A_Q(j, i))) / (lambda[i] - lambda[j]);
+        for (const auto r : make_range(N))
+          eigvecs(r, i) += Q(r, j) * c;
+      }
+  }
 }
 
 template <>

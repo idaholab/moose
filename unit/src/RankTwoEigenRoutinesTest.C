@@ -183,7 +183,9 @@ TEST(RankTwoEigenRoutines, symmetricEigenvaluesEigenvectors_dual_number_finite_d
 {
   const Real eps = 1e-8;
   std::vector<ADRankTwoTensor> tests{{-7.1, 2.3, 5.7, -1.4, -5.1, 1.2},
-                                     {1, 1.01, 1.02, 0, 0.01, 0.02}};
+                                     {1, 1.01, 1.02, 0, 0.01, 0.02},
+                                     {1, 2, 3, 0, 0, 0},
+                                     {1, 2, 3, 0.4, 0, 0.3}};
   // the test will fail for the following tensors, which result in degenerate derivatives
   // {1,1, 1, 0, 0, 0},
   // {2, 2, 1, 0, 0, 0},
@@ -199,29 +201,44 @@ TEST(RankTwoEigenRoutines, symmetricEigenvaluesEigenvectors_dual_number_finite_d
         Moose::derivInsert(T1(i, j).derivatives(), dd++, 1);
     T1 = (T1 + T1.transpose()) * 0.5;
 
-    ADRankTwoTensor E1, E2;
-    std::vector<ADReal> e1, e2;
+    ADRankTwoTensor E1, E2, E3;
+    std::vector<ADReal> e1, e2, e3;
     T1.symmetricEigenvaluesEigenvectors(e1, E1);
 
-    // probe all derivatives
+    // eigenvectors are determined up to their sign, so give each column of E the sign of E1
+    const auto align = [&E1](ADRankTwoTensor & E)
+    {
+      for (const auto j : make_range(3))
+        if (MetaPhysicL::raw_value(E1.column(j) * E.column(j)) < 0)
+          for (const auto i : make_range(3))
+            E(i, j) = -E(i, j);
+    };
+
+    // probe all derivatives with central differences
     dd = 0;
     RankTwoTensor dT;
     for (unsigned int ii = 0; ii < 3; ++ii)
       for (unsigned int jj = 0; jj < 3; ++jj)
       {
-        ADRankTwoTensor T2 = T;
+        ADRankTwoTensor T2 = T, T3 = T;
         T2(ii, jj) += eps;
+        T3(ii, jj) -= eps;
         T2 = (T2 + T2.transpose()) * 0.5;
+        T3 = (T3 + T3.transpose()) * 0.5;
 
         T2.symmetricEigenvaluesEigenvectors(e2, E2);
+        T3.symmetricEigenvaluesEigenvectors(e3, E3);
+        align(E2);
+        align(E3);
 
         for (unsigned int i = 0; i < 3; ++i)
-          EXPECT_NEAR(e1[i].derivatives()[dd], MetaPhysicL::raw_value(e2[i] - e1[i]) / eps, 1e-5);
+          EXPECT_NEAR(
+              e1[i].derivatives()[dd], MetaPhysicL::raw_value(e2[i] - e3[i]) / (2 * eps), 1e-5);
 
         for (unsigned int i = 0; i < 3; ++i)
           for (unsigned int j = 0; j < 3; ++j)
             EXPECT_NEAR(E1(i, j).derivatives()[dd],
-                        MetaPhysicL::raw_value(E2(i, j) - E1(i, j)) / eps,
+                        MetaPhysicL::raw_value(E2(i, j) - E3(i, j)) / (2 * eps),
                         1e-5);
 
         dd++;

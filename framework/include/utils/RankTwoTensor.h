@@ -1310,6 +1310,9 @@ public:
    * computes eigenvalues and eigenvectors, assuming tens is symmetric, and places them
    * in ascending order in eigvals.  eigvecs is a matrix with the first column
    * being the first eigenvector, the second column being the second, etc.
+   * For AD tensors the derivatives are the first-order perturbation derivatives. Eigenvalues that
+   * agree to a relative 1e-12 count as repeated, and the derivatives of their eigenvectors leave
+   * out the rotation within the shared eigenspace, which is not differentiable.
    */
   void symmetricEigenvaluesEigenvectors(std::vector<T> & eigvals,
                                         RankTwoTensorTempl<T> & eigvecs) const;

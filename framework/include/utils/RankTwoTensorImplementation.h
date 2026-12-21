@@ -34,22 +34,6 @@
 #include <vector>
 #include <array>
 
-// Eigen includes
-#include <Eigen/Core>
-#include <Eigen/Eigenvalues>
-
-namespace Eigen
-{
-namespace internal
-{
-template <>
-struct cast_impl<ADReal, int>
-{
-  static inline int run(const ADReal & x) { return static_cast<int>(MetaPhysicL::raw_value(x)); }
-};
-} // namespace internal
-} // namespace Eigen
-
 template <typename T>
 constexpr Real RankTwoTensorTempl<T>::identityCoords[];
 
