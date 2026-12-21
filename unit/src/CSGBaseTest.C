@@ -2044,6 +2044,8 @@ TEST(CSGBaseTest, testApplyMaterialNames)
   const auto & c5 = csg_obj->createCell("c5", CSGMaterial(2, "old_water"), -sph);
   // ID and name; the name matches the mapped name, so it is not reported as replaced
   const auto & c6 = csg_obj->createCell("c6", CSGMaterial(1, "UO2"), +sph);
+  // ID and name with no entry in the map; keeps its name, so it is not reported as unmapped
+  const auto & c7 = csg_obj->createCell("c7", CSGMaterial(4, "steel"), -sph);
   std::unique_ptr<CSGCartesianLattice> lat_ptr = std::make_unique<CSGCartesianLattice>("lat", 1.0);
   const auto & lat = csg_obj->addLattice<CSGCartesianLattice>(std::move(lat_ptr));
   csg_obj->setLatticeOuter(lat, CSGMaterial(1));
@@ -2069,6 +2071,7 @@ TEST(CSGBaseTest, testApplyMaterialNames)
   // an existing name is replaced by the mapped name
   ASSERT_EQ(CSGMaterial(2, "water"), c5.getFillMaterial());
   ASSERT_EQ(CSGMaterial(1, "UO2"), c6.getFillMaterial());
+  ASSERT_EQ(CSGMaterial(4, "steel"), c7.getFillMaterial());
   // the fill name of a mapped material is its name
   ASSERT_EQ("UO2", c1.getFillName());
 
@@ -2120,6 +2123,40 @@ TEST(CSGBaseTest, testApplyMaterialNamesEngUnit)
   const auto & outer_mat = csg_obj->getCellByName("mat_unit_outer").getFillMaterial();
   ASSERT_EQ(2u, outer_mat.getID());
   ASSERT_FALSE(outer_mat.hasName());
+}
+
+/// tests that CSGBase::getConflictingMaterialNames() finds material IDs used with more than one
+/// name across cell fills, lattice outers, and engineering unit materials, and that names applied
+/// from a map of material ID to material name resolve the conflicts
+TEST(CSGBaseTest, testConflictingMaterialNames)
+{
+  auto csg_obj = std::make_unique<CSG::CSGBase>();
+  const auto & sph = csg_obj->addSurface(std::make_unique<CSGSphere>("sph", 3.0));
+  // ID 1: different names on a cell fill and a lattice outer
+  csg_obj->createCell("c1", CSGMaterial(1, "fuel"), -sph);
+  std::unique_ptr<CSGCartesianLattice> lat_ptr = std::make_unique<CSGCartesianLattice>("lat", 1.0);
+  const auto & lat = csg_obj->addLattice<CSGCartesianLattice>(std::move(lat_ptr));
+  csg_obj->setLatticeOuter(lat, CSGMaterial(1, "UO2"));
+  // ID 2: different names on a cell fill and an engineering unit material
+  csg_obj->createCell("c2", CSGMaterial(2, "water"), +sph);
+  const auto & unit =
+      csg_obj->addEngUnit<TestMaterialUnivEngUnit>(std::make_unique<TestMaterialUnivEngUnit>(
+          "mat_unit", std::vector<CSGMaterial>{CSGMaterial(2, "coolant"), CSGMaterial(3)}));
+  csg_obj->createCell("unit_cell", unit, -sph);
+  // ID 3: one name and one unnamed material, which is not a conflict
+  csg_obj->createCell("c3", CSGMaterial(3, "steel"), +sph);
+  // ID 4: the same name twice, which is not a conflict
+  csg_obj->createCell("c4", CSGMaterial(4, "clad"), -sph);
+  csg_obj->createCell("c5", CSGMaterial(4, "clad"), +sph);
+
+  ASSERT_EQ((std::map<unsigned int, std::set<std::string>>{{1, {"UO2", "fuel"}},
+                                                           {2, {"coolant", "water"}}}),
+            csg_obj->getConflictingMaterialNames());
+
+  // a mapped name replaces the conflicting names for that ID
+  csg_obj->applyMaterialNames({{1, "UO2"}});
+  ASSERT_EQ((std::map<unsigned int, std::set<std::string>>{{2, {"coolant", "water"}}}),
+            csg_obj->getConflictingMaterialNames());
 }
 
 /// tests that expanding a surface engineering unit reuses an existing surface identical to one it

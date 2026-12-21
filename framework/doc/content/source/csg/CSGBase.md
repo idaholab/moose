@@ -434,7 +434,8 @@ For `CSGSurfaceEngUnit` types, this means that each new `CSGSurface` that is a p
 The `applyMaterialNames` method assigns names to the materials given by ID in a `CSGBase` instance from a map of material ID to material name (`std::map<unsigned int, std::string>`).
 It updates the cell fills, lattice outer fills, and engineering unit materials in place, so each named material keeps its ID and the names are available from the `CSGBase` instance without generating [!ac](JSON) output.
 Materials that were created with a name and no ID are left unchanged, and a name that a material with an ID already has is replaced by the name in the map.
-The method returns the IDs in the map that match no material, the material IDs that have no entry in the map, and the existing names that were replaced by a different name, so that the caller can report them.
+The method returns the IDs in the map that match no material, the IDs of materials that have no name and no entry in the map, and the existing names that were replaced by a different name, so that the caller can report them.
+The `getConflictingMaterialNames` method returns the material IDs that are used with more than one material name, such as when two mesh generators give the same material ID different names, so that the caller can report them.
 Names should be assigned before engineering units are expanded so that the objects created by the expansion inherit them.
 When the [!ac](CSG) model is generated from an input file, the map is provided by the [`[ConstructiveSolidGeometry]`](syntax/ConstructiveSolidGeometry/index.md#material-names) block.
 

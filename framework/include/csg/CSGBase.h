@@ -18,6 +18,7 @@
 #include "CSGEngUnitList.h"
 #include "nlohmann/json.h"
 
+#include <functional>
 #include <map>
 #include <set>
 #include <tuple>
@@ -758,13 +759,25 @@ public:
    * by the expansion inherit the names.
    *
    * @param id_to_name map of material ID to material name
-   * @return tuple of (IDs in the map that matched no material, material IDs with no entry in the
-   * map, map of material ID to the existing names that were replaced by a different name)
+   * @return tuple of (IDs in the map that matched no material, IDs of materials that have no name
+   * and no entry in the map, map of material ID to the existing names that were replaced by a
+   * different name)
    */
   std::tuple<std::set<unsigned int>,
              std::set<unsigned int>,
              std::map<unsigned int, std::set<std::string>>>
   applyMaterialNames(const std::map<unsigned int, std::string> & id_to_name);
+
+  /**
+   * @brief Find the material IDs that are used with more than one material name across the cell
+   * fills, lattice outers, and engineering unit materials, such as when two mesh generators give
+   * the same material ID different names. Materials without a name are ignored. Non-const because
+   * engineering unit materials are only accessible through the non-const
+   * CSGEngUnit::getMaterials().
+   *
+   * @return map of each material ID with more than one name to its names
+   */
+  std::map<unsigned int, std::set<std::string>> getConflictingMaterialNames();
 
   /**
    * @brief Check whether all universes, cells, and surfaces in this CSGBase are reachable from the
@@ -1007,6 +1020,14 @@ private:
    * @param all_type_sets set of the sets of types seen in each pass of expandAllEngUnitsCycle
    */
   void expandAllEngUnitsCycle(std::set<std::set<std::string>> & all_type_sets);
+
+  /**
+   * @brief Call the provided function on every CSG material in this CSGBase: the cell fills,
+   * lattice outers, and engineering unit materials
+   *
+   * @param func function to call on each material
+   */
+  void forEachMaterial(const std::function<void(CSGMaterial &)> & func);
 
   /// Check universes linked to root universe match universes defined in _universe_list
   void checkUniverseLinking() const;

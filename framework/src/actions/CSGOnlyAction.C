@@ -105,6 +105,19 @@ CSGOnlyAction::act()
                                 " have no entry in material_ids and are output with an ID only.");
     }
 
+    // A downstream code needs a single name for each material ID, so warn when mesh generators
+    // gave one ID different names that material_ids and material_names did not override
+    if (const auto conflicts = _csg_obj->getConflictingMaterialNames(); !conflicts.empty())
+    {
+      std::string conflict_list;
+      for (const auto & [id, names] : conflicts)
+        conflict_list += "\n  ID " + std::to_string(id) + ": " + Moose::stringify(names);
+      mooseWarning("CSG material IDs with more than one material name:",
+                   conflict_list,
+                   "\nAssign a single name to each of these IDs with the material_ids and "
+                   "material_names parameters of [ConstructiveSolidGeometry].");
+    }
+
     // Engineering units are expanded unless [ConstructiveSolidGeometry]/expand_units = false
     if (!csg_block || csg_block->getParam<bool>("expand_units"))
       _csg_obj->expandAllEngUnits();

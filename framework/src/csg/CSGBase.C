@@ -1396,28 +1396,52 @@ CSGBase::applyMaterialNames(const std::map<unsigned int, std::string> & id_to_na
         replaced_names[id].insert(material.getName());
       material.setName(it->second);
     }
-    else
+    // a material that already has a name is output with it, so only unnamed materials are reported
+    else if (!material.hasName())
       unmapped_ids.insert(id);
   };
-
-  // Engineering unit cells are always VOID, so their materials come only from getMaterials()
-  for (auto & [_, cell] : _cell_list.getCellListMap())
-    if (cell->getFillType() == "CSG_MATERIAL")
-      apply_name(*cell->_fill_material);
-  for (auto & [_, lattice] : _lattice_list.getLatticeListMap())
-    if (lattice->getOuterType() == "CSG_MATERIAL")
-      apply_name(*lattice->_outer_material);
-  // Units have no internal objects until they are expanded, so getMaterials() covers all of their
-  // materials
-  for (auto * unit : _eng_unit_list._eng_units)
-    for (CSGMaterial & material : unit->getMaterials())
-      apply_name(material);
+  forEachMaterial(apply_name);
 
   std::set<unsigned int> unused_ids;
   for (const auto & [id, _] : id_to_name)
     if (!found_ids.count(id))
       unused_ids.insert(id);
   return {unused_ids, unmapped_ids, replaced_names};
+}
+
+std::map<unsigned int, std::set<std::string>>
+CSGBase::getConflictingMaterialNames()
+{
+  std::map<unsigned int, std::set<std::string>> names_by_id;
+  forEachMaterial(
+      [&names_by_id](CSGMaterial & material)
+      {
+        if (material.hasID() && material.hasName())
+          names_by_id[material.getID()].insert(material.getName());
+      });
+
+  std::map<unsigned int, std::set<std::string>> conflicts;
+  for (auto & [id, names] : names_by_id)
+    if (names.size() > 1)
+      conflicts.emplace(id, std::move(names));
+  return conflicts;
+}
+
+void
+CSGBase::forEachMaterial(const std::function<void(CSGMaterial &)> & func)
+{
+  // Engineering unit cells are always VOID, so their materials come only from getMaterials()
+  for (auto & [_, cell] : _cell_list.getCellListMap())
+    if (cell->getFillType() == "CSG_MATERIAL")
+      func(*cell->_fill_material);
+  for (auto & [_, lattice] : _lattice_list.getLatticeListMap())
+    if (lattice->getOuterType() == "CSG_MATERIAL")
+      func(*lattice->_outer_material);
+  // Units have no internal objects until they are expanded, so getMaterials() covers all of their
+  // materials
+  for (auto * unit : _eng_unit_list._eng_units)
+    for (CSGMaterial & material : unit->getMaterials())
+      func(material);
 }
 
 void

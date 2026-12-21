@@ -217,7 +217,17 @@
       expect_out = "  ID 1 -> UO2 \(replaces existing name\(s\) old_UO2\)\n"
       recover = false
       mesh_mode = REPLICATED
-      detail = 'with the provided material name replacing a name that the material already has, noting the replaced name when verbose output is requested.'
+      detail = 'with the provided material name replacing a name that the material already has, noting the replaced name when verbose output is requested, and'
+    []
+    [conflicting_material_names]
+      type = 'RunApp'
+      input = 'csg_lattice_cart.i'
+      cli_args = "--csg-only csg_material_conflict_out_csg.json Mesh/sq1/material_id=1 Mesh/sq1/material_name=fuel Mesh/sq2/material_id=1 Mesh/sq2/material_name=UO2"
+      expect_out = "CSG material IDs with more than one material name:\n  ID 1: UO2, fuel\n"
+      allow_warnings = true
+      recover = false
+      mesh_mode = REPLICATED
+      detail = 'with a warning listing the CSG material IDs that mesh generators gave more than one material name.'
     []
   []
   [material_name_errors]

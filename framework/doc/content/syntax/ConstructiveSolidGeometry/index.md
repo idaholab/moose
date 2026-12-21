@@ -35,10 +35,11 @@ The `material_ids` and `material_names` parameters assign a name to each listed 
 
 Each named material keeps its ID, and both are written to the [!ac](JSON) output, for example `{"id": 11, "name": "fuel"}`.
 A name provided here replaces any name that the mesh generator already gave the material.
-Without these parameters, a material given by ID is written with its ID only.
+Without these parameters, a material given by ID is written with its ID and any name that the mesh generator gave it.
 The names are assigned to the [!ac](CSG) objects before engineering units are expanded, so they also apply to the materials of engineering units and to the cells created by expanding them.
 
-A warning lists any material IDs that have no entry in `material_ids`.
+A warning lists any material IDs that have neither a name nor an entry in `material_ids`.
+Another warning, issued whether or not these parameters are provided, lists any material ID that mesh generators gave more than one name, because the downstream code needs a single name for each ID; listing that ID in `material_ids` assigns it a single name.
 Setting `verbose = true` also prints the name assigned to each material ID, marking the IDs that are unused in the geometry and any existing names that were replaced by a different name, and notes any material name that is assigned to more than one material ID.
 Several material IDs may share a name, for example to fill regions with different IDs with the same material in the downstream code.
 

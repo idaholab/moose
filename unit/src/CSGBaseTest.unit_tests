@@ -350,7 +350,7 @@
     type = GoogleTest
     unit_test = CSGBaseTest.testApplyMaterialNames
     issues = '#34532'
-    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID and replacing any existing name; report the map IDs that match no material, the material IDs that have no entry in the map, and the existing names that were replaced by a different name; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
+    requirement = 'The system shall assign material names from a map of material ID to material name to the cell fills and lattice outers of a CSG object, keeping each material ID and replacing any existing name; report the map IDs that match no material, the IDs of materials that have no name and no entry in the map, and the existing names that were replaced by a different name; leave materials given only by name unchanged; and keep the material IDs and names when the CSG object is joined into another.'
   []
   [apply_material_names_eng_unit]
     type = GoogleTest
@@ -358,6 +358,13 @@
     design = 'CSGBase.md CSGEngUnit.md'
     issues = '#34532'
     requirement = 'The system shall assign material names from a map of material ID to material name to the materials of the engineering units of a CSG object, and the cells created by expanding those units shall carry the material IDs and names.'
+  []
+  [conflicting_material_names]
+    type = GoogleTest
+    unit_test = CSGBaseTest.testConflictingMaterialNames
+    design = 'CSGBase.md CSGEngUnit.md'
+    issues = '#34532'
+    requirement = 'The system shall find the material IDs of a CSG object that are used with more than one material name across cell fills, lattice outers, and engineering unit materials, ignoring materials without a name, and shall no longer report a material ID once a single name is assigned to it from a map of material ID to material name.'
   []
   [surface_bad_expansion]
     type = GoogleTest
