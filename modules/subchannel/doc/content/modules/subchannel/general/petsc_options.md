@@ -81,10 +81,11 @@ Jacobian exists only as a matrix-free operator, the choices are restricted:
   Newton step. The trust-region method `newtontr` needs the transpose of the Jacobian, which the
   matrix-free operator does not provide, and the Newton-free methods (`qn`, `ngmres`, `anderson`,
   `nrichardson`, `ncg`) are not supported.
-- The linear Newton steps need GMRES with a long restart; the default restart is 1000. Changing
-  `-scm_crossflow_ksp_type` resets the restart to the PETSc default of 30, so `fgmres` also needs
-  `-scm_crossflow_ksp_gmres_restart 1000`. Methods without a restart, such as `bcgs`, are not
-  suited to this Jacobian.
+- The linear Newton steps converge only with unrestarted GMRES. SCM sets a restart of 1000, above
+  the iteration count of these solves, so GMRES never restarts; with a restart such as the PETSc
+  default of 30 they do not converge. Changing `-scm_crossflow_ksp_type` resets the restart to 30,
+  so `fgmres` also needs `-scm_crossflow_ksp_gmres_restart 1000`, and methods without a Krylov
+  basis to keep, such as `bcgs`, are not suited to this Jacobian.
 - `-scm_crossflow_pc_type` must stay `none`: there is no assembled matrix to factor, and the
   matrix-free operator does not provide the diagonal that `jacobi` needs.
 
