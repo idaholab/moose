@@ -210,4 +210,17 @@
       detail = 'the primary and secondary boundaries on an orthogonal mesh do not match when applying a X,Y or Z translation.'
     []
   []
+
+  [nodal_bc_without_periodic_image]
+    type = RunException
+    input = 'periodic_bc_test.i'
+    cli_args = "Mesh/pin/type=ExtraNodesetGenerator Mesh/pin/input=gmg Mesh/pin/new_boundary=pin "
+               "Mesh/pin/coord='0 0 0' BCs/pin/type=DirichletBC BCs/pin/variable=u "
+               "BCs/pin/boundary=pin BCs/pin/value=0"
+    expect_err = "no nodal boundary condition for the variable 'u' is applied at its periodic image"
+    requirement = "The system shall report an error if a nodal boundary condition is applied at a "
+                  "node on a periodic boundary of its variable, but no nodal boundary condition for "
+                  "that variable is applied at a periodic image of that node."
+    issues = '#34720'
+  []
 []

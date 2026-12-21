@@ -556,6 +556,13 @@ public:
   ///@{
   /// System Integrity Checks
   void checkKernelCoverage(const std::set<SubdomainID> & mesh_subdomains) const;
+  /**
+   * Errors if a nodal boundary condition is applied at a node on a periodic boundary of its
+   * variable, but no nodal boundary condition for that variable is applied at the periodic image of
+   * the node. The periodic constraint replaces the equation of one node of the pair, so a nodal
+   * boundary condition on only that node is ignored.
+   */
+  void checkPeriodicNodalBCs() const;
   virtual bool containsTimeKernel() override;
   virtual std::vector<std::string> timeKernelVariableNames() override;
   ///@}
