@@ -3561,24 +3561,6 @@ Assembly::cacheResidual(dof_id_type dof, Real value, const std::set<TagID> & tag
 }
 
 void
-Assembly::cacheResidualNodes(const DenseVector<Number> & res,
-                             const std::vector<dof_id_type> & dof_index,
-                             LocalDataKey,
-                             TagID tag)
-{
-  // Add the residual value and dof_index to cached_residual_values and cached_residual_rows
-  // respectively.
-  // This is used by NodalConstraint.C to cache the residual calculated for primary and secondary
-  // node.
-  const VectorTag & vector_tag = _subproblem.getVectorTag(tag);
-  for (MooseIndex(dof_index) i = 0; i < dof_index.size(); ++i)
-  {
-    _cached_residual_values[vector_tag._type_id].push_back(res(i));
-    _cached_residual_rows[vector_tag._type_id].push_back(dof_index[i]);
-  }
-}
-
-void
 Assembly::cacheResidualNeighbor(GlobalDataKey, const std::vector<VectorTag> & tags)
 {
   const std::vector<MooseVariableFEBase *> & vars = _sys.getVariables(_tid);
