@@ -20,6 +20,7 @@
 #include "gtest/gtest.h"
 
 #include <array>
+#include <cmath>
 
 namespace
 {
@@ -198,6 +199,22 @@ makeTwoCubesMesh(const Parallel::Communicator & comm)
 
   addCube(*mesh, Point(0, 0, 0));
   addCube(*mesh, Point(2, 0, 0));
+
+  mesh->prepare_for_use();
+  return mesh;
+}
+
+// Unit cubes [0,1]^3 and [2,3]^3. Points just outside a face, edge or vertex of the first cube
+// lie inside the bounding box of the pair, so they reach the near-surface test.
+std::unique_ptr<libMesh::ReplicatedMesh>
+makeDiagonalCubesMesh(const Parallel::Communicator & comm)
+{
+  auto mesh = std::make_unique<libMesh::ReplicatedMesh>(comm);
+  mesh->set_mesh_dimension(2);
+  mesh->set_spatial_dimension(3);
+
+  addCube(*mesh, Point(0, 0, 0));
+  addCube(*mesh, Point(2, 2, 2));
 
   mesh->prepare_for_use();
   return mesh;
@@ -438,4 +455,30 @@ TEST_F(TriangleManifoldTest, classifierAmbiguousUserSelectedRay)
   // this regression to expect INSIDE instead of an ambiguity error.
   EXPECT_MOOSEERROR_MSG_CONTAINS(classifier.sideness(Point(0.5, 0.25, 0.25)),
                                  "ambiguous (grazing or tangent) intersection");
+}
+
+TEST_F(TriangleManifoldTest, nearSurfaceBand)
+{
+  auto mesh = makeDiagonalCubesMesh(_app->comm());
+  const Real tol = 1e-3;
+  TriangleManifold manifold(*mesh, tol);
+  using Side = SurfaceGeometry::SurfaceSide;
+
+  // Within the tolerance of the face z = 1, whose triangles have no extent in z, a point is ON on
+  // either side; beyond it the ray decides
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 - 0.5 * tol)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 + 0.5 * tol)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 - 2 * tol)), Side::INSIDE);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 + 2 * tol)), Side::OUTSIDE);
+
+  // Outside both faces of the edge y = z = 1, the yz coordinates of the point lie beyond the yz
+  // extent of every triangle of the first cube, so only the padded grid offers them as candidates
+  const Real e = tol / std::sqrt(2.0);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 1 + 0.9 * e, 1 + 0.9 * e)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 1 + 1.1 * e, 1 + 1.1 * e)), Side::OUTSIDE);
+
+  // Along the diagonal outside the vertex (1, 1, 1)
+  const Real v = tol / std::sqrt(3.0);
+  EXPECT_EQ(manifold.sideness(Point(1 + 0.9 * v, 1 + 0.9 * v, 1 + 0.9 * v)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(1 + 1.1 * v, 1 + 1.1 * v, 1 + 1.1 * v)), Side::OUTSIDE);
 }

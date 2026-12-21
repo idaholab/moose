@@ -48,4 +48,10 @@
     unit_test = TriangleManifoldTest.classifierAmbiguousUserSelectedRay
     requirement = 'The system shall report an ambiguous user-selected ray intersection rather than silently changing the requested direction.'
   []
+  [near_surface_band]
+    type = GoogleTest
+    unit_test = TriangleManifoldTest.nearSurfaceBand
+    issues = '#34781'
+    requirement = 'The point containment test shall report points within the surface tolerance of a face, an edge or a vertex as on the surface from either side, and points just beyond it as inside or outside.'
+  []
 []

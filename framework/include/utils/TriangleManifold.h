@@ -33,7 +33,7 @@
  *
  * 1. Cheap global bounding-box rejection.
  * 2. Squared point-to-triangle distance on candidates from the grid (points within
- *    `surface_tolerance` of the mesh surface are treated as inside).
+ *    `surface_tolerance` of the mesh surface are ON, which `contains()` counts as inside).
  * 3. Odd/even parity counting on a fixed +x ray, with automatic fallback to a solid-angle
  *    accumulation test when the ray grazes a triangle edge or vertex.
  *
@@ -116,7 +116,8 @@ private:
   SurfaceGeometry::SurfaceSide classifyByParity(const Point & point,
                                                 const std::vector<dof_id_type> & candidates) const;
 
-  /// Get the subset of triangles whose yz extents may intersect the query ray.
+  /// Get the triangles whose yz extents, padded by the surface tolerance, contain the yz
+  /// coordinates of the point: the candidates of the ray test and of the near-surface test.
   std::vector<dof_id_type> rayCandidates(const Point & point) const;
 
   /// Number of yz-grid bins in the y direction.
