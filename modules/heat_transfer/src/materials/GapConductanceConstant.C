@@ -40,7 +40,15 @@ GapConductanceConstant::GapConductanceConstant(const InputParameters & params)
     _prescribed_gap_conductance(getParam<Real>("gap_conductance")),
     _appended_property_name(getParam<std::string>("appended_property_name")),
     _gap_conductance(declareProperty<Real>("gap_conductance" + _appended_property_name)),
-    _gap_conductance_dT(declareProperty<Real>("gap_conductance" + _appended_property_name + "_dT"))
+    _gap_conductance_dT(declareProperty<Real>("gap_conductance" + _appended_property_name + "_dT")),
+    _gap_conductance_dTgap(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_dTgap")),
+    _gap_conductance_ddistance(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_ddistance")),
+    _gap_conductance_dpoint(
+        declareProperty<RealGradient>("gap_conductance" + _appended_property_name + "_dpoint")),
+    _gap_conductance_dfunction_variable(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_dfunction_variable"))
 {
   if (!params.isParamSetByUser("gap_conductance"))
     mooseError("gap_conductance must be specified");
@@ -51,4 +59,8 @@ GapConductanceConstant::computeQpProperties()
 {
   _gap_conductance[_qp] = _prescribed_gap_conductance;
   _gap_conductance_dT[_qp] = 0.0;
+  _gap_conductance_dTgap[_qp] = 0.0;
+  _gap_conductance_ddistance[_qp] = 0.0;
+  _gap_conductance_dpoint[_qp] = 0.0;
+  _gap_conductance_dfunction_variable[_qp] = 0.0;
 }

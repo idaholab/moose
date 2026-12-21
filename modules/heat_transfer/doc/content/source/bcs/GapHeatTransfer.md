@@ -10,7 +10,12 @@ blocks.
 The `quadrature` option is generally recommended for most models. With this option, heat flux is
 computed and applied as an integrated boundary condition at the quadrature points on both faces. Use
 of the quadrature options generally gives smoother results, although there can be small differences
-in the heat flux on the two surfaces.
+in the heat flux on the two surfaces. The quadrature formulation includes Jacobian terms for
+temperature, motion of the projected point along the paired face, signed gap distance, displaced
+surface measure, coordinate-system integration factors, and the gap conductance model. At face
+ridges and peaks, the projected reference coordinates are clamped. The Jacobian does not include
+the derivative of the optional tangential edge taper or tangential motion along these clamped
+projections.
 
 It is also important to use the appropriate `gap_geometry_type` parameter (PLATE, CYLINDER, or
 SPHERE) for the model geometry.
