@@ -45,6 +45,22 @@
     issues = '#34082'
     requirement = 'The system shall assign the current value of a time-dependent total power postprocessor to the fuel pins in a quadrilateral lattice using an auxiliary kernel, without lagging it by one time step.'
   []
+  [SCMQuadPower_transient_implicit_segregated]
+    type = CSVDiff
+    input = 'transient_power.i'
+    csvdiff = 'transient_power_implicit_segregated.csv'
+    cli_args = 'SubChannel/implicit=true '
+               'Postprocessors/mdot_out/type=NodalSum Postprocessors/mdot_out/variable=mdot '
+               'Postprocessors/mdot_out/boundary=outlet '
+               'Postprocessors/P_in/type=AverageNodalVariableValue Postprocessors/P_in/variable=P '
+               'Postprocessors/P_in/boundary=inlet '
+               'Outputs/file_base=transient_power_implicit_segregated'
+    recover = False
+    abs_zero = 1e-6
+    design = 'QuadSubChannel1PhaseProblem.md'
+    issues = '#34791'
+    requirement = 'The system shall conserve mass in each cell of a transient implicit segregated subchannel solve with a pressure-dependent density in a quadrilateral lattice.'
+  []
   [SCMQuadPower_power_execute_on_warning]
     type = RunException
     input = 'transient_power.i'
