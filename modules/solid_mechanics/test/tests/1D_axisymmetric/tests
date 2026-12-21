@@ -133,6 +133,17 @@
     design = 'source/materials/ComputeAxisymmetric1DSmallStrain.md'
     requirement = 'The ComputeAxisymmetric1DSmallStrain class shall, under generalized plane strain conditions, compute the elastic stress for a 1D axisymmetric small total strain formulation under a combination of applied tensile displacement and thermal expansion loading.'
   []
+  [axisymm_gps_small_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'axisymm_gps_small.i'
+    cli_args = 'Preconditioning/smp/type=SMP
+                Preconditioning/smp/full=true
+                Executioner/solve_type=NEWTON
+                Executioner/num_steps=1'
+    design = 'source/kernels/GeneralizedPlaneStrainOffDiag.md'
+    requirement = 'The system shall compute the Jacobian of 1D axisymmetric generalized plane strain, including the coupling of the radial displacement and the out-of-plane strain through the hoop strain and the hoop stress.'
+    issues = '#34714'
+  []
   [axisymm_gps_finite]
     type = 'Exodiff'
     input = 'axisymm_gps_finite.i'

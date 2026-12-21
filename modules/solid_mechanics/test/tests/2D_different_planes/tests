@@ -386,8 +386,8 @@
     ratio_tol = 1E-10
     difference_tol = 1E10
     requirement = "The Jacobian for generalized plane strain in the x-y plane shall be correct"
-    design = 'source/kernels/StressDivergenceTensors.md'
-    issues = '#11257'
+    design = 'source/kernels/StressDivergenceTensors.md source/kernels/GeneralizedPlaneStrainOffDiag.md'
+    issues = '#11257 #34708'
   []
   [gps_jacobian_xy_ad]
     type = 'PetscJacobianTester'
@@ -404,14 +404,27 @@
     design = 'source/kernels/ADStressDivergenceTensors.md modules/solid_mechanics/generalized_plane_strain.md'
     issues = '#11257 #33415'
   []
+  [gps_jacobian_xy_anisotropic]
+    type = 'PetscJacobianTester'
+    input = 'gps_jacobian_testing_xy.i'
+    cli_args = 'Materials/inactive=elasticity_tensor
+                Materials/rotated_elasticity_tensor/type=ComputeElasticityTensor
+                Materials/rotated_elasticity_tensor/fill_method=symmetric9
+                Materials/rotated_elasticity_tensor/C_ijkl="1 0.3 0.2 1.2 0.4 1.5 0.5 0.4 0.3"
+                Materials/rotated_elasticity_tensor/euler_angle_1=30
+                Materials/rotated_elasticity_tensor/euler_angle_2=40'
+    requirement = 'The system shall compute the Jacobian of generalized plane strain in the x-y plane for a rotated anisotropic elasticity tensor, whose shear components couple the in-plane displacements and the out-of-plane strain.'
+    design = 'source/kernels/GeneralizedPlaneStrainOffDiag.md'
+    issues = '#34714'
+  []
   [gps_jacobian_xz]
     type = 'PetscJacobianTester'
     input = 'gps_jacobian_testing_xz.i'
     ratio_tol = 1E-10
     difference_tol = 1E10
     requirement = "The Jacobian for generalized plane strain in the x-z plane shall be correct"
-    design = 'source/kernels/StressDivergenceTensors.md'
-    issues = '#11257'
+    design = 'source/kernels/StressDivergenceTensors.md source/kernels/GeneralizedPlaneStrainOffDiag.md'
+    issues = '#11257 #34708'
   []
   [gps_jacobian_xz_ad]
     type = 'PetscJacobianTester'
@@ -434,8 +447,8 @@
     ratio_tol = 1E-10
     difference_tol = 1E10
     requirement = "The Jacobian for generalized plane strain in the y-z plane shall be correct"
-    design = 'source/kernels/StressDivergenceTensors.md'
-    issues = '#11257'
+    design = 'source/kernels/StressDivergenceTensors.md source/kernels/GeneralizedPlaneStrainOffDiag.md'
+    issues = '#11257 #34708'
   []
   [gps_jacobian_yz_ad]
     type = 'PetscJacobianTester'

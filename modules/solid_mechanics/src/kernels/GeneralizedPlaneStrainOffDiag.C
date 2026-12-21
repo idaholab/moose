@@ -103,11 +103,22 @@ GeneralizedPlaneStrainOffDiag::computeOffDiagJacobianScalar(unsigned int jvar)
     if (_assembly.coordSystem() == Moose::COORD_RZ)
       _scalar_out_of_plane_strain_direction = 1;
 
-    if (_var.number() == _disp_var[0]->number())
-      computeDispOffDiagJacobianScalar(0, jvar);
-    else if (_num_disp_var == 2 && _var.number() == _disp_var[1]->number())
-      computeDispOffDiagJacobianScalar(1, jvar);
-    else if (_temp_var && _var.number() == _temp_var->number())
+    // The out-of-plane displacement and the temperature may be auxiliary variables, which are
+    // numbered separately from the nonlinear variables, so the variables themselves are compared
+    unsigned int in_plane_component = 0;
+    for (const auto i : make_range(_num_disp_var))
+    {
+      // With three displacements, the out-of-plane one is not an in-plane component
+      if (_num_disp_var == 3 && i == _scalar_out_of_plane_strain_direction)
+        continue;
+      if (&_var == _disp_var[i])
+      {
+        computeDispOffDiagJacobianScalar(in_plane_component, jvar);
+        return;
+      }
+      ++in_plane_component;
+    }
+    if (_temp_var && &_var == _temp_var)
       computeTempOffDiagJacobianScalar(jvar);
   }
 }
@@ -118,7 +129,6 @@ GeneralizedPlaneStrainOffDiag::computeDispOffDiagJacobianScalar(unsigned int com
 {
   if (jvar == _scalar_out_of_plane_strain_var)
   {
-    prepareMatrixTag(_assembly, _var.number(), jvar);
     MooseVariableScalar & jv = _sys.getScalarVariable(_tid, jvar);
 
     // Set appropriate components for scalar kernels, including in the cases where a planar model is
@@ -128,20 +138,42 @@ GeneralizedPlaneStrainOffDiag::computeDispOffDiagJacobianScalar(unsigned int com
     else if (_scalar_out_of_plane_strain_direction == 1 && component == 1)
       component += 1;
 
+    const unsigned int dir = _scalar_out_of_plane_strain_direction;
+
+    // In 1D axisymmetric models the radial displacement also gives the hoop strain u_r / r, and the
+    // radial equation tests the hoop stress with psi / r
+    const bool radial = _assembly.coordSystem() == Moose::COORD_RZ && component == 0;
+
+    // Displacement equation: derivative of stress(component, k) with respect to the out-of-plane
+    // strain, tested with the gradient of psi
+    prepareMatrixTag(_assembly, _var.number(), jvar);
     for (_i = 0; _i < _test.size(); ++_i)
       for (_j = 0; _j < jv.order(); ++_j)
         for (_qp = 0; _qp < _qrule->n_points(); ++_qp)
-          _local_ke(_i, _j) += _JxW[_qp] * _coord[_qp] *
-                               _Jacobian_mult[_qp](_scalar_out_of_plane_strain_direction,
-                                                   _scalar_out_of_plane_strain_direction,
-                                                   component,
-                                                   component) *
-                               _grad_test[_i][_qp](component);
+        {
+          Real jac = 0.0;
+          for (const auto k : make_range(Moose::dim))
+            jac += _Jacobian_mult[_qp](component, k, dir, dir) * _grad_test[_i][_qp](k);
+          if (radial)
+            jac += _Jacobian_mult[_qp](2, 2, dir, dir) * _test[_i][_qp] / _q_point[_qp](0);
+          _local_ke(_i, _j) += _JxW[_qp] * _coord[_qp] * jac;
+        }
     accumulateTaggedLocalMatrix();
-    _ke_copy = _local_ke;
 
+    // Out-of-plane equation: derivative of the out-of-plane stress with respect to the displacement
+    // through the strain components that contain it
     prepareMatrixTag(_assembly, jvar, _var.number());
-    _ke_copy.get_transpose(_local_ke);
+    for (_i = 0; _i < jv.order(); ++_i)
+      for (_j = 0; _j < _phi.size(); ++_j)
+        for (_qp = 0; _qp < _qrule->n_points(); ++_qp)
+        {
+          Real jac = 0.0;
+          for (const auto k : make_range(Moose::dim))
+            jac += _Jacobian_mult[_qp](dir, dir, component, k) * _grad_phi[_j][_qp](k);
+          if (radial)
+            jac += _Jacobian_mult[_qp](dir, dir, 2, 2) * _phi[_j][_qp] / _q_point[_qp](0);
+          _local_ke(_i, _j) += _JxW[_qp] * _coord[_qp] * jac;
+        }
     accumulateTaggedLocalMatrix();
   }
 }
