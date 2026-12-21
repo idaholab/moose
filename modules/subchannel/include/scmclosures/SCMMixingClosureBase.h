@@ -39,10 +39,10 @@ public:
   virtual void computeBulkMixingParameters() const {}
 
   /// @brief Precomputes the mixing coefficients that depend on the flow solution of the axial
-  /// levels first_node to last_node. Called before the turbulent crossflow of a block is
+  /// levels first_node to last_node. Called before the turbulent crossflow of a segment is
   /// computed; does nothing by default.
-  virtual void computeBlockMixingParameters(const unsigned int /*first_node*/,
-                                            const unsigned int /*last_node*/) const
+  virtual void computeSegmentMixingParameters(const unsigned int /*first_node*/,
+                                              const unsigned int /*last_node*/) const
   {
   }
 

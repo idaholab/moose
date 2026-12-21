@@ -26,7 +26,7 @@
 
 struct Ctx
 {
-  int iblock;
+  int isegment;
   SubChannel1PhaseProblem * schp;
 };
 
@@ -49,7 +49,7 @@ formFunction(SNES, Vec x, Vec f, void * ctx)
   LibmeshPetscCallQ(VecRestoreArrayRead(x, &xx));
 
   libMesh::DenseVector<Real> Wij_residual_vector =
-      cc->schp->residualFunction(cc->iblock, solution_seed);
+      cc->schp->residualFunction(cc->isegment, solution_seed);
 
   LibmeshPetscCallQ(VecGetArray(f, &ff));
   for (const auto i : make_range(size))
@@ -71,7 +71,9 @@ SubChannel1PhaseProblem::validParams()
   InputParameters params = ExternalProblem::validParams();
   params += PostprocessorInterface::validParams();
   params.addClassDescription("Base class of the subchannel solvers");
-  params.addParam<unsigned int>("n_blocks", 1, "The number of blocks in the axial direction");
+  params.addParam<unsigned int>(
+      "n_blocks", 1, "The number of axial segments solved in sequence from the inlet");
+  params.deprecateParam("n_blocks", "n_axial_segments", "06/01/2027");
   params.addParam<Real>("P_tol", 1e-6, "Pressure tolerance");
   params.addRangeCheckedParam<int>(
       "P_maxit",
@@ -206,14 +208,6 @@ SubChannel1PhaseProblem::validParams()
                                   "Closure computing HTC on duct (required if duct mesh exists).");
   params.addParam<bool>(
       "full_output", false, "Flag that enables the output of the maximum number of variables.");
-  params.addDeprecatedParam<Real>("beta",
-                                  "Thermal diffusion coefficient used in turbulent crossflow.",
-                                  "Use closure system instead.");
-  params.addDeprecatedParam<bool>(
-      "constant_beta",
-      true,
-      "Boolean to define the use of a constant beta or beta correlation (Kim and Chung, 2001)",
-      "Use closure system instead.");
 
   params.addParamNamesToGroup("P_tol P_maxit T_tol T_maxit h_relaxation enthalpy_subcycles "
                               "rtol atol dtol maxit",
@@ -243,7 +237,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _P_out(getPostprocessorValue("P_out")),
     _fp(nullptr),
     _subchannel_mesh(SCM::getMesh<SubChannelMesh>(_mesh)),
-    _n_blocks(getParam<unsigned int>("n_blocks")),
+    _n_axial_segments(getParam<unsigned int>("n_axial_segments")),
     _Wij(declareRestartableData<libMesh::DenseMatrix<Real>>("Wij")),
     _Wij_old(declareRestartableData<libMesh::DenseMatrix<Real>>("Wij_old")),
     _g_grav(9.81),
@@ -292,9 +286,6 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _Tduct_soln(nullptr),
     _HTC_soln(nullptr)
 {
-  if (params.isParamSetByUser("beta") || params.isParamSetByUser("constant_beta"))
-    paramError("beta",
-               "You are using a deprecated parameter. Please use the mixing_closure system.");
   if (_pin_mesh_exist && !isParamValid("pin_HTC_closure"))
     paramError("pin_HTC_closure", "required when a pin mesh exists.");
   if (_duct_mesh_exist && !isParamValid("duct_HTC_closure"))
@@ -332,7 +323,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
   _n_channels = _subchannel_mesh.getNumOfChannels();
   // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid();
-  _block_size = _n_cells / _n_blocks;
+  _segment_size = _n_cells / _n_axial_segments;
   // Pressure drop (lives on subchannel nodes)
   _DP.resize(_n_channels, _n_cells + 1);
   _DP.zero();
@@ -347,84 +338,85 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
 
   _WijPrime.resize(_n_gaps, _n_cells + 1);
   _WijPrime.zero();
-  _Wij_residual_matrix.resize(_n_gaps, _block_size);
+  _Wij_residual_matrix.resize(_n_gaps, _segment_size);
   _Wij_residual_matrix.zero();
   _converged = true;
 
   // Mass conservation components
   LibmeshPetscCall(
-      createPetscMatrix(_mc_sumWij_mat, _block_size * _n_channels, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_Wij_vec, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_prod, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_prodp, _block_size * _n_channels));
+      createPetscMatrix(_mc_sumWij_mat, _segment_size * _n_channels, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_Wij_vec, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_prod, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_prodp, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _mc_axial_convection_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_mc_axial_convection_rhs, _block_size * _n_channels));
+      _mc_axial_convection_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_mc_axial_convection_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _mc_density_pressure_mat, _block_size * _n_channels, _block_size * _n_channels));
+      _mc_density_pressure_mat, _segment_size * _n_channels, _segment_size * _n_channels));
 
   // Axial momentum conservation components
   LibmeshPetscCall(createPetscMatrix(
-      _amc_turbulent_cross_flows_mat, _block_size * _n_gaps, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_turbulent_cross_flows_rhs, _block_size * _n_gaps));
+      _amc_turbulent_cross_flows_mat, _segment_size * _n_gaps, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_turbulent_cross_flows_rhs, _segment_size * _n_gaps));
   LibmeshPetscCall(createPetscMatrix(
-      _amc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_time_derivative_rhs, _block_size * _n_channels));
+      _amc_time_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_time_derivative_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _amc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_advective_derivative_rhs, _block_size * _n_channels));
+      _amc_advective_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_advective_derivative_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _amc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_cross_derivative_rhs, _block_size * _n_channels));
+      _amc_cross_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_cross_derivative_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _amc_friction_force_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_friction_force_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_gravity_rhs, _block_size * _n_channels));
+      _amc_friction_force_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_friction_force_rhs, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_gravity_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _amc_pressure_force_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_pressure_force_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(
-      createPetscMatrix(_amc_sys_mdot_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_amc_sys_mdot_rhs, _block_size * _n_channels));
+      _amc_pressure_force_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_pressure_force_rhs, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscMatrix(
+      _amc_sys_mdot_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_amc_sys_mdot_rhs, _segment_size * _n_channels));
 
   // Lateral momentum conservation components
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_time_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_time_derivative_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_pseudo_time_inertia, _block_size * _n_gaps));
   LibmeshPetscCall(createPetscMatrix(
-      _cmc_advective_derivative_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_advective_derivative_rhs, _block_size * _n_gaps));
+      _cmc_time_derivative_mat, _segment_size * _n_gaps, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_time_derivative_rhs, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_pseudo_time_inertia, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscMatrix(
+      _cmc_advective_derivative_mat, _segment_size * _n_gaps, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_advective_derivative_rhs, _segment_size * _n_gaps));
   LibmeshPetscCall(
-      createPetscMatrix(_cmc_friction_force_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_friction_force_rhs, _block_size * _n_gaps));
+      createPetscMatrix(_cmc_friction_force_mat, _segment_size * _n_gaps, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_friction_force_rhs, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscMatrix(
+      _cmc_pressure_force_mat, _segment_size * _n_gaps, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_cmc_pressure_force_rhs, _segment_size * _n_gaps));
   LibmeshPetscCall(
-      createPetscMatrix(_cmc_pressure_force_mat, _block_size * _n_gaps, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_cmc_pressure_force_rhs, _block_size * _n_gaps));
-  LibmeshPetscCall(
-      createPetscMatrix(_cmc_sys_Wij_mat, _block_size * _n_gaps, _block_size * _n_gaps));
-  LibmeshPetscCall(createPetscVector(_cmc_sys_Wij_rhs, _block_size * _n_gaps));
+      createPetscMatrix(_cmc_sys_Wij_mat, _segment_size * _n_gaps, _segment_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(_cmc_sys_Wij_rhs, _segment_size * _n_gaps));
 
   // Energy conservation components
   LibmeshPetscCall(createPetscMatrix(
-      _hc_time_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_time_derivative_rhs, _block_size * _n_channels));
+      _hc_time_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_time_derivative_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _hc_advective_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_advective_derivative_rhs, _block_size * _n_channels));
+      _hc_advective_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_advective_derivative_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _hc_cross_derivative_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_cross_derivative_rhs, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_added_heat_rhs, _block_size * _n_channels));
+      _hc_cross_derivative_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_cross_derivative_rhs, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_added_heat_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(
-      createPetscMatrix(_hc_sys_h_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_sys_h_rhs, _block_size * _n_channels));
+      createPetscMatrix(_hc_sys_h_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_sys_h_rhs, _segment_size * _n_channels));
 
-  if ((_n_blocks == _n_cells) && _implicit_bool)
+  if ((_n_axial_segments == _n_cells) && _implicit_bool)
   {
-    mooseError(name(),
-               ": When implicit number of blocks can't be equal to number of cells. This will "
-               "cause problems with the subchannel interpolation scheme.");
+    mooseError(
+        name(),
+        ": When implicit number of axial segments can't be equal to number of cells. This will "
+        "cause problems with the subchannel interpolation scheme.");
   }
 }
 
@@ -713,12 +705,13 @@ SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, u
 }
 
 void
-SubChannel1PhaseProblem::computeWijFromSolve(int iblock)
+SubChannel1PhaseProblem::computeWijFromSolve(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
-  // Initial guess, port crossflow of block (iblock) into a vector that will act as my initial guess
-  libMesh::DenseVector<Real> solution_seed(_n_gaps * _block_size, 0.0);
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  // Initial guess, port crossflow of segment (isegment) into a vector that will act as my initial
+  // guess
+  libMesh::DenseVector<Real> solution_seed(_n_gaps * _segment_size, 0.0);
   for (const auto iz : make_range(first_node, last_node + 1))
   {
     for (const auto i_gap : make_range(_n_gaps))
@@ -730,8 +723,8 @@ SubChannel1PhaseProblem::computeWijFromSolve(int iblock)
 
   // Solving the combined lateral momentum equation for Wij using a PETSc solver and update vector
   // root
-  libMesh::DenseVector<Real> root(_n_gaps * _block_size, 0.0);
-  LibmeshPetscCall(petscSnesSolver(iblock, solution_seed, root));
+  libMesh::DenseVector<Real> root(_n_gaps * _segment_size, 0.0);
+  LibmeshPetscCall(petscSnesSolver(isegment, solution_seed, root));
 
   // Assign the solution to the cross-flow matrix
   int i = 0;
@@ -746,10 +739,10 @@ SubChannel1PhaseProblem::computeWijFromSolve(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeSumWij(int iblock)
+SubChannel1PhaseProblem::computeSumWij(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   // Add to solution vector if explicit
   if (!_implicit_bool)
   {
@@ -812,10 +805,10 @@ SubChannel1PhaseProblem::computeSumWij(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeMdot(int iblock)
+SubChannel1PhaseProblem::computeMdot(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   if (!_implicit_bool)
   {
     for (const auto iz : make_range(first_node, last_node + 1))
@@ -957,10 +950,10 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeDP(int iblock)
+SubChannel1PhaseProblem::computeDP(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   if (!_implicit_bool)
   {
     for (const auto iz : make_range(first_node, last_node + 1))
@@ -1444,10 +1437,10 @@ SubChannel1PhaseProblem::computeDP(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeP(int iblock)
+SubChannel1PhaseProblem::computeP(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   if (!_implicit_bool)
   {
     for (unsigned int iz = last_node; iz > first_node - 1; iz--)
@@ -1487,8 +1480,8 @@ SubChannel1PhaseProblem::computeP(int iblock)
             MatSetValues(_amc_pressure_force_mat, 1, &row, 1, &col, &value, INSERT_VALUES));
 
         // Row iz_ind is the pressure force on cell iz, S_c * (P(iz) - P(iz - 1)), and its unknown
-        // is the inlet pressure P(iz - 1). The outlet pressure of the top cell of the block is
-        // known (the outlet boundary condition or the block above), so it goes to the right-hand
+        // is the inlet pressure P(iz - 1). The outlet pressure of the top cell of the segment is
+        // known (the outlet boundary condition or the segment above), so it goes to the right-hand
         // side. For the other cells, P(iz) is the unknown of the next row.
         if (iz == last_node)
         {
@@ -1569,20 +1562,21 @@ SubChannel1PhaseProblem::saveValues(const SolutionHandle & solution,
 }
 
 void
-SubChannel1PhaseProblem::computeh(int iblock)
+SubChannel1PhaseProblem::computeh(int isegment)
 {
-  const auto h_old = saveValues(*_h_soln, iblock * _block_size + 1, (iblock + 1) * _block_size);
-  solveh(iblock);
-  relaxh(iblock, h_old);
+  const auto h_old =
+      saveValues(*_h_soln, isegment * _segment_size + 1, (isegment + 1) * _segment_size);
+  solveh(isegment);
+  relaxh(isegment, h_old);
 }
 
 void
-SubChannel1PhaseProblem::relaxh(int iblock, const std::vector<Real> & h_old)
+SubChannel1PhaseProblem::relaxh(int isegment, const std::vector<Real> & h_old)
 {
   if (_h_relaxation == 1.0)
     return;
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   std::size_t i = 0;
   for (const auto iz : make_range(first_node, last_node + 1))
     for (const auto i_ch : make_range(_n_channels))
@@ -1594,10 +1588,10 @@ SubChannel1PhaseProblem::relaxh(int iblock, const std::vector<Real> & h_old)
 }
 
 Real
-SubChannel1PhaseProblem::computeT(int iblock)
+SubChannel1PhaseProblem::computeT(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   Real residual_norm_sq = 0.0;
   Real temperature_norm_sq = 0.0;
   for (const auto iz : make_range(first_node, last_node + 1))
@@ -1617,11 +1611,11 @@ SubChannel1PhaseProblem::computeT(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeRho(int iblock)
+SubChannel1PhaseProblem::computeRho(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
-  if (iblock == 0)
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  if (isegment == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
@@ -1640,11 +1634,11 @@ SubChannel1PhaseProblem::computeRho(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeMu(int iblock)
+SubChannel1PhaseProblem::computeMu(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
-  if (iblock == 0)
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  if (isegment == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
@@ -1663,10 +1657,10 @@ SubChannel1PhaseProblem::computeMu(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeWijResidual(int iblock)
+SubChannel1PhaseProblem::computeWijResidual(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
   // Cross flow residual
   if (!_implicit_bool)
   {
@@ -1696,7 +1690,7 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
         // implicit lateral momentum equation; only the exponential scheme uses it (#34528 replaces
         // it with the local Peclet number)
         const auto alpha_p = computeInterpolationCoefficients(0.5);
-        // Pressure difference across the gap at the cell center. The pressures of the whole block
+        // Pressure difference across the gap at the cell center. The pressures of the whole segment
         // are known here
         auto DPij = alpha_p * ((*_P_soln)(node_in_i) - (*_P_soln)(node_in_j)) +
                     (1.0 - alpha_p) * ((*_P_soln)(node_out_i) - (*_P_soln)(node_out_j));
@@ -1716,7 +1710,7 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
             (*_mdot_soln)(node_in_i) / Si / rho_i + (*_mdot_soln)(node_in_j) / Sj / rho_j;
         // The crossflow at the cell faces is interpolated from the cell-center crossflows of the
         // neighboring cells with the weight of the implicit branch. Above the last cell of the
-        // block the crossflow of the cell itself is used, as in the implicit branch
+        // segment the crossflow of the cell itself is used, as in the implicit branch
         const auto W_above = (iz < last_node) ? _Wij(i_gap, iz + 1) : _Wij(i_gap, iz);
         const auto W_face_out = alpha_p * _Wij(i_gap, iz) + (1.0 - alpha_p) * W_above;
         const auto W_face_in = alpha_p * _Wij(i_gap, iz - 1) + (1.0 - alpha_p) * _Wij(i_gap, iz);
@@ -1727,7 +1721,7 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
         auto time_term =
             _TR * 2.0 * (_Wij(i_gap, iz) - _Wij_old(i_gap, iz)) * Lij * Sij * rho_star / _dt;
 
-        _Wij_residual_matrix(i_gap, iz - 1 - iblock * _block_size) =
+        _Wij_residual_matrix(i_gap, iz - 1 - isegment * _segment_size) =
             time_term + friction_term + inertia_term - pressure_term;
       }
     }
@@ -1940,9 +1934,9 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
     {
       // Assembly the matrix system
       Vec sol_holder_P;
-      LibmeshPetscCall(createPetscVector(sol_holder_P, _block_size * _n_gaps));
+      LibmeshPetscCall(createPetscVector(sol_holder_P, _segment_size * _n_gaps));
       Vec sol_holder_W;
-      LibmeshPetscCall(createPetscVector(sol_holder_W, _block_size * _n_gaps));
+      LibmeshPetscCall(createPetscVector(sol_holder_W, _segment_size * _n_gaps));
       LibmeshPetscCall(populateVectorFromHandle<SolutionHandle>(
           _prodp, *_P_soln, first_node - 1, last_node - 1, _n_channels));
       LibmeshPetscCall(populateVectorFromDense<libMesh::DenseMatrix<Real>>(
@@ -1959,7 +1953,8 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
         auto iz_ind = iz - first_node;
         for (const auto i_gap : make_range(_n_gaps))
         {
-          _Wij_residual_matrix(i_gap, iz - 1 - iblock * _block_size) = xx[iz_ind * _n_gaps + i_gap];
+          _Wij_residual_matrix(i_gap, iz - 1 - isegment * _segment_size) =
+              xx[iz_ind * _n_gaps + i_gap];
         }
       }
       LibmeshPetscCall(VecRestoreArray(sol_holder_W, &xx));
@@ -1970,11 +1965,11 @@ SubChannel1PhaseProblem::computeWijResidual(int iblock)
 }
 
 void
-SubChannel1PhaseProblem::computeWijPrime(int iblock)
+SubChannel1PhaseProblem::computeWijPrime(int isegment)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
-  _mixing_closure->computeBlockMixingParameters(first_node, last_node);
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  _mixing_closure->computeSegmentMixingParameters(first_node, last_node);
   for (const auto iz : make_range(first_node, last_node + 1))
   {
     auto dz = _z_grid[iz] - _z_grid[iz - 1];
@@ -2105,11 +2100,11 @@ SubChannel1PhaseProblem::computeSweepFlowMixingParameter(unsigned int i_gap, uns
 }
 
 libMesh::DenseVector<Real>
-SubChannel1PhaseProblem::residualFunction(int iblock, libMesh::DenseVector<Real> solution)
+SubChannel1PhaseProblem::residualFunction(int isegment, libMesh::DenseVector<Real> solution)
 {
-  const unsigned int last_node = (iblock + 1) * _block_size;
-  const unsigned int first_node = iblock * _block_size + 1;
-  libMesh::DenseVector<Real> Wij_residual_vector(_n_gaps * _block_size, 0.0);
+  const unsigned int last_node = (isegment + 1) * _segment_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  libMesh::DenseVector<Real> Wij_residual_vector(_n_gaps * _segment_size, 0.0);
   // Assign the solution to the cross-flow matrix
   int i = 0;
   for (const auto iz : make_range(first_node, last_node + 1))
@@ -2122,20 +2117,20 @@ SubChannel1PhaseProblem::residualFunction(int iblock, libMesh::DenseVector<Real>
   }
 
   // Calculating sum of crossflows
-  computeSumWij(iblock);
+  computeSumWij(isegment);
   // Solving axial flux
-  computeMdot(iblock);
+  computeMdot(isegment);
   // Calculation of turbulent Crossflow
-  computeWijPrime(iblock);
+  computeWijPrime(isegment);
   // Solving for Pressure Drop
-  computeDP(iblock);
+  computeDP(isegment);
   // Solving for pressure
-  computeP(iblock);
+  computeP(isegment);
   // Populating lateral crossflow residual matrix
-  computeWijResidual(iblock);
+  computeWijResidual(isegment);
 
   // Turn the residual matrix into a residual vector
-  for (const auto iz : make_range(_block_size))
+  for (const auto iz : make_range(_segment_size))
   {
     for (const auto i_gap : make_range(_n_gaps))
     {
@@ -2147,7 +2142,7 @@ SubChannel1PhaseProblem::residualFunction(int iblock, libMesh::DenseVector<Real>
 }
 
 PetscErrorCode
-SubChannel1PhaseProblem::petscSnesSolver(int iblock,
+SubChannel1PhaseProblem::petscSnesSolver(int isegment,
                                          const libMesh::DenseVector<Real> & solution,
                                          libMesh::DenseVector<Real> & root)
 {
@@ -2160,7 +2155,7 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
   PetscFunctionBegin;
   LibmeshPetscCall(SNESCreate(PETSC_COMM_SELF, &snes));
   LibmeshPetscCall(VecCreate(PETSC_COMM_SELF, &x));
-  LibmeshPetscCall(VecSetSizes(x, PETSC_DECIDE, _block_size * _n_gaps));
+  LibmeshPetscCall(VecSetSizes(x, PETSC_DECIDE, _segment_size * _n_gaps));
   LibmeshPetscCall(VecSetFromOptions(x));
   LibmeshPetscCall(VecDuplicate(x, &r));
 
@@ -2170,17 +2165,17 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
   LibmeshPetscCall(SNESSetUseMatrixFree(snes, PETSC_FALSE, PETSC_TRUE));
 #endif
   Ctx ctx;
-  ctx.iblock = iblock;
+  ctx.isegment = isegment;
   ctx.schp = this;
   LibmeshPetscCall(SNESSetFunction(snes, r, formFunction, &ctx));
   LibmeshPetscCall(SNESGetKSP(snes, &ksp));
   LibmeshPetscCall(KSPGetPC(ksp, &pc));
   LibmeshPetscCall(PCSetType(pc, PCNONE));
   LibmeshPetscCall(KSPSetTolerances(ksp, _rtol, _atol, _dtol, _maxit));
-  // Within the block this call solves, the crossflow Jacobian's coupling is dense and
+  // Within the segment this call solves, the crossflow Jacobian's coupling is dense and
   // lower-triangular across axial levels (the residual at level iz depends on level iz - 1's own
   // unknown), and GMRES stagnates at the PETSc default restart of 30. The unknown count
-  // (_block_size * _n_gaps) is at most a few hundred in the regression tests, so 1000 is
+  // (_segment_size * _n_gaps) is at most a few hundred in the regression tests, so 1000 is
   // effectively unrestarted GMRES rather than a tuned restart cycle; a restarted GMRES below the
   // unknown count still fails to converge the hardest of these cases
   LibmeshPetscCall(KSPSetType(ksp, KSPGMRES));
@@ -2202,7 +2197,7 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
       SNESSetTolerances(snes, 1e-10, PETSC_CURRENT, PETSC_CURRENT, PETSC_CURRENT, PETSC_CURRENT));
   LibmeshPetscCall(SNESSetFromOptions(snes));
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (const auto i : make_range(_block_size * _n_gaps))
+  for (const auto i : make_range(_segment_size * _n_gaps))
   {
     xx[i] = solution(i);
   }
@@ -2229,7 +2224,7 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
                ".");
   }
   LibmeshPetscCall(VecGetArray(x, &xx));
-  for (const auto i : make_range(_block_size * _n_gaps))
+  for (const auto i : make_range(_segment_size * _n_gaps))
     root(i) = xx[i];
 
   LibmeshPetscCall(VecRestoreArray(x, &xx));
@@ -2349,7 +2344,7 @@ SubChannel1PhaseProblem::shiftCrossflowDamping(Mat M_ww,
                                                PetscScalar inv_dtau)
 {
   PetscFunctionBegin;
-  // damping = added_K_ij = L_ij S_ij rho* / dtau, the crossflow inertia of each gap of the block
+  // damping = added_K_ij = L_ij S_ij rho* / dtau, the crossflow inertia of each gap of the segment
   // over the pseudo-time step
   Vec damping;
   LibmeshPetscCall(VecDuplicate(_cmc_pseudo_time_inertia, &damping));
@@ -2367,13 +2362,13 @@ SubChannel1PhaseProblem::shiftCrossflowDamping(Mat M_ww,
 
 PetscErrorCode
 SubChannel1PhaseProblem::addCrossflowDamping(
-    Mat M_ww, Mat M_wp, Vec b_w, Vec Wij_iter, int iblock, PetscScalar & inv_dtau)
+    Mat M_ww, Mat M_wp, Vec b_w, Vec Wij_iter, int isegment, PetscScalar & inv_dtau)
 {
   PetscFunctionBegin;
-  const unsigned int first_node = iblock * _block_size + 1;
-  const unsigned int last_node = (iblock + 1) * _block_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
   Vec residual;
-  LibmeshPetscCall(createPetscVector(residual, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(residual, _segment_size * _n_gaps));
   LibmeshPetscCall(populateVectorFromHandle<SolutionHandle>(
       _prodp, *_P_soln, first_node - 1, last_node - 1, _n_channels));
 
@@ -2388,7 +2383,7 @@ SubChannel1PhaseProblem::addCrossflowDamping(
   // residual that is zero up to round-off, depending on the input; taking the first residual as the
   // reference would then hold the pseudo-time step at its initial value for the whole solve. A zero
   // reference applies the full damping.
-  auto & residual_ref = _crossflow_residual_ref[iblock];
+  auto & residual_ref = _crossflow_residual_ref[isegment];
   residual_ref = std::max(residual_ref, residual_norm);
   const Real residual_ratio = residual_ref > 0.0 ? residual_norm / residual_ref : 1.0;
 
@@ -2398,8 +2393,9 @@ SubChannel1PhaseProblem::addCrossflowDamping(
   // The reduction raised by failed monolithic linear solves delays, but does not prevent, the
   // growth of the step.
   const PetscScalar max_inv_dtau = 1.0 / _crossflow_pseudo_time_step;
-  inv_dtau = std::min(
-      max_inv_dtau, max_inv_dtau * residual_ratio * _crossflow_pseudo_time_step_reduction[iblock]);
+  inv_dtau =
+      std::min(max_inv_dtau,
+               max_inv_dtau * residual_ratio * _crossflow_pseudo_time_step_reduction[isegment]);
   if (_verbose_subchannel)
   {
     _console << "Crossflow residual ratio: " + std::to_string(residual_ratio) << std::endl;
@@ -2413,7 +2409,7 @@ SubChannel1PhaseProblem::addCrossflowDamping(
 }
 
 PetscErrorCode
-SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
+SubChannel1PhaseProblem::implicitPetscSolve(int isegment)
 {
   PetscFunctionBegin;
   // ---------- helper functions -----------------------------
@@ -2510,16 +2506,16 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   };
 
   // indices
-  const unsigned int first_node = iblock * _block_size + 1;
-  const unsigned int last_node = (iblock + 1) * _block_size;
+  const unsigned int first_node = isegment * _segment_size + 1;
+  const unsigned int last_node = (isegment + 1) * _segment_size;
 
-  // ---------- assemble per-block operators -----------------
-  computeSumWij(iblock);
-  computeMdot(iblock);
-  computeWijPrime(iblock);
-  computeDP(iblock);
-  computeP(iblock);
-  computeWijResidual(iblock);
+  // ---------- assemble per-segment operators -----------------
+  computeSumWij(isegment);
+  computeMdot(isegment);
+  computeWijPrime(isegment);
+  computeDP(isegment);
+  computeP(isegment);
+  computeWijResidual(isegment);
 
   V("Starting nested system.");
 
@@ -2554,12 +2550,12 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   // ===================== Crossflow damping ====================
   PetscScalar inv_dtau = 0.0;
   Vec Wij_iter;
-  LibmeshPetscCall(createPetscVector(Wij_iter, _block_size * _n_gaps));
+  LibmeshPetscCall(createPetscVector(Wij_iter, _segment_size * _n_gaps));
   LibmeshPetscCall(populateVectorFromDense<libMesh::DenseMatrix<Real>>(
       Wij_iter, _Wij, first_node, last_node, _n_gaps));
   if (_crossflow_pseudo_time_damping)
     LibmeshPetscCall(addCrossflowDamping(
-        mat_array[Idx(2, 2)], mat_array[Idx(2, 1)], vec_array[2], Wij_iter, iblock, inv_dtau));
+        mat_array[Idx(2, 2)], mat_array[Idx(2, 1)], vec_array[2], Wij_iter, isegment, inv_dtau));
 
   V("Relax mdot: " + std::to_string(_mass_flow_equation_relaxation));
   V("Relax P: " + std::to_string(_pressure_equation_relaxation));
@@ -2689,10 +2685,10 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   // step far more than necessary. The crossflow equation relaxation has scaled the damping of the
   // first attempt by 1/crossflow_equation_relaxation but does not scale the retry increments, so
   // with relaxation a retry raises the damping by less than a halving of the step would. The
-  // reduction applies in the next monolithic solve of the block before the relaxation and takes
+  // reduction applies in the next monolithic solve of the segment before the relaxation and takes
   // full effect.
   const PetscInt retry_maxit = _monolithic_retry_maxit;
-  // The reduction is kept for the remaining monolithic solves of the block in this SCM solve so
+  // The reduction is kept for the remaining monolithic solves of the segment in this SCM solve so
   // that a failure is not repeated every iteration. Capping it at the reduction one fully retried
   // solve provides keeps the damping bounded by a multiple of the residual ratio, so it still
   // vanishes at convergence. Every attempt starts from the current outer iterate
@@ -2728,7 +2724,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
     // step guarantees progress when the residual-scaled damping is close to zero.
     const PetscScalar delta_inv_dtau = std::max(inv_dtau, 0.05 / _crossflow_pseudo_time_step);
     inv_dtau += delta_inv_dtau;
-    auto & reduction = _crossflow_pseudo_time_step_reduction[iblock];
+    auto & reduction = _crossflow_pseudo_time_step_reduction[isegment];
     reduction = std::min(_max_crossflow_pseudo_time_step_reduction, 2.0 * reduction);
     V("Monolithic linear solve did not converge; retrying with nominal crossflow pseudo-time step "
       "(before crossflow equation relaxation): " +
@@ -2895,8 +2891,8 @@ SubChannel1PhaseProblem::externalSolve()
 
   initializeSolution();
   computeBulkReynoldsNumber();
-  _crossflow_residual_ref.assign(_n_blocks, 0.0);
-  _crossflow_pseudo_time_step_reduction.assign(_n_blocks, 1.0);
+  _crossflow_residual_ref.assign(_n_axial_segments, 0.0);
+  _crossflow_pseudo_time_step_reduction.assign(_n_axial_segments, 1.0);
   // Small helper functions to reduce repetition
   // Verbose print helper (no-op unless _verbose_subchannel is true)
   auto V = [&](const std::string & s)
@@ -2930,11 +2926,11 @@ SubChannel1PhaseProblem::externalSolve()
   bool temperature_converged = true;
 
   if (_segregated_bool)
-    P_it_max = 20 * _n_blocks;
+    P_it_max = 20 * _n_axial_segments;
   else
     P_it_max = 100;
 
-  if ((_n_blocks == 1) && (_segregated_bool))
+  if ((_n_axial_segments == 1) && (_segregated_bool))
     P_it_max = 5;
 
   if (_P_maxit > 0)
@@ -2947,25 +2943,25 @@ SubChannel1PhaseProblem::externalSolve()
     _pressure_fixed_point_error = 0.0;
     _console << "Solving Outer Iteration : " << P_it << std::endl;
     const auto P_old = saveValues(*_P_soln, 0, _n_cells);
-    for (const auto iblock : make_range(_n_blocks))
+    for (const auto isegment : make_range(_n_axial_segments))
     {
-      int last_level = (iblock + 1) * _block_size;
-      int first_level = iblock * _block_size + 1;
-      Real T_block_error = 1.0;
+      int last_level = (isegment + 1) * _segment_size;
+      int first_level = isegment * _segment_size + 1;
+      Real T_segment_error = 1.0;
       auto T_it = 0;
-      _console << "Solving Block: " << iblock << " From first level: " << first_level
+      _console << "Solving segment: " << isegment << " From first level: " << first_level
                << " to last level: " << last_level << std::endl;
 
-      while (T_block_error > _T_tol && T_it < _T_maxit)
+      while (T_segment_error > _T_tol && T_it < _T_maxit)
       {
         if (processor_id() == 0)
         {
           if (_segregated_bool)
-            computeWijFromSolve(iblock);
+            computeWijFromSolve(isegment);
           else
           {
-            LibmeshPetscCall(implicitPetscSolve(iblock));
-            computeWijPrime(iblock);
+            LibmeshPetscCall(implicitPetscSolve(isegment));
+            computeWijPrime(isegment);
             V("Done with main solve.");
           }
         }
@@ -2974,7 +2970,7 @@ SubChannel1PhaseProblem::externalSolve()
         // every thermal update. Larger values opt into lagging flow during thermal subcycles.
         for (const auto enthalpy_subcycle : make_range(_enthalpy_subcycles))
         {
-          if (T_block_error <= _T_tol || T_it >= _T_maxit)
+          if (T_segment_error <= _T_tol || T_it >= _T_maxit)
             break;
 
           V("Enthalpy subcycle: " + std::to_string(enthalpy_subcycle + 1));
@@ -2984,22 +2980,22 @@ SubChannel1PhaseProblem::externalSolve()
           if (processor_id() > 0)
           {
             // Rank zero supplies the error through the maximum reduction below.
-            T_block_error = 0.0;
+            T_segment_error = 0.0;
             goto aux_close;
           }
 
           if (_compute_power)
           {
-            computeh(iblock);
-            T_block_error = computeT(iblock);
+            computeh(isegment);
+            T_segment_error = computeT(isegment);
             V("Done with thermal solve.");
           }
 
           V("Start updating thermophysical properties.");
           if (_compute_density)
-            computeRho(iblock);
+            computeRho(isegment);
           if (_compute_viscosity)
-            computeMu(iblock);
+            computeMu(isegment);
           V("Done updating thermophysical properties.");
 
           // We must do a global assembly to make sure data is parallel consistent before we do
@@ -3008,19 +3004,19 @@ SubChannel1PhaseProblem::externalSolve()
           _aux->solution().close();
 
           if (!_compute_power)
-            T_block_error =
+            T_segment_error =
                 relativeChange(*_T_soln, T_old, first_level, last_level, /*reference_offset=*/0.0);
-          _console << "T_block_error: " << T_block_error << std::endl;
+          _console << "T_segment_error: " << T_segment_error << std::endl;
 
           // All processes must have the same iteration count
-          comm().max(T_block_error);
+          comm().max(T_segment_error);
         }
       }
-      const bool block_converged = T_block_error <= _T_tol;
-      temperature_converged &= block_converged;
-      if (!block_converged)
+      const bool segment_converged = T_segment_error <= _T_tol;
+      temperature_converged &= segment_converged;
+      if (!segment_converged)
       {
-        _console << "Reached maximum number of temperature iterations for block: " << iblock
+        _console << "Reached maximum number of temperature iterations for segment: " << isegment
                  << std::endl;
       }
     }

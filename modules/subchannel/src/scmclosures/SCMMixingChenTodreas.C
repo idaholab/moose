@@ -224,8 +224,8 @@ SCMMixingChenTodreas::computeBulkMixingParameters() const
 }
 
 void
-SCMMixingChenTodreas::computeBlockMixingParameters(const unsigned int first_node,
-                                                   const unsigned int last_node) const
+SCMMixingChenTodreas::computeSegmentMixingParameters(const unsigned int first_node,
+                                                     const unsigned int last_node) const
 {
   if (_mixing_model != "Pacio")
     return;

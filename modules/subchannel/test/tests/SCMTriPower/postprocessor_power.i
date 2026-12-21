@@ -35,7 +35,7 @@ power = 7000.0 # W
   # Upwind is the marching solve in mass and axial momentum
   interpolation_scheme = upwind
   fp = sodium
-  n_blocks = 1
+  n_axial_segments = 1
   P_out = 1.01325e5 # Pa
   compute_density = false
   compute_viscosity = false

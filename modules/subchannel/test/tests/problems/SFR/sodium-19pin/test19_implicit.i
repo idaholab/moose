@@ -34,7 +34,7 @@ P_out = 2.0e5 # Pa
 [SubChannel]
   type = TriSubChannel1PhaseProblem
   fp = sodium
-  n_blocks = 1
+  n_axial_segments = 1
   P_out = 2.0e5
   compute_density = true
   compute_viscosity = true

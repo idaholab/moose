@@ -36,7 +36,7 @@ heated_length = 1.0
   type = QuadSubChannel1PhaseProblem
   # Upwind is the marching solve in mass and axial momentum
   interpolation_scheme = upwind
-  n_blocks = 1
+  n_axial_segments = 1
   fp = water
   compute_density = true
   compute_viscosity = true

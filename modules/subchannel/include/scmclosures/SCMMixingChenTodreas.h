@@ -31,8 +31,8 @@ public:
 
   void computeBulkMixingParameters() const override;
 
-  void computeBlockMixingParameters(const unsigned int first_node,
-                                    const unsigned int last_node) const override;
+  void computeSegmentMixingParameters(const unsigned int first_node,
+                                      const unsigned int last_node) const override;
 
 protected:
   /// Pacio mixing parameter of a gap between subchannels with flow splits Xi and Xj, including

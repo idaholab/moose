@@ -36,7 +36,7 @@ P_out = 2.0e5 # Pa
   # Its crossflow solve does not converge with upwind
   interpolation_scheme = central_difference
   fp = sodium
-  n_blocks = 1
+  n_axial_segments = 1
   P_out = 2.0e5
   compute_density = true
   compute_viscosity = true

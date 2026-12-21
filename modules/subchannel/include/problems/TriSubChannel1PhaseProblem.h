@@ -30,7 +30,7 @@ protected:
   /// Conduction diffusivity k / cp at a node, which turns the conductive heat flux into an
   /// enthalpy gradient
   Real computeConductionDiffusivity(const Node * node) const;
-  virtual void solveh(int iblock) override;
+  virtual void solveh(int isegment) override;
   PetscErrorCode cleanUp();
   TriSubChannelMesh & _tri_sch_mesh;
   // Extra objects for heat conduction, which is important with metal coolants

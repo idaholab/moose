@@ -300,7 +300,7 @@ terms.
 \end{equation}
 
 Let $\ell$ denote the current flow-linearization iteration and let $\vec{b}_{m,\mathrm{in}}$
-contain the known block-inlet mass flow in the first row for each channel and zero in the remaining
+contain the known segment-inlet mass flow in the first row for each channel and zero in the remaining
 rows. Also define $D_V=\operatorname{diag}(V_{i,k}/\Delta t)$. In the monolithic flow solve,
 neither crossflow nor new-time density is lagged, so the mass equation is
 
@@ -419,7 +419,7 @@ where $d$ is the donor subchannel of gap $ij$ ($i$ if $w_{ij,k}^{\ell} > 0$, $j$
 $w_{ij,k}^{\ell} < 0$, and no term if it is zero), $\bar{S}_{i,k}$ is the flow area interpolated to
 the cell center with the weight of $Pe = 0.5$, and $K_{i,k} = f_w \Delta Z / Dhy_{i,k-1/2} + k_i$
 with the form loss $k_i$ taken from the upstream node for the sign of $\dot{m}_{i,k}$. In the first
-cell of a block, the terms in the known $\dot{m}_{i,k-1}$ go to the right-hand side. The momentum
+cell of a segment, the terms in the known $\dot{m}_{i,k-1}$ go to the right-hand side. The momentum
 flux $\dot{m}^2/(S\rho)$ and the friction are linearized about the iterate $\ell$. $g_{dir}$ is set
 by [!param](/Problem/TriSubChannel1PhaseProblem/gravity): $+1$ for `counter_flow`, the default, in
 which the flow goes up against gravity, $-1$ for `co_flow`, and $0$ for `none`. The time-derivative
@@ -434,7 +434,7 @@ form,
 
 where the matrices are calculated using the lagged values $\vec{w}^{\ell}$, $\vec{\dot{m}}^{\ell}$.
 The pressure unknown of row $k$ is the inlet pressure $P_{i,k-1}$; the pressure at the top node of a
-block is known (the outlet condition or the solution of the block above) and goes to
+segment is known (the outlet condition or the solution of the segment above) and goes to
 $\vec{b_{p}}$.
 
 - Conservation of linear momentum in the lateral direction, multiplied by $S_{ij,k}\,\bar{\rho}$:
@@ -455,11 +455,11 @@ where $\bar{U}_{ij,k} = \frac{1}{2}\left(\frac{\dot{m}_{i,k}^{\ell}}{S_{i,k}\rho
 subchannels at node $k$, $\hat{w}_{ij,k} = \alpha\, w_{ij,k} + (1-\alpha)\, w_{ij,k+1}$ is the
 crossflow interpolated to node $k$, and, unlike the starred quantities, $\bar{\rho}$ is not a
 donor-cell value but the mean of the two subchannels' densities interpolated to the cell center.
-This equation uses the weight of $Pe = 0.5$. The crossflow below the block is known. The momentum
+This equation uses the weight of $Pe = 0.5$. The crossflow below the segment is known. The momentum
 equations take $L_{ij}$ as the pitch $p$, the center distance of a quadrilateral lattice; see
 [#34535](https://github.com/idaholab/moose/issues/34535) for triangular assemblies.
-In the top cell of a block, the lagged $w_{ij,k}^{\ell}$ takes the place of $w_{ij,k+1}$, so the
-crossflow of the block above does not enter. A closed gap, where the pins touch and $S_{ij,k} = 0$,
+In the top cell of a segment, the lagged $w_{ij,k}^{\ell}$ takes the place of $w_{ij,k+1}$, so the
+crossflow of the segment above does not enter. A closed gap, where the pins touch and $S_{ij,k} = 0$,
 has the row $w_{ij,k} = 0$. In matrix form,
 
 \begin{equation}
@@ -494,7 +494,7 @@ triangular assembly. The radial and axial conduction terms on the right are asse
 triangular assembly only. The radial term uses the harmonic mean of $k/c_p$ at the inlet nodes of
 the two subchannels, the shape factor $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance
 $L_{ij}$ between the subchannel centers. The axial term has no upper part in the top cell of a
-block, so that face is adiabatic. The triangular assembly also adds the duct heat and, for
+segment, so that face is adiabatic. The triangular assembly also adds the duct heat and, for
 wire-wrapped pins, the sweep flow of the peripheral subchannels to the right-hand side. In matrix
 form,
 
@@ -534,30 +534,30 @@ is adiabatic.
 
 !! Intentional comment to provide extra spacing
 
-The domain can be divided into axial blocks, which are solved sequentially from the assembly inlet
-to the outlet. The mass flow at the outlet of the previous block and the pressure at the inlet of
-the next block provide the boundary conditions of each block. The implicit algorithms need more than
-one axial cell per block. [QuadSubChannel1PhaseProblem.md] and [TriSubChannel1PhaseProblem.md] offer
-three algorithms [!cite](kyriakopoulos2026numerical) for the flow equations of a block, listed in
+The domain can be divided into [!param](/Problem/TriSubChannel1PhaseProblem/n_axial_segments) axial segments, which are solved sequentially from the assembly inlet
+to the outlet. The mass flow at the outlet of the previous segment and the pressure at the inlet of
+the next segment provide the boundary conditions of each segment. The implicit algorithms need more than
+one axial cell per segment. [QuadSubChannel1PhaseProblem.md] and [TriSubChannel1PhaseProblem.md] offer
+three algorithms [!cite](kyriakopoulos2026numerical) for the flow equations of a segment, listed in
 [scm-algorithms]. There should be no appreciable differences between their results when the time and
 space discretization is converged.
 
-!table id=scm-algorithms caption=Algorithms for the flow equations of a block.
+!table id=scm-algorithms caption=Algorithms for the flow equations of a segment.
 | Algorithm | [!param](/Problem/TriSubChannel1PhaseProblem/implicit) | [!param](/Problem/TriSubChannel1PhaseProblem/segregated) | Crossflow $w_{ij}$ | Mass flow $\dot{m}$ and pressure $P$ |
 | - | - | - | - | - |
-| [Axial-sweep segregated](#segregated) | `false` | `true` | PETSc SNES (JFNK), matrix-free, no preconditioner, on the residual [lateral1] | Marched cell by cell inside the crossflow residual function: $\dot{m}$ from the block inlet up, $P$ from the block outlet down |
+| [Axial-sweep segregated](#segregated) | `false` | `true` | PETSc SNES (JFNK), matrix-free, no preconditioner, on the residual [lateral1] | Marched cell by cell inside the crossflow residual function: $\dot{m}$ from the segment inlet up, $P$ from the segment outlet down |
 | [Implicit-Segregated](#segregated) | `true` | `true` | PETSc SNES (JFNK), matrix-free, no preconditioner, on the residual [lateral1] | Each solved as a linear system with a PETSc Krylov solver and a Jacobi preconditioner, nested inside the crossflow residual function; the pressure drop is evaluated from the axial momentum system |
-| [Monolithic](#monolithic) | `true` | `false` | Solved together with $\dot{m}$ and $P$ as one linear system per block, PETSc FGMRES with [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) | Solved together with $w_{ij}$ |
+| [Monolithic](#monolithic) | `true` | `false` | Solved together with $\dot{m}$ and $P$ as one linear system per segment, PETSc FGMRES with [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner) | Solved together with $w_{ij}$ |
 
-In all three algorithms the enthalpy is solved separately, after the flow solve of a block.
+In all three algorithms the enthalpy is solved separately, after the flow solve of a segment.
 
 !media media_scripts/scm_solver_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
     id=scm-solver-flowchart
     caption=SCM solver iteration scheme
 
-For each outer pressure iteration, blocks are visited sequentially from the assembly inlet to the
-outlet. Within a block, SCM first refreshes the flow solution and then solves the enthalpy equation,
+For each outer pressure iteration, segments are visited sequentially from the assembly inlet to the
+outlet. Within a segment, SCM first refreshes the flow solution and then solves the enthalpy equation,
 recovers temperature from pressure and enthalpy, and updates density and viscosity. The
 `enthalpy_subcycles` parameter controls how many enthalpy, temperature, and property updates are
 performed before the next flow solve. Its default value of one preserves the original
@@ -587,7 +587,7 @@ $1/\alpha_h$ in the temperature convergence measure,
 so that it approximates the unrelaxed temperature change and changing `h_relaxation` does not
 redefine `T_tol`.
 
-After all blocks have been processed, SCM checks pressure convergence. The segregated algorithms
+After all segments have been processed, SCM checks pressure convergence. The segregated algorithms
 use the relative field change
 
 \begin{equation}
@@ -597,30 +597,30 @@ use the relative field change
 \end{equation}
 
 whereas the monolithic algorithm uses the largest unrelaxed pressure fixed-point update among the
-blocks,
+segments,
 
 \begin{equation}
-\epsilon_P = \max_{\text{blocks}}
+\epsilon_P = \max_{\text{segments}}
 \frac{\left\|\vec{P}^{\,\star}-\vec{P}^{\,\ell}\right\|_2}
 {\left\|\vec{P}^{\,\ell}+P_{\mathrm{out}}\mathbf{1}\right\|_2+10^{-14}},
 \end{equation}
 
-where $\vec{P}^{\,\star}$ is the pressure of the monolithic linear solve of the block, over its
+where $\vec{P}^{\,\star}$ is the pressure of the monolithic linear solve of the segment, over its
 nodes $k-1$ of each cell. Measuring the monolithic update before post-solve relaxation keeps the
 meaning of [!param](/Problem/TriSubChannel1PhaseProblem/P_tol) independent of
 [!param](/Problem/TriSubChannel1PhaseProblem/pressure_relaxation). If the pressure field has not
-converged, the block sweep starts again at the inlet; pressure information therefore requires
-multiple outer iterations to propagate upstream when several blocks are used.
+converged, the segment sweep starts again at the inlet; pressure information therefore requires
+multiple outer iterations to propagate upstream when several segments are used.
 [!param](/Problem/TriSubChannel1PhaseProblem/P_maxit) and
 [!param](/Problem/TriSubChannel1PhaseProblem/T_maxit) limit the outer and thermal iterations,
 respectively. `P_maxit = 0` selects an automatic outer-iteration limit: 20 times the number of
-blocks for the segregated algorithms, five for a single block, and 100 for the monolithic algorithm.
+segments for the segregated algorithms, five for a single segment, and 100 for the monolithic algorithm.
 
 ### Segregated algorithms id=segregated
 
 !! Intentional comment to provide extra spacing
 
-The segregated algorithms solve the crossflow of a block as the root of a combined residual function
+The segregated algorithms solve the crossflow of a segment as the root of a combined residual function
 based on the lateral momentum equation,
 
 \begin{equation}
@@ -634,7 +634,7 @@ Extensible Toolkit for Scientific Computation [PETSc](https://petsc.org/release/
 preconditioner. The main unknown of this nonlinear residual is the crossflow $w_{ij}$. Each time the
 Newton solver evaluates $f(w_{ij})$, the residual function first updates the other flow variables,
 such as the mass flow $\dot{m}_i$, the turbulent crossflow $w'_{ij}$, the pressure drop
-$\Delta P_i$, and the pressure $P_i$, from the current $w_{ij}$, so all flow variables of the block
+$\Delta P_i$, and the pressure $P_i$, from the current $w_{ij}$, so all flow variables of the segment
 are solved for at the same time. $P_i$ is the local pressure minus the exit pressure,
 $P_i (z) - P_{exit}$, so at the exit $P_{i}$ is zero. [lateral1] is the residual of the
 axial-sweep segregated algorithm; the implicit-segregated algorithm evaluates it as the residual of
@@ -645,7 +645,7 @@ update $\dot{m}$ and $P$ inside the residual function.
 
 !! Intentional comment to provide extra spacing
 
-This is the default algorithm, selected with `implicit = false` and historically called explicit-segregated, where the unknown flow variables are calculated directly through their governing equations by an axial sweep. The variables are updated sequentially from block inlet to block outlet except for pressure which is updated from block outlet to block inlet. Blocks are solved sequentially from assembly inlet to assembly outlet. The sweep runs cell by cell inside the crossflow residual function, rather than solving a system for the block; in time the algorithm is backward Euler, as are the others. Of the stabilization
+This is the default algorithm, selected with `implicit = false` and historically called explicit-segregated, where the unknown flow variables are calculated directly through their governing equations by an axial sweep. The variables are updated sequentially from segment inlet to segment outlet except for pressure which is updated from segment outlet to segment inlet. Segments are solved sequentially from assembly inlet to assembly outlet. The sweep runs cell by cell inside the crossflow residual function, rather than solving a system for the segment; in time the algorithm is backward Euler, as are the others. Of the stabilization
 methods, only the enthalpy relaxation [!param](/Problem/TriSubChannel1PhaseProblem/h_relaxation) applies; the crossflow damping
 and the equation and solution relaxations described under [#monolithic] are specific to the
 monolithic algorithm.
@@ -656,7 +656,7 @@ The explicit solver discretizes the equations as the implicit solver does and ho
 
 !! Intentional comment to provide extra spacing
 
-In this case, the governing mass, axial momentum and crossflow momentum equations are recast in matrix form and the flow variables are calculated by solving the corresponding system. This means that variables are solved for concurrently for the whole block. Inside the crossflow residual function, the mass flow [mass-dis] and the pressure are each solved as a linear system with a PETSc Krylov solver and a Jacobi preconditioner, and the cell pressure drop is evaluated from the axial momentum system [axial-momentum-dis3] at the current mass flow. Otherwise, the solution algorithm is the same as in the default axial-sweep algorithm, including which
+In this case, the governing mass, axial momentum and crossflow momentum equations are recast in matrix form and the flow variables are calculated by solving the corresponding system. This means that variables are solved for concurrently for the whole segment. Inside the crossflow residual function, the mass flow [mass-dis] and the pressure are each solved as a linear system with a PETSc Krylov solver and a Jacobi preconditioner, and the cell pressure drop is evaluated from the axial momentum system [axial-momentum-dis3] at the current mass flow. Otherwise, the solution algorithm is the same as in the default axial-sweep algorithm, including which
 stabilization methods apply.
 
 ### Monolithic algorithm id=monolithic
@@ -692,7 +692,7 @@ The first block row is [mass-dis-monolithic], with $\boldsymbol{M_{mp}}$ defined
 are uncoupled from the other equations in this otherwise monolithic system (enthalpy is coupled to
 the flow equations through the fluid-property update), enthalpy is lagged and solved separately.
 The flow system retrieves $\vec{\dot{m}}$, $\vec{P}$, and $\vec{w}$ concurrently at every node in a
-block; $\vec{\Delta P}$ is not explicitly calculated. The monolithic flow system is solved with PETSc
+segment; $\vec{\Delta P}$ is not explicitly calculated. The monolithic flow system is solved with PETSc
 FGMRES and the preconditioner set by
 [!param](/Problem/TriSubChannel1PhaseProblem/monolithic_preconditioner):
 
@@ -714,7 +714,7 @@ reason, iteration count, and residual norm instead of accepting a diverged solut
 The monolithic system does not couple all fields implicitly. The axial momentum equation sees the crossflow only through its
 lagged coefficients, so $\boldsymbol{M_{pw}} = 0$, and the lateral momentum equation sees the mass
 flow only through its lagged coefficients, so $\boldsymbol{M_{wm}} = 0$. Each temperature iteration
-of a block performs one monolithic solve, which is one Picard step on these coefficients:
+of a segment performs one monolithic solve, which is one Picard step on these coefficients:
 
 1. The turbulent crossflow $w'_{ij}$ is evaluated from the current mass flow with
    [mixing-mass-flux], and the three flow equations are assembled about the current iterate $\ell$:
@@ -723,10 +723,10 @@ of a block performs one monolithic solve, which is one Picard step on these coef
 3. The pressure error is measured, the post-solve relaxation is applied, and $\vec{\dot{m}}$,
    $\vec{P}$, $\vec{w}$, and the net crossflow are stored. $w'_{ij}$ is reevaluated from the new
    mass flow.
-4. The enthalpy, temperature, density, and viscosity of the block are updated.
+4. The enthalpy, temperature, density, and viscosity of the segment are updated.
 
-The outer iteration stops when the largest unrelaxed pressure update of the blocks falls below
-[!param](/Problem/TriSubChannel1PhaseProblem/P_tol) and every block has met [!param](/Problem/TriSubChannel1PhaseProblem/T_tol) in that iteration. The
+The outer iteration stops when the largest unrelaxed pressure update of the segments falls below
+[!param](/Problem/TriSubChannel1PhaseProblem/P_tol) and every segment has met [!param](/Problem/TriSubChannel1PhaseProblem/T_tol) in that iteration. The
 crossflow is not tested separately. An iteration limit that is reached marks the solve as not
 converged; it is not an error.
 
@@ -760,7 +760,7 @@ i.e. the diagonal matrix $\mathbf{added\_K}^{\ell}$ is added to $M_{ww}$ and
 $\mathbf{added\_K}^{\ell}\,\mathbf W^{\ell}$ to $\mathbf b_w$. $m_{ij}$ is the crossflow inertia of
 gap $ij$, the coefficient of the time derivative in [lateral-momentum-dis], with $L_{ij}$, $S_{ij}$,
 and $\bar{\rho}$ as defined there, and $\Delta\tau^{\ell}$ is the pseudo-time step of monolithic solve
-$\ell$, one per temperature iteration of the block. The damping thus acts as an added crossflow resistance on the scale of the transient term,
+$\ell$, one per temperature iteration of the segment. The damping thus acts as an added crossflow resistance on the scale of the transient term,
 and improves the conditioning of the monolithic system. Its two parts play different roles:
 
 - +The right-hand-side compensation+ $\mathbf{added\_K}^{\ell}\,\mathbf W^{\ell}$ makes the converged
@@ -785,7 +785,7 @@ switched evolution relaxation [!cite](mulder1985experiments),
 where $\Delta\tau_0$ is set by
 [!param](/Problem/TriSubChannel1PhaseProblem/crossflow_pseudo_time_step), $\mathbf r_w^{\ell}$ is the
 crossflow residual at the current iterate before the damping is added, and the reference
-$\left\|\mathbf r_w^{0}\right\|_2$ is the largest residual norm of the block in the current solve so
+$\left\|\mathbf r_w^{0}\right\|_2$ is the largest residual norm of the segment in the current solve so
 far, rather than the first, which can be zero up to round-off for a uniform initial state. The step
 grows without bound as the residual falls, so the damping vanishes at convergence. The monolithic
 linear solve starts from the current iterate, and its tolerance
@@ -815,9 +815,9 @@ $\left(1/\alpha_W + 2^n - 1\right)\mathbf{added\_K}^{\ell}$ rather than
 $2^n\,\mathbf{added\_K}^{\ell}/\alpha_W$, for increments of $1/\Delta\tau$.
 
 The step is fixed for all Krylov iterations of a monolithic solve and recomputed at the next
-monolithic solve of the block, in its next temperature iteration, so it can grow between solves and
-the retry increments apply only to the failed solve. Each retry also doubles the block factor
-$\gamma$, which persists over the later monolithic solves of the block, capped at $2^8$. $\gamma$ and
+monolithic solve of the segment, in its next temperature iteration, so it can grow between solves and
+the retry increments apply only to the failed solve. Each retry also doubles the segment factor
+$\gamma$, which persists over the later monolithic solves of the segment, capped at $2^8$. $\gamma$ and
 the reference residual reset at the start of each SCM solve, that is each time step and, under a
 MultiApp fixed-point iteration, each fixed-point iteration; the step then still grows as the residual
 falls, from a level $\gamma$ times lower. With $\mathbf{added\_K}_0$ the damping at $\Delta\tau_0$, a solve and its retries damp
@@ -827,7 +827,7 @@ is summarized in [scm-damping-flowchart].
 !media media_scripts/scm_crossflow_damping_flowchart.py
     style=width:60%;margin-bottom:2%;margin:auto;
     id=scm-damping-flowchart
-    caption=One damped monolithic solve of a block in the monolithic algorithm
+    caption=One damped monolithic solve of a segment in the monolithic algorithm
 
 The converged solution does not depend on $\Delta\tau_0$; only the cost and the robustness of the
 iteration do. [Troubleshooting failed solves](user_notes.md#troubleshooting) gives guidance for

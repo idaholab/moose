@@ -133,7 +133,7 @@ duct_inside = '${fparse duct_outside - 2 * duct_thickness}'
   solve = false
 
   # Solver parameters
-  n_blocks = 10
+  n_axial_segments = 10
   implicit = false
   segregated = true
 

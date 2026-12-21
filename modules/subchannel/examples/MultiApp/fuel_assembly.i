@@ -75,7 +75,7 @@ duct_inside = '${fparse duct_outside - 2 * duct_thickness}'
   P_out = ${P_out}
 
   # Solver parameters
-  n_blocks = 1
+  n_axial_segments = 1
   implicit = true
   segregated = false
 
