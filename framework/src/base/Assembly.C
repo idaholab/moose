@@ -3542,6 +3542,10 @@ Assembly::cacheResidual(GlobalDataKey, const std::vector<VectorTag> & tags)
 void
 Assembly::cacheResidual(dof_id_type dof, Real value, TagID tag_id)
 {
+  // Skip tags without a vector. No flush reaches their cache, so it would grow without bound.
+  if (!_sys.hasVector(tag_id))
+    return;
+
   const VectorTag & tag = _subproblem.getVectorTag(tag_id);
 
   _cached_residual_values[tag._type_id].push_back(value);
@@ -3615,6 +3619,15 @@ Assembly::addCachedResiduals(GlobalDataKey, const std::vector<VectorTag> & tags)
     }
     addCachedResidualDirectly(_sys.getVector(vector_tag._id), GlobalDataKey{}, vector_tag);
   }
+
+#ifndef NDEBUG
+  // Objects may cache residuals only for tags with a vector, and the flush must cover each such
+  // tag. A residual left in another tag's cache is never added, and that cache grows without bound.
+  for (const auto & vector_tag : _residual_vector_tags)
+    mooseAssert(_cached_residual_values[vector_tag._type_id].empty(),
+                "Residuals cached for vector tag '" << vector_tag._name
+                                                    << "' were not added to a vector");
+#endif
 }
 
 void

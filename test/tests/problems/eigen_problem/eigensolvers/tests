@@ -71,6 +71,15 @@
     requirement = "Eigenvalue system should be able to solve a nonlinear eigenvalue problem using Newton"
   []
 
+  [ad_kernels]
+    type = 'CSVDiff'
+    input = 'ne.i'
+    cli_args = 'Kernels/diff/type=ADDiffusion Kernels/rhs/type=ADCoefReaction Outputs/file_base=ad_kernels'
+    csvdiff = 'ad_kernels_eigenvalues_0001.csv'
+    issues = '#34710'
+    requirement = 'The system shall solve a nonlinear eigenvalue problem with automatic differentiation kernels without caching residuals for vector tags that are inactive during the solve.'
+  []
+
   [nonlinear_hanging_nodes]
     type = CSVDiff
     input = 'ne.i'
