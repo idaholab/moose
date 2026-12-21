@@ -111,6 +111,16 @@ TimeIntegrator::init()
       NumericVector<Number>::build(_solution->comm(), libMesh::default_solver_package(), PARALLEL);
   _solution_old_sub = NumericVector<Number>::build(
       _solution_old.comm(), libMesh::default_solver_package(), PARALLEL);
+
+  // Every system is handed a copy of every time integrator, so a copy whose 'variables' all belong
+  // to another system restricts to no variable at all and never reaches the create_subvector() that
+  // would size these. Give them their size here: dataStore() tolerates a sub-vector that was never
+  // built, but not one that was built and left uninitialized, so checkpointing asserts otherwise.
+  if (_vars.empty())
+  {
+    _solution_sub->init(0, 0, false, PARALLEL);
+    _solution_old_sub->init(0, 0, false, PARALLEL);
+  }
 }
 
 void
