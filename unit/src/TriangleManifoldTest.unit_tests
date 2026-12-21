@@ -25,7 +25,7 @@
   [nested_shell_parity]
     type = GoogleTest
     unit_test = TriangleManifoldTest.nestedShellParity
-    issues = '#34654'
+    issues = '#34781'
     requirement = 'The system shall classify points in the cavity and material of nested closed triangular shells independently of the facet winding of either shell.'
   []
   [multiple_crossings]
