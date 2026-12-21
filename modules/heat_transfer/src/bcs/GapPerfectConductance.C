@@ -8,6 +8,7 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "GapPerfectConductance.h"
+#include "FEProblemBase.h"
 
 registerMooseObject("HeatTransferApp", GapPerfectConductance);
 
@@ -28,6 +29,15 @@ GapPerfectConductance::GapPerfectConductance(const InputParameters & parameters)
     _gap_temp(coupledValue("gap_temp")),
     _penalty(getParam<Real>("penalty"))
 {
+}
+
+void
+GapPerfectConductance::initialSetup()
+{
+  if (_fe_problem.solverParams(_sys.number())._type == Moose::ST_NEWTON)
+    mooseDoOnce(mooseWarning("The Jacobian has no terms coupling the two sides of the gap, so the "
+                             "NEWTON solve may converge slowly or diverge. Use the PJFNK solve "
+                             "type."));
 }
 
 Real

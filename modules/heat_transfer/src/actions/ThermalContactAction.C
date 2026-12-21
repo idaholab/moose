@@ -68,8 +68,11 @@ ThermalContactAction::validParams()
 
   params.addParam<bool>(
       "warnings", false, "Whether to output warning messages concerning nodes not being found");
-  params.addParam<bool>(
-      "quadrature", false, "Whether or not to use quadrature point based gap heat transfer");
+  params.addParam<bool>("quadrature",
+                        false,
+                        "Whether or not to use quadrature point based gap heat transfer. If this "
+                        "is false, the Jacobian omits the coupling across the gap, so use PJFNK "
+                        "rather than NEWTON.");
   params.addRangeCheckedParam<Real>("penalty",
                                     1e3,
                                     "penalty>0",

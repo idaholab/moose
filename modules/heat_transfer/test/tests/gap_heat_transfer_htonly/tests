@@ -204,4 +204,16 @@
     design = 'source/bcs/GapHeatTransfer.md'
     issues = '#23058'
   []
+  [newton_node_based_warning]
+    type = RunApp
+    input = 'gap_heat_transfer_htonly_test.i'
+    cli_args = 'Executioner/solve_type=NEWTON Executioner/num_steps=0 Outputs/exodus=false'
+    expect_out = "With 'quadrature = false' the Jacobian has no terms coupling the two sides of the "
+                 "gap"
+    allow_warnings = true
+    requirement = "The system shall warn the user when node based thermal contact, whose Jacobian "
+                  "omits the coupling across the gap, is solved with the Newton method."
+    design = 'source/bcs/GapHeatTransfer.md'
+    issues = '#34754'
+  []
 []
