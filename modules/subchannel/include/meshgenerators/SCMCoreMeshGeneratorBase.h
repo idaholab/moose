@@ -35,16 +35,22 @@ protected:
   virtual void readAssemblySizes() = 0;
 
   /**
-   * Whether the ducts of two inputs overlap when their centers are \p offset apart. Ducts that
-   * only touch do not overlap.
+   * Whether the ducts of two inputs overlap. Ducts that only touch do not overlap.
+   * @param input_a index of the first input
+   * @param input_b index of the second input
+   * @param offset vector from the center of the first input to the center of the second
    */
   virtual bool overlap(unsigned int input_a, unsigned int input_b, const Point & offset) const = 0;
 
   /**
-   * Store the connectivity record of placed assembly \p k in the subchannel mesh, if the core is
-   * built for one. The record is a copy of the record of input \p input, centered at \p center,
-   * with node arrays pointing at the copy's nodes in \p mesh, whose ids are those of the input
-   * mesh shifted by \p node_offset.
+   * Store the connectivity record of a placed assembly in the subchannel mesh, if the core is
+   * built for one. The record is a copy of the record of the input, with node arrays pointing at
+   * the copy's nodes in the core mesh.
+   * @param k index of the placed assembly
+   * @param input index of the input the assembly copies
+   * @param center x-y center of the placed assembly
+   * @param mesh the core mesh
+   * @param node_offset shift from the node ids of the input mesh to those of its copy in \p mesh
    */
   virtual void storeAssembly(unsigned int k,
                              unsigned int input,
@@ -53,9 +59,17 @@ protected:
                              dof_id_type node_offset) = 0;
 
   /**
-   * Store a copy of the record of the assembly generator behind input \p input (following a duct
-   * generator to its input) as assembly \p k of the subchannel mesh. Does nothing if the core is
-   * not built for a subchannel mesh. \p DuctT is the duct generator type that wraps an assembly.
+   * Store a copy of the record of the assembly generator behind an input (following a duct
+   * generator to its input) as a placed assembly of the subchannel mesh. Does nothing if the core
+   * is not built for a subchannel mesh.
+   * @tparam MeshT the subchannel mesh type
+   * @tparam AssemblyT the assembly mesh generator type
+   * @tparam DuctT the duct mesh generator type that wraps an assembly
+   * @param k index of the placed assembly
+   * @param input index of the input the assembly copies
+   * @param center x-y center of the placed assembly
+   * @param mesh the core mesh
+   * @param node_offset shift from the node ids of the input mesh to those of its copy in \p mesh
    */
   template <typename MeshT, typename AssemblyT, typename DuctT>
   void storeAssemblyRecord(unsigned int k,
@@ -77,7 +91,9 @@ protected:
 
   /**
    * Check that a pattern entry is -1 or a valid input index and, if it is an index, place that
-   * input at \p center.
+   * input.
+   * @param entry the pattern entry
+   * @param center x-y center of the pattern position
    */
   void addAssembly(int entry, const Point & center);
 };

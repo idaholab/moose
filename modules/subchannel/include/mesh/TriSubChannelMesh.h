@@ -80,7 +80,8 @@ struct TriAssemblyData : SCMAssemblyData
 };
 
 /**
- * Mesh class for triangular, edge and corner subchannels for hexagonal lattice fuel assemblies
+ * Mesh class for triangular, edge and corner subchannels for hexagonal lattice fuel assemblies.
+ * The mesh holds one or more assemblies; a single assembly is assembly 0.
  */
 class TriSubChannelMesh : public SubChannelMesh
 {

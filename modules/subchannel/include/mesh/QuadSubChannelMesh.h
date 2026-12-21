@@ -68,7 +68,8 @@ struct QuadAssemblyData : SCMAssemblyData
 };
 
 /**
- * Creates the mesh of subchannels in a quadrilateral lattice.
+ * Creates the mesh of subchannels in a quadrilateral lattice. The mesh holds one or more
+ * assemblies; a single assembly is assembly 0.
  */
 class QuadSubChannelMesh : public SubChannelMesh
 {

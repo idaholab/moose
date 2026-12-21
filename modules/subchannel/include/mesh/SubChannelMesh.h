@@ -17,7 +17,7 @@
 #include "SubChannelEnums.h"
 
 /**
- * Geometry shared by the per-assembly data of all subchannel meshes
+ * Geometry characteristics shared by the assembly data of all subchannel meshes
  */
 struct SCMAssemblyData
 {

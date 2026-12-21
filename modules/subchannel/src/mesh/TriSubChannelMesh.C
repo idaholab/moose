@@ -17,8 +17,8 @@ InputParameters
 TriSubChannelMesh::validParams()
 {
   InputParameters params = SubChannelMesh::validParams();
-  params.addClassDescription("Creates an subchannel mesh container for a triangular "
-                             "lattice arrangement");
+  params.addClassDescription("Creates an subchannel mesh container for one or more assemblies "
+                             "in a triangular lattice arrangement");
   return params;
 }
 

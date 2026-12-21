@@ -19,8 +19,8 @@ InputParameters
 QuadSubChannelMesh::validParams()
 {
   InputParameters params = SubChannelMesh::validParams();
-  params.addClassDescription("Creates an subchannel mesh container for a square "
-                             "lattice arrangement");
+  params.addClassDescription("Creates an subchannel mesh container for one or more assemblies "
+                             "in a square lattice arrangement");
   return params;
 }
 
