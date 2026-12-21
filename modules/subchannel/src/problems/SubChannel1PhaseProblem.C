@@ -873,7 +873,10 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
         // Without this Jacobian contribution, pressure-density coupling remains in the outer
         // fixed-point iteration and scales as O(1 / dt). As the time step decreases, the iteration
         // can become increasingly slow or noncontractive and may require stronger relaxation.
-        if (_TR && _compute_density && _compute_power && iz < last_node)
+        // Only the monolithic solve couples _mc_density_pressure_mat to the pressure. The
+        // segregated mass solve uses _mc_axial_convection_mat alone, so the right-hand-side half
+        // of the linearization would remain as a mass source proportional to the pressure.
+        if (!_segregated_bool && _TR && _compute_density && _compute_power && iz < last_node)
         {
           Real rho, drho_dp_T, drho_dT;
           _fp->rho_from_p_T(
