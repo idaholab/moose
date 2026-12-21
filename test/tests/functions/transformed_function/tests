@@ -1,0 +1,30 @@
+[Tests]
+  design = 'TransformedFunction.md'
+  issues = '#34789'
+  [transformed_function]
+    requirement = "The Function system shall provide the ability to evaluate a function at "
+                  "coordinates and time given by parsed expressions and to apply a parsed "
+                  "expression to the result"
+    [value]
+      type = 'CSVDiff'
+      input = 'transformed_function.i'
+      csvdiff = 'transformed_function_out.csv'
+      detail = "for interpolating tabulated data in transformed variables;"
+    []
+    [derivatives]
+      type = 'CSVDiff'
+      input = 'derivatives.i'
+      csvdiff = 'derivatives_out.csv'
+      detail = "with gradients and time derivatives that include the dependence of the "
+               "transformed coordinates, the inner function, and the outer expression on the "
+               "coordinates and time; and"
+    []
+    [jacobian]
+      type = 'PetscJacobianTester'
+      input = 'jacobian.i'
+      run_sim = False
+      detail = "with automatic differentiation derivatives that produce the exact Jacobian when "
+               "the evaluation point depends on the solution."
+    []
+  []
+[]

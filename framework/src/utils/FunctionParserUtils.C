@@ -91,9 +91,9 @@ FunctionParserUtils<is_ad>::evaluate(SymFunctionPtr & parser, const std::string 
 
 template <bool is_ad>
 GenericReal<is_ad>
-FunctionParserUtils<is_ad>::evaluate(SymFunctionPtr & parser,
+FunctionParserUtils<is_ad>::evaluate(const SymFunctionPtr & parser,
                                      const std::vector<GenericReal<is_ad>> & func_params,
-                                     const std::string & name)
+                                     const std::string & name) const
 {
   using std::isnan;
 

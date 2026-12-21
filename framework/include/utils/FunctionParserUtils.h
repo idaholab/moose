@@ -77,9 +77,9 @@ protected:
    * if an object uses more than one parsed function, which may have different
    * function parameter values.
    */
-  GenericReal<is_ad> evaluate(SymFunctionPtr &,
+  GenericReal<is_ad> evaluate(const SymFunctionPtr &,
                               const std::vector<GenericReal<is_ad>> &,
-                              const std::string & object_name = "");
+                              const std::string & object_name = "") const;
 
   /// add constants (which can be complex expressions) to the parser object
   void addFParserConstants(SymFunctionPtr & parser,
