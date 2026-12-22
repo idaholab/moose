@@ -1,0 +1,19 @@
+[Tests]
+  issues = '#34649'
+
+  [core_mesh]
+    requirement = 'The system shall store a record of each assembly of a subchannel core that locates the assembly center, the subchannel and pin nodes of its copy in the core, its subchannels, pins and axial cells from a point, the center distances of its gaps, and its duct, if it has one,'
+    [quad]
+      type = GoogleTest
+      unit_test = CoreMeshTest.quadCore
+      design = 'SCMQuadCoreMeshGenerator.md'
+      detail = 'for a square-lattice core and'
+    []
+    [tri]
+      type = GoogleTest
+      unit_test = CoreMeshTest.triCore
+      design = 'SCMTriCoreMeshGenerator.md'
+      detail = 'for a hexagonal core.'
+    []
+  []
+[]

@@ -41,7 +41,7 @@ SCMBlockedMassFlowRateAux::SCMBlockedMassFlowRateAux(const InputParameters & par
 Real
 SCMBlockedMassFlowRateAux::computeValue()
 {
-  auto i = _subchannel_mesh.getSubchannelIndexFromPoint(*_current_node);
+  auto i = _subchannel_mesh.getSubchannelIndexFromPoint(*_current_node, 0);
 
   for (const auto & index : _index_blockage)
   {

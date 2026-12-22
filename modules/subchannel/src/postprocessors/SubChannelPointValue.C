@@ -39,13 +39,13 @@ SubChannelPointValue::SubChannelPointValue(const InputParameters & parameters)
     _value(0)
 {
   // getNumOfChannels() is zero off rank 0, so every rank checks against the rank 0 count
-  auto n_channels = _mesh.getNumOfChannels();
+  auto n_channels = _mesh.getNumOfChannels(0);
   _communicator.broadcast(n_channels);
   if (_i_ch >= n_channels)
     paramError("index", "is out of range; valid subchannel indices are 0 to ", n_channels - 1, ".");
   // The last grid point is accumulated from cell widths, so it can differ from the configured
   // outlet height by roundoff
-  const auto & z_grid = _mesh.getZGrid();
+  const auto & z_grid = _mesh.getZGrid(0);
   if (MooseUtils::absoluteFuzzyLessThan(_height, z_grid.front()) ||
       MooseUtils::absoluteFuzzyGreaterThan(_height, z_grid.back()))
     paramError("height",
@@ -67,7 +67,7 @@ SubChannelPointValue::execute()
   if (processor_id() != 0)
     return;
   _value = soln.interpolate(
-      _mesh.getChannelNode(_i_ch, _iz), _mesh.getChannelNode(_i_ch, _iz + 1), _weight);
+      _mesh.getChannelNode(_i_ch, _iz, 0), _mesh.getChannelNode(_i_ch, _iz + 1, 0), _weight);
 }
 
 void

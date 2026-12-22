@@ -14,6 +14,8 @@
 #include "FEProblemBase.h"
 #include "SubChannelApp.h"
 #include "AddMeshGeneratorAction.h"
+#include "MooseUtils.h"
+#include "SubChannelMesh.h"
 
 registerMooseAction("SubChannelApp", SubChannelAddVariablesAction, "add_aux_variable");
 
@@ -49,6 +51,39 @@ SubChannelAddVariablesAction::addAuxVariable(const std::string & var_name,
   params.set<std::vector<SubdomainName>>("block") = blocks;
 
   _problem->addAuxVariable("MooseVariable", var_name, params);
+}
+
+bool
+SubChannelAddVariablesAction::isAssemblyBlock(const SubdomainName & name,
+                                              const SubdomainName & block,
+                                              const unsigned int n_assemblies)
+{
+  if (name == block)
+    return true;
+  // An SCM core mesh generator names the blocks of assembly k <block>_k
+  const auto prefix = block + "_";
+  if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
+    return false;
+  const auto suffix = name.substr(prefix.size());
+  // A suffix longer than the largest assembly index would also overflow the conversion
+  if (!MooseUtils::isDigits(suffix) || suffix.size() > std::to_string(n_assemblies).size())
+    return false;
+  return std::stoul(suffix) < n_assemblies;
+}
+
+std::vector<SubdomainName>
+SubChannelAddVariablesAction::meshBlocks(const std::vector<SubdomainName> & blocks) const
+{
+  const auto n_assemblies = dynamic_cast<const SubChannelMesh &>(*_mesh).getNumAssemblies();
+  std::vector<SubdomainName> mesh_blocks;
+  for (const auto id : _mesh->meshSubdomains())
+  {
+    const auto & name = _mesh->getSubdomainName(id);
+    for (const auto & block : blocks)
+      if (isAssemblyBlock(name, block, n_assemblies))
+        mesh_blocks.push_back(name);
+  }
+  return mesh_blocks;
 }
 
 void
@@ -105,14 +140,18 @@ SubChannelAddVariablesAction::act()
     if (generator_type == "SCMTriDuctMeshGenerator" || generator_type == "SCMQuadDuctMeshGenerator")
     {
       duct_mesh_exist = true;
-      // Use the user-provided mesh generator block name
-      duct_blocks = {mesh_action->name()};
+      // Use the user-provided mesh generator block name; a core may have several duct generators
+      duct_blocks.push_back(mesh_action->name());
     }
   }
 
   // Backward-compatible fallback if no explicit subchannel mesh generator name was found
   if (fluid_blocks.empty())
     fluid_blocks = {"subchannel"};
+
+  fluid_blocks = meshBlocks(fluid_blocks);
+  pin_blocks = meshBlocks(pin_blocks);
+  duct_blocks = meshBlocks(duct_blocks);
 
   std::vector<std::pair<std::string, std::vector<SubdomainName>>> vars_to_add;
 

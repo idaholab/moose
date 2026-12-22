@@ -42,12 +42,12 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
     _is_tri_lattice(dynamic_cast<const TriSubChannelMesh *>(&_subchannel_mesh) != nullptr),
     _tri_sch_mesh(dynamic_cast<const TriSubChannelMesh *>(&_subchannel_mesh)),
     _quad_sch_mesh(dynamic_cast<const QuadSubChannelMesh *>(&_subchannel_mesh)),
-    _has_wire_wrap(_is_tri_lattice && _tri_sch_mesh->getWireDiameter() != 0.0 &&
-                   _tri_sch_mesh->getWireLeadLength() != 0.0),
+    _has_wire_wrap(_is_tri_lattice && _tri_sch_mesh->getWireDiameter(0) != 0.0 &&
+                   _tri_sch_mesh->getWireLeadLength(0) != 0.0),
     _friction_model(getParam<MooseEnum>("friction_model"))
 {
   if (_is_tri_lattice &&
-      ((_tri_sch_mesh->getWireDiameter() != 0.0) != (_tri_sch_mesh->getWireLeadLength() != 0.0)))
+      ((_tri_sch_mesh->getWireDiameter(0) != 0.0) != (_tri_sch_mesh->getWireLeadLength(0) != 0.0)))
     mooseError("Wire-wrapped bundle friction requires both wire diameter and wire lead length. "
                "Set both to zero for a bare pin bundle.");
 
@@ -58,11 +58,11 @@ SCMFrictionChenTodreas::SCMFrictionChenTodreas(const InputParameters & parameter
 
   if (_is_tri_lattice)
   {
-    const auto pitch = _subchannel_mesh.getPitch();
-    const auto pin_diameter = _subchannel_mesh.getPinDiameter();
+    const auto pitch = _subchannel_mesh.getPitch(0);
+    const auto pin_diameter = _subchannel_mesh.getPinDiameter(0);
     const auto p_over_d = pitch / pin_diameter;
-    const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength() / pin_diameter;
-    const unsigned int Nr = _tri_sch_mesh->getNumOfRings();
+    const auto wire_lead_to_diameter = _tri_sch_mesh->getWireLeadLength(0) / pin_diameter;
+    const unsigned int Nr = _tri_sch_mesh->getNumOfRings(0);
     const unsigned int num_pins = 1 + 3 * Nr * (Nr - 1);
 
     // Reported ranges of validity from Table 1 of Pacio et al. (2022):
@@ -173,14 +173,14 @@ SCMFrictionChenTodreas::computeTriLatticeFrictionFactor(const FrictionStruct & f
     gamma = 0.362;
   }
 
-  const Real & pitch = _subchannel_mesh.getPitch();
-  const Real & pin_diameter = _subchannel_mesh.getPinDiameter();
-  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength();
-  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter();
-  const auto gap = _tri_sch_mesh->getDuctToPinGap();
+  const Real & pitch = _subchannel_mesh.getPitch(0);
+  const Real & pin_diameter = _subchannel_mesh.getPinDiameter(0);
+  const Real & wire_lead_length = _tri_sch_mesh->getWireLeadLength(0);
+  const Real & wire_diameter = _tri_sch_mesh->getWireDiameter(0);
+  const auto gap = _tri_sch_mesh->getDuctToPinGap(0);
   const auto p_over_d = pitch / pin_diameter;
   const auto w_over_d = (pin_diameter + gap) / pin_diameter;
-  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, 0);
   const auto ReL = std::pow(10, CbL2 * (p_over_d - 1)) * CbL1;
   const auto ReT = std::pow(10, CbT2 * (p_over_d - 1)) * CbT1;
   const auto Reb = _scm_problem.getBulkReynoldsNumber();
@@ -388,11 +388,11 @@ SCMFrictionChenTodreas::computeQuadLatticeFrictionFactor(const FrictionStruct & 
   /// Todreas-Kazimi NUCLEAR SYSTEMS, second edition, Volume 1, 2011
   Real k1L, k2L, k3L, CfL;
   Real k1T, k2T, k3T, CfT;
-  const auto pitch = _subchannel_mesh.getPitch();
-  const auto pin_diameter = _subchannel_mesh.getPinDiameter();
+  const auto pitch = _subchannel_mesh.getPitch(0);
+  const auto pin_diameter = _subchannel_mesh.getPinDiameter(0);
   // This gap is a constant value for the whole assembly. Might want to make it
   // subchannel specific in the future if we have duct deformation.
-  const auto side_gap = _quad_sch_mesh->getSideGap();
+  const auto side_gap = _quad_sch_mesh->getSideGap(0);
   const auto w = (pin_diameter / 2.0) + (pitch / 2.0) + side_gap;
   const auto p_over_d = pitch / pin_diameter;
   const auto w_over_d = w / pin_diameter;
@@ -400,7 +400,7 @@ SCMFrictionChenTodreas::computeQuadLatticeFrictionFactor(const FrictionStruct & 
   const auto ReT = std::pow(10, 0.7 * (p_over_d - 1)) * 1.0E+4;
   const auto Reb = _scm_problem.getBulkReynoldsNumber();
   const auto psi = std::log(Reb / ReL) / std::log(ReT / ReL);
-  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch);
+  const auto subch_type = _subchannel_mesh.getSubchannelType(i_ch, 0);
   // interpolation exponent
   Real lambda;
   // transition smoothing coefficient

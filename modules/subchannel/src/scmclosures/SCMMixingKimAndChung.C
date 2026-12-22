@@ -38,7 +38,7 @@ SCMMixingKimAndChung::SCMMixingKimAndChung(const InputParameters & parameters)
   if (_is_tri_lattice)
   {
     const auto & tri_mesh = cast_ref<const TriSubChannelMesh &>(_subchannel_mesh);
-    if (tri_mesh.getWireDiameter() != 0.0 || tri_mesh.getWireLeadLength() != 0.0)
+    if (tri_mesh.getWireDiameter(0) != 0.0 || tri_mesh.getWireLeadLength(0) != 0.0)
       mooseError("SCMMixingKimAndChung applies only to bare-pin assemblies and cannot be used "
                  "with wire-wrapped triangular bundles.");
   }
@@ -65,16 +65,16 @@ SCMMixingKimAndChung::computeLatticeMixingParameter(const unsigned int i_gap,
 {
   const Real P_out = _scm_problem.getOutletPressure();
   const auto fp = _scm_problem.getSinglePhaseFluidProperties();
-  const Real pin_diameter = _sch_mesh.getPinDiameter();
+  const Real pin_diameter = _sch_mesh.getPinDiameter(0);
 
-  const auto chans = _sch_mesh.getGapChannels(i_gap);
+  const auto chans = _sch_mesh.getGapChannels(i_gap, 0);
   const unsigned int i_ch = chans.first;
   const unsigned int j_ch = chans.second;
 
-  const Node * const node_in_i = _sch_mesh.getChannelNode(i_ch, iz - 1);
-  const Node * const node_out_i = _sch_mesh.getChannelNode(i_ch, iz);
-  const Node * const node_in_j = _sch_mesh.getChannelNode(j_ch, iz - 1);
-  const Node * const node_out_j = _sch_mesh.getChannelNode(j_ch, iz);
+  const Node * const node_in_i = _sch_mesh.getChannelNode(i_ch, iz - 1, 0);
+  const Node * const node_out_i = _sch_mesh.getChannelNode(i_ch, iz, 0);
+  const Node * const node_in_j = _sch_mesh.getChannelNode(j_ch, iz - 1, 0);
+  const Node * const node_out_j = _sch_mesh.getChannelNode(j_ch, iz, 0);
 
   const Real Si_in = _S_soln(node_in_i);
   const Real Sj_in = _S_soln(node_in_j);
@@ -86,7 +86,7 @@ SCMMixingKimAndChung::computeLatticeMixingParameter(const unsigned int i_gap,
   const Real S_total = Si_in + Sj_in + Si_out + Sj_out;
 
   // crossflow area between channels i,j (dz*gap_width)
-  const Real gap = _sch_mesh.getGapWidth(iz, i_gap);
+  const Real gap = _sch_mesh.getGapWidth(iz, i_gap, 0);
 
   const Real massflux_i = 0.5 * (_mdot_soln(node_in_i) + _mdot_soln(node_out_i)) / Si;
   const Real massflux_j = 0.5 * (_mdot_soln(node_in_j) + _mdot_soln(node_out_j)) / Sj;
@@ -179,7 +179,7 @@ SCMMixingKimAndChung::computeTriLatticeMixingParameter(const unsigned int i_gap,
                                                        const unsigned int iz) const
 {
   // main differences for tri lattice: delta and sf
-  const Real pitch = _sch_mesh.getPitch();
+  const Real pitch = _sch_mesh.getPitch(0);
   const Real delta = pitch / std::sqrt(3.0); // centroid to centroid distance
   constexpr Real sf = 2.0 / 3.0;             // shape factor
   return computeLatticeMixingParameter(i_gap, iz, delta, sf);
@@ -190,7 +190,7 @@ SCMMixingKimAndChung::computeQuadLatticeMixingParameter(const unsigned int i_gap
                                                         const unsigned int iz) const
 {
   // main differences for quad lattice: delta and sf
-  const Real pitch = _sch_mesh.getPitch();
+  const Real pitch = _sch_mesh.getPitch(0);
   const Real delta = pitch; // centroid to centroid distance
   constexpr Real sf = 1.0;  // shape factor
   return computeLatticeMixingParameter(i_gap, iz, delta, sf);

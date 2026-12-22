@@ -41,8 +41,8 @@ SubChannelDelta::SubChannelDelta(const InputParameters & parameters)
 void
 SubChannelDelta::execute()
 {
-  auto nz = _mesh.getNumOfAxialCells();
-  auto n_channels = _mesh.getNumOfChannels();
+  auto nz = _mesh.getNumOfAxialCells(0);
+  auto n_channels = _mesh.getNumOfChannels(0);
   // Creating a solution handle is collective, so it must happen on every processor
   auto Soln = SolutionHandle(_fe_problem.getVariable(/*tid*/ 0, _variable));
   auto mdot_soln = SolutionHandle(_fe_problem.getVariable(/*tid*/ 0, "mdot"));
@@ -54,8 +54,8 @@ SubChannelDelta::execute()
   auto sum_Delta_mass_flow_in = 0.0;
   for (const auto i_ch : make_range(n_channels))
   {
-    auto * node_in = _mesh.getChannelNode(i_ch, 0);
-    auto * node_out = _mesh.getChannelNode(i_ch, nz);
+    auto * node_in = _mesh.getChannelNode(i_ch, 0, 0);
+    auto * node_out = _mesh.getChannelNode(i_ch, nz, 0);
     mass_flow_in += mdot_soln(node_in);
     auto Delta = std::abs(Soln(node_in) - Soln(node_out));
     sum_Delta_mass_flow_in += Delta * mdot_soln(node_in);

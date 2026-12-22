@@ -52,7 +52,7 @@ SCMQuadPowerAux::SCMQuadPowerAux(const InputParameters & parameters)
   if (!_quadMesh.pinMeshExist())
     mooseError(name(), ": This object requires a pin mesh.");
 
-  auto n_pins = _quadMesh.getNumOfPins();
+  auto n_pins = _quadMesh.getNumOfPins(0);
   // Matrix sizing
   _power_dis.resize(n_pins, 1);
   _power_dis.setZero();
@@ -121,11 +121,11 @@ SCMQuadPowerAux::computeShapeIntegral()
   if (processor_id() > 0)
     return;
 
-  auto n_pins = _quadMesh.getNumOfPins();
-  auto nz = _quadMesh.getNumOfAxialCells();
-  auto z_grid = _quadMesh.getZGrid();
-  auto heated_length = _quadMesh.getHeatedLength();
-  auto unheated_length_entry = _quadMesh.getHeatedLengthEntry();
+  auto n_pins = _quadMesh.getNumOfPins(0);
+  auto nz = _quadMesh.getNumOfAxialCells(0);
+  auto z_grid = _quadMesh.getZGrid(0);
+  auto heated_length = _quadMesh.getHeatedLength(0);
+  auto unheated_length_entry = _quadMesh.getHeatedLengthEntry(0);
 
   _shape_integral.resize(n_pins, 1);
   _shape_integral.setZero();
@@ -144,8 +144,8 @@ SCMQuadPowerAux::computeShapeIntegral()
         // the solver integrates it, so the correction also holds for shapes that vary between pins
         const Point shift(0, 0, unheated_length_entry);
         auto heat1 =
-            _axial_heat_rate.value(_t, Point(*_quadMesh.getPinNode(i_pin, iz - 1) - shift));
-        auto heat2 = _axial_heat_rate.value(_t, Point(*_quadMesh.getPinNode(i_pin, iz) - shift));
+            _axial_heat_rate.value(_t, Point(*_quadMesh.getPinNode(i_pin, iz - 1, 0) - shift));
+        auto heat2 = _axial_heat_rate.value(_t, Point(*_quadMesh.getPinNode(i_pin, iz, 0) - shift));
 
         // Compute the height of this element.
         auto dz = z2 - z1;
@@ -186,8 +186,8 @@ Real
 SCMQuadPowerAux::computeValue()
 {
   Point p = *_current_node;
-  auto heated_length = _quadMesh.getHeatedLength();
-  auto unheated_length_entry = _quadMesh.getHeatedLengthEntry();
+  auto heated_length = _quadMesh.getHeatedLength(0);
+  auto unheated_length_entry = _quadMesh.getHeatedLengthEntry(0);
   Point p1(0, 0, unheated_length_entry);
   Point P = p - p1;
 
@@ -195,7 +195,7 @@ SCMQuadPowerAux::computeValue()
   if (MooseUtils::absoluteFuzzyGreaterEqual(p(2), unheated_length_entry) &&
       MooseUtils::absoluteFuzzyLessEqual(p(2), unheated_length_entry + heated_length))
   {
-    auto i_pin = _quadMesh.getPinIndexFromPoint(p);
+    auto i_pin = _quadMesh.getPinIndexFromPoint(p, 0);
     // A pin with a zero axial shape receives no power
     if (_shape_integral(i_pin) == 0.0)
       return 0.0;
