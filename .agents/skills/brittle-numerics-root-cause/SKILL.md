@@ -100,6 +100,14 @@ unstable — otherwise you're just relocating where the instability bites next t
    - The time stepper then cuts dt to `dtmin`.
 
    The fix in this case is an `nl_abs_tol` above that level, not a tighter relative tolerance.
+
+   Tightening also cannot fix a field with a null space. A potential that is periodic in every
+   direction, or that has only Neumann boundary conditions, is unique only up to a constant. The
+   constant that a solve finds depends on the initial guess and on the Krylov path, so a change to
+   either moves it. The signature is a difference between two runs that is the same at every node,
+   to round-off. Compare `max - min` of the nodal difference with its mean. The fix is to remove the
+   null space, for example with a Dirichlet condition at one node or a mean-zero constraint, and
+   then to regold. Do not loosen the tolerance on that field.
 4. **Look for precedent in sibling code.** If a related algorithm/branch in the same codebase
    already handles this class of problem (e.g., a fallback for non-convergence), extend that
    pattern rather than inventing a new one.
