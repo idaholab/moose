@@ -1,6 +1,6 @@
 [Tests]
   design = 'FVAdvection.md'
-  issues = '#28891'
+  issues = '#28891 #34800'
   [bottom_left_limited_scalar_advection]
     requirement = 'The system shall be able to perform a variety of limiting schemes when solving scalar transport equations in cartesian meshes with bottom-left advection. These schemes include'
     [sou]
@@ -85,6 +85,26 @@
       exodiff = top_right_venkatakrishnan.e
       cli_args = "GlobalParams/advected_interp_method=venkatakrishnan Outputs/file_base=top_right_venkatakrishnan FVKernels/scalar_advection/velocity='-1 -1 0' FVBCs/inflow_1/boundary='top' FVBCs/inflow_0/boundary='right' FVBCs/outflow/boundary='left bottom' FVBCs/outflow/velocity='-1 -1 0'"
       abs_zero = 1e-5
+      detail = 'venkatakrishnan'
+      recover = false # only using final for output in a transient
+    []
+  []
+  [negative_scalar]
+    requirement = 'The system shall give the same limited scalar advection result, relative to the offset, when a constant offset makes the advected scalar negative everywhere, using'
+    # The gold files hold the L2 norm of the solution without the offset
+    [sou]
+      type = CSVDiff
+      input = 'cartesian_advection.i'
+      csvdiff = negative_sou.csv
+      cli_args = 'GlobalParams/advected_interp_method=sou offset=-2 Outputs/csv/enable=true Outputs/out/enable=false Outputs/file_base=negative_sou'
+      detail = 'second-order upwind'
+      recover = false # only using final for output in a transient
+    []
+    [venkatakrishnan]
+      type = CSVDiff
+      input = 'cartesian_advection.i'
+      csvdiff = negative_venkatakrishnan.csv
+      cli_args = 'GlobalParams/advected_interp_method=venkatakrishnan offset=-2 Outputs/csv/enable=true Outputs/out/enable=false Outputs/file_base=negative_venkatakrishnan'
       detail = 'venkatakrishnan'
       recover = false # only using final for output in a transient
     []
