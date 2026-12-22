@@ -11,6 +11,7 @@
 
 #include "CSGUniverse.h"
 #include "CSGTransformationHelper.h"
+#include "CSGMaterial.h"
 #include "JsonIO.h"
 #include <variant>
 #include <optional>
@@ -23,10 +24,11 @@ namespace CSG
 {
 
 /**
- * Type definition for a variant that can hold either a CSGUniverse reference or a string
- * for use as the outer parameter in lattice constructors
+ * Type definition for a variant that can hold a CSGUniverse reference, a material name, or a
+ * CSGMaterial for use as the outer parameter in lattice constructors
  */
-typedef std::variant<std::reference_wrapper<const CSGUniverse>, std::string> OuterVariant;
+typedef std::variant<std::reference_wrapper<const CSGUniverse>, std::string, CSGMaterial>
+    OuterVariant;
 
 /**
  * CSGLattice is the abstract class for defining lattices.
@@ -39,7 +41,7 @@ public:
    *
    * @param name unique name of lattice
    * @param lattice_type type of lattice
-   * @param outer optional outer universe or material name that fills space around lattice elements.
+   * @param outer optional outer universe or material that fills space around lattice elements.
    *              If not provided, outer is assumed to be VOID.
    */
   CSGLattice(const std::string & name, const std::optional<OuterVariant> & outer = std::nullopt);
@@ -84,11 +86,11 @@ public:
   const CSGUniverse & getOuterUniverse() const;
 
   /**
-   * @brief Get the outer material name if outer fype is CSG_MATERIAL
+   * @brief Get the outer material if outer fype is CSG_MATERIAL
    *
-   * @return name of the CSG material fill
+   * @return the CSG material fill
    */
-  const std::string & getOuterMaterial() const;
+  const CSGMaterial & getOuterMaterial() const;
 
   /**
    * @brief Get the arrangement of CSGUniverses in the lattice
@@ -201,8 +203,16 @@ protected:
   virtual bool compareAttributes(const CSGLattice & other) const = 0; // pure virtual
 
   /**
-   * @brief Update the outer of the lattice to be the provided material name. This will change outer
+   * @brief Update the outer of the lattice to be the provided material. This will change outer
    * type to CSG_MATERIAL even if it was a different type previously.
+   *
+   * @param outer_material CSG material that will fill space around lattice elements
+   */
+  void updateOuter(const CSGMaterial & outer_material);
+
+  /**
+   * @brief Update the outer of the lattice to be the material with the provided name. This will
+   * change outer type to CSG_MATERIAL even if it was a different type previously.
    *
    * @param outer_name name of CSG material that will fill space around lattice elements
    */
@@ -225,8 +235,8 @@ protected:
   /// An enum for type of outer fill for lattice
   mutable std::string _outer_type;
 
-  /// name of the outer material
-  mutable std::string _outer_material;
+  /// outer object if fill is CSG_MATERIAL
+  mutable std::optional<CSGMaterial> _outer_material;
 
   /// outer object if fill is CSGUniverse
   const CSGUniverse * _outer_universe;

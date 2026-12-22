@@ -1,7 +1,9 @@
 {
   "cells": {
     "cell_inner1_copy_1": {
-      "fill": "mat1",
+      "fill": {
+        "name": "mat1"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-inner_surf_copy_1"
@@ -12,7 +14,9 @@
       ]
     },
     "cell_inner1_copy_2": {
-      "fill": "mat1",
+      "fill": {
+        "name": "mat1"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "-inner_surf_copy_2"
@@ -23,7 +27,9 @@
       ]
     },
     "cell_inner2_copy_1": {
-      "fill": "mat2",
+      "fill": {
+        "name": "mat2"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+inner_surf_copy_1"
@@ -34,7 +40,9 @@
       ]
     },
     "cell_inner2_copy_2": {
-      "fill": "mat2",
+      "fill": {
+        "name": "mat2"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+inner_surf_copy_2"
@@ -67,7 +75,9 @@
       ]
     },
     "cell_outer_copy_1": {
-      "fill": "mat3",
+      "fill": {
+        "name": "mat3"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+outer_surf_copy_1"
@@ -78,7 +88,9 @@
       ]
     },
     "cell_outer_copy_2": {
-      "fill": "mat3",
+      "fill": {
+        "name": "mat3"
+      },
       "filltype": "CSG_MATERIAL",
       "region_infix": [
         "+outer_surf_copy_2"

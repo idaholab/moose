@@ -535,6 +535,58 @@
       mesh_mode = REPLICATED
     []
   []
+  [csg_material_names]
+    design = 'meshgenerators/PinMeshGenerator.md CSGBase.md CSGEngUnit.md'
+    issues = '#34532'
+    requirement = 'The system shall generate a CSG representation of a 3D hexagonal pin whose material fills keep the pin region IDs as material IDs and gain the material names provided for them in the input file, '
+    [3d_hex]
+      detail = 'with all engineering units expanded, and'
+      type = JSONDiff
+      input = pin_hex.i
+      cli_args = "Mesh/rmp/dim=3
+                  Mesh/rmp/axial_regions='1.0 1.0'
+                  Mesh/rmp/axial_mesh_intervals='1 1'
+                  Mesh/rmp/top_boundary_id=201
+                  Mesh/rmp/bottom_boundary_id=202
+                  Mesh/pin1/region_ids='11 12 13; 11 12 13'
+                  Mesh/pin1/pin_type=1
+                  Mesh/pin1/ring_radii='0.4665'
+                  Mesh/pin1/duct_halfpitch='0.68'
+                  Mesh/pin1/mesh_intervals='1 1 1'
+                  Mesh/pin1/extrude=true
+                  Outputs/file_base=pin_hex_3d_material_names
+                  ConstructiveSolidGeometry/material_ids='11 12 13'
+                  ConstructiveSolidGeometry/material_names='fuel coolant duct'
+                  --csg-only"
+      recover = false
+      jsondiff = pin_hex_3d_material_names_csg.json
+      mesh_mode = REPLICATED
+    []
+    [3d_hex_eng_unit]
+      detail = 'with engineering units retained.'
+      type = JSONDiff
+      input = pin_hex.i
+      cli_args = "Mesh/rmp/dim=3
+                  Mesh/rmp/axial_regions='1.0 1.0'
+                  Mesh/rmp/axial_mesh_intervals='1 1'
+                  Mesh/rmp/top_boundary_id=201
+                  Mesh/rmp/bottom_boundary_id=202
+                  Mesh/pin1/region_ids='11 12 13; 11 12 13'
+                  Mesh/pin1/pin_type=1
+                  Mesh/pin1/ring_radii='0.4665'
+                  Mesh/pin1/duct_halfpitch='0.68'
+                  Mesh/pin1/mesh_intervals='1 1 1'
+                  Mesh/pin1/extrude=true
+                  Outputs/file_base=pin_hex_3d_material_names_engunit
+                  ConstructiveSolidGeometry/expand_units=false
+                  ConstructiveSolidGeometry/material_ids='11 12 13'
+                  ConstructiveSolidGeometry/material_names='fuel coolant duct'
+                  --csg-only"
+      recover = false
+      jsondiff = pin_hex_3d_material_names_engunit_csg.json
+      mesh_mode = REPLICATED
+    []
+  []
   issues = '#33088'
   [param_errors]
     design = 'meshgenerators/PinMeshGenerator.md'

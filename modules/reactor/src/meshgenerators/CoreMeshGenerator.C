@@ -975,10 +975,7 @@ CoreMeshGenerator::generateCSG()
   // defined outer ring, this is a material outer corresponding to the region ID
   // of the ring region. Otherwise, the outer is defined as a universe containing a void cell
   if (_mesh_periphery)
-  {
-    std::string region_name = "rgmb_region_" + std::to_string(_periphery_region_id);
-    csg_obj->setLatticeOuter(core_lattice, region_name);
-  }
+    csg_obj->setLatticeOuter(core_lattice, CSG::CSGMaterial(_periphery_region_id));
   else
   {
     const auto & outer_univ = csg_obj->getUniverseByName(dummy_univ_name);

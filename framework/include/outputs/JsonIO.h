@@ -11,6 +11,7 @@
 
 #include "MooseError.h"
 #include "TwoVector.h"
+#include "CSGMaterial.h"
 
 #include "nlohmann/json.h"
 
@@ -38,7 +39,10 @@ typedef std::variant<int,
                      std::vector<std::string>,
                      std::vector<Real>,
                      std::vector<bool>,
-                     std::vector<std::vector<std::string>>>
+                     std::vector<std::vector<std::string>>,
+                     CSG::CSGMaterial,
+                     std::vector<CSG::CSGMaterial>,
+                     std::vector<std::vector<CSG::CSGMaterial>>>
     AttributeVariant;
 
 namespace libMesh
