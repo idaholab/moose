@@ -112,7 +112,8 @@ protected:
   std::unordered_map<const DofObject *, std::pair<ADReal, Real>> _dof_to_weighted_gap;
 
   /// A map from LM degree of freedom to the secondary node whose frame projects its multipliers,
-  /// and that node's stored normal
+  /// and that node's stored normal. Filled from the local mortar segments, and in post() for
+  /// locally owned nodes whose weighted gap comes only from other processes (dofFrameNode())
   std::unordered_map<const DofObject *, std::pair<const Node *, Point>> _dof_to_frame_node;
 
   /// A map from node to normal vector (2D) - old
@@ -120,6 +121,10 @@ protected:
 
   /// Secondary nodal normals and tangents with their displacement derivatives
   Moose::Mortar::ADNodalFrames _nodal_frames;
+
+  /// @return The secondary node of \p dof and its stored normal, added to _dof_to_frame_node from
+  /// the mortar generation object when no local mortar segment contains \p dof
+  const std::pair<const Node *, Point> & dofFrameNode(const DofObject * dof);
 
   /// @return The normal of the frame projecting the multipliers of \p dof
   const ADRealVectorValue & dofNormal(const DofObject * dof);
