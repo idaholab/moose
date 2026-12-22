@@ -88,7 +88,7 @@ together, by default with a field-split preconditioner and crossflow damping
   [!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme) to `downwind` makes
   these terms implicit while the flow equations keep `upwind`. The flow and enthalpy equations stay
   coupled through the outer iterations, as with every scheme, and the mismatch of the two schemes
-  can take a few more of them.
+  may take a few more iterations to converge.
 - +Other options+ of the monolithic solve can be passed as PETSc options prefixed with
   `-scm_monolithic_`, for example `-scm_monolithic_ksp_monitor` to follow its convergence.
 
