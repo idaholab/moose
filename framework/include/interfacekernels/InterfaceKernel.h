@@ -98,6 +98,15 @@ public:
   virtual void initQpOffDiagJacobian(Moose::DGJacobianType /* type */, unsigned int /* jvar */) {}
 
 protected:
+  /// Compute jacobians at quadrature points
+  virtual Real computeQpJacobian(Moose::DGJacobianType /*type*/) { return 0; }
+
+  /// compute off-diagonal jacobian components at quadrature points
+  virtual Real computeQpOffDiagJacobian(Moose::DGJacobianType /*type*/, unsigned int /*jvar*/)
+  {
+    return 0;
+  }
+
   /// The primary side MooseVariable
   MooseVariableFE<T> & _var;
 

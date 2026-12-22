@@ -68,6 +68,18 @@ protected:
   virtual ADReal computeQpResidual(Moose::DGResidualType type) = 0;
 
   /**
+   * Unused with AD. Declared so that generic interface kernels can override it for both the AD
+   * and non-AD instantiations.
+   */
+  virtual Real computeQpJacobian(Moose::DGJacobianType /*type*/) { return 0; }
+
+  /// Unused with AD. Declared for generic interface kernels like computeQpJacobian
+  virtual Real computeQpOffDiagJacobian(Moose::DGJacobianType /*type*/, unsigned int /*jvar*/)
+  {
+    return 0;
+  }
+
+  /**
    * Put necessary evaluations depending on qp but independent on test functions here
    */
   virtual void initQpResidual(Moose::DGResidualType /* type */) {}

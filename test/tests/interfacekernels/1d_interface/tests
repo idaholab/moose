@@ -157,6 +157,226 @@
     design = 'InterfaceReaction.md'
   []
 
+  [array_reaction]
+    requirement = "The system shall impose a first-order interface reaction between array variables"
+    design = 'ArrayInterfaceReaction.md'
+    issues = '#26268'
+    [steady]
+      type = CSVDiff
+      input = 'array_reaction_1D_steady.i'
+      csvdiff = 'array_reaction_1D_steady_out.csv'
+      detail = 'and reproduce the analytic solution with component-wise reaction rate coefficients,'
+    []
+    [jacobian_array]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = 'Outputs/csv=false'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for vector reaction rate coefficients,'
+    []
+    [jacobian_scalar]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_scalar kb_scalar' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for scalar reaction rate coefficients, and'
+    []
+    [jacobian_matrix]
+      type = PetscJacobianTester
+      input = 'array_reaction_1D_steady.i'
+      cli_args = "Materials/active='D0 D1 kf_matrix kb_matrix' Outputs/csv=false"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian for matrix reaction rate coefficients coupling the components.'
+    []
+  []
+
+  [array_different_components_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling array "
+                  "variables with different numbers of components on the primary and secondary "
+                  "sides, with"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [more_primary_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the primary side and'
+    []
+    [more_neighbor_components]
+      type = PetscJacobianTester
+      input = 'array_different_components.i'
+      cli_args = "InterfaceKernels/interface/variable=c InterfaceKernels/interface/neighbor_var=d "
+                 "InterfaceKernels/interface/coupling_matrix='1 -0.2 0.3; 0.5 2 -1'"
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'more components on the secondary side.'
+    []
+  []
+
+  [array_same_variable_jacobian]
+    type = PetscJacobianTester
+    input = 'array_same_variable_interface.i'
+    run_sim = True
+    ratio_tol = 1e-7
+    difference_tol = 1e-6
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling an "
+                  "array variable to itself across an interface."
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+  []
+
+  [array_coupled]
+    requirement = "The system shall couple array interface kernels to variables that are not "
+                  "coupled through the interface, on both the primary and secondary sides,"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [solution]
+      type = CSVDiff
+      input = 'array_coupled_penalty.i'
+      csvdiff = 'array_coupled_penalty_out.csv'
+      detail = 'and solve the coupled problem,'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'array_coupled_penalty.i'
+      cli_args = 'Outputs/csv=false'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian,'
+    []
+    [together_solution]
+      type = CSVDiff
+      input = 'array_coupled_penalty.i'
+      csvdiff = 'array_coupled_penalty_out.csv'
+      cli_args = 'Executioner/residual_and_jacobian_together=true'
+      prereq = 'array_coupled/solution'
+      detail = 'with the same solution when the residual and Jacobian are computed together, and'
+    []
+    [together_jacobian]
+      type = PetscJacobianTester
+      input = 'array_coupled_penalty.i'
+      cli_args = 'Outputs/csv=false Executioner/residual_and_jacobian_together=true'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'with a correct Jacobian when computed together with the residual.'
+    []
+  []
+
+  [array_diagonal_jacobian]
+    type = CSVDiff
+    input = 'array_coupled_penalty_pjfnk.i'
+    csvdiff = 'array_coupled_penalty_pjfnk_out.csv'
+    requirement = "The system shall solve problems with array interface kernels using a "
+                  "preconditioning matrix that only couples each variable to itself."
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+  []
+
+  [array_neighbor_errors]
+    requirement = "The system shall report an error if an array interface kernel with an array "
+                  "neighbor variable is given"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [constant]
+      type = RunException
+      input = 'array_different_components.i'
+      cli_args = 'InterfaceKernels/interface/neighbor_var=1'
+      expect_err = 'The neighbor variable must be a finite element variable'
+      detail = 'a constant as the neighbor variable,'
+    []
+    [several_variables]
+      type = RunException
+      input = 'array_different_components.i'
+      cli_args = "InterfaceKernels/interface/neighbor_var='b d'"
+      expect_err = 'Only a single array variable can be given as the neighbor variable'
+      detail = 'several neighbor variables, or'
+    []
+    [standard_variable]
+      type = RunException
+      input = 'array_different_components.i'
+      cli_args = "Variables/e/block=1 Kernels/diff_e/type=Diffusion Kernels/diff_e/variable=e "
+                 "Kernels/diff_e/block=1 InterfaceKernels/interface/neighbor_var=e"
+      expect_err = 'Only a single array variable can be given as the neighbor variable'
+      detail = 'a standard neighbor variable.'
+    []
+  []
+
+  [array_to_standard_jacobian]
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling an "
+                  "array variable on the primary side to several standard variables on the "
+                  "secondary side, including the Jacobians with respect to variables that are not "
+                  "coupled through the interface,"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [separate]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'when the residual and Jacobian are computed separately and'
+    []
+    [together]
+      type = PetscJacobianTester
+      input = 'array_penalty_interface.i'
+      cli_args = 'Executioner/residual_and_jacobian_together=true'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'when they are computed together.'
+    []
+  []
+
+  [array_to_standard_diagonal_jacobian]
+    type = CSVDiff
+    input = 'array_penalty_interface_pjfnk.i'
+    csvdiff = 'array_penalty_interface_pjfnk_out.csv'
+    requirement = "The system shall solve problems with interface kernels coupling an array variable "
+                  "to several standard variables using a preconditioning matrix that only couples "
+                  "each variable to itself."
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+  []
+
+  [array_to_standard_errors]
+    requirement = "The system shall report an error if an array interface kernel with standard "
+                  "neighbor variables is given"
+    design = 'InterfaceKernels/index.md'
+    issues = '#26268'
+    [array_variable]
+      type = RunException
+      input = 'array_different_components.i'
+      cli_args = 'InterfaceKernels/interface/type=ArrayToStandardPenaltyInterface'
+      expect_err = 'Only standard variables can be given as the neighbor variables'
+      detail = 'an array neighbor variable,'
+    []
+    [different_fe_types]
+      type = RunException
+      input = 'array_penalty_interface.i'
+      cli_args = 'Variables/v1/order=SECOND'
+      expect_err = "The neighbor variables 'v0' and 'v1' must have the same finite element type"
+      detail = 'neighbor variables of different finite element types, or'
+    []
+    [different_blocks]
+      type = RunException
+      input = 'array_penalty_interface.i'
+      cli_args = "Variables/v1/block='0 1' Kernels/diff_v1/block='0 1'"
+      expect_err = "The neighbor variables 'v0' and 'v1' must be defined on the same blocks"
+      detail = 'neighbor variables defined on different blocks.'
+    []
+  []
+
   [sort_interface_materials]
     type = Exodiff
     input = 'sorted-interface-materials.i'
@@ -174,6 +394,43 @@
     design = 'InterfaceKernels/index.md'
     issues = '#18175'
     absent_out = 'inverse_map of physical point.*is not on element'
+  []
+
+  [array_multisystem]
+    requirement = "The system shall support array interface kernels coupling array variables that "
+                  "belong to different nonlinear systems"
+    design = 'InterfaceKernels/index.md Problem/index.md'
+    issues = '#26268'
+    [solution]
+      type = CSVDiff
+      input = 'array_multisystem.i'
+      csvdiff = 'array_multisystem_out.csv'
+      detail = 'and converge to the coupled solution with fixed point iterations between the '
+               'systems, and'
+    []
+    [jacobian]
+      type = PetscJacobianTester
+      input = 'array_multisystem.i'
+      run_sim = True
+      cli_args = '-u_sys_snes_test_jacobian -v_sys_snes_test_jacobian Outputs/csv=false'
+      ratio_tol = 1e-7
+      difference_tol = 1e-6
+      detail = 'compute correct Jacobians for both systems.'
+    []
+  []
+
+  [array_to_standard_multisystem_jacobian]
+    type = PetscJacobianTester
+    input = 'array_standard_neighbors_multisystem.i'
+    run_sim = True
+    cli_args = '-u_sys_snes_test_jacobian'
+    ratio_tol = 1e-7
+    difference_tol = 1e-6
+    requirement = "The system shall compute correct Jacobians for interface kernels coupling an "
+                  "array variable to standard neighbor variables that belong to another nonlinear "
+                  "system."
+    design = 'InterfaceKernels/index.md Problem/index.md'
+    issues = '#26268'
   []
 
   [ad_multisystem_jacobian]
