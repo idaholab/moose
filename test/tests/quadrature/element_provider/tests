@@ -8,4 +8,11 @@
     csvdiff = 'weights.csv'
     requirement = 'The system shall give consistent element, neighbor and face measures, with identical automatic differentiation and ordinary quadrature weights on an undisplaced mesh, when the quadrature interface scales the standard volume and face weights.'
   []
+  [face_weights]
+    type = CSVDiff
+    input = measures.i
+    cli_args = 'TestElementQuadrature/interface=0.25 Outputs/file_base=face_weights'
+    csvdiff = 'face_weights.csv'
+    requirement = 'The system shall give identical automatic differentiation and ordinary face weights on an undisplaced mesh when the quadrature interface scales the weights of a face.'
+  []
 []

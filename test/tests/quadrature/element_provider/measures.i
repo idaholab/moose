@@ -1,6 +1,7 @@
 # Two unit-height cells of width 0.5 share the face at x = 0.5.
 # The standard points right of the face have half weight, so the cells measure 0.5 and 0.25.
 # The reaction and the face source give each cell the ratio of its neighbor's measure to its own.
+# With interface = 0.25 the shared face also has half weight, which the face check sees.
 [Mesh]
   [gen]
     type = GeneratedMeshGenerator
