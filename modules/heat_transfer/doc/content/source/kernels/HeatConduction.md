@@ -27,6 +27,12 @@ name is provided. These particular defaults for these parameters
 are the names used by [HeatConductionMaterial](HeatConductionMaterial.md),
 though you can also define these materials using other [Material](Materials/index.md) objects.
 
+By default, `HeatConduction` integrates over the displaced mesh, so the residual also depends on
+the displacements through the deformed gradients, the volume element and, in axisymmetric and
+spherical coordinates, the radius. The Jacobian includes these derivatives with respect to the
+displacements in `Mesh/displacements`. It does not include derivatives of the thermal conductivity
+with respect to the displacements.
+
 ## Example Input File Syntax
 
 The case below demonstrates the use of `HeatConduction` where the thermal conductivity is defined by a `HeatConductionMaterial`.

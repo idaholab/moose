@@ -87,6 +87,7 @@ void
 HeatConductionMaterialTempl<is_ad>::computeQpProperties()
 {
   auto qp_temperature = _temperature[_qp];
+  bool below_min_T = false;
 
   if (_has_temp && _min_T)
   {
@@ -95,14 +96,18 @@ HeatConductionMaterialTempl<is_ad>::computeQpProperties()
       flagSolutionWarning("Temperature below specified minimum (" + std::to_string(*_min_T) +
                           "). min_T will be used instead.");
       qp_temperature = *_min_T;
+      below_min_T = true;
     }
   }
 
+  // Properties evaluated at min_T do not depend on the temperature
   if (_thermal_conductivity_temperature_function)
   {
     _thermal_conductivity[_qp] = _thermal_conductivity_temperature_function->value(qp_temperature);
-    _thermal_conductivity_dT[_qp] = _thermal_conductivity_temperature_function->timeDerivative(
-        MetaPhysicL::raw_value(qp_temperature));
+    _thermal_conductivity_dT[_qp] =
+        below_min_T ? 0
+                    : _thermal_conductivity_temperature_function->timeDerivative(
+                          MetaPhysicL::raw_value(qp_temperature));
   }
   else
   {
@@ -114,11 +119,17 @@ HeatConductionMaterialTempl<is_ad>::computeQpProperties()
   {
     _specific_heat[_qp] = _specific_heat_temperature_function->value(qp_temperature);
     if (_specific_heat_dT)
-      (*_specific_heat_dT)[_qp] = _specific_heat_temperature_function->timeDerivative(
-          MetaPhysicL::raw_value(qp_temperature));
+      (*_specific_heat_dT)[_qp] = below_min_T ? 0
+                                              : _specific_heat_temperature_function->timeDerivative(
+                                                    MetaPhysicL::raw_value(qp_temperature));
   }
   else
+  {
     _specific_heat[_qp] = _my_specific_heat;
+    // Property storage is shared between blocks, so do not keep another block's value
+    if (_specific_heat_dT)
+      (*_specific_heat_dT)[_qp] = 0;
+  }
 }
 
 template class HeatConductionMaterialTempl<false>;
