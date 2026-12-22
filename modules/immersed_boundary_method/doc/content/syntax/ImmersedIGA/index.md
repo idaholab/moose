@@ -50,7 +50,8 @@ integral into an integral of $L_i L_j H_k\, n_z$ over the surface triangles abov
 
 Some fitted weights are negative. With at least $2p+1$ Gauss nodes per direction on the cut cells of
 a basis of degree $p$, the mass and stiffness integrands are integrated exactly and the cell
-matrices stay positive semidefinite. `FIFTH` gives three nodes ($p=1$); `EIGHTH` or `NINTH` give
+matrices stay positive semidefinite. This holds for constant coefficients.
+Varying or nonlinear coefficients are not integrated exactly. `FIFTH` gives three nodes ($p=1$); `EIGHTH` or `NINTH` give
 five ($p=2$).
 
 !alert warning title=Materials and sources in the fictitious domain
@@ -168,6 +169,8 @@ edge length that the ghost penalty uses.
   divides by the indicator.
 - Classifiers derived from `ThreadedGeneralUserObject` need one thread per rank; the mesh based
   [PointInPolyhedronCheckUO](PointInPolyhedronCheckUO.md) supports several.
+- MOOSE merges surface points closer than 1e-6, so features near that size lose quadrature points.
+- Restart and recovery are not supported.
 
 ## Notes
 
@@ -206,8 +209,8 @@ The tests in `modules/immersed_boundary_method/test/tests` check:
 - exact geometry: the `torus` test integrates the volume and area of a triangulated torus. A
   coordinate ray in its plane that passes through the hole meets the surface four times, which tests
   the parity counting. It reproduces a linear field to roundoff with Nitsche's
-  method as the only boundary condition. The tetrahedron tests and the unit tests recover the
-  volumes and moments of cut cells in 2D and 3D.
+  method as the only boundary condition. The tetrahedron tests and a unit test check the volumes and moments
+  of 3D cut cells.
 - Nitsche variants: the `nitsche` tests reproduce a linear field with the nonsymmetric, symmetric
   and tensor forms and in axisymmetric coordinates.
 - measures: `measures.i` checks that the ordinary and AD measures agree and that the neighbor
