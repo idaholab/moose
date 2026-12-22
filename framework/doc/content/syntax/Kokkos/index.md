@@ -265,6 +265,11 @@ KOKKOS_FUNCTION void * MyClass::getPointer() const
 
 It can also be leveraged to throw an error on the CPU side if the function is intended to be GPU only.
 
+In a CPU-only build, a thread is considered to be on the device only between `KOKKOS_ENTER_DEVICE_REGION()` and the end of the enclosing scope.
+The MOOSE dispatchers place it at the start of every parallel body.
+A functor that is launched directly with `Kokkos::parallel_for` or `Kokkos::parallel_reduce`, rather than through a MOOSE dispatcher, must place `KOKKOS_ENTER_DEVICE_REGION();` as the first statement of its call operator; otherwise it takes the `KOKKOS_IF_ON_HOST` branches.
+The macro expands to nothing in a GPU build.
+
 Currently, it is required that +all GPU functions should be inlineable+; namely, the callee should be defined in the same source file with the caller or defined in a header file that can be seen by the caller.
 The relocatable device code (RDC) feature that allows dynamic linking of GPU functions is currently disabled due to several limitations imposed by PETSc and Kokkos.
 In fact, inlining functions has a non-negligible performance advantage on GPU and is encouraged when possible.

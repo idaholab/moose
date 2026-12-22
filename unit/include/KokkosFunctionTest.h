@@ -37,7 +37,11 @@ public:
   {
   }
 
-  KOKKOS_FUNCTION void operator()(const int i) const { _array[i] = _function.value(i, Real3(0)); }
+  KOKKOS_FUNCTION void operator()(const int i) const
+  {
+    KOKKOS_ENTER_DEVICE_REGION();
+    _array[i] = _function.value(i, Real3(0));
+  }
 
 private:
   Moose::Kokkos::Array<int> _array;
