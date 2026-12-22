@@ -11,8 +11,8 @@
   []
 
   [check_errors]
-    requirement = "DiracKernel objects shall report an error if a material property from a previous "
-                  "time step is requested:"
+    requirement = "The system shall report an error if, in Dirac kernels, a material property from "
+                  "a previous time step is requested:"
     [old]
       type = 'RunException'
       input = 'material_error_check.i'
