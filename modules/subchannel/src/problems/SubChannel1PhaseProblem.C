@@ -164,6 +164,17 @@ SubChannel1PhaseProblem::validParams()
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
       "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
       "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
+  // A fresh factorization converges in one FGMRES iteration and a reused one in a few (2.7 per
+  // solve on the 331-pin case of #34514), while a stale one needs tens (88 on the same case). 10
+  // lies between the two regimes; it was not tuned further. The field splits need far more
+  // iterations per solve, so at this value they are rebuilt for every solve.
+  params.addRangeCheckedParam<unsigned int>(
+      "monolithic_refactor_iterations",
+      10,
+      "monolithic_refactor_iterations > 0",
+      "FGMRES iteration count of a monolithic solve above which the next monolithic solve of the "
+      "block rebuilds the preconditioner. The preconditioner is otherwise kept across monolithic "
+      "solves and time steps.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -222,7 +233,7 @@ SubChannel1PhaseProblem::validParams()
       "mass_flow_equation_relaxation pressure_equation_relaxation crossflow_equation_relaxation "
       "mass_flow_relaxation pressure_relaxation crossflow_relaxation monolithic_gmres_restart "
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
-      "monolithic_preconditioner",
+      "monolithic_preconditioner monolithic_refactor_iterations",
       "Monolithic solver");
   params.addParamNamesToGroup("implicit segregated interpolation_scheme", "Solution method");
   params.addParamNamesToGroup("fp friction_closure mixing_closure pin_HTC_closure duct_HTC_closure",
@@ -277,6 +288,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_step(getParam<Real>("crossflow_pseudo_time_step")),
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
+    _monolithic_refactor_iterations(getParam<unsigned int>("monolithic_refactor_iterations")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
     _gravity_direction(getParam<MooseEnum>("gravity")),
     _dir_grav(computeGravityDir(_gravity_direction)),
@@ -311,7 +323,8 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                                           "crossflow_pseudo_time_step",
                                           "crossflow_pseudo_time_damping",
                                           "monolithic_retry_maxit",
-                                          "monolithic_preconditioner"})
+                                          "monolithic_preconditioner",
+                                          "monolithic_refactor_iterations"})
       if (params.isParamSetByUser(relaxation_param))
         paramError(relaxation_param,
                    "The '",
@@ -2703,6 +2716,18 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   LibmeshPetscCall(MatAssemblyEnd(sys.A, MAT_FINAL_ASSEMBLY));
   if (!sys.ksp)
     LibmeshPetscCall(createMonolithicSolver(sys));
+  else
+  {
+    // The monolithic matrix changes little between consecutive solves, so the preconditioner stays
+    // good until FGMRES needs more iterations with it. PETSc keeps the iteration count of the last
+    // solve; a preconditioner that needed more than monolithic_refactor_iterations is rebuilt.
+    PetscInt last_iterations;
+    LibmeshPetscCall(KSPGetIterationNumber(sys.ksp, &last_iterations));
+    const bool refactor = last_iterations > _monolithic_refactor_iterations;
+    LibmeshPetscCall(KSPSetReusePreconditioner(sys.ksp, refactor ? PETSC_FALSE : PETSC_TRUE));
+    if (refactor)
+      V("Rebuilding the monolithic preconditioner");
+  }
   V("Linear solver assembled");
 
   // ============================== Solve =====================================
@@ -2776,6 +2801,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
     // the shifted block. The nested matrix does not see the state change of its block, so its
     // state is raised to make the preconditioner rebuild.
     LibmeshPetscCall(PetscObjectStateIncrease((PetscObject)sys.A));
+    LibmeshPetscCall(KSPSetReusePreconditioner(ksp, PETSC_FALSE));
     V("Rebuilding the monolithic preconditioner");
   }
   LibmeshPetscCall(VecDestroy(&Wij_iter));

@@ -182,7 +182,7 @@ protected:
   PetscErrorCode implicitPetscSolve(int iblock);
 
   /// Monolithic linear system of one axial block, kept across monolithic solves and time steps so
-  /// that each solve only refreshes its values
+  /// that each solve only refreshes its values and can reuse its preconditioner
   struct MonolithicSystem
   {
     /// Number of fields: mass flow, pressure, and crossflow
@@ -386,6 +386,9 @@ protected:
   const bool _crossflow_pseudo_time_damping;
   /// Preconditioner of the monolithic flow system
   const MooseEnum _monolithic_preconditioner;
+  /// FGMRES iteration count of a monolithic solve above which the next solve of the block
+  /// rebuilds the preconditioner
+  const PetscInt _monolithic_refactor_iterations;
   /// The interpolation method used in constructing the systems
   const MooseEnum _interpolation_scheme;
   /// The direction of gravity
