@@ -8,6 +8,7 @@
     test_case = TestDiffusion1DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 1D steady diffusion equation, which shall be solved numerically using a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 324 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-1d-robin]
@@ -16,6 +17,7 @@
     test_case = TestAdvection1DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 1D steady advection equation, which shall be solved numerically in a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 325 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [diffusion-2d-robin]
@@ -24,6 +26,7 @@
     test_case = TestDiffusion2DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady diffusion equation, which shall be solved numerically using a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-2d-robin]
@@ -32,6 +35,7 @@
     test_case = TestAdvection2DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady advection equation, which shall be solved numerically using a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 326 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [diffusion-2d-robin-nonorthogonal]
@@ -40,6 +44,7 @@
     test_case = TestDiffusion2DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady diffusion equation, which shall be solved numerically on non-orthogonal cells using a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 328 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [advection-2d-robin-nonorthogonal]
@@ -48,5 +53,6 @@
     test_case = TestAdvection2DRobin
     requirement = 'The system shall display second-order convergence with respect to a manufactured solution for the 2D steady advection equation, which shall be solved numerically on non-orthogonal cells using a linear finite volume system with Robin boundary conditions.'
     max_threads = 1 # see libmesh issue #3808
+    min_slots = 2 # 327 MB per slot observed during https://civet.inl.gov/job/4470774/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_Part1.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []

@@ -129,6 +129,7 @@
     requirement = "The system shall be able to generate node-to-segment numerical results for conduction and "
                   "radiation through cylinders and use it as a reference for mortar-based "
                   "constraints."
+    min_slots = 2 # 384 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [large_gap_heat_transfer_test_cylinder_mortar]
     type = CSVDiff
@@ -355,6 +356,7 @@
       type = Exodiff
       exodiff = 'fv_modular_gap_heat_transfer_mortar_radiation_conduction_out.e'
       detail = 'in a Cartesian coordinate system'
+      min_slots = 2 # 362 MB per slot observed during https://civet.inl.gov/job/4424944/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [rz]
       input = 'fv_modular_gap_heat_transfer_mortar_radiation_conduction.i'

@@ -102,6 +102,7 @@
       restep = false # ExplicitRK2-derived time integrators have undefined behavior when timesteps fail
 
       detail = "a quarter timestep."
+      min_slots = 2 # 347 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
   []
 
@@ -239,6 +240,7 @@
       exodiff = 'astabledirk4_0.e'
 
       detail = "a full timestep,"
+      min_slots = 2 # 358 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test moose test --recover found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
 
     [level1]
@@ -255,7 +257,7 @@
       input = 'implicit_convergence.i'
       cli_args = 'Executioner/TimeIntegrator/type=AStableDirk4 Executioner/dt=0.015625 Executioner/TimeIntegrator/safe_start=False Outputs/file_base=astabledirk4_2'
       exodiff = 'astabledirk4_2.e'
-
+      min_slots = 2
       detail = "a quarter timestep."
     []
   []
@@ -281,7 +283,7 @@
       input = 'implicit_convergence.i'
       cli_args = 'Executioner/TimeIntegrator/type=AStableDirk4 Executioner/dt=0.25 Outputs/file_base=astabledirk4_bootstrap_1'
       exodiff = 'astabledirk4_bootstrap_1.e'
-
+      min_slots = 2
       detail = "a half timestep, and"
     []
 

@@ -143,6 +143,7 @@
       cli_args = "Samplers/sample/num_cols=0 Samplers/sample/legacy_support=false"
 
       detail = "if the number of columns is set to zero,"
+      min_slots = 2 # 351 MB per slot observed during https://civet.inl.gov/job/4468357/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/Conda_moose_dev_optional_linux.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [zero_seeds]
       type = RunException

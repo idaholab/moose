@@ -231,6 +231,7 @@
     rel_err = 1.0E-5
     abs_zero = 1.0E-5
     cli_args = '--no-trap-fpe Mesh/nx=2 Mesh/ny=2 Mesh/xmax=2 Mesh/ymax=2'
+    min_slots = 2 # 385 MB per slot observed during https://civet.inl.gov/job/4468359/ during step Test modules found in recipe file recipes/moosebuild/moose/branch_devel/Conda_rocky_mpich_extended.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [random_planar_heavy]
     type = CSVDiff

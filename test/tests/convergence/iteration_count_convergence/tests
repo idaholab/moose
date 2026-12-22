@@ -39,6 +39,7 @@
     absent_out = "Beginning fixed point iteration 3"
     expect_err = "Aborting as solve did not converge"
     requirement = 'The system shall stop multi-app fixed-point iteration when exceeding the maximum number of iterations.'
+    min_slots = 2 # 310 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [multisystem_fp_max_iterations]
     type = RunException
@@ -51,6 +52,7 @@
     absent_out = "Multi-system fixed point iteration 3"
     expect_err = "Aborting as solve did not converge"
     requirement = 'The system shall stop multi-system fixed-point iteration when exceeding the maximum number of iterations.'
+    min_slots = 2 # 314 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [steady_max_iterations]
     type = RunException

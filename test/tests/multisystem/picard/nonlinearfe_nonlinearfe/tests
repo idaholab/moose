@@ -8,6 +8,7 @@
       input = single_system.i
       exodiff = 'single_system.e'
       detail = 'using the single-system approach,'
+      min_slots = 2 # 310 MB per slot observed during https://civet.inl.gov/job/4470776/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_next/Framework_increased_sparsity.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
     []
     [multi_system]
       type = Exodiff

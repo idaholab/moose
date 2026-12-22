@@ -529,6 +529,7 @@
 
     requirement = 'The system shall report an error when the mesh file cannot be found.'
     issues = '#1405'
+    min_slots = 2 # 365 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [missing_req_par_action_obj_test]
@@ -538,6 +539,7 @@
 
     requirement = 'The system shall report an error when a required parameter is not supplied in an Action.'
     issues = '#1405'
+    min_slots = 2 # 366 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [missing_req_par_mesh_block_test]
@@ -547,6 +549,7 @@
 
     requirement = 'The system shall report an error when a specific mesh required parameter is not supplied.'
     issues = '#1405'
+    min_slots = 2 # 366 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [missing_req_par_moose_obj_test]
@@ -556,6 +559,7 @@
 
     requirement = 'The system shall report an error when the special "type" parameter is not supplied for a MooseObject.'
     issues = '#1405'
+    min_slots = 2 # 366 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [missing_required_param_in_kernel_test]
@@ -630,6 +634,7 @@
 
     requirement = 'The system shall report an error when the same named parameter appears multiple times in the same input file.'
     issues = '#9617'
+    min_slots = 2 # 366 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [rz_3d_error_check_test]
@@ -639,6 +644,7 @@
 
     requirement = 'The system shall report an error when the coordinate transformation conflicts with the underlying element types.'
     issues = '#1405'
+    min_slots = 2 # 366 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [same_name_variable_test]
@@ -725,6 +731,7 @@
 
     requirement = 'The system shall report and error when a UserObject and a VectorPostprocessor are added with the same names.'
     issues = '#1405'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [uo_reporter_name_collision_test]
@@ -734,6 +741,7 @@
 
     requirement = 'The system shall report an error when a UserObject and a Reporter are added with the same names.'
     issues = '#31231'
+    min_slots = 2 # 367 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [wrong_object_test]
@@ -854,6 +862,7 @@
 
     requirement = 'The system shall report an error when performing nodal constraints when there is a mismatch in the number of constrained nodes.'
     issues = '#4437'
+    min_slots = 2 # 367 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [check_syntax_no_input]
@@ -987,6 +996,7 @@
 
     requirement = 'The system shall report an error when a boundary condition object attempts to use an auxiliary variable.'
     issues = '#11039'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [aux_kernel_with_var]
@@ -996,6 +1006,7 @@
 
     requirement = 'The system shall report an error when an AuxKernel specifies a non-existent variable.'
     issues = '#11039'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [scalar_kernel_with_var]
@@ -1146,6 +1157,7 @@
     requirement = 'The system shall have an integrity check that ensures an Executioner object exists in the system.'
     design = 'Executioner/index.md'
     issues = '#11586'
+    min_slots = 2 # 362 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 
   [nodal_bc_on_elemental_var]
@@ -1166,6 +1178,7 @@
     requirement = 'The system shall report an error when a git-lfs file pointer is encountered for the mesh file.'
     design = 'MooseUtils.md'
     issues = '#17407'
+    min_slots = 2 # 361 MB per slot observed during https://civet.inl.gov/job/4424938/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
   [check_git_lfs_pointer_fmg]
     type = 'RunException'
@@ -1187,5 +1200,6 @@
     issues = '#26714'
     # See #29735
     valgrind = none
+    min_slots = 2 # 367 MB per slot observed during https://civet.inl.gov/job/4468353/ during step Test moose test found in recipe file recipes/moosebuild/moose/branch_devel/32_bit_dof_ids.cfg. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
 []
