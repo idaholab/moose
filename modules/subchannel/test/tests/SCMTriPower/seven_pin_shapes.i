@@ -64,7 +64,7 @@ power = 7000.0 # W
 [SubChannel]
   type = TriSubChannel1PhaseProblem
   fp = sodium
-  n_blocks = 1
+  n_axial_segments = 1
   P_out = ${outlet_pressure}
   compute_density = true
   compute_viscosity = true

@@ -35,7 +35,7 @@ P_out = 155e+5 # Pa
   # Upwind is the marching solve in mass and axial momentum
   interpolation_scheme = upwind
   fp = water
-  n_blocks = 1
+  n_axial_segments = 1
   compute_density = true
   compute_viscosity = true
   compute_power = true

@@ -35,7 +35,7 @@ n_cells = 20
   # Its crossflow solve does not converge with upwind
   interpolation_scheme = central_difference
   fp = water
-  n_blocks = 1
+  n_axial_segments = 1
   P_tol = 1e-6
   T_tol = 1e-6
   full_output = true

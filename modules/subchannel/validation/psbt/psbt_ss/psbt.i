@@ -69,7 +69,7 @@ P_out = 14.72e6 # Pa
 [SubChannel]
   type = QuadSubChannel1PhaseProblem
   fp = water
-  n_blocks = 1
+  n_axial_segments = 1
   compute_density = true
   compute_viscosity = true
   compute_power = true

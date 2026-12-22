@@ -35,14 +35,14 @@ TriSubChannel1PhaseProblem::TriSubChannel1PhaseProblem(const InputParameters & p
 {
   // Initializing heat conduction system
   LibmeshPetscCall(createPetscMatrix(
-      _hc_axial_heat_conduction_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_axial_heat_conduction_rhs, _block_size * _n_channels));
+      _hc_axial_heat_conduction_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_axial_heat_conduction_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _hc_radial_heat_conduction_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_radial_heat_conduction_rhs, _block_size * _n_channels));
+      _hc_radial_heat_conduction_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_radial_heat_conduction_rhs, _segment_size * _n_channels));
   LibmeshPetscCall(createPetscMatrix(
-      _hc_sweep_enthalpy_mat, _block_size * _n_channels, _block_size * _n_channels));
-  LibmeshPetscCall(createPetscVector(_hc_sweep_enthalpy_rhs, _block_size * _n_channels));
+      _hc_sweep_enthalpy_mat, _segment_size * _n_channels, _segment_size * _n_channels));
+  LibmeshPetscCall(createPetscVector(_hc_sweep_enthalpy_rhs, _segment_size * _n_channels));
 }
 
 TriSubChannel1PhaseProblem::~TriSubChannel1PhaseProblem()
@@ -331,16 +331,16 @@ TriSubChannel1PhaseProblem::computeConductionDiffusivity(const Node * node) cons
 }
 
 void
-TriSubChannel1PhaseProblem::solveh(int iblock)
+TriSubChannel1PhaseProblem::solveh(int isegment)
 {
-  unsigned int last_node = (iblock + 1) * _block_size;
-  unsigned int first_node = iblock * _block_size + 1;
+  unsigned int last_node = (isegment + 1) * _segment_size;
+  unsigned int first_node = isegment * _segment_size + 1;
   const Real & wire_lead_length = _tri_sch_mesh.getWireLeadLength();
   const Real & wire_diameter = _tri_sch_mesh.getWireDiameter();
   const Real & pitch = _subchannel_mesh.getPitch();
   const Real & pin_diameter = _subchannel_mesh.getPinDiameter();
 
-  if (iblock == 0)
+  if (isegment == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
@@ -546,8 +546,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
 
     // Thermal conductivity and specific heat are needed at every node many times during the
     // assembly; evaluate each node once. Pressure and temperature do not change during assembly.
-    // The caches are keyed by node id, so they hold only the subchannel nodes of the block whatever
-    // the numbering of the mesh nodes.
+    // The caches are keyed by node id, so they hold only the subchannel nodes of the segment
+    // whatever the numbering of the mesh nodes.
     std::unordered_map<dof_id_type, Real> k_cache;
     std::unordered_map<dof_id_type, Real> cp_cache;
     auto thermalConductivity = [&](const Node * node)
@@ -723,7 +723,7 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           // No conduction term for the outlet face: the two entries above are equal and opposite,
           // so the row conducts only with the cell below and the outlet is modeled as adiabatic
           // (zero enthalpy gradient). This neglects conduction into an outlet plenum, which is not
-          // part of the domain, and it is why the conduction of the block loses heat only through
+          // part of the domain, and it is why the conduction of the segment loses heat only through
           // the inlet, where the enthalpy is prescribed (see
           // SCMInletConductionHeatRatePostprocessor). The outflow enthalpy the flow itself carries
           // is already in the advective term, whose diagonal holds mdot of this face for every cell
@@ -1059,7 +1059,8 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
                                       _hc_sweep_enthalpy_mat},
                                      _hc_sys_h_pattern_set));
     if (_verbose_subchannel)
-      _console << "Block: " << iblock << " - Enthalpy conservation matrix assembled" << std::endl;
+      _console << "Segment: " << isegment << " - Enthalpy conservation matrix assembled"
+               << std::endl;
     // RHS
     LibmeshPetscCall(VecAXPY(_hc_sys_h_rhs, 1.0, _hc_time_derivative_rhs));
     LibmeshPetscCall(VecAXPY(_hc_sys_h_rhs, 1.0, _hc_advective_derivative_rhs));

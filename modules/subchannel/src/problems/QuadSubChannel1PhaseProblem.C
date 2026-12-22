@@ -240,11 +240,11 @@ QuadSubChannel1PhaseProblem::getSubChannelPeripheralDuctWidth(unsigned int i_ch)
 }
 
 void
-QuadSubChannel1PhaseProblem::solveh(int iblock)
+QuadSubChannel1PhaseProblem::solveh(int isegment)
 {
-  unsigned int last_node = (iblock + 1) * _block_size;
-  unsigned int first_node = iblock * _block_size + 1;
-  if (iblock == 0)
+  unsigned int last_node = (isegment + 1) * _segment_size;
+  unsigned int first_node = isegment * _segment_size + 1;
+  if (isegment == 0)
   {
     for (const auto i_ch : make_range(_n_channels))
     {
@@ -557,7 +557,8 @@ QuadSubChannel1PhaseProblem::solveh(int iblock)
         {_hc_time_derivative_mat, _hc_advective_derivative_mat, _hc_cross_derivative_mat},
         _hc_sys_h_pattern_set));
     if (_verbose_subchannel)
-      _console << "Block: " << iblock << " - Enthalpy conservation matrix assembled" << std::endl;
+      _console << "Segment: " << isegment << " - Enthalpy conservation matrix assembled"
+               << std::endl;
     // RHS
     LibmeshPetscCall(VecAXPY(_hc_sys_h_rhs, 1.0, _hc_time_derivative_rhs));
     LibmeshPetscCall(VecAXPY(_hc_sys_h_rhs, 1.0, _hc_advective_derivative_rhs));

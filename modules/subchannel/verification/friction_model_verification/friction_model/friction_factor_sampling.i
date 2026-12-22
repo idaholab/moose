@@ -31,7 +31,7 @@ z_ff = 2.9
 
 [SubChannel]
   fp = water
-  n_blocks = 1
+  n_axial_segments = 1
   P_out = ${P_out}
   compute_density = true
   compute_viscosity = true

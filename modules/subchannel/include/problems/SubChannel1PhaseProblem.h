@@ -125,57 +125,57 @@ protected:
   /// Non-pure: implemented in the base (or override in a child if needed)
   virtual Real computeAddedHeatDuct(unsigned int i_ch, unsigned int iz) const;
 
-  /// Computes diversion crossflow per gap for block iblock
-  void computeWijFromSolve(int iblock);
-  /// Computes net diversion crossflow per channel for block iblock
-  void computeSumWij(int iblock);
-  /// Computes mass flow per channel for block iblock
-  void computeMdot(int iblock);
-  /// Computes turbulent crossflow per gap for block iblock
-  void computeWijPrime(int iblock);
+  /// Computes diversion crossflow per gap for segment isegment
+  void computeWijFromSolve(int isegment);
+  /// Computes net diversion crossflow per channel for segment isegment
+  void computeSumWij(int isegment);
+  /// Computes mass flow per channel for segment isegment
+  void computeMdot(int isegment);
+  /// Computes turbulent crossflow per gap for segment isegment
+  void computeWijPrime(int isegment);
   /// Computes and validates the turbulent mixing parameter
   Real computeMixingParameter(unsigned int i_gap, unsigned int iz) const;
   /// Computes and validates the sweep-flow mixing parameter
   Real computeSweepFlowMixingParameter(unsigned int i_gap, unsigned int iz) const;
-  /// Computes Pressure Drop per channel for block iblock
-  void computeDP(int iblock);
-  /// Computes Pressure per channel for block iblock
-  void computeP(int iblock);
-  /// Computes and relaxes Enthalpy per channel for block iblock
-  void computeh(int iblock);
-  /// Solves the enthalpy conservation equation for block iblock
-  virtual void solveh(int iblock) = 0;
-  /// Relaxes the enthalpy of block iblock against its values before the enthalpy update
-  /// @param h_old The block enthalpy before the update, ordered by axial level then channel
-  void relaxh(int iblock, const std::vector<Real> & h_old);
-  /// Computes Temperature per channel for block iblock from the enthalpy
+  /// Computes Pressure Drop per channel for segment isegment
+  void computeDP(int isegment);
+  /// Computes Pressure per channel for segment isegment
+  void computeP(int isegment);
+  /// Computes and relaxes Enthalpy per channel for segment isegment
+  void computeh(int isegment);
+  /// Solves the enthalpy conservation equation for segment isegment
+  virtual void solveh(int isegment) = 0;
+  /// Relaxes the enthalpy of segment isegment against its values before the enthalpy update
+  /// @param h_old The segment enthalpy before the update, ordered by axial level then channel
+  void relaxh(int isegment, const std::vector<Real> & h_old);
+  /// Computes Temperature per channel for segment isegment from the enthalpy
   /// @return The normalized norm of (T - T_prev) divided by h_relaxation, so that the measure
   /// approximates the unrelaxed temperature change and h_relaxation does not redefine T_tol
-  Real computeT(int iblock);
+  Real computeT(int isegment);
   /// Returns the values of a solution field at axial levels first_node to last_node (inclusive),
   /// ordered by axial level then channel
   std::vector<Real> saveValues(const SolutionHandle & solution,
                                unsigned int first_node,
                                unsigned int last_node) const;
-  /// Computes Density per channel for block iblock
-  void computeRho(int iblock);
-  /// Computes Viscosity per channel for block iblock
-  void computeMu(int iblock);
-  /// Computes Residual Matrix based on the lateral momentum conservation equation for block iblock
-  void computeWijResidual(int iblock);
+  /// Computes Density per channel for segment isegment
+  void computeRho(int isegment);
+  /// Computes Viscosity per channel for segment isegment
+  void computeMu(int isegment);
+  /// Computes Residual Matrix based on the lateral momentum conservation equation for segment isegment
+  void computeWijResidual(int isegment);
   /// Function that computes the width of the duct cell that the peripheral subchannel i_ch sees
   virtual Real getSubChannelPeripheralDuctWidth(unsigned int i_ch) const = 0;
-  /// Computes Residual Vector based on the lateral momentum conservation equation for block iblock & updates flow variables based on current crossflow solution
-  libMesh::DenseVector<Real> residualFunction(int iblock, libMesh::DenseVector<Real> solution);
+  /// Computes Residual Vector based on the lateral momentum conservation equation for segment isegment & updates flow variables based on current crossflow solution
+  libMesh::DenseVector<Real> residualFunction(int isegment, libMesh::DenseVector<Real> solution);
   /// Computes solution of nonlinear equation using snes and provided a residual in a formFunction
-  PetscErrorCode petscSnesSolver(int iblock,
+  PetscErrorCode petscSnesSolver(int isegment,
                                  const libMesh::DenseVector<Real> & solution,
                                  libMesh::DenseVector<Real> & root);
   /// This is the residual Vector function in a form compatible with the SNES PETC solvers
   friend PetscErrorCode formFunction(SNES snes, Vec x, Vec f, void * ctx);
 
   /// Computes implicit solve using PetSc
-  PetscErrorCode implicitPetscSolve(int iblock);
+  PetscErrorCode implicitPetscSolve(int isegment);
 
   /**
    * Add the pseudo-time damping added_K_ij (Wij - Wij_iter) to the cross-momentum equation of the
@@ -192,11 +192,11 @@ protected:
    * @param M_wp          cross-momentum block acting on the pressure
    * @param b_w           cross-momentum right-hand side; added_K_ij Wij_iter is added to it
    * @param Wij_iter      crossflow at the current outer iterate
-   * @param iblock        axial block
+   * @param isegment      axial segment
    * @param inv_dtau      inverse of the pseudo-time step applied
    */
   PetscErrorCode addCrossflowDamping(
-      Mat M_ww, Mat M_wp, Vec b_w, Vec Wij_iter, int iblock, PetscScalar & inv_dtau);
+      Mat M_ww, Mat M_wp, Vec b_w, Vec Wij_iter, int isegment, PetscScalar & inv_dtau);
 
   /**
    * Add the damping of the inverse pseudo-time step inv_dtau to the cross-momentum equation:
@@ -260,8 +260,8 @@ protected:
 
   PetscErrorCode cleanUp();
   SubChannelMesh & _subchannel_mesh;
-  /// number of axial blocks
-  unsigned int _n_blocks;
+  /// number of axial segments
+  unsigned int _n_axial_segments;
   libMesh::DenseMatrix<Real> _DP;
   libMesh::DenseMatrix<Real> & _Wij;
   libMesh::DenseMatrix<Real> & _Wij_old;
@@ -273,7 +273,7 @@ protected:
   unsigned int _n_gaps;
   unsigned int _n_pins;
   unsigned int _n_channels;
-  unsigned int _block_size;
+  unsigned int _segment_size;
   /// axial location of nodes
   std::vector<Real> _z_grid;
   Real _one;
@@ -497,7 +497,7 @@ protected:
   /// Cross momentum conservation - advective (Eulerian) derivative
   Mat _cmc_advective_derivative_mat;
   Vec _cmc_advective_derivative_rhs;
-  /// Crossflow inertia L_ij S_ij rho* of each gap of the block, the coefficient of the
+  /// Crossflow inertia L_ij S_ij rho* of each gap of the segment, the coefficient of the
   /// pseudo-time derivative of the crossflow damping
   Vec _cmc_pseudo_time_inertia;
   /// Cross momentum conservation - friction force
@@ -530,12 +530,12 @@ protected:
   bool _amc_sys_mdot_pattern_set = false;
   bool _cmc_sys_Wij_pattern_set = false;
   bool _hc_sys_h_pattern_set = false;
-  /// Maximum pressure fixed-point update before solution relaxation over the blocks
+  /// Maximum pressure fixed-point update before solution relaxation over the segments
   Real _pressure_fixed_point_error = 1.0;
-  /// Per-block largest cross-momentum residual norm of the solve, which scales the crossflow
+  /// Per-segment largest cross-momentum residual norm of the solve, which scales the crossflow
   /// damping in the monolithic solve
   std::vector<Real> _crossflow_residual_ref;
-  /// Per-block factor, raised after monolithic linear-solve failures, that divides the crossflow
+  /// Per-segment factor, raised after monolithic linear-solve failures, that divides the crossflow
   /// pseudo-time step and so delays its growth
   std::vector<Real> _crossflow_pseudo_time_step_reduction;
   /// Number of monolithic linear-solve retries, each halving the crossflow pseudo-time step
