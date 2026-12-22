@@ -374,40 +374,55 @@ WCNSFVTurbulencePhysicsBase::addAuxiliaryVariables()
   }
 }
 
+std::vector<std::string>
+WCNSFVTurbulencePhysicsBase::turbulenceAuxExecuteOn() const
+{
+  // The linear segregated solvers assemble every system with EXEC_NONLINEAR, so the turbulent
+  // quantities are only refreshed once per outer iteration there
+  return isLinearPhysics() ? std::vector<std::string>{EXEC_TIMESTEP_BEGIN,
+                                                      EXEC_MULTISYSTEM_FIXED_POINT_ITERATION_END}
+                           : std::vector<std::string>{EXEC_NONLINEAR};
+}
+
+bool
+WCNSFVTurbulencePhysicsBase::isLinearPhysics() const
+{
+  // Not future-proof
+  return dynamic_cast<const WCNSLinearFVTurbulencePhysics *>(this);
+}
+
+void
+WCNSFVTurbulencePhysicsBase::addTurbulentViscosityAuxKernel()
+{
+  const std::string u_names[3] = {"u", "v", "w"};
+
+  auto params = getFactory().getValidParams("kEpsilonViscosityAux");
+  assignBlocks(params, _blocks);
+
+  params.set<AuxVariableName>("variable") = _turbulent_viscosity_name;
+  params.set<MooseFunctorName>(NS::density) = _flow_equations_physics->densityName();
+  params.set<MooseFunctorName>(NS::mu) = _flow_equations_physics->dynamicViscosityName();
+  params.set<MooseFunctorName>(NS::TKE) = _tke_name;
+  params.set<MooseFunctorName>(NS::TKED) = _tked_name;
+  params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
+  params.set<MooseEnum>("wall_treatment") = _wall_treatment_eps;
+  for (const auto d : make_range(dimension()))
+    params.set<MooseFunctorName>(u_names[d]) = _velocity_names[d];
+
+  params.set<bool>("newton_solve") = !isLinearPhysics();
+  params.applySpecificParameters(parameters(), {"C_mu", "bulk_wall_treatment", "mu_t_ratio_max"});
+  params.set<ExecFlagEnum>("execute_on") = turbulenceAuxExecuteOn();
+
+  getProblem().addAuxKernel("kEpsilonViscosityAux", name() + "_viscosity_aux", params);
+}
+
 void
 WCNSFVTurbulencePhysicsBase::addAuxiliaryKernels()
 {
-  const std::string u_names[3] = {"u", "v", "w"};
-  // Not future-proof
-  const bool is_linear = dynamic_cast<WCNSLinearFVTurbulencePhysics *>(this);
-  // The linear segregated solvers assemble every system with EXEC_NONLINEAR, so the turbulent
-  // quantities are only refreshed once per outer iteration there
-  const auto aux_execute_on =
-      is_linear ? std::vector<std::string>{EXEC_TIMESTEP_BEGIN,
-                                           EXEC_MULTISYSTEM_FIXED_POINT_ITERATION_END}
-                : std::vector<std::string>{EXEC_NONLINEAR};
+  const auto aux_execute_on = turbulenceAuxExecuteOn();
 
   if (_turbulence_model == "k-epsilon" && getParam<bool>("mu_t_as_aux_variable"))
-  {
-    auto params = getFactory().getValidParams("kEpsilonViscosityAux");
-    assignBlocks(params, _blocks);
-
-    params.set<AuxVariableName>("variable") = _turbulent_viscosity_name;
-    params.set<MooseFunctorName>(NS::density) = _flow_equations_physics->densityName();
-    params.set<MooseFunctorName>(NS::mu) = _flow_equations_physics->dynamicViscosityName();
-    params.set<MooseFunctorName>(NS::TKE) = _tke_name;
-    params.set<MooseFunctorName>(NS::TKED) = _tked_name;
-    params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
-    params.set<MooseEnum>("wall_treatment") = _wall_treatment_eps;
-    for (const auto d : make_range(dimension()))
-      params.set<MooseFunctorName>(u_names[d]) = _velocity_names[d];
-
-    params.set<bool>("newton_solve") = !is_linear;
-    params.applySpecificParameters(parameters(), {"C_mu", "bulk_wall_treatment", "mu_t_ratio_max"});
-    params.set<ExecFlagEnum>("execute_on") = aux_execute_on;
-
-    getProblem().addAuxKernel("kEpsilonViscosityAux", name() + "_viscosity_aux", params);
-  }
+    addTurbulentViscosityAuxKernel();
   if (_turbulence_model == "k-epsilon" && _has_energy_equation &&
       getParam<bool>("k_eff_t_as_aux_variable"))
   {
