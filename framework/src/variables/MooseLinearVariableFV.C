@@ -278,10 +278,24 @@ MooseLinearVariableFV<OutputType>::evaluateDot(const ElemArg &, const StateArg &
 
 template <>
 ADReal
-MooseLinearVariableFV<Real>::evaluateDot(const ElemArg & /*elem_arg*/,
-                                         const StateArg & /*state*/) const
+MooseLinearVariableFV<Real>::evaluateDot(const ElemArg & elem_arg, const StateArg & state) const
 {
-  timeIntegratorError();
+  if (!_time_integrator)
+    timeIntegratorError();
+  libmesh_ignore(state);
+  mooseAssert(state.state == 0,
+              "We do not currently support any time derivative evaluations other than for the "
+              "current time-step");
+
+  // The linear system time derivative contributions with unit factors at every state,
+  // du/dt = a u - b(u_old, u_older), so that this is the same discrete time derivative that the
+  // linear finite volume time kernels assemble
+  const auto dof = elem_arg.elem->dof_number(_sys_num, this->_var_num, 0);
+  const std::vector<Real> unit_factors(_time_integrator->numStatesRequired(), 1.0);
+  const Real u = (*this->_sys.currentSolution())(dof);
+  const Real a = _time_integrator->timeDerivativeMatrixContribution(1.0);
+  const Real b = _time_integrator->timeDerivativeRHSContribution(dof, unit_factors);
+  return a * u - b;
 }
 
 template <typename OutputType>

@@ -12,6 +12,7 @@
 #include "SegregatedSolverUtils.h"
 #include "LinearSystem.h"
 #include "Executioner.h"
+#include "LinearWCNSFVMassTimeDerivative.h"
 
 InputParameters
 LinearAssemblySegregatedSolve::validParams()
@@ -1028,13 +1029,15 @@ LinearAssemblySegregatedSolve::linkRhieChowUserObject()
   _rc_uo->linkMomentumPressureSystems(
       _momentum_systems, _pressure_system, _momentum_system_numbers);
 
+  // The coupling fields come first: a pressure-dependent boundary density reaches the pressure
+  // boundary conditions during the face flux initialization, and LinearFVPressureFluxBC reads Ainv
+  _rc_uo->initCouplingField();
   // Initialize the face velocities in the RC object. On recover and checkpoint restart, the face
   // mass flux is restored from the checkpoint and must not be overwritten by a reconstruction from
   // the cell velocities, which is not the Rhie-Chow flux the previous run would have continued
   // with.
   if (!_app.isRecovering() && !_app.isRestarting())
     _rc_uo->initFaceMassFlux();
-  _rc_uo->initCouplingField();
 }
 
 std::vector<std::pair<unsigned int, Real>>
@@ -1751,6 +1754,34 @@ LinearAssemblySegregatedSolve::setupResidualStorage() const
 void
 LinearAssemblySegregatedSolve::setupPressurePin()
 {
+  // The query casts without checking the type, so fetch the base class and filter
+  std::vector<LinearFVElementalKernel *> pressure_kernels;
+  _problem.theWarehouse()
+      .query()
+      .condition<AttribSysNum>(_pressure_sys_number)
+      .condition<AttribSystem>("LinearFVElementalKernel")
+      .condition<AttribThread>(0)
+      .queryInto(pressure_kernels);
+  if (std::any_of(pressure_kernels.begin(),
+                  pressure_kernels.end(),
+                  [](const auto * const kernel)
+                  { return dynamic_cast<const LinearWCNSFVMassTimeDerivative *>(kernel); }))
+  {
+    // The pin fixes the pressure in one cell and turns its continuity equation into a mass
+    // source, which defeats the mass time derivative: in a closed domain the pressure level is
+    // set by the total mass instead.
+    if (_pin_pressure)
+      paramError("pin_pressure",
+                 "The pressure cannot be pinned with the weakly-compressible mass time "
+                 "derivative, because the pin acts as a mass source.");
+    // On the first outer iteration of a time step the stored density still has the old
+    // temperature, so the density time derivative only takes effect from the second iteration on
+    if (_num_iterations < 2)
+      paramWarning("num_iterations",
+                   "The weakly-compressible mass time derivative needs at least two outer "
+                   "iterations per time step to see the change of the density.");
+  }
+
   if (_pin_pressure)
     _pressure_pin_dof = NS::FV::findPointDoFID(_problem.getVariable(0, "pressure"),
                                                _problem.mesh(),

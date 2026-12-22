@@ -39,6 +39,10 @@ public:
    */
   DualReferenceWrapper(H & reference) : _reference(reference), _copy(reference) {}
   /**
+   * Binding a temporary is rejected
+   */
+  DualReferenceWrapper(std::remove_const_t<H> && reference) = delete;
+  /**
    * Copy constructor
    */
   DualReferenceWrapper(const DualReferenceWrapper<H, D> & object)
@@ -92,6 +96,10 @@ public:
    * @param reference The host reference of the variable to store
    */
   ReferenceWrapper(T & reference) : DualReferenceWrapper<T, T>(reference) {}
+  /**
+   * Binding a temporary is rejected
+   */
+  ReferenceWrapper(std::remove_const_t<T> && reference) = delete;
   /**
    * Copy constructor
    */

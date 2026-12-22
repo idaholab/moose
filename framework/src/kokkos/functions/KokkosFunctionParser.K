@@ -314,6 +314,7 @@ RPNEvaluator::RPNEvaluator(const RPNEvaluator & evaluator)
   : _rpn(evaluator._rpn),
     _numbers(evaluator._numbers),
     _variables(evaluator._variables),
+    _pointers(evaluator._pointers),
     _num_scalars(evaluator._num_scalars),
     _num_fields(evaluator._num_fields),
     _num_properties(evaluator._num_properties),

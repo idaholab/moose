@@ -446,8 +446,14 @@ FESystem::getVectorDofADValue(const dof_id_type dof, TagID tag, const Real seed)
 {
   ADReal value = _vectors[tag][dof];
 
+  // The value has no derivatives yet, so the seeded DOF is the only entry
   if (seed != 0)
-    value.derivatives().insert(dof) = seed;
+  {
+    auto & derivatives = value.derivatives();
+    derivatives.resize(1);
+    derivatives.raw_index(0) = dof;
+    derivatives.raw_at(0) = seed;
+  }
 
   return value;
 }
@@ -472,6 +478,11 @@ FESystem::getVectorQpADValue(const ElementInfo info,
 
     for (unsigned int i = 0; i < n_dofs; ++i)
       value += getVectorDofADValue(getElemLocalDofIndex(info.id, i, var), tag, seed) * phi(i, qp);
+
+    // Use the cached value so that the residual does not depend on whether derivatives are
+    // computed. The compiler may contract the Real arithmetic of the cache into fused multiply-adds
+    // that the ADReal arithmetic above cannot use, so the two can differ in the last bit.
+    value.value() = getVectorQpValue(info, offset + qp, var, tag);
   }
 
   return value;
@@ -501,6 +512,11 @@ FESystem::getVectorQpADGrad(const ElementInfo info,
           getVectorDofADValue(getElemLocalDofIndex(info.id, i, var), tag, seed) * grad_phi(i, qp);
 
     grad = jacobian * grad;
+
+    // Use the cached value for the same reason as in getVectorQpADValue
+    const auto & cached_grad = getVectorQpGrad(info, offset + qp, var, tag);
+    for (unsigned int d = 0; d < Moose::dim; ++d)
+      grad(d).value() = cached_grad(d);
   }
 
   return grad;
