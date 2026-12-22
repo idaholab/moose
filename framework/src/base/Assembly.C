@@ -76,6 +76,31 @@ coordTransformFactor(const MooseMesh & mesh,
     MooseMeshUtils::coordTransformFactor(point, factor, coord_type, libMesh::invalid_uint);
 }
 
+namespace
+{
+/**
+ * The order of the Lagrange helper FE objects. The helpers supply only the geometric map, which
+ * libMesh computes from the order of each element. So the helper order must only be valid on every
+ * element. SECOND, where every element supports it, lets the helpers share their FE objects with
+ * second-order variables. A mesh without elements gets FIRST, which every element supports, because
+ * some problems add their elements after the assembly objects exist.
+ */
+Order
+helperOrder(const MooseMesh & mesh)
+{
+  int order = SECOND;
+  bool has_elems = false;
+  for (const auto * const elem : mesh.getMesh().active_local_element_ptr_range())
+  {
+    order = std::min(order, static_cast<int>(elem->supported_nodal_order()));
+    has_elems = true;
+  }
+  mesh.comm().min(order);
+  mesh.comm().max(has_elems);
+  return has_elems ? static_cast<Order>(order) : FIRST;
+}
+}
+
 Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
   : _sys(sys),
     _subproblem(_sys.subproblem()),
@@ -88,8 +113,7 @@ Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
     _tid(tid),
     _mesh(sys.mesh()),
     _mesh_dimension(_mesh.dimension()),
-    _helper_type(
-        FEType(_mesh.hasSecondOrderElements() ? SECOND : FIRST, LAGRANGE).set_p_refinement(false)),
+    _helper_type(FEType(helperOrder(_mesh), LAGRANGE).set_p_refinement(false)),
     _user_added_fe_of_helper_type(false),
     _user_added_fe_face_of_helper_type(false),
     _user_added_fe_face_neighbor_of_helper_type(false),
@@ -142,7 +166,7 @@ Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
     _calculate_ad_coord(false),
     _prepared_for_p_refinement(false)
 {
-  const Order helper_order = _mesh.hasSecondOrderElements() ? SECOND : FIRST;
+  const Order helper_order = _helper_type.order;
   _building_helpers = true;
   // Build fe's for the helpers
   buildFE(_helper_type);
