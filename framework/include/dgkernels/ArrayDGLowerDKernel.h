@@ -42,6 +42,12 @@ public:
   const MooseVariableFEBase & lowerDVariable() const { return _lowerd_var; }
 
   /**
+   * Skips the block subset check for the lower-dimensional variable. That variable lives on the
+   * interior lower-dimensional subdomains, which the constructor checks.
+   */
+  void checkVariable(const MooseVariableBase & variable) const override;
+
+  /**
    * Computes the residual for this element, the neighbor and the lower-d element
    */
   virtual void computeResidual() override;
