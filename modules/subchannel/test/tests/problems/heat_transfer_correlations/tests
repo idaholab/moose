@@ -11,6 +11,12 @@
       capabilities = 'method!=dbg'
       abs_zero = 1e-5
       rel_err = 5e-5
+      # With water the inlet conduction is about 1e-3 W, a nearly cancelling difference of node
+      # enthalpies of about 1e5 J/kg, so it varies by up to 2.4e-4 relative across builds and
+      # --restep while every other column agrees to well within rel_err
+      override_columns = 'power_inlet_conduction'
+      override_rel_err = '2e-3'
+      override_abs_zero = '1e-5'
       valgrind = NONE
       recover = false
       max_parallel = 1
@@ -25,6 +31,12 @@
       capabilities = 'method!=dbg'
       abs_zero = 1e-5
       rel_err = 5e-5
+      # With water the inlet conduction is about 1e-3 W, a nearly cancelling difference of node
+      # enthalpies of about 1e5 J/kg, so it varies by up to 2.4e-4 relative across builds and
+      # --restep while every other column agrees to well within rel_err
+      override_columns = 'power_inlet_conduction'
+      override_rel_err = '2e-3'
+      override_abs_zero = '1e-5'
       valgrind = NONE
       recover = false
       max_parallel = 1
@@ -39,6 +51,12 @@
       capabilities = 'method!=dbg'
       abs_zero = 1e-5
       rel_err = 5e-5
+      # With water the inlet conduction is about 1e-3 W, a nearly cancelling difference of node
+      # enthalpies of about 1e5 J/kg, so it varies by up to 2.4e-4 relative across builds and
+      # --restep while every other column agrees to well within rel_err
+      override_columns = 'power_inlet_conduction'
+      override_rel_err = '2e-3'
+      override_abs_zero = '1e-5'
       valgrind = NONE
       recover = false
       max_parallel = 1

@@ -54,14 +54,14 @@ SCMInletConductionHeatRatePostprocessor::execute()
 
   // Only the triangular assembly assembles axial heat conduction. A quadrilateral assembly has no
   // conduction term, so none of its heat leaves through the inlet this way.
-  if (!dynamic_cast<TriSubChannel1PhaseProblem *>(&_fe_problem))
+  const auto tri_problem = dynamic_cast<TriSubChannel1PhaseProblem *>(&_fe_problem);
+  if (!tri_problem)
   {
     _value = 0.0;
     return;
   }
 
   const auto n_channels = _mesh.getNumOfChannels();
-  const auto & z_grid = _mesh.getZGrid();
   const auto * fp = scm_problem->getSinglePhaseFluidProperties();
   auto h_soln = SolutionHandle(_fe_problem.getVariable(0, "h"));
   auto T_soln = SolutionHandle(_fe_problem.getVariable(0, "T"));
@@ -69,27 +69,20 @@ SCMInletConductionHeatRatePostprocessor::execute()
   auto S_soln = SolutionHandle(_fe_problem.getVariable(0, "S"));
   const Real P_out = scm_problem->getOutletPressure();
 
-  // The thermal diffusivity k / cp of the enthalpy equation, evaluated as the solver does
-  auto diffusivity = [&](const Node * node)
-  {
-    const Real p = P_soln(node) + P_out;
-    const Real T = T_soln(node);
-    return fp->k_from_p_T(p, T) / fp->cp_from_p_T(p, T);
-  };
-
-  // The conduction flux of the first cell, with the diffusivity interpolation and the exact cell
-  // average of the flow area that the enthalpy assembly uses. A positive value leaves the assembly,
-  // since the first node is hotter than the prescribed inlet.
+  // The conduction flux (k / cp) S dh/dz through the inlet face, with the one-sided gradient that
+  // the enthalpy assembly uses there. A positive value leaves the assembly, since the first node is
+  // hotter than the prescribed inlet.
+  const auto [first, weights] = tri_problem->computeAxialGradientWeights(0);
   Real heat_rate = 0.0;
   for (const auto i_ch : make_range(n_channels))
   {
     const auto * node_in = _mesh.getChannelNode(i_ch, 0);
-    const auto * node_out = _mesh.getChannelNode(i_ch, 1);
-    const Real dz = z_grid[1] - z_grid[0];
-    const Real S_face = 0.5 * (S_soln(node_in) + S_soln(node_out));
-    const Real diff_face =
-        scm_problem->interpolateFaceValue(diffusivity(node_out), diffusivity(node_in));
-    heat_rate += diff_face * S_face * (h_soln(node_out) - h_soln(node_in)) / dz;
+    const Real p = P_soln(node_in) + P_out;
+    const Real T = T_soln(node_in);
+    Real dh_dz = 0.0;
+    for (const auto m : index_range(weights))
+      dh_dz += weights[m] * h_soln(_mesh.getChannelNode(i_ch, first + m));
+    heat_rate += fp->k_from_p_T(p, T) / fp->cp_from_p_T(p, T) * S_soln(node_in) * dh_dz;
   }
 
   _value = heat_rate;

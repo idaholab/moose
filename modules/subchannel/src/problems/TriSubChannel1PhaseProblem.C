@@ -330,6 +330,22 @@ TriSubChannel1PhaseProblem::computeConductionDiffusivity(const Node * node) cons
   return _fp->k_from_p_T(P, T) / _fp->cp_from_p_T(P, T);
 }
 
+std::pair<unsigned int, std::array<Real, 3>>
+TriSubChannel1PhaseProblem::computeAxialGradientWeights(unsigned int iz) const
+{
+  const auto & z_grid = _subchannel_mesh.getZGrid();
+  const unsigned int first = (iz == 0) ? 0 : iz - 1;
+  // Derivative at z of the quadratic through the three nodes (Lagrange interpolation)
+  const auto z = z_grid[iz];
+  const auto z0 = z_grid[first];
+  const auto z1 = z_grid[first + 1];
+  const auto z2 = z_grid[first + 2];
+  return {first,
+          {(2.0 * z - z1 - z2) / ((z0 - z1) * (z0 - z2)),
+           (2.0 * z - z0 - z2) / ((z1 - z0) * (z1 - z2)),
+           (2.0 * z - z0 - z1) / ((z2 - z0) * (z2 - z1))}};
+}
+
 void
 TriSubChannel1PhaseProblem::solveh(int iblock)
 {
@@ -491,28 +507,36 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
           add_term(-conductance, other_ch);
         }
 
-        // Axial heat conduction, with the stencil of the implicit solve: the diffusivity is
-        // interpolated and the flow area averaged over the cells below and above the outlet node,
-        // whose enthalpy is the unknown of this row
-        const auto diff_out = computeConductionDiffusivity(node_out);
-        const auto cond_down =
-            computeInterpolatedValue(diff_out, computeConductionDiffusivity(node_in)) * 0.5 *
-            ((*_S_flow_soln)(node_in) + (*_S_flow_soln)(node_out)) / dz;
-        diagonal += cond_down;
-        rhs += cond_down * h_in;
-
-        unsigned int nz = _subchannel_mesh.getNumOfAxialCells();
-        // compute the axial heat conduction between current and upper axial node
-        if (iz < nz)
+        // Axial heat conduction through the two faces of the cell, with the stencil of the
+        // implicit solve. Adds sign times the conductive enthalpy rate (k / cp) S dh/dz at face j
+        // to the left-hand side of this row
+        const auto add_face_conduction = [&](unsigned int j, Real sign)
         {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto dz_up = z_grid[iz + 1] - z_grid[iz];
-          const auto cond_up =
-              computeInterpolatedValue(computeConductionDiffusivity(node_top), diff_out) * 0.5 *
-              ((*_S_flow_soln)(node_out) + (*_S_flow_soln)(node_top)) / dz_up;
-          diagonal += cond_up;
-          rhs += cond_up * (*_h_soln)(node_top);
-        }
+          const auto * node_face = _subchannel_mesh.getChannelNode(i_ch, j);
+          const auto c =
+              sign * computeConductionDiffusivity(node_face) * (*_S_flow_soln)(node_face);
+          const auto [first, weights] = computeAxialGradientWeights(j);
+          for (const auto m : index_range(weights))
+          {
+            if (first + m == iz)
+              diagonal += c * weights[m];
+            else
+              rhs -= c * weights[m] * (*_h_soln)(_subchannel_mesh.getChannelNode(i_ch, first + m));
+          }
+        };
+        add_face_conduction(iz - 1, 1.0);
+        // The outlet face is adiabatic (see the implicit branch)
+        if (iz < _subchannel_mesh.getNumOfAxialCells())
+          add_face_conduction(iz, -1.0);
+        // The central face gradients give the outlet enthalpy only the diagonal c / (2 dz), with
+        // c = (k / cp) S, against 2 c / dz for the compact two-point stencil, and the sweep then
+        // diverges at low cell Peclet number. Relaxing the outlet enthalpy toward its previous
+        // iterate with the difference, 3 c / (2 dz), restores that diagonal; the term vanishes
+        // at convergence, so it does not change the converged solution
+        const auto relax =
+            1.5 * computeConductionDiffusivity(node_out) * (*_S_flow_soln)(node_out) / dz;
+        diagonal += relax;
+        rhs += relax * (*_h_soln)(node_out);
 
         const auto h_out = rhs / diagonal;
         if (h_out < 0)
@@ -653,120 +677,47 @@ TriSubChannel1PhaseProblem::solveh(int iblock)
         LibmeshPetscCall(MatSetValues(
             _hc_advective_derivative_mat, 1, &row_at, 1, &col_at, &value_at, ADD_VALUES));
 
-        // Axial heat conduction
-        auto * node_center = _subchannel_mesh.getChannelNode(i_ch, iz);
-        auto K_center = thermalConductivity(node_center);
-        auto cp_center = specificHeat(node_center);
-        auto diff_center = K_center / (cp_center + 1e-15);
-
-        if (iz == first_node)
+        // Axial heat conduction: the balance of cell iz takes the conductive enthalpy rate
+        // (k / cp) S dh/dz at its bottom and top faces, nodes iz - 1 and iz. Node values are face
+        // values, so the diffusivity and flow area need no interpolation, and the gradient is the
+        // second-order three-point derivative at the node: central at interior nodes and one-sided
+        // at the inlet, where the enthalpy is prescribed. Each face flux enters the two cells it
+        // separates with opposite signs, so the conduction is conservative. Enthalpies outside the
+        // block are known values and go to the right-hand side.
+        PetscInt row_ac = i_ch + _n_channels * iz_ind;
+        const auto add_face_conduction = [&](unsigned int j, Real sign)
         {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom = thermalConductivity(node_bottom);
-          auto K_top = thermalConductivity(node_top);
-          auto cp_bottom = specificHeat(node_bottom);
-          auto cp_top = specificHeat(node_top);
-          auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
-          auto diff_top = K_top / (cp_top + 1e-15);
-
-          auto dz_up = _z_grid[iz + 1] - _z_grid[iz];
-          auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
-          // Exact cell averages of the linearly varying flow area
-          auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
-          auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
-          auto diff_up = computeInterpolatedValue(diff_top, diff_center);
-          auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
-
-          // Diagonal  value
-          PetscInt row_at = i_ch + _n_channels * iz_ind;
-          PetscInt col_at = i_ch + _n_channels * iz_ind;
-          PetscScalar value_at = diff_up * S_up / dz_up + diff_down * S_down / dz_down;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-
-          // Bottom value
-          value_at = 1.0 * diff_down * S_down / dz_down * (*_h_soln)(node_bottom);
-          LibmeshPetscCall(
-              VecSetValues(_hc_axial_heat_conduction_rhs, 1, &row_at, &value_at, ADD_VALUES));
-
-          // Top value
-          col_at = i_ch + _n_channels * (iz_ind + 1);
-          value_at = -diff_up * S_up / dz_up;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-        }
-        else if (iz == last_node)
-        {
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom = thermalConductivity(node_bottom);
-          auto cp_bottom = specificHeat(node_bottom);
-          auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
-
-          auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
-          auto S_down = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_bottom));
-          auto diff_down = 0.5 * (diff_center + diff_bottom);
-
-          // Diagonal  value
-          PetscInt row_at = i_ch + _n_channels * iz_ind;
-          PetscInt col_at = i_ch + _n_channels * iz_ind;
-          PetscScalar value_at = diff_down * S_down / dz_down;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-
-          // Bottom value
-          col_at = i_ch + _n_channels * (iz_ind - 1);
-          value_at = -diff_down * S_down / dz_down;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-
-          // No conduction term for the outlet face: the two entries above are equal and opposite,
-          // so the row conducts only with the cell below and the outlet is modeled as adiabatic
-          // (zero enthalpy gradient). This neglects conduction into an outlet plenum, which is not
-          // part of the domain, and it is why the conduction of the block loses heat only through
-          // the inlet, where the enthalpy is prescribed (see
-          // SCMInletConductionHeatRatePostprocessor). The outflow enthalpy the flow itself carries
-          // is already in the advective term, whose diagonal holds mdot of this face for every cell
-          // including this one.
-        }
-        else
-        {
-          auto * node_top = _subchannel_mesh.getChannelNode(i_ch, iz + 1);
-          auto * node_bottom = _subchannel_mesh.getChannelNode(i_ch, iz - 1);
-          auto K_bottom = thermalConductivity(node_bottom);
-          auto K_top = thermalConductivity(node_top);
-          auto cp_bottom = specificHeat(node_bottom);
-          auto cp_top = specificHeat(node_top);
-          auto diff_bottom = K_bottom / (cp_bottom + 1e-15);
-          auto diff_top = K_top / (cp_top + 1e-15);
-
-          auto dz_up = _z_grid[iz + 1] - _z_grid[iz];
-          auto dz_down = _z_grid[iz] - _z_grid[iz - 1];
-          // Exact cell averages of the linearly varying flow area
-          auto S_up = 0.5 * ((*_S_flow_soln)(node_center) + (*_S_flow_soln)(node_top));
-          auto S_down = 0.5 * ((*_S_flow_soln)(node_bottom) + (*_S_flow_soln)(node_center));
-          auto diff_up = computeInterpolatedValue(diff_top, diff_center);
-          auto diff_down = computeInterpolatedValue(diff_center, diff_bottom);
-
-          // Diagonal value
-          PetscInt row_at = i_ch + _n_channels * iz_ind;
-          PetscInt col_at = i_ch + _n_channels * iz_ind;
-          PetscScalar value_at = diff_up * S_up / dz_up + diff_down * S_down / dz_down;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-
-          // Bottom value
-          col_at = i_ch + _n_channels * (iz_ind - 1);
-          value_at = -diff_down * S_down / dz_down;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-
-          // Top value
-          col_at = i_ch + _n_channels * (iz_ind + 1);
-          value_at = -diff_up * S_up / dz_up;
-          LibmeshPetscCall(MatSetValues(
-              _hc_axial_heat_conduction_mat, 1, &row_at, 1, &col_at, &value_at, INSERT_VALUES));
-        }
+          const auto * node_face = _subchannel_mesh.getChannelNode(i_ch, j);
+          const auto c = sign * thermalConductivity(node_face) / (specificHeat(node_face) + 1e-15) *
+                         (*_S_flow_soln)(node_face);
+          const auto [first, weights] = computeAxialGradientWeights(j);
+          for (const auto m : index_range(weights))
+          {
+            const auto im = first + m;
+            PetscScalar value_ac = c * weights[m];
+            if (im >= first_node && im <= last_node)
+            {
+              PetscInt col_ac = i_ch + _n_channels * (im - first_node);
+              LibmeshPetscCall(MatSetValues(
+                  _hc_axial_heat_conduction_mat, 1, &row_ac, 1, &col_ac, &value_ac, ADD_VALUES));
+            }
+            else
+            {
+              value_ac *= -(*_h_soln)(_subchannel_mesh.getChannelNode(i_ch, im));
+              LibmeshPetscCall(
+                  VecSetValues(_hc_axial_heat_conduction_rhs, 1, &row_ac, &value_ac, ADD_VALUES));
+            }
+          }
+        };
+        add_face_conduction(iz - 1, 1.0);
+        // No conduction term for the top face of the block, which is modeled as adiabatic (zero
+        // enthalpy gradient). This neglects conduction into an outlet plenum, which is not part of
+        // the domain, and it is why the conduction of the block loses heat only through the inlet,
+        // where the enthalpy is prescribed (see SCMInletConductionHeatRatePostprocessor). The
+        // outflow enthalpy the flow itself carries is already in the advective term, whose
+        // diagonal holds mdot of this face for every cell including this one.
+        if (iz != last_node)
+          add_face_conduction(iz, -1.0);
 
         // Radial Terms
         unsigned int counter = 0;

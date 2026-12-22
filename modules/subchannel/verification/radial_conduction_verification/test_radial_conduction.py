@@ -190,12 +190,11 @@ class TestRadialConductionVerification(unittest.TestCase):
                 fh.write(f"{x:.6f},{y:.6f},{a:.6f},{b:.6f}\n")
 
         # The heated and cooled sides span about 25 K; the solver and the network agree to about
-        # 3e-3 K. The remainder is the small diversion crossflow that the converged solver
-        # develops over the hydrodynamic development length and the network does not model; it
-        # decreases as Kij^-0.5 and is the same for the segregated and monolithic solvers. Kij is
-        # set near the largest value this solve still converges at, to make that remainder as
-        # small as possible. 5e-3 K is a fifth of a percent of the spread, so a doubled or halved
-        # gap conductance (about 4 K) fails
+        # 2e-3 K, the same for the segregated and monolithic solvers. Part of the remainder is the
+        # small diversion crossflow that the converged solver develops over the hydrodynamic
+        # development length and the network does not model; raising Kij from 5e11 to 5e13
+        # reduces the difference only to 1.7e-3 K. 5e-3 K is a fifth of a percent of the spread,
+        # so a doubled or halved gap conductance (about 4 K) fails
         self.assertGreater(spread, 20.0)
         self.assertLess(
             error, 5e-3, f"Largest difference from the network: {error:.3e} K"

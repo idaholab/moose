@@ -241,8 +241,7 @@ limit $0.5 + Pe/12$ is used. The cell Peclet number depends on the equation:
 - enthalpy: $Pe = \operatorname{sign}(\dot{m})\, \dot{m}\, Dhy\, c_p / (k\, S)$;
 - lateral momentum, the inlet-to-outlet interpolation of $\bar{\rho}$, the flow area of the axial
   pressure force, and the storage volume of the enthalpy equation: the fixed value $Pe = 0.5$, so
-  $\alpha \approx 0.54$ for `exponential`;
-- axial heat conduction, for $k/c_p$ and the flow area of each face: $Pe = 0$, so $\alpha = 0.5$ for `exponential`.
+  $\alpha \approx 0.54$ for `exponential`.
 
 The quantities used to evaluate these Peclet numbers are themselves interpolated with $Pe = 0.5$.
 The enthalpy Peclet number is evaluated for each subchannel cell, so the two subchannels of a gap
@@ -263,9 +262,12 @@ subchannel, so the heat leaving one subchannel enters the other. The cell-center
 `interpolation_scheme`. With `upwind` radial conduction uses the enthalpies of the inlet face, so
 it is explicit in the axial direction and stable only while the conduction over a cell is small
 compared with the axial advection; `central_difference` and `exponential` keep part of it implicit.
-Axial heat conduction is written in enthalpy, with $k/c_p$ and the flow area interpolated
-to the faces of the cell. The explicit and implicit solvers use the same weight $\alpha$ for these
-terms.
+Axial heat conduction is written in enthalpy. Like the axial enthalpy flux, the conductive flux is
+evaluated at the faces of the cell from face values of $k/c_p$ and the flow area, so it needs no
+interpolation. The enthalpy gradient at a face is the derivative of the quadratic through three
+nodes: central, through nodes $k-1$, $k$, $k+1$, at interior faces, and one-sided, through nodes 0,
+1, 2, at the inlet face, where the enthalpy is prescribed. Both are second order on nonuniform
+grids. The explicit and implicit solvers use the same stencil.
 
 - Conservation of mass:
 
@@ -478,8 +480,8 @@ has the row $w_{ij,k} = 0$. In matrix form,
 + \sum_{j} w_{ij,k}'\left(h_{i} - h_{j}\right)_{k-1/2} \\
 &= \left\langle q' \right\rangle_{i,k} \Delta Z
 - \sum_{j} \left(\frac{k}{c_p}\right)_{ij} \frac{S_{ij,k}\, \eta_{ij}}{L_{ij}} \left(h_{i,k} - h_{j,k}\right)
-+ \left(\frac{k}{c_p}\,S\right)_{i,k+1/2} \frac{h_{i,k+1} - h_{i,k}}{\Delta Z_{k+1}}
-- \left(\frac{k}{c_p}\,S\right)_{i,k-1/2} \frac{h_{i,k} - h_{i,k-1}}{\Delta Z_{k}},
++ \left(\frac{k}{c_p}\,S\,\frac{\partial h}{\partial z}\right)_{i,k}
+- \left(\frac{k}{c_p}\,S\,\frac{\partial h}{\partial z}\right)_{i,k-1},
 \end{aligned}
 \end{equation}
 
@@ -493,8 +495,9 @@ quadrilateral assembly, and $1/6$ for center and corner and $1/4$ for edge subch
 triangular assembly. The radial and axial conduction terms on the right are assembled for the
 triangular assembly only. The radial term uses the harmonic mean of $k/c_p$ at the inlet nodes of
 the two subchannels, the shape factor $\eta_{ij} = 0.66\,(p/D)\,(g_{ij}/D)^{-0.3}$, and the distance
-$L_{ij}$ between the subchannel centers. The axial term has no upper part in the top cell of a
-block, so that face is adiabatic. The triangular assembly also adds the duct heat and, for
+$L_{ij}$ between the subchannel centers. The axial term evaluates the face fluxes with the
+three-point gradients described above, and its flux through the top face of a block is zero, so that
+face is adiabatic. The triangular assembly also adds the duct heat and, for
 wire-wrapped pins, the sweep flow of the peripheral subchannels to the right-hand side. In matrix
 form,
 
@@ -517,7 +520,7 @@ The heat added by the pins and the duct leaves the assembly through two paths:
 \label{energy-balance}
 \underbrace{Q_{pins} + Q_{duct}}_\text{heat added}
 = \underbrace{\sum_{i} \dot{m}_i(out)\,h_i(out) - \sum_{i} \dot{m}_i(in)\,h_i(in)}_\text{enthalpy flow rate rise}
-+ \underbrace{\sum_{i} \left(\frac{k}{c_p}\right)_{i} S_{i} \frac{h_i(1) - h_i(0)}{\Delta z_1}}_\text{axial conduction out of the inlet}
++ \underbrace{\sum_{i} \left(\frac{k}{c_p}\,S\,\frac{\partial h}{\partial z}\right)_{i,0}}_\text{axial conduction out of the inlet}
 \end{equation}
 
 The first term on the right is the enthalpy the flow carries out of the outlet, computed by
