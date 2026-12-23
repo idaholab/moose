@@ -1,0 +1,20 @@
+[Tests]
+  design = 'Quadrature/index.md'
+  issues = '#34781'
+
+  [set_points_resets_weights]
+    type = GoogleTest
+    unit_test = ArbitraryQuadratureTest.setPointsResetsWeights
+    requirement = 'The arbitrary quadrature rule shall give unit weights to newly set points instead of keeping the weights of the previous points.'
+  []
+  [face_reference_points]
+    type = GoogleTest
+    unit_test = ArbitraryFaceReinitTest.usesReferencePoints
+    requirement = 'The system shall evaluate the face quadrature of an element side at reference points supplied for that side.'
+  []
+  [face_weights_unscaled]
+    type = GoogleTest
+    unit_test = ArbitraryFaceReinitTest.keepsArbitraryFaceWeights
+    requirement = 'The system shall not scale the weights of an arbitrary face quadrature rule by the multipliers of a quadrature weight interface.'
+  []
+[]
