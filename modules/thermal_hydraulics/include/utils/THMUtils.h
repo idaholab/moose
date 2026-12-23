@@ -117,7 +117,8 @@ struct ConnectedElement
   dof_id_type _elem_id;
   /// ID of the processor that owns the element
   processor_id_type _processor_id;
-  /// ID of the element that neighbors the element, which is invalid if there is none
+  /// ID of the neighbor of the element on the same block as the element (not the neighbor across
+  /// the connection), which is invalid if there is none
   dof_id_type _neighbor_elem_id;
 };
 
