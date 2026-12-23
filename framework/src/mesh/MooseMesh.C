@@ -81,65 +81,65 @@ using ResultItem = std::pair<T, U>;
 namespace multiPeriodicBoundaries
 {
 
-  /**
-  * Interpret a periodic boundary as a plain translation. Only translational periodic boundaries
-  * without a variable transformation matrix are suppoorted for Finite Volume elements.
-  *
-  * @param pb The periodic boundary to interpret
-  * @return A pointer to the boundary as a libMesh::PeriodicBoundary if it is a plain translation,
-  * or nullptr if it is another type of periodic boundary or has a variable transformation matrix
-  */
-  const libMesh::PeriodicBoundary *
-  asTranslation(const libMesh::PeriodicBoundaryBase & pb)
-  {
-    const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
-    // A variable transformation matrix is not handled by the finite volume code
-    return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
-  }
+/**
+ * Interpret a periodic boundary as a plain translation. Only translational periodic boundaries
+ * without a variable transformation matrix are suppoorted for Finite Volume elements.
+ *
+ * @param pb The periodic boundary to interpret
+ * @return A pointer to the boundary as a libMesh::PeriodicBoundary if it is a plain translation,
+ * or nullptr if it is another type of periodic boundary or has a variable transformation matrix
+ */
+const libMesh::PeriodicBoundary *
+asTranslation(const libMesh::PeriodicBoundaryBase & pb)
+{
+  const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
+  // A variable transformation matrix is not handled by the finite volume code
+  return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
+}
 
-  /**
-  * Check whether two sets of periodic boundaries, e.g. those of two different systems, describe
-  * the same periodicity. They are considered the same if they hold the same number of boundaries,
-  * and if every boundary in \p a has a counterpart in \p b with the same boundary ID, the same
-  * paired boundary and the same transformation. The transformations are compared through the
-  * images of a few probe points (the origin and the three unit points), which is sufficient for
-  * affine transformations such as translations.
-  *
-  * @param a The first set of periodic boundaries
-  * @param b The second set of periodic boundaries, compared against \p a
-  * @return True if both sets describe the same periodic boundaries, false otherwise
-  */
-  bool
-  samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a, const libMesh::PeriodicBoundaries & b)
-  {
+/**
+ * Check whether two sets of periodic boundaries, e.g. those of two different systems, describe
+ * the same periodicity. They are considered the same if they hold the same number of boundaries,
+ * and if every boundary in \p a has a counterpart in \p b with the same boundary ID, the same
+ * paired boundary and the same transformation. The transformations are compared through the
+ * images of a few probe points (the origin and the three unit points), which is sufficient for
+ * affine transformations such as translations.
+ *
+ * @param a The first set of periodic boundaries
+ * @param b The second set of periodic boundaries, compared against \p a
+ * @return True if both sets describe the same periodic boundaries, false otherwise
+ */
+bool
+samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a, const libMesh::PeriodicBoundaries & b)
+{
 
-    if (a.size() != b.size())
+  if (a.size() != b.size())
+    return false;
+
+  for (const auto & [id, pb_a] : a)
+  {
+    const auto * const pb_b = b.boundary(id);
+    if (!pb_b)
       return false;
 
-    for (const auto & [id, pb_a] : a)
-    {
-      const auto * const pb_b = b.boundary(id);
-      if (!pb_b)
-        return false;
+    // 1. Supported type
+    const auto * const ta = asTranslation(*pb_a);
+    const auto * const tb = asTranslation(*pb_b);
+    if (!ta || !tb)
+      return false;
 
-      // 1. Supported type
-      const auto * const ta = asTranslation(*pb_a);
-      const auto * const tb = asTranslation(*pb_b);
-      if (!ta || !tb)
-        return false;
+    // 2. Same attributes
+    if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
+      return false;
 
-      // 2. Same attributes
-      if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
-        return false;
-
-      // The translation vector is protected; the image of the origin is exactly that vector
-      const Point origin;
-      if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(tb->get_corresponding_pos(origin),
+    // The translation vector is protected; the image of the origin is exactly that vector
+    const Point origin;
+    if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(tb->get_corresponding_pos(origin),
                                                                  libMesh::TOLERANCE))
-        return false;
-    }
-    return true;
+      return false;
   }
+  return true;
+}
 }
 
 const std::array<bool, 3> MooseMesh::periodic_dim_default{false, false, false};
