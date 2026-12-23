@@ -30,6 +30,23 @@
     max_threads = 1
     requirement = 'The system shall allow a material on the neighbor side of an interface to invoke a discrete material on that side by name.'
   []
+  [discrete_both]
+    type = CSVDiff
+    input = discrete.i
+    cli_args = 'Materials/equation_neighbor/boundary_side=both Materials/root/boundary_side=both'
+    csvdiff = discrete_out.csv
+    # Finish both recovery steps before reusing the same CSV and checkpoint files.
+    prereq = discrete
+    max_threads = 1
+    requirement = 'The system shall use the same input name to retrieve the discrete material on each side of an interface when both sides are selected.'
+  []
+  [missing_discrete]
+    type = RunException
+    input = discrete.i
+    cli_args = 'Materials/root/material=equation'
+    expect_err = 'Unable to locate active neighbor material: equation\.'
+    requirement = 'The system shall reject a missing material name even when a neighbor-only material has that name followed by _neighbor.'
+  []
   [exterior]
     type = RunException
     input = stateful.i

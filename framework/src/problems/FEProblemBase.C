@@ -149,6 +149,13 @@
 // Anonymous namespace for helper function
 namespace
 {
+bool
+isNeighborOnlyMaterial(const InputParameters & parameters)
+{
+  return parameters.isParamValid("boundary_side") &&
+         parameters.get<MooseEnum>("boundary_side") == "neighbor";
+}
+
 /// Reinit boundary-restricted materials after the caller has prepared the data for this side.
 void
 reinitBoundaryRestrictedMaterials(const FEProblemBase & problem,
@@ -4328,19 +4335,26 @@ FEProblemBase::getMaterial(std::string name,
                            const THREAD_ID tid,
                            bool no_warn)
 {
-  switch (type)
+  if (type == Moose::NEIGHBOR_MATERIAL_DATA)
   {
-    case Moose::NEIGHBOR_MATERIAL_DATA:
-      // A neighbor-only material keeps its input name. MOOSE adds "_neighbor" only to copies.
-      if (!_all_materials[type].hasActiveObject(name, tid))
-        name += "_neighbor";
-      break;
-    case Moose::FACE_MATERIAL_DATA:
-      name += "_face";
-      break;
-    default:
-      break;
+    // A neighbor-only material keeps its input name, even if it ends in "_neighbor".
+    // Only copies of block and two-sided boundary materials get the suffix.
+    const auto copy_name = name + "_neighbor";
+    for (const auto & material : _all_materials[type].getActiveObjects(tid))
+    {
+      const auto & object_name = material->name();
+      if (object_name != name && object_name != copy_name)
+        continue;
+
+      const bool neighbor_only = isNeighborOnlyMaterial(material->parameters());
+      if (object_name == (neighbor_only ? name : copy_name))
+        return material;
+    }
+    mooseError("Unable to locate active neighbor material: ", name, ".");
   }
+
+  if (type == Moose::FACE_MATERIAL_DATA)
+    name += "_face";
 
   std::shared_ptr<MaterialBase> material = _all_materials[type].getActiveObject(name, tid);
   if (!no_warn && material->getParam<bool>("compute") && type == Moose::BLOCK_MATERIAL_DATA)
@@ -4502,8 +4516,7 @@ FEProblemBase::addMaterialHelper(std::vector<MaterialWarehouse *> warehouses,
     n_threads = 1;
 #endif
 
-  const bool neighbor_only = parameters.isParamValid("boundary_side") &&
-                             parameters.get<MooseEnum>("boundary_side") == "neighbor";
+  const bool neighbor_only = isNeighborOnlyMaterial(parameters);
   const bool both = parameters.isParamValid("boundary_side") &&
                     parameters.get<MooseEnum>("boundary_side") == "both";
   for (THREAD_ID tid = 0; tid < n_threads; tid++)
