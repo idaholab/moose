@@ -21,4 +21,10 @@
       detail = 'a bump of the bed that emerges from the water as a dry island.'
     []
   []
+  [block_restricted]
+    type = CSVDiff
+    input = block_restricted.i
+    csvdiff = block_restricted_out.csv
+    requirement = 'The system shall preserve a lake at rest with a limited linear reconstruction when the shallow water variables are restricted to a block that borders cells without them.'
+  []
 []

@@ -112,8 +112,13 @@ SWEFVFluxKernel::elemState(const Moose::ElemArg & elem, const Moose::StateArg & 
 bool
 SWEFVFluxKernel::nearDry(const Elem & elem, const Moose::StateArg & time) const
 {
+  // A cell outside the blocks of the depth variable, such as land next to a block-restricted
+  // ocean, counts as dry: the limited reconstruction would evaluate the variables there.
   const auto dry = [&](const Elem & e)
-  { return MetaPhysicL::raw_value(_h(makeElemArg(&e), time)) <= _dry_depth; };
+  {
+    return !_var.hasBlocks(e.subdomain_id()) ||
+           MetaPhysicL::raw_value(_h(makeElemArg(&e), time)) <= _dry_depth;
+  };
 
   if (dry(elem))
     return true;
