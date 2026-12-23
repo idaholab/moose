@@ -52,6 +52,9 @@ ComputeSmearedCrackingStress::validParams()
       "shear_retention_factor>=0 & shear_retention_factor<=1.0",
       "Fraction of original shear stiffness to be retained after cracking");
   params.set<std::vector<MaterialName>>("inelastic_models") = {};
+  // Cracking modifies the stress after the inelastic update, so the stress derivative with respect
+  // to temperature of the base class does not apply
+  params.suppressParameter<std::vector<VariableName>>("temperature");
 
   MooseEnum crackedElasticityType("DIAGONAL FULL", "DIAGONAL");
   crackedElasticityType.addDocumentation(

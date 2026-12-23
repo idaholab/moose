@@ -53,4 +53,108 @@
     requirement = "MOOSE tensor mechanics module shall solve a combined creep
                    and plasticity 1-d bar problem with the creep and plasticity models tightly coupled."
   []
+  [temperature_jacobian]
+    requirement = 'The system shall compute the Jacobian of the mechanics equations with respect to '
+                  'the displacements and a nonlinear temperature, including the temperature '
+                  'dependence of the elasticity tensor and of the inelastic strain increments.'
+    design = 'ComputeMultipleInelasticStress.md ComputeCreepPlasticityStress.md '
+             'IsotropicPlasticityStressUpdate.md TemperatureDependentHardeningStressUpdate.md '
+             'PowerLawCreepStressUpdate.md StressDivergenceTensors.md StressDivergenceRZTensors.md '
+             'GeneralizedPlaneStrainOffDiag.md WeakPlaneStress.md DynamicStressDivergenceTensors.md'
+    issues = '#34739'
+    [plane_strain]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      detail = 'Combined power law creep and isotropic plasticity in plane strain.'
+    []
+    [creep_plasticity_stress]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      # The tolerances converge the combined creep and plasticity solve well below the finite
+      # difference perturbation
+      cli_args = 'Materials/stress/type=ComputeCreepPlasticityStress '
+                 'Materials/stress/creep_model=creep '
+                 'Materials/stress/plasticity_model=plasticity '
+                 'Materials/stress/relative_tolerance=1e-10 '
+                 'Materials/stress/absolute_tolerance=1e-10'
+      # inelastic_models is not a parameter of ComputeCreepPlasticityStress
+      allow_unused = true
+      detail = 'Power law creep and isotropic plasticity solved together in plane strain.'
+    []
+    [perfect_plasticity]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      cli_args = 'Materials/plasticity/hardening_constant=0 '
+                 'Physics/SolidMechanics/QuasiStatic/all/volumetric_locking_correction=true'
+      detail = 'Combined power law creep and perfect plasticity in plane strain with the volumetric '
+               'locking correction.'
+    []
+    [temperature_dependent_hardening]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      cli_args = "Materials/stress/inelastic_models='creep temperature_dependent_hardening'"
+      detail = 'Combined power law creep and plasticity with temperature-dependent hardening '
+               'functions in plane strain.'
+    []
+    [dynamic]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      # Dynamic kernels with a nonzero HHT alpha and Rayleigh zeta, which scale their stress terms,
+      # are added to the quasi-static ones
+      cli_args = 'Physics/SolidMechanics/QuasiStatic/all/volumetric_locking_correction=true '
+                 'Kernels/dynamic_x/type=DynamicStressDivergenceTensors '
+                 'Kernels/dynamic_x/variable=disp_x '
+                 'Kernels/dynamic_x/component=0 '
+                 'Kernels/dynamic_x/temperature=T '
+                 'Kernels/dynamic_x/eigenstrain_names=thermal_expansion '
+                 'Kernels/dynamic_x/volumetric_locking_correction=true '
+                 'Kernels/dynamic_x/alpha=-0.3 '
+                 'Kernels/dynamic_x/zeta=0.1 '
+                 'Kernels/dynamic_y/type=DynamicStressDivergenceTensors '
+                 'Kernels/dynamic_y/variable=disp_y '
+                 'Kernels/dynamic_y/component=1 '
+                 'Kernels/dynamic_y/temperature=T '
+                 'Kernels/dynamic_y/eigenstrain_names=thermal_expansion '
+                 'Kernels/dynamic_y/volumetric_locking_correction=true '
+                 'Kernels/dynamic_y/alpha=-0.3 '
+                 'Kernels/dynamic_y/zeta=0.1'
+      detail = 'Combined power law creep and isotropic plasticity in plane strain with the dynamic '
+               'stress divergence kernel and the volumetric locking correction.'
+    []
+    [rz]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      cli_args = 'Mesh/coord_type=RZ '
+                 'Physics/SolidMechanics/QuasiStatic/all/volumetric_locking_correction=true'
+      detail = 'Combined power law creep and isotropic plasticity in axisymmetric coordinates with '
+               'the volumetric locking correction.'
+    []
+    [generalized_plane_strain]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      cli_args = 'Variables/scalar_strain_zz/family=SCALAR '
+                 'Variables/scalar_strain_zz/order=FIRST '
+                 'Physics/SolidMechanics/QuasiStatic/all/planar_formulation=GENERALIZED_PLANE_STRAIN '
+                 'Physics/SolidMechanics/QuasiStatic/all/scalar_out_of_plane_strain=scalar_strain_zz '
+                 'Materials/stress/inelastic_models=""'
+      detail = 'An elastic material in generalized plane strain.'
+    []
+    [weak_plane_stress]
+      type = 'PetscJacobianTester'
+      input = 'creep_plasticity_temperature_jacobian.i'
+      run_sim = true
+      cli_args = 'Variables/strain_zz/order=FIRST '
+                 'Physics/SolidMechanics/QuasiStatic/all/planar_formulation=WEAK_PLANE_STRESS '
+                 'Physics/SolidMechanics/QuasiStatic/all/out_of_plane_strain=strain_zz '
+                 'Materials/stress/inelastic_models=""'
+      detail = 'An elastic material in weak plane stress.'
+    []
+  []
 []

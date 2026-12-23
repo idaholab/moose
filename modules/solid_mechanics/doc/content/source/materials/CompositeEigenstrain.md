@@ -14,6 +14,11 @@ may depend on simulation variables.
 \end{equation}
 where $\boldsymbol{T}$ is a Rank-2 tensor and $w$ is the weighting factor for each Rank-2 tensor.
 
+The material provides the derivatives of the eigenstrain with respect to each variable in
+[!param](/Materials/CompositeEigenstrain/coupled_variables), which the stress divergence kernels
+use for the off-diagonal Jacobian. It also provides the same derivatives, with the opposite sign,
+as derivatives of the elastic strain.
+
 
 !alert warning When using the [`CompositeEigenstrain`](CompositeEigenstrain.md)
 object for RankTwoTensor eigenstrains with the

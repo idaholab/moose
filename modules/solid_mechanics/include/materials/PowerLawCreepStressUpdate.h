@@ -58,6 +58,9 @@ protected:
     return computeResidualInternal<GenericChainedReal<is_ad>>(effective_trial_stress, scalar);
   }
 
+  virtual Real computeTemperatureDerivative(const Real effective_trial_stress,
+                                            const Real scalar) override;
+
   /// Temperature variable value
   const GenericVariableValue<is_ad> * const _temperature;
 

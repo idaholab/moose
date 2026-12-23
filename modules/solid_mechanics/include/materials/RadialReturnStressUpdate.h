@@ -14,6 +14,21 @@
 #include "ADSingleVariableReturnMappingSolution.h"
 
 /**
+ * Linearization of the effective inelastic strain increment of a radial return model at fixed
+ * final stress: scale * d(increment) = stress * d(effective stress) + temperature * d(temperature).
+ * The scale allows rate-independent models with a zero hardening slope.
+ */
+struct ScalarInelasticStrainDerivatives
+{
+  /// Coefficient of the increment derivative
+  Real scale = 1.0;
+  /// Coefficient of the effective stress derivative
+  Real stress = 0.0;
+  /// Coefficient of the temperature derivative
+  Real temperature = 0.0;
+};
+
+/**
  * RadialReturnStressUpdate computes the radial return stress increment for
  * an isotropic elastic-viscoplasticity model after interating on the difference
  * between new and old trial stress increments.  This radial return mapping class
@@ -170,6 +185,23 @@ public:
                               const RankTwoTensor & stress_new,
                               RankFourTensor & tangent_operator);
 
+  /// Effective inelastic strain increment over the time step, summed over substeps
+  Real effectiveInelasticStrainStepIncrement() const;
+
+  /**
+   * Linearize the effective inelastic strain increment of the converged update at fixed final
+   * stress. ComputeMultipleInelasticStressBase uses it to combine radial return models in closed
+   * form. The default uses computeStressDerivative and computeTemperatureDerivative with a unit
+   * scale.
+   * @param effective_trial_stress Effective trial stress of this model
+   * @param scalar Effective inelastic strain increment of this model
+   * @param compute_temperature_derivative Whether the temperature coefficient is needed
+   */
+  virtual ScalarInelasticStrainDerivatives
+  computeScalarInelasticStrainDerivatives(const Real effective_trial_stress,
+                                          const Real scalar,
+                                          const bool compute_temperature_derivative);
+
 protected:
   virtual void initQpStatefulProperties() override;
 
@@ -197,6 +229,18 @@ protected:
    * @param scalar                 Inelastic strain increment magnitude being solved for
    */
   virtual Real computeStressDerivative(const Real /*effective_trial_stress*/, const Real /*scalar*/)
+  {
+    return 0.0;
+  }
+
+  /**
+   * Calculate the derivative of the strain increment with respect to temperature at fixed updated
+   * stress. It is called only if the model couples the temperature variable of the stress material.
+   * @param effective_trial_stress Effective trial stress
+   * @param scalar                 Inelastic strain increment magnitude being solved for
+   */
+  virtual Real computeTemperatureDerivative(const Real /*effective_trial_stress*/,
+                                            const Real /*scalar*/)
   {
     return 0.0;
   }

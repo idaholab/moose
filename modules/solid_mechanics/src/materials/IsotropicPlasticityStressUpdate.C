@@ -195,6 +195,50 @@ IsotropicPlasticityStressUpdateTempl<is_ad>::computeHardeningDerivative(
 }
 
 template <bool is_ad>
+ScalarInelasticStrainDerivatives
+IsotropicPlasticityStressUpdateTempl<is_ad>::computeScalarInelasticStrainDerivatives(
+    const Real /*effective_trial_stress*/,
+    const Real scalar,
+    const bool compute_temperature_derivative)
+{
+  // While yielding, the effective stress equals the flow stress, so at fixed final stress
+  // h d(scalar) = d(effective stress) - d(flow stress)/dT dT, which also holds for h = 0
+  ScalarInelasticStrainDerivatives derivatives;
+  if (_yield_condition > 0.0)
+  {
+    derivatives.scale = MetaPhysicL::raw_value(_hardening_slope);
+    derivatives.stress = 1.0;
+    if (compute_temperature_derivative)
+      derivatives.temperature = -computeYieldStressTemperatureDerivative(scalar);
+  }
+  return derivatives;
+}
+
+template <bool is_ad>
+Real
+IsotropicPlasticityStressUpdateTempl<is_ad>::computeYieldStressTemperatureDerivative(
+    const Real /*scalar*/)
+{
+  // With a hardening function, the flow stress is the hardening function of the plastic strain
+  // alone because the yield stress cancels out of computeHardeningValue
+  if (!_yield_stress_function || _hardening_function)
+    return 0.0;
+
+  // A derived class that computes its own yield stress gets zero unless it overrides this method
+  const Real temperature = MetaPhysicL::raw_value(_temperature[_qp]);
+  if (MetaPhysicL::raw_value(_yield_stress) != _yield_stress_function->value(temperature, Point()))
+    return 0.0;
+
+  // A central difference needs only Function::value. A step of the cube root of the machine epsilon
+  // relative to the temperature balances its truncation and round-off errors.
+  const Real step =
+      std::cbrt(std::numeric_limits<Real>::epsilon()) * std::max(std::abs(temperature), 1.0);
+  return (_yield_stress_function->value(temperature + step, Point()) -
+          _yield_stress_function->value(temperature - step, Point())) /
+         (2.0 * step);
+}
+
+template <bool is_ad>
 void
 IsotropicPlasticityStressUpdateTempl<is_ad>::computeYieldStress(
     const GenericRankFourTensor<is_ad> & /*elasticity_tensor*/)

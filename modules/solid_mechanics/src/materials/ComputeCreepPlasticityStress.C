@@ -294,15 +294,6 @@ ComputeCreepPlasticityStress::updateQpState(RankTwoTensor & elastic_strain_incre
   {
     elastic_strain_increment = _strain_increment[_qp] - combined_inelastic_strain_increment;
     _stress[_qp] = _elasticity_tensor[_qp] * (elastic_strain_increment + _elastic_strain_old[_qp]);
-
-    computeTangentOperators();
-  }
-  else
-  {
-    // The tangent for creep was called in the initial creep solve.
-
-    // Set the tangent for plasticity to zero
-    _consistent_tangent_operator[1].zero();
   }
 
   if (_fe_problem.currentlyComputingJacobian())
@@ -332,29 +323,6 @@ ComputeCreepPlasticityStress::computeStress(const RankTwoTensor & elastic_strain
     else
       stress = _stress_old[_qp] + _elasticity_tensor[_qp] * elastic_strain_increment;
   }
-}
-
-void
-ComputeCreepPlasticityStress::computeTangentOperators()
-{
-  auto elastic_strain_inc = _strain_increment[_qp] - _inelastic_strain_increment[1];
-
-  RankTwoTensor stress;
-  computeStress(elastic_strain_inc, stress);
-  RankTwoTensor deviatoric_stress = stress.deviatoric();
-  Real effective_stress = std::sqrt(1.5 * deviatoric_stress.doubleContraction(deviatoric_stress));
-
-  _creep_model->computeTangentOperator(
-      effective_stress, _stress[_qp], _consistent_tangent_operator[0]);
-
-  elastic_strain_inc = _strain_increment[_qp] - _inelastic_strain_increment[0];
-
-  computeStress(elastic_strain_inc, stress);
-  deviatoric_stress = stress.deviatoric();
-  effective_stress = std::sqrt(1.5 * deviatoric_stress.doubleContraction(deviatoric_stress));
-
-  _plasticity_model->computeTangentOperator(
-      effective_stress, _stress[_qp], _consistent_tangent_operator[1]);
 }
 
 void

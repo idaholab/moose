@@ -50,4 +50,10 @@ protected:
 
   /// d(strain)/d(temperature), if computed by ComputeThermalExpansionEigenstrain
   std::vector<const MaterialProperty<RankTwoTensor> *> _deigenstrain_dT;
+
+  /// Derivative of the stress with respect to temperature at fixed strain and eigenstrains
+  const MaterialProperty<RankTwoTensor> * _dstress_dT = nullptr;
+
+  /// Blocks on which a stress material declares _dstress_dT
+  std::set<SubdomainID> _dstress_dT_blocks;
 };

@@ -39,6 +39,22 @@ protected:
   virtual Real computeQpJacobian() override;
   virtual Real computeQpOffDiagJacobian(unsigned int jvar) override;
 
+  /**
+   * Divergence term of a stress at the current test function and quadrature point, including the
+   * volumetric locking correction and the out-of-plane thickness
+   * @param stress Stress, or its derivative with respect to a coupled variable
+   */
+  virtual Real computeQpStressDivergence(const RankTwoTensor & stress) const;
+
+  /**
+   * Off-diagonal Jacobian with respect to a coupled variable other than the displacements and the
+   * out-of-plane strain, from the eigenstrain derivatives and the stress temperature derivative
+   */
+  Real computeQpCoupledVariableOffDiagJacobian(unsigned int jvar);
+
+  /// Whether the stress material provides the derivative of the stress with respect to jvar here
+  bool hasStressTemperatureDerivative(unsigned int jvar) const;
+
   virtual void computeFiniteDeformJacobian();
   virtual void computeAverageGradientTest();
   virtual void computeAverageGradientPhi();
@@ -47,6 +63,9 @@ protected:
   RankFourTensor finiteDeformStressDerivative(const RankTwoTensor & Fhat) const;
   /// Fill _locked_jacobian for the trial functions of displacement component coupled_component
   void computeLockedFiniteDeformJacobian(unsigned int coupled_component);
+  /// Sum of the eigenstrain derivatives with respect to the coupled variable cvar at the current
+  /// quadrature point
+  RankTwoTensor totalEigenstrainDerivative(unsigned int cvar) const;
 
   /// Base name of the material system that this kernel applies to
   const std::string _base_name;
@@ -84,8 +103,10 @@ protected:
   /// Displacement variables IDs
   std::vector<unsigned int> _disp_var;
 
-  /// eigen strain derivatives wrt coupled variables
-  std::vector<std::vector<const MaterialProperty<RankTwoTensor> *>> _deigenstrain_dargs;
+  /// eigen strain derivatives wrt coupled variables, with the blocks on which they are declared
+  std::vector<
+      std::vector<std::pair<const MaterialProperty<RankTwoTensor> *, std::set<SubdomainID>>>>
+      _deigenstrain_dargs;
 
   const bool _out_of_plane_strain_coupled;
   const VariableValue * const _out_of_plane_strain;
@@ -103,4 +124,13 @@ protected:
 
   /// Flag for volumetric locking correction
   bool _volumetric_locking_correction;
+
+  /// Derivative of the stress with respect to temperature at fixed strain and eigenstrains
+  const MaterialProperty<RankTwoTensor> * _dstress_dT = nullptr;
+
+  /// Blocks on which a stress material declares _dstress_dT
+  std::set<SubdomainID> _dstress_dT_blocks;
+
+  /// Temperature variable number for _dstress_dT
+  unsigned int _dstress_dT_var = libMesh::invalid_uint;
 };

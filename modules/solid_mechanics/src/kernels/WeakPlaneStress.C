@@ -66,6 +66,14 @@ WeakPlaneStress::WeakPlaneStress(const InputParameters & parameters)
     for (auto eigenstrain_name : getParam<std::vector<MaterialPropertyName>>("eigenstrain_names"))
       _deigenstrain_dT.push_back(&getMaterialPropertyDerivative<RankTwoTensor>(
           eigenstrain_name, coupledName("temperature", 0)));
+
+    // The derivative of the stress with respect to temperature, which inelastic stress materials
+    // declare on some blocks
+    const auto name =
+        derivativePropertyNameFirst(_base_name + "stress", coupledName("temperature", 0));
+    std::tie(_dstress_dT, _dstress_dT_blocks) = getBlockMaterialProperty<RankTwoTensor>(name);
+    if (_dstress_dT)
+      markMatPropRequested(name);
   }
 
   // Checking for consistency between mesh size and length of the provided displacements vector
@@ -141,6 +149,9 @@ WeakPlaneStress::computeQpOffDiagJacobian(unsigned int jvar)
     Real sum = 0.0;
     for (unsigned int i = 0; i < 3; ++i)
       sum += _Jacobian_mult[_qp](_direction, _direction, i, i) * total_deigenstrain_dT(i, i);
+
+    if (_dstress_dT && _dstress_dT_blocks.count(_current_elem->subdomain_id()))
+      sum -= (*_dstress_dT)[_qp](_direction, _direction);
 
     val = -sum * _test[_i][_qp] * _phi[_j][_qp];
   }
