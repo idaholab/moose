@@ -69,15 +69,29 @@
     type = RunException
     input = 'hs_coupler_2d3d.i'
     cli_args = "ActionComponents/hs_coupler/heat_structure_2d=foo"
-    expect_err = "There is no 2D cylindrical heat structure with the name 'foo'"
+    expect_err = "The component 'foo' does not exist"
     requirement = 'The system shall report an error if the 2D heat structure of a 2D-3D heat structure coupler action component does not exist.'
   []
   [nonexistent_hs3d_component]
     type = RunException
     input = 'hs_coupler_2d3d.i'
     cli_args = "ActionComponents/hs_coupler/heat_structure_3d=foo"
-    expect_err = "There is no 3D heat structure with the name 'foo'"
+    expect_err = "The component 'foo' does not exist"
     requirement = 'The system shall report an error if the 3D heat structure of a 2D-3D heat structure coupler action component does not exist.'
+  []
+  [wrong_type_hs2d_component]
+    type = RunException
+    input = 'hs_coupler_2d3d.i'
+    cli_args = "ActionComponents/hs_coupler/heat_structure_2d=hs3d"
+    expect_err = "The component 'hs3d' is not of type 'HeatStructureCylindricalBase'"
+    requirement = 'The system shall report an error if the 2D heat structure of a 2D-3D heat structure coupler action component is not a 2D cylindrical heat structure.'
+  []
+  [wrong_type_hs3d_component]
+    type = RunException
+    input = 'hs_coupler_2d3d.i'
+    cli_args = "ActionComponents/hs_coupler/heat_structure_3d=hs2d"
+    expect_err = "The component 'hs2d' is not of type 'HeatStructureFromFile3D'"
+    requirement = 'The system shall report an error if the 3D heat structure of a 2D-3D heat structure coupler action component is not a 3D heat structure.'
   []
   [nonexistent_hs2d_boundary]
     type = RunException

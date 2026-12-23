@@ -80,17 +80,8 @@ HSCoupler2D2DRadiationAC::HSCoupler2D2DRadiationAC(const InputParameters & param
 const HeatStructure2DAC &
 HSCoupler2D2DRadiationAC::hs(unsigned int i) const
 {
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == _hs_names[i])
-    {
-      if (dynamic_cast<const HeatStructureCylindricalAC *>(action))
-        return *dynamic_cast<const HeatStructure2DAC *>(action);
-      paramError("heat_structures",
-                 "The component '",
-                 _hs_names[i],
-                 "' is not of type 'HeatStructureCylindricalBase'");
-    }
-  paramError("heat_structures", "The component '", _hs_names[i], "' does not exist");
+  return THM::getComponent<HeatStructure2DAC>(
+      _awh, *this, "heat_structures", _hs_names[i], "HeatStructureBase");
 }
 
 void
@@ -132,6 +123,14 @@ HSCoupler2D2DRadiationAC::checkInputs()
       paramError("view_factors", "All rows in 'view_factors' must sum to one.");
 
   for (const auto i : index_range(_hs_names))
+  {
+    // for now we only allow cylindrical heat structures
+    if (!dynamic_cast<const HeatStructureCylindricalAC *>(&hs(i)))
+      paramError("heat_structures",
+                 "The component '",
+                 _hs_names[i],
+                 "' is not of type 'HeatStructureCylindricalBase'");
+
     if (!hs(i).hasBoundary(_hs_boundaries[i]))
       paramError("boundaries",
                  "The heat structure '",
@@ -139,6 +138,7 @@ HSCoupler2D2DRadiationAC::checkInputs()
                  "' does not have the boundary '",
                  _hs_boundaries[i],
                  "'.");
+  }
 
   if (_n_hs > 1 && !meshAlignment().meshesAreAligned())
     paramError("heat_structures", "The meshes of the heat structures are not aligned.");

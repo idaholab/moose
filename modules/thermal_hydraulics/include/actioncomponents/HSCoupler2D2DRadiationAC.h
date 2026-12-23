@@ -45,8 +45,7 @@ protected:
   virtual void addRelationshipManagers(Moose::RelationshipManagerType when_type) override;
 
 private:
-  /// The i-th heat structure, which must be a cylindrical heat structure. The lookup is done
-  /// lazily so that the heat structures may be declared after this component.
+  /// The i-th heat structure, which must be a cylindrical heat structure
   const HeatStructure2DAC & hs(unsigned int i) const;
   /// Checks the inputs
   void checkInputs();

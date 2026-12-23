@@ -66,17 +66,8 @@ VolumeJunctionCoupledFlux1PhaseAC::VolumeJunctionCoupledFlux1PhaseAC(const Input
 const VolumeJunction1PhaseAC &
 VolumeJunctionCoupledFlux1PhaseAC::volumeJunction() const
 {
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == _volume_junction_name)
-    {
-      if (const auto * junction = dynamic_cast<const VolumeJunction1PhaseAC *>(action))
-        return *junction;
-      paramError("volume_junction",
-                 "The component '",
-                 _volume_junction_name,
-                 "' is not of type 'VolumeJunction1Phase'");
-    }
-  paramError("volume_junction", "The component '", _volume_junction_name, "' does not exist");
+  return THM::getComponent<VolumeJunction1PhaseAC>(
+      _awh, *this, "volume_junction", _volume_junction_name, "VolumeJunction1Phase");
 }
 
 void

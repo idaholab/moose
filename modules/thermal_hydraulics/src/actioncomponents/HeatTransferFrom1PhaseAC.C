@@ -50,8 +50,11 @@ HeatTransferFrom1PhaseAC::HeatTransferFrom1PhaseAC(const InputParameters & param
 const FlowChannel1PhasePhysics &
 HeatTransferFrom1PhaseAC::connectedPhysics() const
 {
-  return FlowChannel1PhaseAC::connectedFlowChannel(
-             _awh, getParam<std::string>("flow_channel"), name())
+  return THM::getComponent<FlowChannel1PhaseAC>(_awh,
+                                                *this,
+                                                "flow_channel",
+                                                getParam<std::string>("flow_channel"),
+                                                "FlowChannel1Phase")
       .getPhysics();
 }
 

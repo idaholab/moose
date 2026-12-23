@@ -42,7 +42,7 @@
     type = 'RunException'
     input = 'phy.conservation.i'
     cli_args = "ActionComponents/ht/flow_channels='in1'"
-    expect_err = "ActionComponents/ht/flow_channels: The component 'in1' is not of type 'FlowChannel1Phase'."
+    expect_err = "ActionComponents/ht/flow_channels: The component 'in1' is not of type 'FlowChannel1Phase'"
     requirement = 'The system shall report an error if a flow channel of a 3D heat structure heat transfer action component is not a flow channel.'
   []
   [err:fch_orientation]
@@ -55,7 +55,7 @@
   [err:not_3d_hs]
     type = 'RunException'
     input = 'err.not_a_3d_hs.i'
-    expect_err = "ActionComponents/ht/hs: The component 'blk' is not a HeatStructureFromFile3D component."
+    expect_err = "ActionComponents/ht/hs: The component 'blk' is not of type 'HeatStructureFromFile3D'"
     requirement = 'The system shall report an error if the heat structure of a 3D heat structure heat transfer action component is not loaded from a mesh file.'
   []
   [err:non_existent_boundary]

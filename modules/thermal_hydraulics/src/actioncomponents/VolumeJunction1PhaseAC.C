@@ -187,8 +187,8 @@ VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
 RealVectorValue
 VolumeJunction1PhaseAC::connectedDirection(unsigned int i) const
 {
-  const auto & fch =
-      FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_names[i], name());
+  const auto & fch = THM::getComponent<FlowChannel1PhaseAC>(
+      _awh, *this, "connections", _connected_component_names[i], "FlowChannel1Phase");
   return fch.isParamValid("orientation") ? fch.direction() : RealVectorValue(1, 0, 0);
 }
 
@@ -210,7 +210,8 @@ VolumeJunction1PhaseAC::setupConnections()
 const FlowChannel1PhasePhysics &
 VolumeJunction1PhaseAC::connectedPhysics(unsigned int i) const
 {
-  return FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_names[i], name())
+  return THM::getComponent<FlowChannel1PhaseAC>(
+             _awh, *this, "connections", _connected_component_names[i], "FlowChannel1Phase")
       .getPhysics();
 }
 

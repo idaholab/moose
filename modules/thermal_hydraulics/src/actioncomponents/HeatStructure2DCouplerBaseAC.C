@@ -49,14 +49,8 @@ const HeatStructure2DAC &
 HeatStructure2DCouplerBaseAC::hs(unsigned int i) const
 {
   const auto param = i == 0 ? "primary_heat_structure" : "secondary_heat_structure";
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == _hs_names[i])
-    {
-      if (const auto * hs = dynamic_cast<const HeatStructure2DAC *>(action))
-        return *hs;
-      paramError(param, "The component '", _hs_names[i], "' is not of type 'HeatStructureBase'");
-    }
-  paramError(param, "The component '", _hs_names[i], "' does not exist");
+  return THM::getComponent<HeatStructure2DAC>(
+      _awh, *this, param, _hs_names[i], "HeatStructureBase");
 }
 
 bool

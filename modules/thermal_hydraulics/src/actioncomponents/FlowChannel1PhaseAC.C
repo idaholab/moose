@@ -310,25 +310,6 @@ FlowChannel1PhaseAC::addPhysics()
   _physics->addComponent(*this);
 }
 
-const FlowChannel1PhaseAC &
-FlowChannel1PhaseAC::connectedFlowChannel(const ActionWarehouse & awh,
-                                          const std::string & name,
-                                          const std::string & from)
-{
-  for (const auto & action : awh.getActionListByName("list_component"))
-    if (action->name() == name)
-    {
-      if (const auto * fch = dynamic_cast<const FlowChannel1PhaseAC *>(action))
-        return *fch;
-      ::mooseError(
-          from, ": Trying to connect to the component '", name, "', which is not a flow channel.");
-    }
-  ::mooseError(from,
-               ": Trying to connect to a component '",
-               name,
-               "', but there is no such component in the simulation. Please check your spelling.");
-}
-
 const FlowChannel1PhasePhysics &
 FlowChannel1PhaseAC::getPhysics() const
 {

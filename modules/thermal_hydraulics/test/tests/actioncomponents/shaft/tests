@@ -8,4 +8,19 @@
     expect_err = "ActionComponents/shaft/connected_components: No components are connected to the shaft."
     requirement = 'The system shall report an error if no components are connected to a shaft action component.'
   []
+
+  [err:nonexistent_connected_component]
+    type = 'RunException'
+    input = '../shaft_connected_motor/test.i'
+    cli_args = "ActionComponents/hs/initial_T=300 ActionComponents/shaft/initial_speed=0 ActionComponents/shaft/connected_components='motor foo'"
+    expect_err = "ActionComponents/shaft/connected_components: The component 'foo' does not exist"
+    requirement = 'The system shall report an error if a component connected to a shaft action component does not exist.'
+  []
+  [err:connected_component_wrong_type]
+    type = 'RunException'
+    input = '../shaft_connected_motor/test.i'
+    cli_args = "ActionComponents/hs/initial_T=300 ActionComponents/shaft/initial_speed=0 ActionComponents/shaft/connected_components='motor hs'"
+    expect_err = "ActionComponents/shaft/connected_components: The component 'hs' is not of type 'ShaftConnectable'"
+    requirement = 'The system shall report an error if a component connected to a shaft action component cannot be connected to a shaft.'
+  []
 []

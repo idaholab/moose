@@ -39,7 +39,8 @@ FlowBoundary1PhaseAC::FlowBoundary1PhaseAC(const InputParameters & params)
 const FlowChannel1PhasePhysics &
 FlowBoundary1PhaseAC::connectedPhysics() const
 {
-  return FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_name, name())
+  return THM::getComponent<FlowChannel1PhaseAC>(
+             _awh, *this, "input", _connected_component_name, "FlowChannel1Phase")
       .getPhysics();
 }
 

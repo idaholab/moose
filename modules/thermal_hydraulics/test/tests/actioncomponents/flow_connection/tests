@@ -4,7 +4,7 @@
   [err:connecting_to_non_existent_component]
     type = 'RunException'
     input = 'err.connecting_to_non_existent_component.i'
-    expect_err = "inlet_1p: Trying to connect to a component 'pipe', but there is no such component in the simulation. Please check your spelling."
+    expect_err = "ActionComponents/inlet_1p/input: The component 'pipe' does not exist"
     requirement = 'The system shall report an error if a non-existent component is specified in a flow connection action component.'
   []
 

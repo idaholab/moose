@@ -10,11 +10,13 @@
 #pragma once
 
 #include "MooseTypes.h"
+#include "Action.h"
+#include "ActionWarehouse.h"
+#include "MooseBase.h"
 
 #include "libmesh/parallel.h"
 
 class MooseApp;
-class MooseBase;
 class MooseMesh;
 
 namespace THM
@@ -135,4 +137,36 @@ struct ConnectedElement
 std::vector<ConnectedElement> findConnectedElements(MooseMesh & mesh,
                                                     const std::vector<BoundaryName> & connections,
                                                     const MooseBase & component);
+
+/**
+ * Gets the ActionComponent with a given name, which must be of a given type
+ *
+ * A parameter error is reported if the component does not exist or is not of type \p T.
+ *
+ * @tparam T  Type that the component must have
+ * @param[in] awh  Action warehouse containing the components
+ * @param[in] caller  Object requesting the component, used to report errors
+ * @param[in] param  Name of the parameter of \p caller that provides the component name
+ * @param[in] comp_name  Name of the component
+ * @param[in] type_name  Name of the type to report in the error if the component is not of type \p
+ * T; this is the name of the classic component (e.g., 'HeatStructureBase'), which differs from the
+ * name of \p T
+ */
+template <typename T>
+const T &
+getComponent(const ActionWarehouse & awh,
+             const MooseBase & caller,
+             const std::string & param,
+             const std::string & comp_name,
+             const std::string & type_name)
+{
+  for (const auto & action : awh.getActionListByName("list_component"))
+    if (action->name() == comp_name)
+    {
+      if (const auto * comp = dynamic_cast<const T *>(action))
+        return *comp;
+      caller.paramError(param, "The component '", comp_name, "' is not of type '", type_name, "'");
+    }
+  caller.paramError(param, "The component '", comp_name, "' does not exist");
+}
 }

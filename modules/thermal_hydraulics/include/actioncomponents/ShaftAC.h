@@ -32,8 +32,7 @@ protected:
   virtual void actOnAdditionalTasks() override;
 
 private:
-  /// Checks the connected components and the initial speed, and tells the components about the
-  /// shaft
+  /// Tells the connected components about the shaft, and checks that they can be connected to it
   void connectComponents();
   /// Names of the user objects of the connected components
   std::vector<UserObjectName> connectedUserObjectNames() const;

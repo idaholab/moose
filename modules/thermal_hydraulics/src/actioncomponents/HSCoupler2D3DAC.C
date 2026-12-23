@@ -79,25 +79,15 @@ HSCoupler2D3DAC::HSCoupler2D3DAC(const InputParameters & params)
 const HeatStructureCylindricalAC &
 HSCoupler2D3DAC::hs2D() const
 {
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == _hs_name_2d)
-      if (const auto * hs = dynamic_cast<const HeatStructureCylindricalAC *>(action))
-        return *hs;
-  paramError("heat_structure_2d",
-             "There is no 2D cylindrical heat structure with the name '",
-             _hs_name_2d,
-             "'.");
+  return THM::getComponent<HeatStructureCylindricalAC>(
+      _awh, *this, "heat_structure_2d", _hs_name_2d, "HeatStructureCylindricalBase");
 }
 
 const HeatStructureFromFile3DAC &
 HSCoupler2D3DAC::hs3D() const
 {
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == _hs_name_3d)
-      if (const auto * hs = dynamic_cast<const HeatStructureFromFile3DAC *>(action))
-        return *hs;
-  paramError(
-      "heat_structure_3d", "There is no 3D heat structure with the name '", _hs_name_3d, "'.");
+  return THM::getComponent<HeatStructureFromFile3DAC>(
+      _awh, *this, "heat_structure_3d", _hs_name_3d, "HeatStructureFromFile3D");
 }
 
 void

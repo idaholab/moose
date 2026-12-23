@@ -63,7 +63,8 @@ HeatSourceFromTotalPowerAC::HeatSourceFromTotalPowerAC(const InputParameters & p
 const TotalPowerAC &
 HeatSourceFromTotalPowerAC::totalPower() const
 {
-  return component<TotalPowerAC>("power", "TotalPowerBase");
+  return THM::getComponent<TotalPowerAC>(
+      _awh, *this, "power", getParam<std::string>("power"), "TotalPowerBase");
 }
 
 void

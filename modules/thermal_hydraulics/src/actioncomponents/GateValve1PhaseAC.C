@@ -37,24 +37,24 @@ GateValve1PhaseAC::validParams()
 GateValve1PhaseAC::GateValve1PhaseAC(const InputParameters & params)
   : ActionComponent(params), JunctionOneToOne1PhaseAC(params)
 {
-  // Log a warning if slope reconstruction is used on one or more of the adjacent flow channels
-  bool slope_reconstruction_used = false;
-  for (const auto & fch_name : _connected_component_names)
-    for (const auto & action : _awh.getActionListByName("list_component"))
-      if (action->name() == fch_name)
-        if (const auto * fch = dynamic_cast<const FlowChannel1PhaseAC *>(action))
-          slope_reconstruction_used =
-              slope_reconstruction_used ||
-              (fch->getParam<MooseEnum>("rdg_slope_reconstruction") != "none");
-  if (slope_reconstruction_used)
-    mooseWarning(name(),
-                 ": Currently GateValve1Phase cannot perform slope reconstruction across the "
-                 "junction, so the slopes on the adjacent elements will be zero.");
 }
 
 void
 GateValve1PhaseAC::buildJunctionUserObject()
 {
+  // Log a warning if slope reconstruction is used on one or more of the adjacent flow channels.
+  // This is done here rather than in the constructor because the flow channels need to exist.
+  bool slope_reconstruction_used = false;
+  for (const auto & fch_name : _connected_component_names)
+    slope_reconstruction_used = slope_reconstruction_used ||
+                                (THM::getComponent<FlowChannel1PhaseAC>(
+                                     _awh, *this, "connections", fch_name, "FlowChannel1Phase")
+                                     .getParam<MooseEnum>("rdg_slope_reconstruction") != "none");
+  if (slope_reconstruction_used)
+    mooseWarning(name(),
+                 ": Currently GateValve1Phase cannot perform slope reconstruction across the "
+                 "junction, so the slopes on the adjacent elements will be zero.");
+
   ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
   execute_on = {EXEC_INITIAL, EXEC_LINEAR, EXEC_NONLINEAR};
 

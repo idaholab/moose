@@ -41,12 +41,6 @@ public:
   /// look up this flow channel's fluid properties/numerical flux user object names
   const FlowChannel1PhasePhysics & getPhysics() const;
 
-  /// Looks up the flow channel that another component connects to by name, which is reported with
-  /// the name of the connecting component \p from if there is no flow channel of that name
-  static const FlowChannel1PhaseAC & connectedFlowChannel(const ActionWarehouse & awh,
-                                                          const std::string & name,
-                                                          const std::string & from);
-
   /// Length of the flow channel
   Real length() const { return _length; }
   /// Number of elements along the flow channel

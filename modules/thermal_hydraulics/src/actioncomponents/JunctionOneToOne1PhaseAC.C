@@ -70,7 +70,8 @@ JunctionOneToOne1PhaseAC::JunctionOneToOne1PhaseAC(const InputParameters & param
 const FlowChannel1PhasePhysics &
 JunctionOneToOne1PhaseAC::connectedPhysics(unsigned int i) const
 {
-  return FlowChannel1PhaseAC::connectedFlowChannel(_awh, _connected_component_names[i], name())
+  return THM::getComponent<FlowChannel1PhaseAC>(
+             _awh, *this, "connections", _connected_component_names[i], "FlowChannel1Phase")
       .getPhysics();
 }
 

@@ -33,16 +33,12 @@ FormLoss1PhaseBaseAC::FormLoss1PhaseBaseAC(const InputParameters & params) : Act
 const FlowChannel1PhasePhysics &
 FormLoss1PhaseBaseAC::connectedPhysics() const
 {
-  const auto & fch_name = getParam<std::string>("flow_channel");
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == fch_name)
-    {
-      if (const auto * fch = dynamic_cast<const FlowChannel1PhaseAC *>(action))
-        return fch->getPhysics();
-      paramError(
-          "flow_channel", "The component '", fch_name, "' is not of type 'FlowChannel1Phase'");
-    }
-  paramError("flow_channel", "The component '", fch_name, "' does not exist");
+  return THM::getComponent<FlowChannel1PhaseAC>(_awh,
+                                                *this,
+                                                "flow_channel",
+                                                getParam<std::string>("flow_channel"),
+                                                "FlowChannel1Phase")
+      .getPhysics();
 }
 
 void

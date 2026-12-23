@@ -17,6 +17,7 @@
 #include "RelationshipManager.h"
 #include "MooseMesh.h"
 #include "THMNames.h"
+#include "THMUtils.h"
 #include "MooseUtils.h"
 
 // Registered under the classic Component's name ('HeatTransferFromHeatStructure3D1Phase'); see
@@ -68,20 +69,8 @@ HeatTransferFromHeatStructure3D1PhaseAC::connectedFlowChannels() const
   std::vector<const FlowChannel1PhaseAC *> flow_channels;
   for (const auto & fch_name : _flow_channel_names)
   {
-    const FlowChannel1PhaseAC * fch = nullptr;
-    for (const auto & action : _awh.getActionListByName("list_component"))
-      if (action->name() == fch_name)
-      {
-        fch = dynamic_cast<const FlowChannel1PhaseAC *>(action);
-        if (!fch)
-          paramError("flow_channels",
-                     "The component '",
-                     fch_name,
-                     "' is not of type 'FlowChannel1Phase'.");
-      }
-    if (!fch)
-      paramError("flow_channels", "The component '", fch_name, "' does not exist.");
-    flow_channels.push_back(fch);
+    flow_channels.push_back(&THM::getComponent<FlowChannel1PhaseAC>(
+        _awh, *this, "flow_channels", fch_name, "FlowChannel1Phase"));
   }
   return flow_channels;
 }
@@ -98,15 +87,8 @@ HeatTransferFromHeatStructure3D1PhaseAC::connectedPhysicsList() const
 const HeatStructureFromFile3DAC &
 HeatTransferFromHeatStructure3D1PhaseAC::hs() const
 {
-  const auto & hs_name = getParam<std::string>("hs");
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == hs_name)
-    {
-      if (const auto * hs = dynamic_cast<const HeatStructureFromFile3DAC *>(action))
-        return *hs;
-      paramError("hs", "The component '", hs_name, "' is not a HeatStructureFromFile3D component.");
-    }
-  paramError("hs", "The component '", hs_name, "' does not exist.");
+  return THM::getComponent<HeatStructureFromFile3DAC>(
+      _awh, *this, "hs", getParam<std::string>("hs"), "HeatStructureFromFile3D");
 }
 
 void

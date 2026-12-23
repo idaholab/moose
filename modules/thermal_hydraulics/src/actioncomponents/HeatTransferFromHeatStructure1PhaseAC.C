@@ -16,6 +16,7 @@
 #include "RelationshipManager.h"
 #include "MooseMesh.h"
 #include "THMNames.h"
+#include "THMUtils.h"
 #include "MooseUtils.h"
 
 // Registered under the classic Component's name ('HeatTransferFromHeatStructure1Phase'); see
@@ -67,7 +68,8 @@ HeatTransferFromHeatStructure1PhaseAC::HeatTransferFromHeatStructure1PhaseAC(
 const HeatStructure2DAC &
 HeatTransferFromHeatStructure1PhaseAC::hs() const
 {
-  return component<HeatStructure2DAC>("hs", "HeatStructureBase");
+  return THM::getComponent<HeatStructure2DAC>(
+      _awh, *this, "hs", getParam<std::string>("hs"), "HeatStructureBase");
 }
 
 void
@@ -75,7 +77,8 @@ HeatTransferFromHeatStructure1PhaseAC::checkHeatStructure()
 {
   // Check the flow channel here as well, so a wrong name or type is reported as in the classic
   // component
-  component<FlowChannel1PhaseAC>("flow_channel", "FlowChannelBase");
+  THM::getComponent<FlowChannel1PhaseAC>(
+      _awh, *this, "flow_channel", getParam<std::string>("flow_channel"), "FlowChannelBase");
 
   const auto & heat_structure = hs();
   const auto & hs_name = getParam<std::string>("hs");

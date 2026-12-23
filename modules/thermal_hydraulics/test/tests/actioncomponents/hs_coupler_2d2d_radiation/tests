@@ -43,4 +43,11 @@
     expect_err = "All rows in 'view_factors' must sum to one"
     requirement = 'The system shall report an error if a row of the view factor matrix of a radiation coupler action component does not sum to one.'
   []
+  [err:not_cylindrical]
+    type = RunException
+    input = 'concentric_cylinders.i'
+    cli_args = "ActionComponents/hs1A/type=HeatStructurePlate ActionComponents/hs1A/depth=1"
+    expect_err = "The component 'hs1A' is not of type 'HeatStructureCylindricalBase'"
+    requirement = 'The system shall report an error if a heat structure coupled by a radiation coupler action component is not cylindrical.'
+  []
 []

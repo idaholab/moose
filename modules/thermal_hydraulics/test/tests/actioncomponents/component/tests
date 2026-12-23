@@ -4,7 +4,7 @@
   [err:nonexisting_component]
     type = 'RunException'
     input = 'err.nonexisting_component.i'
-    expect_err = "cmp: Trying to connect to a component 'pipe', but there is no such component in the simulation. Please check your spelling."
+    expect_err = "ActionComponents/cmp/flow_channel: The component 'pipe' does not exist"
     requirement = 'The system shall report an error if a component specified in a parameter of an action component does not exist.'
   []
 []

@@ -31,29 +31,9 @@ protected:
   /// The heat structure, looked up by name lazily so 'hs' may be declared after this component
   const HeatStructureInterfaceAC & hs() const;
 
-  /// The component named by parameter \p param, which must be of type \p T (named \p type_name
-  /// in the error message)
-  template <typename T>
-  const T & component(const std::string & param, const std::string & type_name) const;
-
   /// Errors if one of the regions does not exist in the heat structure
   void checkRegions() const;
 
   /// Names of the heat structure subdomains in the regions this source is applied to
   std::vector<SubdomainName> subdomains() const;
 };
-
-template <typename T>
-const T &
-HeatSourceBaseAC::component(const std::string & param, const std::string & type_name) const
-{
-  const auto & comp_name = getParam<std::string>(param);
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == comp_name)
-    {
-      if (const auto * comp = dynamic_cast<const T *>(action))
-        return *comp;
-      paramError(param, "The component '", comp_name, "' is not of type '", type_name, "'");
-    }
-  paramError(param, "The component '", comp_name, "' does not exist");
-}

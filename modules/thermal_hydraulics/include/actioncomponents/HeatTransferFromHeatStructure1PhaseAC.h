@@ -53,10 +53,6 @@ protected:
 private:
   /// Looks up the heat structure by name, which must be a 2D heat structure
   const HeatStructure2DAC & hs() const;
-  /// Looks up the component named by \p param, which must be of type \p T (named \p type_name in
-  /// the error message)
-  template <typename T>
-  const T & component(const std::string & param, const std::string & type_name) const;
 
   /// Checks the heat structure and the side of it that is connected, and determines the name and
   /// type of the connected boundary
@@ -86,19 +82,3 @@ private:
   /// Whether the AugmentSparsityBetweenElements relationship manager has been added
   bool _rm_added;
 };
-
-template <typename T>
-const T &
-HeatTransferFromHeatStructure1PhaseAC::component(const std::string & param,
-                                                 const std::string & type_name) const
-{
-  const auto & comp_name = getParam<std::string>(param);
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == comp_name)
-    {
-      if (const auto * comp = dynamic_cast<const T *>(action))
-        return *comp;
-      paramError(param, "The component '", comp_name, "' is not of type '", type_name, "'");
-    }
-  paramError(param, "The component '", comp_name, "' does not exist");
-}

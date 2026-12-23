@@ -14,6 +14,7 @@
 #include "MooseVariableScalar.h"
 
 // Registered under the classic Component's name ('Shaft'); see FlowChannel1PhaseAC.C for why.
+registerMooseActionAliased("ThermalHydraulicsApp", ShaftAC, "Shaft", "meta_action_component");
 registerMooseActionAliased("ThermalHydraulicsApp", ShaftAC, "Shaft", "add_variable");
 registerMooseActionAliased("ThermalHydraulicsApp", ShaftAC, "Shaft", "add_ic");
 registerMooseActionAliased("ThermalHydraulicsApp", ShaftAC, "Shaft", "add_scalar_kernel");
@@ -39,32 +40,19 @@ ShaftAC::ShaftAC(const InputParameters & params)
     _connected_components(getParam<std::vector<std::string>>("connected_components"))
 {
   THM::informExperimental(*this);
+  addRequiredTask("meta_action_component");
   addRequiredTask("add_variable");
   addRequiredTask("add_ic");
   addRequiredTask("add_scalar_kernel");
-
-  // The connected components need to know their shaft before they build their own objects, so this
-  // is done as soon as all components exist
-  connectComponents();
 }
 
 void
 ShaftAC::connectComponents()
 {
-  if (_connected_components.empty())
-    return;
-
   for (const auto & comp_name : _connected_components)
-  {
-    const ActionComponent * comp = nullptr;
-    for (const auto & action : _awh.getActionListByName("list_component"))
-      if (action->name() == comp_name)
-        comp = dynamic_cast<const ActionComponent *>(action);
-    if (!comp)
-      continue;
-    if (const auto * connectable = dynamic_cast<const ShaftConnectableAC *>(comp))
-      connectable->setShaftName(name());
-  }
+    THM::getComponent<ShaftConnectableAC>(
+        _awh, *this, "connected_components", comp_name, "ShaftConnectable")
+        .setShaftName(name());
 }
 
 std::vector<UserObjectName>
@@ -72,23 +60,9 @@ ShaftAC::connectedUserObjectNames() const
 {
   std::vector<UserObjectName> uo_names;
   for (const auto & comp_name : _connected_components)
-  {
-    bool found = false;
-    for (const auto & action : _awh.getActionListByName("list_component"))
-      if (action->name() == comp_name)
-      {
-        const auto * connectable = dynamic_cast<const ShaftConnectableAC *>(action);
-        if (!connectable)
-          paramError("connected_components",
-                     "The component '",
-                     comp_name,
-                     "' is not a component that can be connected to a shaft.");
-        uo_names.push_back(connectable->shaftConnectedUserObjectName());
-        found = true;
-      }
-    if (!found)
-      paramError("connected_components", "The component '", comp_name, "' does not exist.");
-  }
+    uo_names.push_back(THM::getComponent<ShaftConnectableAC>(
+                           _awh, *this, "connected_components", comp_name, "ShaftConnectable")
+                           .shaftConnectedUserObjectName());
   return uo_names;
 }
 
@@ -111,7 +85,11 @@ ShaftAC::addSolverVariables()
 void
 ShaftAC::actOnAdditionalTasks()
 {
-  if (_current_task == "add_ic")
+  // The connected components need to know their shaft before they build their own objects. This is
+  // the first task, after all of the components have been constructed.
+  if (_current_task == "meta_action_component")
+    connectComponents();
+  else if (_current_task == "add_ic")
   {
     if (!isParamValid("initial_speed"))
       return;
