@@ -11,6 +11,19 @@
     requirement = 'The system shall be able to solve a simple few-element normal contact problem '
                   'using explicit dynamics.'
   []
+  [constant_gap_offsets]
+    type = 'CSVDiff'
+    input = 'constant_gap_offsets.i'
+    csvdiff = 'constant_gap_offsets_out.csv'
+    # The displacement varies with the number of processes by up to 1.4e-5 relative, and by more
+    # in the nearly cancelled value of about 1e-8 at t = 0, which abs_zero excludes. The offsets
+    # change it by 3.7e-4 to 5.5e-3 relative.
+    abs_zero = 1e-7
+    rel_err = 5e-5
+    issues = '#34760'
+    requirement = 'The system shall apply gap offsets given as numbers, instead of variables, on both '
+                  'primary and secondary sides to a normal contact problem using explicit dynamics.'
+  []
   [test_balance]
     type = 'Exodiff'
     input = 'test_balance.i'

@@ -80,7 +80,13 @@ PenetrationAux::PenetrationAux(const InputParameters & parameters)
                                                         : nullptr),
     _has_mapped_primary_gap_offset(isCoupled("mapped_primary_gap_offset")),
     _mapped_primary_gap_offset_var(
-        _has_mapped_primary_gap_offset ? getVar("mapped_primary_gap_offset", 0) : nullptr)
+        _has_mapped_primary_gap_offset ? getVar("mapped_primary_gap_offset", 0) : nullptr),
+    _constant_gap_offset((isCoupledConstant("secondary_gap_offset")
+                              ? parameters.defaultCoupledValue("secondary_gap_offset")
+                              : 0) +
+                         (isCoupledConstant("mapped_primary_gap_offset")
+                              ? parameters.defaultCoupledValue("mapped_primary_gap_offset")
+                              : 0))
 {
   if (parameters.isParamValid("tangential_tolerance"))
     _penetration_locator.setTangentialTolerance(getParam<Real>("tangential_tolerance"));
@@ -119,7 +125,8 @@ PenetrationAux::computeValue()
                                        : 0) -
             (_has_mapped_primary_gap_offset
                  ? _mapped_primary_gap_offset_var->getNodalValue(*current_node)
-                 : 0);
+                 : 0) -
+            _constant_gap_offset;
         break;
       case PA_TANG_DISTANCE:
         retVal = pinfo->_tangential_distance;

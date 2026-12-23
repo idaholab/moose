@@ -20,6 +20,16 @@
                    a kinematic enforcement with the DiracKernel system."
     issues = '#14089'
   []
+  [frictionless_kinematic_constant_gap_offset]
+    type = 'CSVDiff'
+    input = 'frictionless_kinematic_constant_gap_offsets.i'
+    csvdiff = 'frictionless_kinematic_constant_gap_offsets_out.csv'
+    requirement = "The contact system shall enforce a frictionless mechanical contact condition
+                   between two blocks with gap offsets on both primary and secondary blocks given
+                   as numbers instead of variables."
+    design = 'MechanicalContactConstraint.md'
+    issues = '#34760'
+  []
   [frictionless_penalty]
     type = 'Exodiff'
     input = 'frictionless_penalty.i'

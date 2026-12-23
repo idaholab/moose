@@ -145,6 +145,12 @@ MechanicalContactConstraint::MechanicalContactConstraint(const InputParameters &
     _has_mapped_primary_gap_offset(isCoupled("mapped_primary_gap_offset")),
     _mapped_primary_gap_offset_var(
         _has_mapped_primary_gap_offset ? getVar("mapped_primary_gap_offset", 0) : nullptr),
+    _constant_gap_offset((isCoupledConstant("secondary_gap_offset")
+                              ? parameters.defaultCoupledValue("secondary_gap_offset")
+                              : 0) +
+                         (isCoupledConstant("mapped_primary_gap_offset")
+                              ? parameters.defaultCoupledValue("mapped_primary_gap_offset")
+                              : 0)),
     _nodal_area_var(getVar("nodal_area", 0)),
     _aux_system(_nodal_area_var->sys()),
     _aux_solution(_aux_system.currentSolution()),
@@ -1686,7 +1692,7 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
 Real
 MechanicalContactConstraint::gapOffset(const Node & node)
 {
-  Real val = 0;
+  Real val = _constant_gap_offset;
 
   if (_has_secondary_gap_offset)
     val += _secondary_gap_offset_var->getNodalValue(node);

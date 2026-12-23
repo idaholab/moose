@@ -108,6 +108,8 @@ protected:
   const MooseVariable * const _secondary_gap_offset_var;
   const bool _has_mapped_primary_gap_offset;
   const MooseVariable * const _mapped_primary_gap_offset_var;
+  /// Sum of the gap offsets given as numbers instead of variables
+  const Real _constant_gap_offset;
 
   const Real _penalty;
 
