@@ -8,6 +8,11 @@ This MeshGenerator object allows the user to create a single element (it is poss
 
 The user has to provide the positions of the nodes for their element, as well as the type of element they want (QUAD4, TRI3,...) and the element node connectivity.
 
+The `NODEELEM` type creates a zero-dimensional element that has a single node. A mesh that has
+only such elements has dimension zero. It can carry nodal variables, for example to solve an
+ordinary differential equation at a point with [NodalKernels](syntax/NodalKernels/index.md). Mortar
+objects are not supported on a mesh of dimension zero.
+
 Multiple `ElementGenerator` objects may be chained through the `input` parameter to add
 elements one at a time. Each generator adds the nodes it is given; if chained elements
 use the same coordinates and should be topologically connected, pass the result through

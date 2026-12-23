@@ -72,4 +72,12 @@
       detail = 'the archimedean polyhedra from user-specified nodes and faces.'
     []
   []
+
+  [node_elem]
+    type = 'CSVDiff'
+    input = 'node_elem.i'
+    csvdiff = 'node_elem_out.csv'
+    requirement = 'The system shall solve an ordinary differential equation at the node of a mesh that has a single zero-dimensional element.'
+    issues = '#31588'
+  []
 []
