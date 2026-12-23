@@ -78,8 +78,6 @@ ShaftAC::addSolverVariables()
 {
   if (_connected_components.empty())
     paramError("connected_components", "No components are connected to the shaft.");
-  if (!isParamValid("initial_speed") && !_app.isRestarting())
-    paramError("initial_speed", "The `initial_speed` parameter is missing.");
 
   const std::string class_name = "MooseVariableScalar";
   InputParameters params = getFactory().getValidParams(class_name);
@@ -99,7 +97,12 @@ ShaftAC::actOnAdditionalTasks()
   else if (_current_task == "add_ic")
   {
     if (!isParamValid("initial_speed"))
+    {
+      // When restarting, the initial speed comes from the checkpoint
+      if (!_app.isRestarting())
+        paramError("initial_speed", "The `initial_speed` parameter is missing.");
       return;
+    }
     const std::string class_name = "ScalarConstantIC";
     InputParameters params = getFactory().getValidParams(class_name);
     params.set<VariableName>("variable") = _omega_var_name;
