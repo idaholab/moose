@@ -100,6 +100,17 @@
     issues = '#25082'
   []
 
+  [neighbors_extruded]
+    type = 'Exodiff'
+    input = 'parsed_generate_sideset_neighbors_extruded.i'
+    cli_args = '--mesh-only'
+    exodiff = 'parsed_generate_sideset_neighbors_extruded_in.e'
+    recover = false
+    requirement = 'The system shall have the ability to assign mesh side sets based on parsed spatial functions, with restrictions on neighboring subdomains and on exterior sides, on a mesh large enough that elements ghosted by a process have neighbors that are remote on that process.'
+    design = 'meshgenerators/ParsedGenerateSideset.md'
+    issues = '#31583'
+  []
+
   [missing_errors]
     requirement = 'The system shall report an error'
     design = 'meshgenerators/ParsedGenerateSideset.md'

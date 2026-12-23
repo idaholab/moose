@@ -92,7 +92,6 @@
 
     requirement = 'The system shall be able to use the result from AdvancedExtruderGenerator in subsequent mesh generators'
     issues = '#16902'
-    mesh_mode = REPLICATED # included_neighbors cannot be checked against neighbors that are remote on a distributed mesh
   []
   [extruder_with_element_extra_integer_swap]
     type = 'Exodiff'
