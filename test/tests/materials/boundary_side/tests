@@ -72,4 +72,13 @@
     expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
     requirement = 'The system shall reject adaptive mesh refinement with stateful neighbor boundary materials.'
   []
+  [debug]
+    type = RunApp
+    input = stateful.i
+    max_threads = 1
+    cli_args = 'Debug/show_material_props=true Debug/show_boundary_restriction_groups=true Outputs/file_base=debug'
+    expect_out = "(?=[\s\S]*Active Neighboring Materials:[\s\S]*Boundary: interface[\s\S]*Material Name:\s+neighbor)"
+                 "[\s\S]*Boundary-Restriction Groups[\s\S]*StatefulMaterial/neighbor"
+    requirement = 'The system shall list neighbor-only boundary materials in the material and boundary restriction debug output.'
+  []
 []
