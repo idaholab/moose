@@ -24,8 +24,12 @@ public:
   static InputParameters validParams();
   SWEFVFluxKernel(const InputParameters & params);
 
+  // keep the overloads without a face visible next to the ones overridden here
+  using FVFluxKernel::computeResidual;
   void computeResidual(const FaceInfo & fi) override;
+  using FVFluxKernel::computeJacobian;
   void computeJacobian(const FaceInfo & fi) override;
+  using FVFluxKernel::computeResidualAndJacobian;
   void computeResidualAndJacobian(const FaceInfo & fi) override;
 
 protected:
