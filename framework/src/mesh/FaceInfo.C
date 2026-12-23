@@ -42,7 +42,7 @@ FaceInfo::computeInternalCoefficients(const ElemInfo * const neighbor_info)
               "We need a neighbor if we want to compute interpolation coefficients!");
   _neighbor_info = neighbor_info;
   _neighbor_side_id = _neighbor_info->elem()->which_neighbor_am_i(_elem_info->elem());
-  computeCoefficientsFromNeighborCentroid(_neighbor_info->centroid());
+  // computeCoefficientsFromNeighborCentroid(_neighbor_info->centroid());
 
   // Setup quantities used for the approximation of the spatial derivatives
   _d_cn = _neighbor_info->centroid() - _elem_info->centroid();
@@ -87,13 +87,13 @@ FaceInfo::computePeriodicCoefficients(const ElemInfo * const neighbor_info,
                                       const unsigned int neighbor_side)
 {
 
-  /// Require neighbor info to compute periodic coefficients
+  // Require neighbor info to compute periodic coefficients
   mooseAssert(neighbor_info, "We need a neighbor to compute periodic coefficients");
 
-  /// Require neighbor side must be valid
+  // Require neighbor side must be valid
   mooseAssert(neighbor_side < neighbor_info->elem()->n_sides(), "Invalid neighbor side");
 
-  /// Peridic BC requires elem to match between neighbor info and the current elem info
+  // Peridic BC requires elem to match between neighbor info and the current elem info
   mooseAssert(neighbor_info->elem() != _elem_info->elem(),
               "A single element spanning the periodic direction is not supported");
 
@@ -107,16 +107,16 @@ FaceInfo::computePeriodicCoefficients(const ElemInfo * const neighbor_info,
   mooseAssert((translated_centroid - _face_centroid) * _normal > 0,
               "Periodic neighbor image on the wrong side of the face (translation direction?)");
 
-  /// We use the method below for periodic boundary
+  // We use the method below for periodic boundary
   computeCoefficientsFromNeighborCentroid(translated_centroid);
 }
 
 void
 FaceInfo::computeCoefficientsFromNeighborCentroid(const Point & xN)
 {
-  /// Method to compute coefficient using centroids of the current elem and
-  /// its neigbor, both must share a face with periodic boundary
-  /// Specific use in computePeriodicCoefficients (above)
+  // Method to compute coefficient using centroids of the current elem and
+  // its neigbor, both must share a face with periodic boundary
+  // Specific use in computePeriodicCoefficients (above)
 
   const Point & xC = _elem_info->centroid();
 
