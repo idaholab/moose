@@ -50,7 +50,7 @@ SolidWallGasMixAC::addWeakBCs()
 {
   const std::string class_name = "BoundaryFluxGasMixBC";
   InputParameters params = _factory.getValidParams(class_name);
-  params.set<std::vector<BoundaryName>>("boundary") = {_input};
+  params.set<std::vector<BoundaryName>>("boundary") = {_flow_boundary};
   params.set<Real>("normal") = _normal;
   params.set<UserObjectName>("boundary_flux") = _boundary_uo_name;
   params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};

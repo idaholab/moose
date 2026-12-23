@@ -295,7 +295,8 @@ FlowChannel1PhaseAC::addMeshGenerators()
       const std::string step_name = name() + "_" + boundary->name() + "_sideset";
       InputParameters sideset_params = _factory.getValidParams("ParsedGenerateSideset");
       sideset_params.set<MeshGeneratorName>("input") = _mg_names.back();
-      sideset_params.set<std::vector<BoundaryName>>("included_boundaries") = {boundary->input()};
+      sideset_params.set<std::vector<BoundaryName>>("included_boundaries") = {
+          boundary->flowBoundary()};
       sideset_params.set<std::string>("combinatorial_geometry") = "1";
       sideset_params.set<BoundaryName>("new_sideset_name") = boundary->name();
       _app.getMeshGeneratorSystem().addMeshGenerator(

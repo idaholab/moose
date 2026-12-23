@@ -32,7 +32,7 @@ public:
   FlowBoundary1PhaseAC(const InputParameters & params);
 
   /// The boundary this component attaches to, e.g. 'pipe:out'
-  const BoundaryName & input() const { return _input; }
+  const BoundaryName & flowBoundary() const { return _flow_boundary; }
   /// Name of the connected flow channel component
   const std::string & connectedComponentName() const { return _connected_component_name; }
 
@@ -57,7 +57,7 @@ protected:
 
   /// The boundary this component attaches to, e.g. 'pipe:out' - also the actual sideset name on
   /// the connected flow channel's mesh
-  const BoundaryName _input;
+  const BoundaryName _flow_boundary;
   /// Name of the connected flow channel component, parsed from 'input'
   const std::string _connected_component_name;
   /// Outward normal direction at this boundary: -1 at the ':in' end, +1 at the ':out' end

@@ -26,9 +26,9 @@ FlowBoundary1PhaseAC::validParams()
 
 FlowBoundary1PhaseAC::FlowBoundary1PhaseAC(const InputParameters & params)
   : ActionComponent(params),
-    _input(getParam<BoundaryName>("input")),
-    _connected_component_name(THM::parseConnectedComponentName(_input)),
-    _normal(THM::parseConnectionNormal(_input)),
+    _flow_boundary(getParam<BoundaryName>("input")),
+    _connected_component_name(THM::parseConnectedComponentName(_flow_boundary)),
+    _normal(THM::parseConnectionNormal(_flow_boundary)),
     _boundary_uo_name(genName(name(), "boundary_uo"))
 {
   THM::informExperimental(*this);
@@ -48,7 +48,7 @@ FlowBoundary1PhaseAC::addWeakBCs()
 {
   const std::string class_name = "ADBoundaryFlux3EqnBC";
   InputParameters params = _factory.getValidParams(class_name);
-  params.set<std::vector<BoundaryName>>("boundary") = {_input};
+  params.set<std::vector<BoundaryName>>("boundary") = {_flow_boundary};
   params.set<Real>("normal") = _normal;
   params.set<UserObjectName>("boundary_flux") = _boundary_uo_name;
   params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
