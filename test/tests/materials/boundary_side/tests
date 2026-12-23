@@ -16,6 +16,13 @@
     max_threads = 1
     requirement = 'The system shall maintain independent material histories on the two sides of an internal sideset and evaluate the materials required by an interface user object on each side.'
   []
+  [discrete]
+    type = CSVDiff
+    input = discrete.i
+    csvdiff = discrete_out.csv
+    max_threads = 1
+    requirement = 'The system shall allow a material on the neighbor side of an interface to invoke a discrete material on that side by name.'
+  []
   [exterior]
     type = RunException
     input = stateful.i
