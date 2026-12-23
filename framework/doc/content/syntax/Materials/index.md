@@ -256,12 +256,29 @@ The other two copies have `_bnd=true`.
 The element face material and neighbor face material differentiate with each other by the value of another member variable `_neighbor`.
 If a material declares multiple material properties and some of them are not needed on element faces, users can switch off their declaration and evaluation based on member variable `_bnd`.
 
+### Boundary materials on internal sidesets
+
+For a material restricted by [!param](/Materials/ADParsedMaterial/boundary), the primary side is
+the element face that carries the boundary ID. By default, MOOSE evaluates the material on this
+side. On an internal sideset, set [!param](/Materials/ADParsedMaterial/boundary_side) to
+`neighbor` to evaluate it on the adjacent element or `both` to evaluate it independently on each
+side. Neither option creates a volume material.
+
+In this example, the gas side carries the boundary ID. The solid reaction rate uses the value of
+`w` on the neighboring solid element.
+
+!listing test/tests/interfacekernels/nonconforming/fine_primary.i block=Materials/solid_rate
+
+An [InterfaceKernel](syntax/InterfaceKernels/index.md) can read the primary and neighbor values
+with `getMaterialProperty` and `getNeighborMaterialProperty`, respectively. With `both`, the two
+copies use the same property names and keep separate histories. Stateful neighbor boundary
+materials require a fixed, conforming interface.
+
 ### Interface Material Objects id=interface-material-objects
 
-MOOSE allows a material to be defined on an internal boundary of a mesh with a specific material type `InterfaceMaterial`.
-Material properties declared in interface materials are available on both sides of the boundary.
-Interface materials allows users to evaluate the properties on element faces based on quantities on both sides of the element face.
-Interface materials are often used along with [InterfaceKernel](syntax/InterfaceKernels/index.md).
+Use an `InterfaceMaterial` to compute a single interface quantity from values on both sides,
+such as a traction that depends on the displacement jump. An interface kernel reads this
+quantity with `getMaterialProperty`.
 
 ### Discrete Material Objects
 

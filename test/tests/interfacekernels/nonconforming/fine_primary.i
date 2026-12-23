@@ -96,13 +96,14 @@
     property_name = k_sol
     coupled_variables = w
     expression = 'w'
-    block = sol
+    boundary = interface
+    boundary_side = neighbor
   []
   [gas_rate]
     type = ADGenericConstantMaterial
     prop_names = 'k_gas'
     prop_values = 2
-    block = gas
+    boundary = interface
   []
 []
 
