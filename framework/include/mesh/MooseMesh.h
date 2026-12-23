@@ -1579,7 +1579,7 @@ public:
    */
   bool possiblyRebuildNodeToElemMap();
 
-public:
+private:
   /// Whether the mesh has periodic boundaries
   bool hasPeriodicBoundaries() const;
 
