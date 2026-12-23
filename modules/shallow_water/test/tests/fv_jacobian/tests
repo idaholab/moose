@@ -1,6 +1,6 @@
 [Tests]
   issues = '#31408'
-  design = 'SWEFVFluxKernel.md SWEFVWallBC.md SWEFVCoriolisSource.md'
+  design = 'SWEFVFluxKernel.md SWEFVWallBC.md SWEFVCoriolisSource.md SWEFVTidalForce.md'
 
   [jacobian]
     requirement = 'The system shall compute the exact Jacobian of the finite volume shallow water face flux and wall boundary condition over a non-constant bed for'
@@ -39,6 +39,21 @@
       input = jacobian.i
       cli_args = 'flux=hllc limiter=sou Mesh/elem_type=TRI3'
       detail = 'the HLLC flux with unlimited linear reconstruction on triangles,'
+    []
+    [hll_sphere]
+      type = PetscJacobianTester
+      input = sphere.i
+      cli_args = 'flux=hll'
+      # the finite difference Jacobian of this case is accurate to about 1e-7
+      ratio_tol = 5e-7
+      detail = 'the HLL flux, Coriolis force, tidal force and bed friction on a sphere,'
+    []
+    [hllc_sphere]
+      type = PetscJacobianTester
+      input = sphere.i
+      # the finite difference Jacobian of this case is accurate to about 1e-7
+      ratio_tol = 5e-7
+      detail = 'the HLLC flux, Coriolis force, tidal force and bed friction on a sphere,'
     []
     # The Venkatakrishnan limiter receives the extrema of the neighboring cell values without
     # their derivatives (Moose::FV::computeMinMaxValue), so the Jacobian lacks the dependence of

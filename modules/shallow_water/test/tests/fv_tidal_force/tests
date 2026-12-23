@@ -1,0 +1,29 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVTidalForce.md'
+
+  [global_tide]
+    requirement = 'The system shall model the tides that the Sun and the Moon raise in a global ocean of uniform depth on the rotating Earth, with their positions computed from the date and time of the simulation, and give the same free surface elevation with the simulation time measured in'
+    [seconds]
+      type = CSVDiff
+      input = global_tide.i
+      csvdiff = seconds.csv
+      cli_args = 'Outputs/file_base=seconds'
+      detail = 'seconds, and'
+    []
+    [hours]
+      type = CSVDiff
+      input = global_tide.i
+      csvdiff = hours.csv
+      cli_args = 'time_unit=h seconds_per_time_unit=3600 Outputs/file_base=hours'
+      detail = 'hours.'
+    []
+  []
+  [body_tide]
+    type = CSVDiff
+    input = global_tide.i
+    csvdiff = body_tide.csv
+    cli_args = 'GlobalParams/body_tide_factor=0.69 Outputs/file_base=body_tide'
+    requirement = 'The system shall be able to scale the tide-generating force by a factor that accounts for the tide of the solid Earth.'
+  []
+[]
