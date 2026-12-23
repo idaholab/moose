@@ -1,0 +1,31 @@
+[Tests]
+  requirement = 'The system shall be able to generate a triangulated sphere surface mesh by bisecting the faces of an icosahedron and snapping the new nodes to the sphere'
+  design = 'meshgenerators/SphereSurfaceMeshGenerator.md'
+  issues = '#31403'
+  [sphere]
+    [0]
+      type = Exodiff
+      input = sphere0.i
+      cli_args = '--mesh-only'
+      exodiff = sphere0_in.e
+      recover = false
+      detail = 'without bisection,'
+    []
+    [1]
+      type = Exodiff
+      input = sphere1.i
+      cli_args = '--mesh-only'
+      exodiff = sphere1_in.e
+      recover = false
+      detail = 'with one bisection step, and'
+    []
+    [2]
+      type = Exodiff
+      input = sphere2.i
+      cli_args = '--mesh-only'
+      exodiff = sphere2_in.e
+      recover = false
+      detail = 'with two bisection steps.'
+    []
+  []
+[]
