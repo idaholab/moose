@@ -15,6 +15,14 @@
     cli_args = 'Materials/volume/type=ADGenericConstantMaterial Materials/volume/prop_names=coefficient Materials/volume/prop_values=10'
     requirement = 'The system shall allow a boundary material evaluated on both sides of an interface to override a block material supplying the same property.'
   []
+  [block_dependency]
+    type = CSVDiff
+    input = block_dependency.i
+    csvdiff = block_dependency_out.csv
+    # InterfaceQpUserObjectBase does not join per-thread QP values.
+    max_threads = 1
+    requirement = 'The system shall evaluate a block material on the neighbor face when a neighbor boundary material needs its property for an interface user object.'
+  []
   [stateful]
     type = CSVDiff
     input = stateful.i
