@@ -149,19 +149,6 @@ VolumeJunction1PhaseAC::VolumeJunction1PhaseAC(const InputParameters & params)
     mooseWarning("Parameter 'A_ref' is specified, but 'K' is not specified, so the junction will "
                  "behave as if there were no form loss.");
 
-  // The initial conditions are all required, but are checked here to list the missing ones, as
-  // classic VolumeJunction1Phase does
-  {
-    const std::vector<std::string> ic_params{
-        "initial_p", "initial_T", "initial_vel_x", "initial_vel_y", "initial_vel_z"};
-    std::ostringstream oss;
-    for (const auto & ic_param : ic_params)
-      if (!isParamValid(ic_param))
-        oss << " " << ic_param;
-    if (!oss.str().empty() && !_app.isRestarting())
-      paramError("initial_p", "The following initial condition parameters are missing:", oss.str());
-  }
-
   if (_use_hydrostatic_correction && processor_id() == 0)
     mooseInfo("The hydrostatic correction of the volume junctions ('use_hydrostatic_correction') "
               "is an experimental feature.");
@@ -547,7 +534,14 @@ VolumeJunction1PhaseAC::actOnAdditionalTasks()
   if (_current_task == "add_aux_variable")
     addAuxiliaryVariables();
   else if (_current_task == "add_ic")
-    addInitialConditions();
+  {
+    // The initial conditions are not required when restarting
+    if (THM::shouldAddInitialConditions(
+            *this,
+            getProblem(),
+            {"initial_p", "initial_T", "initial_vel_x", "initial_vel_y", "initial_vel_z"}))
+      addInitialConditions();
+  }
   else if (_current_task == "add_bc")
     addWeakBCs();
   else if (_current_task == "add_kernel")

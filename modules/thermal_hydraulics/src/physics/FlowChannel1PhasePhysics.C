@@ -39,9 +39,9 @@ FlowChannel1PhasePhysics::sharedComponentParams()
                                           "properties");
   params.addRequiredParam<FunctionName>(
       "A", "Area of the flow channel, can be a constant or a function");
-  params.addRequiredParam<FunctionName>("initial_p", "Initial pressure [Pa]");
-  params.addRequiredParam<FunctionName>("initial_T", "Initial temperature [K]");
-  params.addRequiredParam<FunctionName>("initial_vel", "Initial velocity [m/s]");
+  params.addParam<FunctionName>("initial_p", "Initial pressure [Pa]");
+  params.addParam<FunctionName>("initial_T", "Initial temperature [K]");
+  params.addParam<FunctionName>("initial_vel", "Initial velocity [m/s]");
   params.addParam<std::vector<Real>>(
       "scaling_factor_1phase",
       std::vector<Real>(3, 1.0),
@@ -100,9 +100,6 @@ FlowChannel1PhasePhysics::FlowChannel1PhasePhysics(const InputParameters & param
     GravityInterface(params),
     _fp_name(getParam<UserObjectName>("fp")),
     _area_fn_name(getParam<FunctionName>("A")),
-    _initial_p_fn(getParam<FunctionName>("initial_p")),
-    _initial_T_fn(getParam<FunctionName>("initial_T")),
-    _initial_vel_fn(getParam<FunctionName>("initial_vel")),
     _scaling_factors(getParam<std::vector<Real>>("scaling_factor_1phase")),
     _numerical_flux_name(genName(name(), "numerical_flux")),
     _temperature_mode(false)
@@ -359,11 +356,21 @@ FlowChannel1PhasePhysics::addAreaInitialCondition()
 void
 FlowChannel1PhasePhysics::addInitialConditions()
 {
-  addAreaInitialCondition();
+  // The area is derived from the mesh and functions, so it is not restarted
+  if (!_app.isRestarting())
+    addAreaInitialCondition();
 
-  addFunctionIC(THM::PRESSURE, _initial_p_fn);
-  addFunctionIC(THM::TEMPERATURE, _initial_T_fn);
-  addFunctionIC(THM::VELOCITY, _initial_vel_fn);
+  // The initial conditions are not required when restarting
+  if (THM::shouldAddInitialConditions(*this, getProblem(), icParameters()))
+    addFlowInitialConditions();
+}
+
+void
+FlowChannel1PhasePhysics::addFlowInitialConditions()
+{
+  addFunctionIC(THM::PRESSURE, getParam<FunctionName>("initial_p"));
+  addFunctionIC(THM::TEMPERATURE, getParam<FunctionName>("initial_T"));
+  addFunctionIC(THM::VELOCITY, getParam<FunctionName>("initial_vel"));
 
   // total heated perimeter of several heat transfer connections
   if (_heat_transfers.size() > 1 && !_app.isRestarting())
@@ -391,7 +398,7 @@ FlowChannel1PhasePhysics::addInitialConditions()
     params.set<VariableName>("variable") = THM::RHOUA;
     assignBlocks(params, _blocks);
     params.set<std::vector<VariableName>>("var") = {THM::RHOA};
-    params.set<FunctionName>("fn") = _initial_vel_fn;
+    params.set<FunctionName>("fn") = getParam<FunctionName>("initial_vel");
     getProblem().addInitialCondition(class_name, genName(name(), "rhouA_ic"), params);
   }
   for (const auto i : index_range(_passives_times_area_names))
@@ -448,7 +455,7 @@ FlowChannel1PhasePhysics::addRhoEAInitialCondition()
   assignBlocks(params, _blocks);
   params.set<std::vector<VariableName>>("p") = {THM::PRESSURE};
   params.set<std::vector<VariableName>>("T") = {THM::TEMPERATURE};
-  params.set<FunctionName>("vel") = _initial_vel_fn;
+  params.set<FunctionName>("vel") = getParam<FunctionName>("initial_vel");
   params.set<std::vector<VariableName>>("A") = {THM::AREA};
   params.set<UserObjectName>("fp") = _fp_name;
   getProblem().addInitialCondition(class_name, genName(name(), "rhoEA_ic"), params);

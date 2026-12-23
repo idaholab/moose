@@ -9,6 +9,8 @@
 
 #include "HeatStructureInterfaceAC.h"
 #include "ActionFactory.h"
+#include "THMUtils.h"
+#include "FEProblemBase.h"
 
 #include <algorithm>
 
@@ -67,8 +69,9 @@ HeatStructureInterfaceAC::createPhysics(const InputParameters & params, bool sec
 void
 HeatStructureInterfaceAC::addPhysics()
 {
-  if (!isParamValid("initial_T") && !_app.isRestarting())
-    paramError("initial_T", "Missing initial condition for temperature.");
+  // Errors if the initial condition is not given when it is required or not allowed when given. The
+  // physics adds the initial condition if it was given.
+  THM::shouldAddInitialConditions(*this, getProblem(), {"initial_T"});
 
   _physics->addComponent(*this);
 }

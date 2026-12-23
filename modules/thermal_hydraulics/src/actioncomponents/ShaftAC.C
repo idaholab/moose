@@ -96,13 +96,9 @@ ShaftAC::actOnAdditionalTasks()
     connectComponents();
   else if (_current_task == "add_ic")
   {
-    if (!isParamValid("initial_speed"))
-    {
-      // When restarting, the initial speed comes from the checkpoint
-      if (!_app.isRestarting())
-        paramError("initial_speed", "The `initial_speed` parameter is missing.");
+    // The initial speed is not required when restarting
+    if (!THM::shouldAddInitialConditions(*this, getProblem(), {"initial_speed"}))
       return;
-    }
     const std::string class_name = "ScalarConstantIC";
     InputParameters params = getFactory().getValidParams(class_name);
     params.set<VariableName>("variable") = _omega_var_name;

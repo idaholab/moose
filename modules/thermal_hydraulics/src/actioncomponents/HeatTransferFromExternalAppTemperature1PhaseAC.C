@@ -11,6 +11,8 @@
 #include "FlowChannel1PhasePhysics.h"
 #include "FlowModelSinglePhase.h"
 #include "THMNames.h"
+#include "THMUtils.h"
+#include "FEProblemBase.h"
 
 // Registered under the classic Component's name ('HeatTransferFromExternalAppTemperature1Phase');
 // see FlowChannel1PhaseAC.C for why.
@@ -36,8 +38,6 @@ HeatTransferFromExternalAppTemperature1PhaseAC::HeatTransferFromExternalAppTempe
     const InputParameters & params)
   : ActionComponent(params), HeatTransferFrom1PhaseAC(params)
 {
-  if (!isParamValid("T_ext") && !isParamValid("initial_T_wall") && !_app.isRestarting())
-    paramError("initial_T_wall", "Missing initial condition for wall temperature.");
 }
 
 std::optional<VariableName>
@@ -63,7 +63,10 @@ HeatTransferFromExternalAppTemperature1PhaseAC::addHeatTransferVariables()
 void
 HeatTransferFromExternalAppTemperature1PhaseAC::addHeatTransferICs()
 {
-  if (isParamValid("T_ext") || !isParamValid("initial_T_wall"))
+  // With 'T_ext' the variable is created elsewhere, and the initial condition is not required when
+  // restarting
+  if (isParamValid("T_ext") ||
+      !THM::shouldAddInitialConditions(*this, getProblem(), {"initial_T_wall"}))
     return;
 
   const std::string class_name = "FunctionIC";

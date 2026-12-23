@@ -117,6 +117,15 @@ protected:
   virtual void addSolverVariables() override;
   virtual void addAuxiliaryVariables() override;
   virtual void addInitialConditions() override;
+
+  /// Adds the initial conditions of the flow variables, which are given by the user
+  virtual void addFlowInitialConditions();
+
+  /// Names of the parameters that give the initial conditions
+  virtual std::vector<std::string> icParameters() const
+  {
+    return {"initial_p", "initial_T", "initial_vel"};
+  }
   virtual void addFEKernels() override;
   virtual void addDGKernels() override;
   virtual void addMaterials() override;
@@ -165,10 +174,6 @@ protected:
   const UserObjectName _fp_name;
   /// Area of the flow channel; can be a constant or a function
   const FunctionName _area_fn_name;
-  /// Initial pressure, temperature and velocity functions
-  const FunctionName _initial_p_fn;
-  const FunctionName _initial_T_fn;
-  const FunctionName _initial_vel_fn;
   /// Scaling factors for rhoA, rhouA, rhoEA
   const std::vector<Real> _scaling_factors;
   /// Names of the passive transport solution variables (the passives multiplied by the area)

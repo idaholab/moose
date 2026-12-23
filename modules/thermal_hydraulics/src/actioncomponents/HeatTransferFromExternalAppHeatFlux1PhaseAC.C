@@ -42,6 +42,10 @@ HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferVariables()
 void
 HeatTransferFromExternalAppHeatFlux1PhaseAC::addHeatTransferICs()
 {
+  // The wall heat flux is restarted
+  if (_app.isRestarting())
+    return;
+
   const std::string class_name = "ConstantIC";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<VariableName>("variable") = wallHeatFluxName();

@@ -49,6 +49,10 @@ HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferVariables()
 void
 HeatTransferFromSpecifiedTemperature1PhaseAC::addHeatTransferICs()
 {
+  // The wall temperature is restarted
+  if (_app.isRestarting())
+    return;
+
   const std::string class_name = "FunctionIC";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<VariableName>("variable") = wallTemperatureName();

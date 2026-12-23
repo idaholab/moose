@@ -27,8 +27,8 @@ FlowChannelGasMixAC::validParams()
   InputParameters params = FlowChannel1PhaseAC::validParams();
   params.set<std::string>("_physics_type") = "FlowChannel1PhaseGasMixPhysics";
 
-  params.addRequiredParam<FunctionName>("initial_mass_fraction",
-                                        "Initial mass fraction of the secondary gas");
+  params.addParam<FunctionName>("initial_mass_fraction",
+                                "Initial mass fraction of the secondary gas");
   params.addParam<Real>(
       "scaling_factor_xirhoA", 1.0, "Scaling factor for the secondary component mass equation");
   params.addParam<Real>("scaling_factor_rhoA", 1.0, "Scaling factor for the mixture mass equation");

@@ -11,6 +11,7 @@
 #include "MooseUtils.h"
 #include "MooseTypes.h"
 #include "MooseApp.h"
+#include "FEProblemBase.h"
 #include "InputParameterWarehouse.h"
 #include "MooseObjectParameterName.h"
 #include "MooseBase.h"
@@ -196,5 +197,42 @@ findConnectedElements(MooseMesh & mesh,
     connected_elems[i]._processor_id = processor_ids[i];
 
   return connected_elems;
+}
+
+bool
+shouldAddInitialConditions(const MooseBase & component,
+                           const FEProblemBase & problem,
+                           const std::vector<std::string> & ic_params)
+{
+  std::string given, missing;
+  for (const auto & param : ic_params)
+    (component.isParamValid(param) ? given : missing) += " " + param;
+
+  if (!component.getMooseApp().isRestarting())
+  {
+    if (!missing.empty())
+      component.paramError(
+          ic_params.front(), "The following initial condition parameters are missing:", missing);
+    return true;
+  }
+
+  // The restarted values are used
+  if (given.empty())
+    return false;
+
+  if (!missing.empty())
+    component.paramError(
+        ic_params.front(),
+        "When restarting, either all or none of the initial condition parameters must be given, "
+        "but these are missing:",
+        missing);
+
+  if (!problem.getParam<bool>("allow_initial_conditions_with_restart"))
+    component.paramError(
+        ic_params.front(),
+        "The initial condition parameters were given while restarting. To override the restarted "
+        "values with them, set 'Problem/allow_initial_conditions_with_restart' to true. "
+        "Otherwise, remove them.");
+  return true;
 }
 }

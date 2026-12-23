@@ -33,8 +33,8 @@ FlowChannel1PhaseGasMixPhysics::validParams()
   params.addClassDescription("Physics for a 1D flow channel ActionComponent with a binary gas "
                              "mixture, without wall friction or wall heat transfer.");
 
-  params.addRequiredParam<FunctionName>("initial_mass_fraction",
-                                        "Initial mass fraction of the secondary gas");
+  params.addParam<FunctionName>("initial_mass_fraction",
+                                "Initial mass fraction of the secondary gas");
   params.addParam<Real>(
       "scaling_factor_xirhoA", 1.0, "Scaling factor for the secondary component mass equation");
   return params;
@@ -78,9 +78,9 @@ FlowChannel1PhaseGasMixPhysics::addAuxiliaryVariables()
 }
 
 void
-FlowChannel1PhaseGasMixPhysics::addInitialConditions()
+FlowChannel1PhaseGasMixPhysics::addFlowInitialConditions()
 {
-  FlowChannel1PhasePhysics::addInitialConditions();
+  FlowChannel1PhasePhysics::addFlowInitialConditions();
 
   addFunctionIC(THM::MASS_FRACTION, getParam<FunctionName>("initial_mass_fraction"));
 
@@ -101,9 +101,9 @@ FlowChannel1PhaseGasMixPhysics::addRhoEAInitialCondition()
   assignBlocks(params, _blocks);
   params.set<MooseEnum>("quantity") = "rhoEA";
   params.set<FunctionName>("mass_fraction") = getParam<FunctionName>("initial_mass_fraction");
-  params.set<FunctionName>("pressure") = _initial_p_fn;
-  params.set<FunctionName>("temperature") = _initial_T_fn;
-  params.set<FunctionName>("velocity") = _initial_vel_fn;
+  params.set<FunctionName>("pressure") = getParam<FunctionName>("initial_p");
+  params.set<FunctionName>("temperature") = getParam<FunctionName>("initial_T");
+  params.set<FunctionName>("velocity") = getParam<FunctionName>("initial_vel");
   params.set<std::vector<VariableName>>("area") = {THM::AREA};
   params.set<UserObjectName>("fluid_properties") = _fp_name;
   getProblem().addInitialCondition(class_name, genName(name(), "rhoEA_ic"), params);
@@ -118,9 +118,9 @@ FlowChannel1PhaseGasMixPhysics::addDensityInitialCondition()
   assignBlocks(params, _blocks);
   params.set<MooseEnum>("quantity") = "rho";
   params.set<FunctionName>("mass_fraction") = getParam<FunctionName>("initial_mass_fraction");
-  params.set<FunctionName>("pressure") = _initial_p_fn;
-  params.set<FunctionName>("temperature") = _initial_T_fn;
-  params.set<FunctionName>("velocity") = _initial_vel_fn;
+  params.set<FunctionName>("pressure") = getParam<FunctionName>("initial_p");
+  params.set<FunctionName>("temperature") = getParam<FunctionName>("initial_T");
+  params.set<FunctionName>("velocity") = getParam<FunctionName>("initial_vel");
   params.set<std::vector<VariableName>>("area") = {THM::AREA};
   params.set<UserObjectName>("fluid_properties") = _fp_name;
   getProblem().addInitialCondition(class_name, genName(name(), "rho_ic"), params);

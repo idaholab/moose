@@ -151,12 +151,16 @@ HeatTransferFrom1PhaseAC::actOnAdditionalTasks()
   }
   else if (_current_task == "add_ics_physics")
   {
-    const std::string class_name = "FunctionIC";
-    InputParameters params = getFactory().getValidParams(class_name);
-    params.set<VariableName>("variable") = heatedPerimeterName();
-    params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
-    params.set<FunctionName>("function") = _P_hf_fn_name;
-    getProblem().addInitialCondition(class_name, genName(name(), "P_hf_ic"), params);
+    // The heated perimeter is restarted
+    if (!_app.isRestarting())
+    {
+      const std::string class_name = "FunctionIC";
+      InputParameters params = getFactory().getValidParams(class_name);
+      params.set<VariableName>("variable") = heatedPerimeterName();
+      params.set<std::vector<SubdomainName>>("block") = connectedBlocks();
+      params.set<FunctionName>("function") = _P_hf_fn_name;
+      getProblem().addInitialCondition(class_name, genName(name(), "P_hf_ic"), params);
+    }
 
     addHeatTransferICs();
   }

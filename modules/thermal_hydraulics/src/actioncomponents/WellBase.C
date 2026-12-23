@@ -28,8 +28,8 @@ WellBase::validParams()
   params.addRequiredParam<RealVectorValue>("fracture_direction", "Direction to fracture");
   params.addRequiredParam<Real>("junction_volume", "Volume of each junction [m^3]");
 
-  params.addRequiredParam<FunctionName>("initial_pressure", "Initial pressure function [Pa]");
-  params.addRequiredParam<FunctionName>("initial_temperature", "Initial temperature function [K]");
+  params.addParam<FunctionName>("initial_pressure", "Initial pressure function [Pa]");
+  params.addParam<FunctionName>("initial_temperature", "Initial temperature function [K]");
 
   params.addRequiredParam<UserObjectName>("fluid_properties", "Fluid properties object");
   params.addParam<FunctionName>("friction_factor", "0.0", "Darcy friction factor function");
@@ -56,6 +56,13 @@ WellBase::WellBase(const InputParameters & params)
     _all_points.push_back(_junction_points[i]);
   if (isParamValid("end_point"))
     _all_points.push_back(getParam<Point>("end_point"));
+
+  // The initial conditions are only given when the simulation is restarted without them, so
+  // whether they are required is checked by the flow channels and junctions
+  if (isParamValid("initial_pressure") != isParamValid("initial_temperature"))
+    paramError(isParamValid("initial_pressure") ? "initial_temperature" : "initial_pressure",
+               "Either both or neither of 'initial_pressure' and 'initial_temperature' must be "
+               "given.");
 
   checkVectorParamsSameLength<Point, unsigned int>("junction_points", "section_n_elems");
   checkVectorParamsSameLength<Point, Real>("junction_points", "junction_coupling_areas");
@@ -110,9 +117,12 @@ WellBase::addFlowChannel(unsigned int i, bool is_production)
   params.set<std::vector<Real>>("length") = {translation.norm()};
   params.set<std::vector<unsigned int>>("n_elems") = {_section_n_elems[i]};
   params.set<FunctionName>("A") = getParam<FunctionName>("area");
-  params.set<FunctionName>("initial_p") = getParam<FunctionName>("initial_pressure");
-  params.set<FunctionName>("initial_T") = getParam<FunctionName>("initial_temperature");
-  params.set<FunctionName>("initial_vel") = "0.0";
+  if (isParamValid("initial_pressure"))
+  {
+    params.set<FunctionName>("initial_p") = getParam<FunctionName>("initial_pressure");
+    params.set<FunctionName>("initial_T") = getParam<FunctionName>("initial_temperature");
+    params.set<FunctionName>("initial_vel") = "0.0";
+  }
   params.set<RealVectorValue>("gravity_vector") = {
       0, 0, -PhysicalConstants::acceleration_of_gravity};
   params.set<UserObjectName>("fp") = getParam<UserObjectName>("fluid_properties");
@@ -150,11 +160,14 @@ WellBase::addJunction(unsigned int i, bool is_production)
   auto params = _factory.getValidParams(class_name);
   params.set<Point>("position") = _junction_points[i];
   params.set<std::vector<BoundaryName>>("connections") = connections;
-  params.set<FunctionName>("initial_p") = getParam<FunctionName>("initial_pressure");
-  params.set<FunctionName>("initial_T") = getParam<FunctionName>("initial_temperature");
-  params.set<FunctionName>("initial_vel_x") = "0.0";
-  params.set<FunctionName>("initial_vel_y") = "0.0";
-  params.set<FunctionName>("initial_vel_z") = "0.0";
+  if (isParamValid("initial_pressure"))
+  {
+    params.set<FunctionName>("initial_p") = getParam<FunctionName>("initial_pressure");
+    params.set<FunctionName>("initial_T") = getParam<FunctionName>("initial_temperature");
+    params.set<FunctionName>("initial_vel_x") = "0.0";
+    params.set<FunctionName>("initial_vel_y") = "0.0";
+    params.set<FunctionName>("initial_vel_z") = "0.0";
+  }
   params.set<Real>("volume") = getParam<Real>("junction_volume");
   params.set<Real>("scaling_factor_rhoEV") = 1e-5;
   addTHMComponent(class_name, volumeJunctionName(i), params);

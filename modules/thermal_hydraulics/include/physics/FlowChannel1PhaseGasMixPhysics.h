@@ -31,7 +31,11 @@ public:
 protected:
   virtual void addSolverVariables() override;
   virtual void addAuxiliaryVariables() override;
-  virtual void addInitialConditions() override;
+  virtual void addFlowInitialConditions() override;
+  virtual std::vector<std::string> icParameters() const override
+  {
+    return {"initial_p", "initial_T", "initial_vel", "initial_mass_fraction"};
+  }
   virtual void addFEKernels() override;
   virtual void addDGKernels() override;
   virtual void addAuxiliaryKernels() override;

@@ -16,6 +16,7 @@
 
 #include "libmesh/parallel.h"
 
+class FEProblemBase;
 class MooseApp;
 class MooseMesh;
 
@@ -137,6 +138,27 @@ struct ConnectedElement
 std::vector<ConnectedElement> findConnectedElements(MooseMesh & mesh,
                                                     const std::vector<BoundaryName> & connections,
                                                     const MooseBase & component);
+
+/**
+ * Determines whether a component should add the initial conditions that are given by a set of its
+ * parameters.
+ *
+ * Without a restart, all of the parameters are required. With a restart, the parameters are
+ * optional: if none are given, the restarted values are used, and if all are given, they override
+ * the restarted values, which requires the problem parameter
+ * 'allow_initial_conditions_with_restart' to be true. Giving only some of the parameters is an
+ * error, since the initial conditions of a component are computed from all of them together.
+ *
+ * This must be called after the problem has been created.
+ *
+ * @param[in] component  The component, used to report errors
+ * @param[in] problem  The problem
+ * @param[in] ic_params  Names of the parameters of the component that give the initial conditions
+ * @return Whether the initial conditions should be added
+ */
+bool shouldAddInitialConditions(const MooseBase & component,
+                                const FEProblemBase & problem,
+                                const std::vector<std::string> & ic_params);
 
 /**
  * Gets the ActionComponent with a given name, which must be of a given type
