@@ -12,7 +12,7 @@
 #include "ElementPostprocessor.h"
 
 /**
- * Largest time step that satisfies the CFL condition of the shallow water equations in every wet
+ * Largest time step that satisfies the CFL condition of the shallow water equations in every
  * cell, for use with PostprocessorDT.
  */
 class SWECFLTimeStepSize : public ElementPostprocessor

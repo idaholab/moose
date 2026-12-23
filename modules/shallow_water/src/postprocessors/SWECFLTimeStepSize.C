@@ -20,7 +20,7 @@ SWECFLTimeStepSize::validParams()
 {
   InputParameters params = ElementPostprocessor::validParams();
   params.addClassDescription("Computes the largest time step that satisfies the CFL condition of "
-                             "the shallow water equations in every wet cell.");
+                             "the shallow water equations in every cell that holds water.");
   params.addRequiredParam<MooseFunctorName>("h", "Water depth");
   params.addRequiredParam<MooseFunctorName>("hu", "x-momentum per unit area, h*u");
   params.addRequiredParam<MooseFunctorName>("hv", "y-momentum per unit area, h*v");
@@ -38,7 +38,8 @@ SWECFLTimeStepSize::validParams()
       "dry_depth",
       1e-6,
       "dry_depth>0",
-      "Water depth at or below which a cell is treated as dry and does not limit the time step");
+      "Water depth below which the velocity is reduced continuously to zero instead of being the "
+      "ratio of momentum and depth");
 
   // PostprocessorDT needs the value before the first step and after every step
   params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_TIMESTEP_END};
@@ -77,7 +78,8 @@ SWECFLTimeStepSize::execute()
       _h(elem_arg, time),
       {_hu(elem_arg, time), _hv(elem_arg, time), _hw ? (*_hw)(elem_arg, time) : 0},
       0};
-  if (state.h <= _dry_depth)
+  // The flux treats only cells without water as dry, so every cell with water limits the step.
+  if (state.h <= 0)
     return;
 
   const Real wave_speed =
