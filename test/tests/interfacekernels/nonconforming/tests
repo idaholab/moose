@@ -30,4 +30,14 @@
     expect_err = "Material property 'k_sol'.*is not defined on the neighbor side of boundary interface"
     requirement = 'The system shall reject a neighbor property supplied only on the primary block of an internal interface.'
   []
+
+  [nonconforming_stateful]
+    type = RunException
+    input = fine_primary.i
+    cli_args = 'Materials/history/type=Stateful Materials/history/property_name=history '
+               'Materials/history/boundary=interface Materials/history/boundary_side=neighbor'
+    expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
+    capabilities = 'amr'
+    requirement = 'The system shall reject stateful neighbor boundary materials on a non-conforming interface.'
+  []
 []

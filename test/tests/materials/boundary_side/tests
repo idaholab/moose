@@ -8,6 +8,13 @@
     csvdiff = coupled_out.csv
     requirement = 'The system shall evaluate a boundary material using the coupled variable on each side of an interface and make both values available to an interface material.'
   []
+  [block_override]
+    type = CSVDiff
+    input = coupled.i
+    csvdiff = coupled_out.csv
+    cli_args = 'Materials/volume/type=ADGenericConstantMaterial Materials/volume/prop_names=coefficient Materials/volume/prop_values=10'
+    requirement = 'The system shall allow a boundary material evaluated on both sides of an interface to override a block material supplying the same property.'
+  []
   [stateful]
     type = CSVDiff
     input = stateful.i
@@ -70,6 +77,7 @@
     input = stateful.i
     cli_args = 'Adaptivity/steps=1'
     expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
+    capabilities = 'amr'
     requirement = 'The system shall reject adaptive mesh refinement with stateful neighbor boundary materials.'
   []
   [debug]

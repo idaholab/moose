@@ -256,7 +256,7 @@ The other two copies have `_bnd=true`.
 The element face material and neighbor face material differentiate with each other by the value of another member variable `_neighbor`.
 If a material declares multiple material properties and some of them are not needed on element faces, users can switch off their declaration and evaluation based on member variable `_bnd`.
 
-### Boundary materials on internal sidesets
+### Boundary Materials on Internal Sidesets id=boundary-materials-on-internal-sidesets
 
 For a material restricted by [!param](/Materials/ADParsedMaterial/boundary), the primary side is
 the element face that carries the boundary ID. By default, MOOSE evaluates the material on this

@@ -149,6 +149,26 @@
 // Anonymous namespace for helper function
 namespace
 {
+/// Reinit boundary-restricted materials after the caller has prepared the data for this side.
+void
+reinitBoundaryRestrictedMaterials(const FEProblemBase & problem,
+                                  const Moose::MaterialDataType type,
+                                  const BoundaryID boundary_id,
+                                  const THREAD_ID tid,
+                                  const std::deque<MaterialBase *> * const reinit_mats)
+{
+  auto & data = problem.getMaterialData(type, tid);
+  const auto & discrete = problem.getDiscreteMaterialWarehouse()[type];
+  if (discrete.hasActiveBoundaryObjects(boundary_id, tid))
+    data.reset(discrete.getActiveBoundaryObjects(boundary_id, tid));
+
+  const auto & materials = problem.getRegularMaterialsWarehouse()[type];
+  if (reinit_mats)
+    data.reinit(*reinit_mats);
+  else if (materials.hasActiveBoundaryObjects(boundary_id, tid))
+    data.reinit(materials.getActiveBoundaryObjects(boundary_id, tid));
+}
+
 // The residual and Jacobian versions of an AD material can declare the same properties.
 bool
 isADMaterialPair(const MaterialBase & first, const MaterialBase & second)
@@ -4521,7 +4541,7 @@ FEProblemBase::addMaterialHelper(std::vector<MaterialWarehouse *> warehouses,
     if (!parameters.get<bool>("compute"))
       _discrete_materials.addObjects(material, neighbor_material, face_material, tid);
     else
-      for (auto warehouse : warehouses)
+      for (auto * const warehouse : warehouses)
         warehouse->addObjects(material, neighbor_material, face_material, tid);
 
     if (material && neighbor_material)
@@ -4569,20 +4589,21 @@ FEProblemBase::prepareMaterials(const std::unordered_set<unsigned int> & consume
   }
 
   const auto & ids = _mesh.getSubdomainBoundaryIds(blk_id);
-  const auto & neighbors = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
+  const auto & primary_materials = _materials[Moose::BOUNDARY_MATERIAL_DATA];
+  // Include discrete materials when collecting dependencies on the neighbor side.
+  const auto & neighbor_materials = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
   for (const auto id : ids)
-  {
-    _materials.updateBoundaryVariableDependency(id, needed_moose_vars, tid);
-    _materials.updateBoundaryMatPropDependency(id, needed_mat_props, tid);
-    neighbors.updateBoundaryVariableDependency(id, needed_moose_vars, tid);
-    neighbors.updateBoundaryMatPropDependency(id, needed_mat_props, tid);
-  }
+    for (const auto * materials : {&primary_materials, &neighbor_materials})
+    {
+      materials->updateBoundaryVariableDependency(id, needed_moose_vars, tid);
+      materials->updateBoundaryMatPropDependency(id, needed_mat_props, tid);
+    }
 
-  if (neighbors.hasActiveBoundaryObjects(tid))
+  if (neighbor_materials.hasActiveBoundaryObjects(tid))
   {
     auto tags = getActiveFEVariableCoupleableVectorTags(tid);
     for (const auto id : ids)
-      neighbors.updateBoundaryFEVariableCoupledVectorTagDependency(id, tags, tid);
+      neighbor_materials.updateBoundaryFEVariableCoupledVectorTagDependency(id, tags, tid);
     setActiveFEVariableCoupleableVectorTags(tags, tid);
   }
 
@@ -4701,16 +4722,8 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
     reinitMaterialsNeighbor(blk_id, tid, swap_stateful, reinit_block_mats);
 
     // Use the same neighbor data and state swap as the block materials.
-    auto & data = _neighbor_material_props.getMaterialData(tid);
-    const auto & discrete = _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA];
-    if (discrete.hasActiveBoundaryObjects(boundary_id, tid))
-      data.reset(discrete.getActiveBoundaryObjects(boundary_id, tid));
-
-    const auto & neighbors = _materials[Moose::NEIGHBOR_MATERIAL_DATA];
-    if (reinit_boundary_mats)
-      data.reinit(*reinit_boundary_mats);
-    else if (neighbors.hasActiveBoundaryObjects(boundary_id, tid))
-      data.reinit(neighbors.getActiveBoundaryObjects(boundary_id, tid));
+    reinitBoundaryRestrictedMaterials(
+        *this, Moose::NEIGHBOR_MATERIAL_DATA, boundary_id, tid, reinit_boundary_mats);
   }
 }
 
@@ -4772,13 +4785,8 @@ FEProblemBase::reinitMaterialsBoundary(const BoundaryID boundary_id,
     if (swap_stateful && !bnd_material_data.isSwapped())
       bnd_material_data.swap(*elem, side);
 
-    if (_discrete_materials.hasActiveBoundaryObjects(boundary_id, tid))
-      bnd_material_data.reset(_discrete_materials.getActiveBoundaryObjects(boundary_id, tid));
-
-    if (reinit_mats)
-      bnd_material_data.reinit(*reinit_mats);
-    else if (_materials.hasActiveBoundaryObjects(boundary_id, tid))
-      bnd_material_data.reinit(_materials.getActiveBoundaryObjects(boundary_id, tid));
+    reinitBoundaryRestrictedMaterials(
+        *this, Moose::BOUNDARY_MATERIAL_DATA, boundary_id, tid, reinit_mats);
   }
 }
 
@@ -9900,7 +9908,7 @@ FEProblemBase::checkGradientMethods()
 
 void
 FEProblemBase::storeNeighborDelayedCheckMatProp(const std::string & requestor,
-                                                BoundaryID boundary_id,
+                                                const BoundaryID boundary_id,
                                                 const std::string & name)
 {
   _neighbor_mat_prop_requests[boundary_id].emplace(requestor, name);
@@ -9910,7 +9918,8 @@ void
 FEProblemBase::checkInterfaceMaterials()
 {
   const auto & neighbors = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
-  std::set<BoundaryID> interfaces, stateful_boundaries;
+  std::set<BoundaryID> interfaces;
+  std::map<BoundaryID, const MaterialBase *> stateful_materials;
   for (const auto & [bid, materials] : neighbors.getBoundaryObjects())
   {
     interfaces.insert(bid);
@@ -9919,7 +9928,7 @@ FEProblemBase::checkInterfaceMaterials()
       material->checkStatefulSanity();
       for (const auto id : material->getSuppliedPropIDs())
         if (_neighbor_material_props.getPropRecord(id).stateful())
-          stateful_boundaries.insert(bid);
+          stateful_materials.try_emplace(bid, material.get());
     }
   }
   for (const auto & [bid, requests] : _neighbor_mat_prop_requests)
@@ -9934,31 +9943,55 @@ FEProblemBase::checkInterfaceMaterials()
 
   // Check each side since a single sideset can contain both interior and exterior faces.
   if (neighbors.hasBoundaryObjects())
+  {
+    enum SideIssue : unsigned char
+    {
+      NONE = 0,
+      NONCONFORMING_STATEFUL = 1,
+      EXTERIOR_SIDE = 2
+    };
+    std::map<BoundaryID, unsigned char> issues;
+    for (const auto & [bid, _] : neighbors.getBoundaryObjects())
+      issues.emplace(bid, NONE);
+
     for (const auto * belem : *_mesh.getBoundaryElementRange())
     {
       const auto bid = belem->_bnd_id;
-      if (belem->_elem->processor_id() != processor_id() || !neighbors.hasBoundaryObjects(bid, 0))
+      auto it = issues.find(bid);
+      if (belem->_elem->processor_id() != processor_id() || it == issues.end())
         continue;
 
-      const auto & material = neighbors.getBoundaryObjects(bid, 0).front();
       const auto * neighbor = belem->_elem->neighbor_ptr(belem->_side);
       if (!neighbor)
-        material->paramError(
-            "boundary_side",
-            "The neighbor and both options require an internal sideset. Boundary '",
-            _mesh.getBoundaryName(bid),
-            "' contains an exterior side.");
+        it->second = std::max<unsigned char>(it->second, EXTERIOR_SIDE);
 #ifdef LIBMESH_ENABLE_AMR
       // History is keyed by element and side. Several fine faces can share a coarse side.
-      if (stateful_boundaries.count(bid) &&
-          (_adaptivity.isOn() || _num_grid_steps ||
-           (neighbor != libMesh::remote_elem &&
-            (!neighbor->active() || neighbor->level() != belem->_elem->level()))))
-        material->paramError(
-            "boundary_side",
-            "Stateful neighbor boundary materials require a fixed, conforming interface.");
+      else if (stateful_materials.count(bid) && neighbor != libMesh::remote_elem &&
+               (!neighbor->active() || neighbor->level() != belem->_elem->level()))
+        it->second = std::max<unsigned char>(it->second, NONCONFORMING_STATEFUL);
 #endif
     }
+
+    for (auto & [bid, issue] : issues)
+    {
+#ifdef LIBMESH_ENABLE_AMR
+      if (stateful_materials.count(bid) && (_adaptivity.isOn() || _num_grid_steps))
+        issue = std::max<unsigned char>(issue, NONCONFORMING_STATEFUL);
+#endif
+      _mesh.comm().max(issue);
+      if (issue == EXTERIOR_SIDE)
+        neighbors.getBoundaryObjects(bid, 0).front()->paramError(
+            "boundary_side",
+            "The neighbor and both options require an internal sideset. Boundary '",
+            _mesh.getBoundaryString(bid),
+            "' contains an exterior side.");
+      if (issue == NONCONFORMING_STATEFUL)
+        libmesh_map_find(stateful_materials, bid)
+            ->paramError("boundary_side",
+                         "Stateful neighbor boundary materials require a fixed, conforming "
+                         "interface.");
+    }
+  }
 
   // Block materials register on ANY_BOUNDARY_ID. A property must be available on
   // every connected block on the requested side, not just somewhere on the mesh.
@@ -9970,32 +10003,37 @@ FEProblemBase::checkInterfaceMaterials()
           _all_materials[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::BOUNDARY_MATERIAL_DATA];
       const auto & face =
           _all_materials[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::FACE_MATERIAL_DATA];
-      const auto boundary_name = _mesh.getBoundaryName(bid);
+      const auto boundary_name = _mesh.getBoundaryString(bid);
+
+      // A boundary material overrides a block material with the same property name, so only
+      // multiple boundary suppliers on the same side conflict.
+      std::map<std::string, const MaterialBase *> boundary_supplied;
+      if (boundary.hasActiveBoundaryObjects(bid, 0))
+        for (const auto & mat : boundary.getActiveBoundaryObjects(bid, 0))
+          for (const auto & name : mat->getSuppliedItems())
+          {
+            const auto [it, inserted] = boundary_supplied.emplace(name, mat.get());
+            if (!inserted && _material_dependency_check && !isADMaterialPair(*it->second, *mat))
+            {
+              const std::string side = neighbor ? "neighbor" : "primary";
+              mat->paramError("boundary",
+                              "Multiple materials supply " + side + " property '" + name +
+                                  "' on boundary '" + boundary_name + "': " + it->second->name() +
+                                  " and " + mat->name() + ".");
+            }
+          }
+
       for (const auto block : blocks)
       {
-        std::map<std::string, const MaterialBase *> supplied;
+        std::set<std::string> block_supplied;
         if (face.hasActiveBlockObjects(block, 0))
           for (const auto & mat : face.getActiveBlockObjects(block, 0))
             for (const auto & name : mat->getSuppliedItems())
-              supplied.emplace(name, mat.get());
-
-        if (boundary.hasActiveBoundaryObjects(bid, 0))
-          for (const auto & mat : boundary.getActiveBoundaryObjects(bid, 0))
-            for (const auto & name : mat->getSuppliedItems())
-            {
-              const auto [it, inserted] = supplied.emplace(name, mat.get());
-              if (!inserted && _material_dependency_check && !isADMaterialPair(*it->second, *mat))
-              {
-                const std::string side = neighbor ? "neighbor" : "primary";
-                mat->paramError("boundary",
-                                "Multiple materials supply " + side + " property '" + name +
-                                    "' on boundary '" + boundary_name + "': " + it->second->name() +
-                                    " and " + mat->name() + ".");
-              }
-            }
+              block_supplied.insert(name);
 
         for (const auto & [requestor, name] : requests)
-          if (!supplied.count(name) && !_zero_boundary_material_props[bid].count(name) &&
+          if (!boundary_supplied.count(name) && !block_supplied.count(name) &&
+              !_zero_boundary_material_props[bid].count(name) &&
               !_zero_boundary_material_props[Moose::ANY_BOUNDARY_ID].count(name))
             mooseError("Material property '" + name + "', requested by '" + requestor +
                        "' is not defined on " + (neighbor ? "the neighbor side of " : "") +

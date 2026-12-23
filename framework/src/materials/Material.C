@@ -20,7 +20,8 @@ Material::validParams()
       "boundary_side",
       MooseEnum("primary neighbor both", "primary"),
       "Side of the boundary on which to evaluate this material. The primary side carries the "
-      "boundary ID. The neighbor and both options require an internal sideset.");
+      "boundary ID. The neighbor and both options require an internal sideset. "
+      "This parameter does not apply to block-restricted materials.");
   params.addParam<MooseEnum>(
       "constant_on",
       MooseEnum(getConstantTypeEnumOptions(), "none"),

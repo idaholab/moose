@@ -214,7 +214,7 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
     const SubdomainID subdomain_id,
     std::deque<MaterialBase *> & required_block_materials,
     std::deque<MaterialBase *> & required_boundary_materials,
-    bool neighbor) const
+    const bool neighbor) const
 {
   required_block_materials.clear();
   required_boundary_materials.clear();

@@ -2384,7 +2384,7 @@ public:
 
   /// Record a property read from the neighbor of an internal sideset for the integrity check.
   void storeNeighborDelayedCheckMatProp(const std::string & requestor,
-                                        BoundaryID boundary_id,
+                                        const BoundaryID boundary_id,
                                         const std::string & name);
 
   /*
