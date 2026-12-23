@@ -24,9 +24,16 @@ InputParameters
 ShaftAC::validParams()
 {
   InputParameters params = ActionComponent::validParams();
-  params.addParam<Real>("scaling_factor_omega", 1.0, "Scaling factor for omega [-]");
-  params.addParam<Real>("initial_speed", "Initial shaft speed");
-  params.addParam<bool>("ad", true, "Use AD version or not");
+  params.addParam<Real>(
+      "scaling_factor_omega",
+      1.0,
+      "Scaling factor for the shaft angular speed omega, where omega = 2 pi f for "
+      "a rotation frequency f");
+  params.addParam<Real>("initial_speed", "Initial shaft angular speed [rad/s]");
+  params.addParam<bool>("use_automatic_differentiation",
+                        true,
+                        "Whether to use automatic differentiation for all the terms in the "
+                        "equation");
   params.addRequiredParam<std::vector<std::string>>("connected_components",
                                                     "Names of the connected components");
   params.addClassDescription("Component that connects torque of turbomachinery components");
@@ -102,7 +109,7 @@ ShaftAC::actOnAdditionalTasks()
   else if (_current_task == "add_scalar_kernel")
   {
     const auto uo_names = connectedUserObjectNames();
-    const bool ad = getParam<bool>("ad");
+    const bool ad = getParam<bool>("use_automatic_differentiation");
     const std::string prefix = ad ? "AD" : "";
 
     {

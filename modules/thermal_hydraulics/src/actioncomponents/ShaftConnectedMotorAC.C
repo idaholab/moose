@@ -30,9 +30,11 @@ InputParameters
 ShaftConnectedMotorAC::validParams()
 {
   InputParameters params = ActionComponent::validParams();
-  params.addRequiredParam<FunctionName>("torque", "Driving torque supplied by the motor [kg-m^2]");
-  params.addRequiredParam<FunctionName>("inertia", "Moment of inertia from the motor [N-m]");
-  params.addParam<bool>("ad", true, "Use AD version or not");
+  params.addRequiredParam<FunctionName>("torque", "Driving torque supplied by the motor [N-m]");
+  params.addRequiredParam<FunctionName>("inertia", "Moment of inertia from the motor [kg-m^2]");
+  params.addParam<bool>("use_automatic_differentiation",
+                        true,
+                        "Whether to use automatic differentiation for the motor user object");
   params.addClassDescription("Motor to drive a shaft component");
   return params;
 }
@@ -52,7 +54,7 @@ ShaftConnectedMotorAC::addMeshGenerators()
   // already told this motor that it is connected, if it is, and an unconnected motor is reported
   // before the other tasks of the simulation can fail for another reason.
   if (!connectedToShaft())
-    paramError("ad", "This component must be connected to a shaft.");
+    paramError("torque", "This component must be connected to a shaft.");
 }
 
 void
@@ -60,8 +62,9 @@ ShaftConnectedMotorAC::addUserObjects()
 {
   const auto & shaft = _awh.getAction<ShaftAC>(_shaft_name);
 
-  const std::string class_name =
-      getParam<bool>("ad") ? "ADShaftConnectedMotorUserObject" : "ShaftConnectedMotorUserObject";
+  const std::string class_name = getParam<bool>("use_automatic_differentiation")
+                                     ? "ADShaftConnectedMotorUserObject"
+                                     : "ShaftConnectedMotorUserObject";
   InputParameters params = getFactory().getValidParams(class_name);
   params.applySpecificParameters(parameters(), {"torque", "inertia"});
   params.set<std::vector<VariableName>>("shaft_speed") = {shaft.omegaVariableName()};
