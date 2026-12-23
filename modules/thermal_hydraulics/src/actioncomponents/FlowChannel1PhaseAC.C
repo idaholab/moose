@@ -92,6 +92,12 @@ FlowChannel1PhaseAC::validParams()
       {},
       "Names of the axial sections. This is required if there is more than 1 axial section.");
 
+  params.addParamNamesToGroup("p_rel_step_tol T_rel_step_tol vel_rel_step_tol mass_res_tol "
+                              "momentum_res_tol energy_res_tol",
+                              "Convergence");
+  params.addParamNamesToGroup("vpp_vars create_flux_vpp", "Postprocessing");
+  params.addParamNamesToGroup("length n_elems axial_region_names", "Axial discretization");
+
   // Use THM's classic naming for the flow channel's orientation, instead of
   // ComponentMeshTransformHelper's generic 'direction'. InputParameters::renameParam() redirects
   // ComponentMeshTransformHelper's internal queryParam("direction") calls to the 'orientation'
