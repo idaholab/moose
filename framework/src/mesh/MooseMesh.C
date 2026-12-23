@@ -80,43 +80,42 @@ using ResultItem = std::pair<T, U>;
 
 namespace multiPeriodicBoundaries
 {
-  // Returns the boundary as a plain translation, or nullptr if it is not a supported type
-  const libMesh::PeriodicBoundary *
-  asTranslation(const libMesh::PeriodicBoundaryBase & pb)
-  {
-    const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
-    // A variable transformation matrix is not handled by the finite volume code
-    return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
-  }
+// Returns the boundary as a plain translation, or nullptr if it is not a supported type
+const libMesh::PeriodicBoundary *
+asTranslation(const libMesh::PeriodicBoundaryBase & pb)
+{
+  const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
+  // A variable transformation matrix is not handled by the finite volume code
+  return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
+}
 
-  // Whether two sets of periodic boundaries pair the same sidesets with the same translations
-  bool
-  samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a,
-                       const libMesh::PeriodicBoundaries & b)
+// Whether two sets of periodic boundaries pair the same sidesets with the same translations
+bool
+samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a, const libMesh::PeriodicBoundaries & b)
+{
+  if (a.size() != b.size())
+    return false;
+
+  for (const auto & [id, pb_a] : a)
   {
-    if (a.size() != b.size())
+    const auto * const pb_b = b.boundary(id);
+    if (!pb_b)
       return false;
 
-    for (const auto & [id, pb_a] : a)
-    {
-      const auto * const pb_b = b.boundary(id);
-      if (!pb_b)
-        return false;
+    // 1. Supported type
+    const auto * const ta = asTranslation(*pb_a);
+    const auto * const tb = asTranslation(*pb_b);
+    if (!ta || !tb)
+      return false;
 
-      // 1. Supported type
-      const auto * const ta = asTranslation(*pb_a);
-      const auto * const tb = asTranslation(*pb_b);
-      if (!ta || !tb)
-        return false;
+    // 2. Same attributes
+    if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
+      return false;
 
-      // 2. Same attributes
-      if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
-        return false;
-
-      // The translation vector is protected; the image of the origin is exactly that vector
-      const Point origin;
-      if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(
-          tb->get_corresponding_pos(origin), libMesh::TOLERANCE))
+    // The translation vector is protected; the image of the origin is exactly that vector
+    const Point origin;
+    if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(tb->get_corresponding_pos(origin),
+                                                                 libMesh::TOLERANCE))
       return false;
   }
   return true;
@@ -3931,7 +3930,8 @@ MooseMesh::getPointLocator() const
   return getMesh().sub_point_locator();
 }
 
-bool MooseMesh::hasPeriodicBoundaries() const
+bool
+MooseMesh::hasPeriodicBoundaries() const
 {
   const libMesh::PeriodicBoundaries * pbs = nullptr;
   {
@@ -3946,11 +3946,19 @@ bool MooseMesh::hasPeriodicBoundaries() const
       pbs = p;
     }
   }
-  if (pbs) { mooseInfo("Periodic BCs detected. "); return true; }
-  else { return false; };
+  if (pbs)
+  {
+    mooseInfo("Periodic BCs detected. ");
+    return true;
+  }
+  else
+  {
+    return false;
+  };
 }
 
-const libMesh::PeriodicBoundaries * MooseMesh::getPeriodicBoundaries() const
+const libMesh::PeriodicBoundaries *
+MooseMesh::getPeriodicBoundaries() const
 {
   const libMesh::PeriodicBoundaries * pbs = nullptr;
   auto & fep = _app.feProblem();
@@ -3988,7 +3996,9 @@ MooseMesh::findPeriodicNeighbor(const Elem & elem,
 
     const auto * const inv_pb = pbs.boundary(pb->pairedboundary);
     if (!inv_pb)
-      mooseError("Periodic boundary ", bid, " has no inverse entry; register pairs through "
+      mooseError("Periodic boundary ",
+                 bid,
+                 " has no inverse entry; register pairs through "
                  "DofMap::add_periodic_boundary");
 
     const Elem * const nb = elem.topological_neighbor(side, getMesh(), point_locator, &pbs);
@@ -3996,14 +4006,22 @@ MooseMesh::findPeriodicNeighbor(const Elem & elem,
     if (!nb || nb == libMesh::remote_elem)
     {
       if (elem.processor_id() == processor_id())
-        mooseError("Could not find the periodic neighbor of element ", elem.id(), " across side ",
-                   side, " (boundary '", getBoundaryString(bid), "'). On a distributed mesh "
+        mooseError("Could not find the periodic neighbor of element ",
+                   elem.id(),
+                   " across side ",
+                   side,
+                   " (boundary '",
+                   getBoundaryString(bid),
+                   "'). On a distributed mesh "
                    "this means the element across the periodic boundary is not ghosted.");
       return out;
     }
     if (!nb->active())
-      mooseError("Element ", elem.id(), " faces a refined element across periodic boundary '",
-                 getBoundaryString(bid), "'; refinement mismatch across periodic boundaries "
+      mooseError("Element ",
+                 elem.id(),
+                 " faces a refined element across periodic boundary '",
+                 getBoundaryString(bid),
+                 "'; refinement mismatch across periodic boundaries "
                  "is not supported for finite volume.");
 
     out.neighbor = nb;
@@ -4026,8 +4044,14 @@ MooseMesh::findPeriodicNeighbor(const Elem & elem,
       }
     }
     if (out.neighbor_side == libMesh::invalid_uint)
-      mooseError("Periodic neighbor ", nb->id(), " of element ", elem.id(), " side ", side,
-                 " has no side on boundary '", getBoundaryString(out.paired_id),
+      mooseError("Periodic neighbor ",
+                 nb->id(),
+                 " of element ",
+                 elem.id(),
+                 " side ",
+                 side,
+                 " has no side on boundary '",
+                 getBoundaryString(out.paired_id),
                  "' containing the image of the face centroid; the periodic surfaces are not "
                  "conforming under the given transformation.");
     return out;
@@ -4099,7 +4123,7 @@ MooseMesh::buildFiniteVolumeInfo() const
   if (pbs)
   {
     point_locator = getPointLocator();
-    point_locator->enable_out_of_mesh_mode();   // return nullptr instead of erroring
+    point_locator->enable_out_of_mesh_mode(); // return nullptr instead of erroring
   }
 
   // We prepare a map connecting the Elem* and the corresponding ElemInfo
@@ -4161,7 +4185,8 @@ MooseMesh::buildFiniteVolumeInfo() const
           fi.computeBoundaryCoefficients();
         else if (periodic)
           fi.computePeriodicCoefficients(&_elem_to_elem_info[neighbor->id()],
-            periodic.translated_centroid, periodic.neighbor_side);
+                                         periodic.translated_centroid,
+                                         periodic.neighbor_side);
         else
           fi.computeInternalCoefficients(&_elem_to_elem_info[neighbor->id()]);
 

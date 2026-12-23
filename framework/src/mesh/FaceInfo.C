@@ -126,7 +126,8 @@ FaceInfo::computeCoefficientsFromNeighborCentroid(const Point & xN)
   _e_cn = _d_cn / _d_cn_mag;
 
   const Real denom = _e_cn * _normal;
-  mooseAssert(!MooseUtils::absoluteFuzzyEqual(denom, 0.), "Cell-to-cell line is parallel to the face");
+  mooseAssert(!MooseUtils::absoluteFuzzyEqual(denom, 0.),
+              "Cell-to-cell line is parallel to the face");
 
   // intersection of the C-N line with the face plane
   const Point r_intersection = xC + (((_face_centroid - xC) * _normal) / denom) * _e_cn;

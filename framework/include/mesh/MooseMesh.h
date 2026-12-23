@@ -1589,11 +1589,11 @@ private:
   /// Struct to store result of looking across a periodic boundary from (elem, side)
   struct PeriodicNeighborInfo
   {
-    const Elem * neighbor = nullptr;                       // N, or nullptr if side isn't periodic
-    unsigned int neighbor_side = libMesh::invalid_uint;    // side of N coinciding with ours
-    Point translated_centroid;                             // x_N' = T^{-1}(x_N)
-    BoundaryID my_id = Moose::INVALID_BOUNDARY_ID;         // our periodic sideset
-    BoundaryID paired_id = Moose::INVALID_BOUNDARY_ID;     // partner sideset
+    const Elem * neighbor = nullptr;                    // N, or nullptr if side isn't periodic
+    unsigned int neighbor_side = libMesh::invalid_uint; // side of N coinciding with ours
+    Point translated_centroid;                          // x_N' = T^{-1}(x_N)
+    BoundaryID my_id = Moose::INVALID_BOUNDARY_ID;      // our periodic sideset
+    BoundaryID paired_id = Moose::INVALID_BOUNDARY_ID;  // partner sideset
     explicit operator bool() const { return neighbor != nullptr; }
   };
 
