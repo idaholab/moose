@@ -98,9 +98,7 @@ StressDivergenceRZTensors::computeQpOffDiagJacobian(unsigned int jvar)
 
   // off-diagonal Jacobian with respect to any other coupled variable
   const unsigned int cvar = mapJvarToCvar(jvar);
-  RankTwoTensor total_deigenstrain;
-  for (const auto deigenstrain_darg : _deigenstrain_dargs[cvar])
-    total_deigenstrain += (*deigenstrain_darg)[_qp];
+  const auto total_deigenstrain = totalEigenstrainDerivative(cvar);
 
   Real jac = 0.0;
   if (_component == 0)

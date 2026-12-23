@@ -327,4 +327,47 @@
     prereq = 'generalized_plane_strain_auto_scalar'
     issues = '#7840 #33415'
   []
+  [thermal_jacobian]
+    requirement = 'The system shall compute the Jacobian of the displacement and out-of-plane '
+                  'strain equations with respect to a nonlinear temperature for generalized plane '
+                  'strain problems without automatic differentiation:'
+    design = 'GeneralizedPlaneStrainAction.md GeneralizedPlaneStrainOffDiag.md '
+             'CompositeEigenstrain.md'
+    issues = '#34690'
+    [automatic_eigenstrain_names]
+      type = 'PetscJacobianTester'
+      input = 'generalized_plane_strain_thermal_jacobian.i'
+      detail = 'with the eigenstrain names collected automatically by the solid mechanics physics '
+               'block.'
+    []
+    [standalone_action]
+      type = 'PetscJacobianTester'
+      input = 'generalized_plane_strain_thermal_jacobian.i'
+      cli_args = 'Physics/SolidMechanics/QuasiStatic/all/planar_formulation=PLANE_STRAIN '
+                 'Physics/SolidMechanics/GeneralizedPlaneStrain/gps/scalar_out_of_plane_strain=scalar_strain_zz '
+                 'Physics/SolidMechanics/GeneralizedPlaneStrain/gps/temperature=T '
+                 'Physics/SolidMechanics/GeneralizedPlaneStrain/gps/eigenstrain_names=thermal_expansion'
+      detail = 'with the eigenstrain names given to a separate generalized plane strain action.'
+    []
+    [composite_eigenstrain]
+      type = 'PetscJacobianTester'
+      input = 'generalized_plane_strain_thermal_jacobian.i'
+      cli_args = 'Materials/thermal_expansion/eigenstrain_name=expansion_a '
+                 'Materials/expansion_b/type=ComputeThermalExpansionEigenstrain '
+                 'Materials/expansion_b/temperature=T '
+                 'Materials/expansion_b/thermal_expansion_coeff=2 '
+                 'Materials/expansion_b/stress_free_temperature=0 '
+                 'Materials/expansion_b/eigenstrain_name=expansion_b '
+                 'Materials/weights/type=GenericConstantMaterial '
+                 'Materials/weights/prop_names="weight_a weight_b" '
+                 'Materials/weights/prop_values="0.3 0.7" '
+                 'Materials/composite/type=CompositeEigenstrain '
+                 'Materials/composite/tensors="expansion_a expansion_b" '
+                 'Materials/composite/weights="weight_a weight_b" '
+                 'Materials/composite/coupled_variables=T '
+                 'Materials/composite/eigenstrain_name=thermal_expansion'
+      detail = 'with the thermal eigenstrain combined from two eigenstrains by a composite '
+               'eigenstrain.'
+    []
+  []
 []

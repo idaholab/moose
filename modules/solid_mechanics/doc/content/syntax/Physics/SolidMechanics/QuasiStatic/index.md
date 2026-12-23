@@ -43,6 +43,11 @@ integrated.  See [Kinematics](solid_mechanics/Kinematics.md),
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/automatic_eigenstrain_names)
 - [!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/strain_base_name)
 
+When an eigenstrain material provides the derivatives of its eigenstrain with respect to a nonlinear
+variable, such as a phase-field order parameter, the stress divergence kernels are coupled to that
+variable so that the Jacobian includes those terms. A derivative that is provided on only some of
+the subdomains of the physics block is used on those subdomains.
+
 ## Lagrangian Formulation id=lagrangian-formulation
 
 Select the total or updated Lagrangian formulation.  The two produce identical results, so choose

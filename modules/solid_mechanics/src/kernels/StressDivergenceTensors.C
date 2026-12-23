@@ -85,13 +85,24 @@ StressDivergenceTensors::StressDivergenceTensors(const InputParameters & paramet
   for (unsigned int i = 0; i < _ndisp; ++i)
     _disp_var[i] = coupled("displacements", i);
 
-  // fetch eigenstrain derivatives
+  // fetch eigenstrain derivatives. Materials on different blocks can declare eigenstrains of the
+  // same name, and only some of them may declare a derivative, so each derivative is used only on
+  // the blocks that declare it.
   const auto nvar = _coupled_moose_vars.size();
   _deigenstrain_dargs.resize(nvar);
   for (std::size_t i = 0; i < nvar; ++i)
-    for (auto eigenstrain_name : getParam<std::vector<MaterialPropertyName>>("eigenstrain_names"))
-      _deigenstrain_dargs[i].push_back(&getMaterialPropertyDerivative<RankTwoTensor>(
-          eigenstrain_name, _coupled_moose_vars[i]->name()));
+    for (const auto & eigenstrain_name :
+         getParam<std::vector<MaterialPropertyName>>("eigenstrain_names"))
+    {
+      const auto name =
+          derivativePropertyNameFirst(eigenstrain_name, _coupled_moose_vars[i]->name());
+      auto prop_blocks = getBlockMaterialProperty<RankTwoTensor>(name);
+      if (prop_blocks.first)
+      {
+        markMatPropRequested(name);
+        _deigenstrain_dargs[i].push_back(std::move(prop_blocks));
+      }
+    }
 
   // Checking for consistency between mesh size and length of the provided displacements vector
   if (_out_of_plane_direction != 2 && _ndisp != 3)
@@ -391,12 +402,20 @@ StressDivergenceTensors::computeQpOffDiagJacobian(unsigned int jvar)
 
   // off-diagonal Jacobian with respect to any other coupled variable
   const unsigned int cvar = mapJvarToCvar(jvar);
-  RankTwoTensor total_deigenstrain;
-  for (const auto deigenstrain_darg : _deigenstrain_dargs[cvar])
-    total_deigenstrain += (*deigenstrain_darg)[_qp];
+  const auto total_deigenstrain = totalEigenstrainDerivative(cvar);
 
   return -((_Jacobian_mult[_qp] * total_deigenstrain) *
            _grad_test[_i][_qp])(_component)*_phi[_j][_qp];
+}
+
+RankTwoTensor
+StressDivergenceTensors::totalEigenstrainDerivative(unsigned int cvar) const
+{
+  RankTwoTensor total;
+  for (const auto & [deigenstrain_darg, blocks] : _deigenstrain_dargs[cvar])
+    if (blocks.count(_current_elem->subdomain_id()))
+      total += (*deigenstrain_darg)[_qp];
+  return total;
 }
 
 void
