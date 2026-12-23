@@ -141,6 +141,8 @@ ShaftConnectedJunction1PhaseAC::addQuantityAuxKernels(
     params.set<MooseEnum>("quantity") = quantity;
     params.set<UserObjectName>(uo_param) = shaftConnectedUserObjectName();
     params.set<std::vector<SubdomainName>>("block") = _blocks;
+    // These quantities are only for output; they are not used in the solve
+    params.set<ExecFlagEnum>("execute_on") = {EXEC_TIMESTEP_END};
     getProblem().addAuxKernel(class_name, genName(name(), quantity + "_aux"), params);
   }
 }
