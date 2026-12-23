@@ -57,6 +57,7 @@
 #include "libmesh/mesh_refinement.h"
 #include "libmesh/quadrature.h"
 #include "libmesh/boundary_info.h"
+#include "libmesh/periodic_boundary.h"
 #include "libmesh/periodic_boundaries.h"
 #include "libmesh/quadrature_gauss.h"
 #include "libmesh/point_locator_base.h"
@@ -79,10 +80,16 @@ using ResultItem = std::pair<T, U>;
 
 namespace multiPeriodicBoundaries
 {
-  /// Check whether periodic boundaries for two different systems are similar
-  /// This is required for systems with multiple periodic boundary variables
-  /// e.g., Navier Stokes
+  // Returns the boundary as a plain translation, or nullptr if it is not a supported type
+  const libMesh::PeriodicBoundary *
+  asTranslation(const libMesh::PeriodicBoundaryBase & pb)
+  {
+    const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
+    // A variable transformation matrix is not handled by the finite volume code
+    return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
+  }
 
+  // Whether two sets of periodic boundaries pair the same sidesets with the same translations
   bool
   samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a,
                        const libMesh::PeriodicBoundaries & b)
@@ -90,20 +97,30 @@ namespace multiPeriodicBoundaries
     if (a.size() != b.size())
       return false;
 
-    for (const auto & [id, pb] : a)
+    for (const auto & [id, pb_a] : a)
     {
-      const auto * const other = b.boundary(id);
-      if (!other || other->pairedboundary != pb->pairedboundary)
+      const auto * const pb_b = b.boundary(id);
+      if (!pb_b)
         return false;
 
-      // Same transformation: compare the images of a few probe points
-      for (const Point & probe : {Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), Point(0, 0, 1)})
-        if (!pb->get_corresponding_pos(probe).absolute_fuzzy_equals(
-              other->get_corresponding_pos(probe), libMesh::TOLERANCE))
-          return false;
-    }
-    return true;
+      // 1. Supported type
+      const auto * const ta = asTranslation(*pb_a);
+      const auto * const tb = asTranslation(*pb_b);
+      if (!ta || !tb)
+        return false;
+
+      // 2. Same attributes
+      if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
+        return false;
+
+      // The translation vector is protected; the image of the origin is exactly that vector
+      const Point origin;
+      if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(
+          tb->get_corresponding_pos(origin), libMesh::TOLERANCE))
+      return false;
   }
+  return true;
+}
 }
 
 const std::array<bool, 3> MooseMesh::periodic_dim_default{false, false, false};
@@ -4133,8 +4150,7 @@ MooseMesh::buildFiniteVolumeInfo() const
 
         auto & fi = _all_face_info.back();
 
-        // get all the sidesets that this face is contained in and cache them
-        // in the face info.
+        // get all the sidesets that this face is contained in and cache them in the face info.
         std::set<boundary_id_type> & boundary_ids = fi.boundaryIDs();
         boundary_ids.clear();
 
@@ -4144,30 +4160,28 @@ MooseMesh::buildFiniteVolumeInfo() const
         if (!neighbor || neighbor == libMesh::remote_elem)
           fi.computeBoundaryCoefficients();
         else if (periodic)
-          fi.computePeriodicCoefficients(&_elem_to_elem_info.at(neighbor->id()),
+          fi.computePeriodicCoefficients(&_elem_to_elem_info[neighbor->id()],
             periodic.translated_centroid, periodic.neighbor_side);
         else
           fi.computeInternalCoefficients(&_elem_to_elem_info[neighbor->id()]);
 
-        auto lit = side_map.find(Keytype(&fi.elem(), fi.elemSideID()));
-        if (lit != side_map.end())
-          boundary_ids.insert(lit->second.begin(), lit->second.end());
+        // Cache the sidesets this face belongs to. The two sidesets of a periodic pair are kept
+        // apart from the regular boundary ids, so the face is not treated as a boundary
+        const auto is_periodic_id = [&periodic](const boundary_id_type id)
+        { return periodic && (id == periodic.my_id || id == periodic.paired_id); };
 
+        const auto cache_side_ids = [&](const Elem * const side_elem, const unsigned int side_id)
+        {
+          const auto it = side_map.find(Keytype(side_elem, side_id));
+          if (it == side_map.end())
+            return;
+          for (const auto id : it->second)
+            (is_periodic_id(id) ? fi.periodicBoundaryIDs() : boundary_ids).insert(id);
+        };
+
+        cache_side_ids(&fi.elem(), fi.elemSideID());
         if (fi.neighborPtr())
-        {
-          auto rit = side_map.find(Keytype(fi.neighborPtr(), fi.neighborSideID()));
-          if (rit != side_map.end())
-            boundary_ids.insert(rit->second.begin(), rit->second.end());
-        }
-
-        // If periodic boundaries exist, we need to re-add the ids as std::set to
-        // align with the how face info mananges the periodic boundary
-        if (periodic)
-        {
-          boundary_ids.erase(periodic.my_id);
-          boundary_ids.erase(periodic.paired_id);
-          fi.periodicBoundaryIDs() = {periodic.my_id, periodic.paired_id};
-        }
+          cache_side_ids(fi.neighborPtr(), fi.neighborSideID());
       }
     }
   }
