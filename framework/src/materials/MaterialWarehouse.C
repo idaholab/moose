@@ -67,6 +67,14 @@ MaterialWarehouse::timestepSetup(THREAD_ID tid /*=0*/) const
 }
 
 void
+MaterialWarehouse::customSetup(const ExecFlagType & exec_type, THREAD_ID tid /*=0*/) const
+{
+  MooseObjectWarehouse<MaterialBase>::customSetup(exec_type, tid);
+  _neighbor_materials.customSetup(exec_type, tid);
+  _face_materials.customSetup(exec_type, tid);
+}
+
+void
 MaterialWarehouse::subdomainSetup(THREAD_ID tid /*=0*/) const
 {
   MooseObjectWarehouse<MaterialBase>::subdomainSetup(tid);

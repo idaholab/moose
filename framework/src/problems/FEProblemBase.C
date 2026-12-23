@@ -5479,9 +5479,6 @@ FEProblemBase::customSetup(const ExecFlagType & exec_type)
   for (THREAD_ID tid = 0; tid < n_threads; tid++)
   {
     _all_materials.customSetup(exec_type, tid);
-    for (const auto & mat : _all_materials[Moose::NEIGHBOR_MATERIAL_DATA].getActiveObjects(tid))
-      if (mat->boundaryRestricted())
-        mat->customSetup(exec_type);
     _functions.customSetup(exec_type, tid);
   }
 
