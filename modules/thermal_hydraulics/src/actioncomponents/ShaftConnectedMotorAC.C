@@ -63,8 +63,7 @@ ShaftConnectedMotorAC::addUserObjects()
   const std::string class_name =
       getParam<bool>("ad") ? "ADShaftConnectedMotorUserObject" : "ShaftConnectedMotorUserObject";
   InputParameters params = getFactory().getValidParams(class_name);
-  params.set<FunctionName>("torque") = getParam<FunctionName>("torque");
-  params.set<FunctionName>("inertia") = getParam<FunctionName>("inertia");
+  params.applySpecificParameters(parameters(), {"torque", "inertia"});
   params.set<std::vector<VariableName>>("shaft_speed") = {shaft.omegaVariableName()};
   getProblem().addUserObject(class_name, _uo_name, params);
 }

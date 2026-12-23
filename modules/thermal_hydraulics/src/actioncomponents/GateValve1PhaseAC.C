@@ -64,7 +64,7 @@ GateValve1PhaseAC::buildJunctionUserObject()
   params.set<std::vector<BoundaryName>>("boundary") = _connections;
   params.set<std::vector<Real>>("normals") = _normals;
   params.set<UserObjectName>("numerical_flux") = connectedPhysics(0).numericalFluxUserObjectName();
-  params.set<Real>("open_area_fraction") = getParam<Real>("open_area_fraction");
+  params.applySpecificParameters(parameters(), {"open_area_fraction"});
   params.set<std::vector<VariableName>>("A") = {THM::AREA};
   params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
   params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};

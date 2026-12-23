@@ -54,9 +54,8 @@ ShaftConnectedTurbine1PhaseAC::buildVolumeJunctionUserObject()
 {
   const std::string class_name = "ADShaftConnectedTurbine1PhaseUserObject";
   InputParameters params = shaftConnectedUserObjectParameters(class_name);
-  params.set<Real>("D_wheel") = getParam<Real>("D_wheel");
-  for (const auto & param : {"head_coefficient", "power_coefficient"})
-    params.set<FunctionName>(param) = getParam<FunctionName>(param);
+  params.applySpecificParameters(parameters(),
+                                 {"D_wheel", "head_coefficient", "power_coefficient"});
   params.set<std::string>("turbine_name") = name();
   getProblem().addUserObject(class_name, _junction_uo_name, params);
   THM::connectComponentControllableParam(*this, "K", class_name, _junction_uo_name);

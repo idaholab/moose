@@ -218,16 +218,13 @@ HSCoupler2D3DAC::addUserObjects()
     params.set<std::vector<VariableName>>("temperature") = {
         hs3D().getPhysics().getParam<VariableName>("temperature_name")};
     params.set<Real>("radius_2d") = radius_2d;
-    params.set<Real>("symmetry_factor") = getParam<Real>("symmetry_factor");
+    params.applySpecificParameters(parameters(), {"symmetry_factor"});
     if (getParam<bool>("include_radiation"))
     {
-      params.set<FunctionName>("emissivity_2d") = getParam<FunctionName>("emissivity_2d");
-      params.set<FunctionName>("emissivity_3d") = getParam<FunctionName>("emissivity_3d");
+      params.applySpecificParameters(parameters(), {"emissivity_2d", "emissivity_3d"});
     }
-    params.set<FunctionName>("gap_thickness") = getParam<FunctionName>("gap_thickness");
-    params.set<FunctionName>("gap_thermal_conductivity") =
-        getParam<FunctionName>("gap_thermal_conductivity");
-    params.set<FunctionName>("gap_htc") = getParam<FunctionName>("gap_htc");
+    params.applySpecificParameters(parameters(),
+                                   {"gap_thickness", "gap_thermal_conductivity", "gap_htc"});
     params.set<UserObjectName>("temperature_2d_uo") = _temperature_2d_uo_name;
     params.set<MeshAlignment2D3D *>("mesh_alignment") = &meshAlignment();
     params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_LINEAR, EXEC_NONLINEAR};

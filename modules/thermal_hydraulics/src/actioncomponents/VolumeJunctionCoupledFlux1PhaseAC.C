@@ -119,7 +119,7 @@ VolumeJunctionCoupledFlux1PhaseAC::addVolumeJunctionKernel(const std::string & v
   params.set<unsigned int>("equation_index") = i;
   params.set<PostprocessorName>("pressure") = addPostprocessorSuffix("p");
   params.set<PostprocessorName>("temperature") = addPostprocessorSuffix("T");
-  params.set<Real>("A_coupled") = getParam<Real>("A_coupled");
+  params.applySpecificParameters(parameters(), {"A_coupled"});
   params.set<RealVectorValue>("normal_from_junction") = _normal_from_junction;
   params.set<UserObjectName>("volume_junction_uo") = junction.junctionUserObjectName();
   params.set<UserObjectName>("numerical_flux_uo") = junction.numericalFluxName(0);
@@ -138,7 +138,7 @@ VolumeJunctionCoupledFlux1PhaseAC::addFluxPostprocessor(const std::string & equa
   params.set<MooseEnum>("equation") = equation;
   params.set<PostprocessorName>("pressure") = addPostprocessorSuffix("p");
   params.set<PostprocessorName>("temperature") = addPostprocessorSuffix("T");
-  params.set<Real>("A_coupled") = getParam<Real>("A_coupled");
+  params.applySpecificParameters(parameters(), {"A_coupled"});
   params.set<RealVectorValue>("normal_from_junction") = _normal_from_junction;
   params.set<UserObjectName>("volume_junction_uo") = junction.junctionUserObjectName();
   params.set<UserObjectName>("numerical_flux_uo") = junction.numericalFluxName(0);

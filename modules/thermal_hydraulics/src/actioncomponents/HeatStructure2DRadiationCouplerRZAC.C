@@ -88,7 +88,7 @@ HeatStructure2DRadiationCouplerRZAC::addBCs()
     params.set<Real>("view_factor") = view_factor;
     params.set<Real>("area") = _areas[i];
     params.set<Real>("coupled_area") = _areas[j];
-    params.set<Real>("stefan_boltzmann_constant") = getParam<Real>("stefan_boltzmann_constant");
+    params.applySpecificParameters(parameters(), {"stefan_boltzmann_constant"});
     getProblem().addBoundaryCondition(class_name, genName(name(), class_name, i), params);
   }
 }

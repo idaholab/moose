@@ -170,8 +170,7 @@ WellBase::addJunctionFlux(unsigned int i)
       getParam<RealVectorValue>("fracture_direction");
   params.set<std::string>("volume_junction") = volumeJunctionName(i);
   params.set<std::string>("pp_suffix") = name() + std::to_string(i + 1);
-  if (isParamValid("multi_app"))
-    params.set<MultiAppName>("multi_app") = getParam<MultiAppName>("multi_app");
+  params.applySpecificParameters(parameters(), {"multi_app"});
   addTHMComponent(class_name, volumeJunctionName(i) + "_flux", params);
 }
 

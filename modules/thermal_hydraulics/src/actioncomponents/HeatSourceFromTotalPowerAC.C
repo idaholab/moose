@@ -103,7 +103,7 @@ HeatSourceFromTotalPowerAC::actOnAdditionalTasks()
         hs().getPhysics().getParam<VariableName>("temperature_name");
     params.set<std::vector<SubdomainName>>("block") = subdomains();
     params.set<Real>("num_units") = hs().numberOfUnits();
-    params.set<Real>("power_fraction") = getParam<Real>("power_fraction");
+    params.applySpecificParameters(parameters(), {"power_fraction"});
     params.set<FunctionName>("power_shape_function") = _power_shape_fn;
     params.set<std::vector<VariableName>>("total_power") = {totalPower().getPowerVariableName()};
     params.set<PostprocessorName>("power_shape_integral_pp") = _power_shape_integral_name;

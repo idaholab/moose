@@ -152,11 +152,6 @@ FlowChannel1PhaseAC::FlowChannel1PhaseAC(const InputParameters & params)
   physics_params.set<bool>("_built_by_moose") = true;
   physics_params.set<std::string>("registered_identifier") = "(AutoBuilt)";
 
-  physics_params.set<UserObjectName>("fp") = getParam<UserObjectName>("fp");
-  physics_params.set<FunctionName>("A") = getParam<FunctionName>("A");
-  physics_params.set<FunctionName>("initial_p") = getParam<FunctionName>("initial_p");
-  physics_params.set<FunctionName>("initial_T") = getParam<FunctionName>("initial_T");
-  physics_params.set<FunctionName>("initial_vel") = getParam<FunctionName>("initial_vel");
   // A flow channel with other equations gives the scaling factors of its variables one by one
   if (params.have_parameter<Real>("scaling_factor_rhoA"))
     physics_params.set<std::vector<Real>>("scaling_factor_1phase") = {
@@ -166,32 +161,26 @@ FlowChannel1PhaseAC::FlowChannel1PhaseAC(const InputParameters & params)
   else
     physics_params.set<std::vector<Real>>("scaling_factor_1phase") =
         getParam<std::vector<Real>>("scaling_factor_1phase");
-  if (params.have_parameter<Real>("scaling_factor_xirhoA"))
-    physics_params.set<Real>("scaling_factor_xirhoA") = getParam<Real>("scaling_factor_xirhoA");
-  if (params.have_parameter<FunctionName>("initial_mass_fraction"))
-    physics_params.set<FunctionName>("initial_mass_fraction") =
-        getParam<FunctionName>("initial_mass_fraction");
   physics_params.set<RealVectorValue>("gravity_vector") = _gravity_vector;
-  physics_params.set<std::vector<FunctionName>>("initial_passives") =
-      getParam<std::vector<FunctionName>>("initial_passives");
-  physics_params.set<std::vector<VariableName>>("passives_names") =
-      getParam<std::vector<VariableName>>("passives_names");
-  if (isParamValid("scaling_factor_passives"))
-    physics_params.set<std::vector<Real>>("scaling_factor_passives") =
-        getParam<std::vector<Real>>("scaling_factor_passives");
-  physics_params.set<std::vector<std::string>>("closures") =
-      getParam<std::vector<std::string>>("closures");
-  if (isParamValid("f"))
-    physics_params.set<FunctionName>("f") = getParam<FunctionName>("f");
-  if (isParamValid("D_h"))
-    physics_params.set<FunctionName>("D_h") = getParam<FunctionName>("D_h");
-  physics_params.set<Real>("roughness") = getParam<Real>("roughness");
-  physics_params.set<Real>("PoD") = getParam<Real>("PoD");
-  physics_params.set<bool>("enable_heat_conduction") = getParam<bool>("enable_heat_conduction");
-  physics_params.set<bool>("name_multiple_ht_by_index") =
-      getParam<bool>("name_multiple_ht_by_index");
-  physics_params.set<MooseEnum>("rdg_slope_reconstruction") =
-      getParam<MooseEnum>("rdg_slope_reconstruction");
+  physics_params.applySpecificParameters(parameters(),
+                                         {"fp",
+                                          "A",
+                                          "initial_p",
+                                          "initial_T",
+                                          "initial_vel",
+                                          "scaling_factor_xirhoA",
+                                          "initial_mass_fraction",
+                                          "initial_passives",
+                                          "passives_names",
+                                          "scaling_factor_passives",
+                                          "closures",
+                                          "f",
+                                          "D_h",
+                                          "roughness",
+                                          "PoD",
+                                          "enable_heat_conduction",
+                                          "name_multiple_ht_by_index",
+                                          "rdg_slope_reconstruction"});
 
   auto physics_action = _action_factory.create(physics_type, name() + "_physics", physics_params);
   _physics = dynamic_cast<FlowChannel1PhasePhysics *>(physics_action.get());
@@ -461,10 +450,7 @@ FlowChannel1PhaseAC::addConvergence()
       params.set<VariableName>("variable") = var;
       params.set<std::vector<SubdomainName>>("block") = _blocks;
       params.set<MooseEnum>("norm_type") = "l_inf";
-      params.set<Real>("p_ref") = getParam<Real>("p_ref");
-      params.set<Real>("T_ref") = getParam<Real>("T_ref");
-      params.set<Real>("vel_ref") = getParam<Real>("vel_ref");
-      params.set<FunctionName>("A") = getParam<FunctionName>("A");
+      params.applySpecificParameters(parameters(), {"p_ref", "T_ref", "vel_ref", "A"});
       params.set<Point>("point") = 0.5 * (start + end);
       params.set<UserObjectName>("fluid_properties") = getPhysics().fluidPropertiesName();
       params.set<Real>("min_elem_size") = _length / _n_elems;

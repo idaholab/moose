@@ -71,13 +71,16 @@ ShaftConnectedCompressor1PhaseAC::buildVolumeJunctionUserObject()
 {
   const std::string class_name = "ADShaftConnectedCompressor1PhaseUserObject";
   InputParameters params = shaftConnectedUserObjectParameters(class_name);
-  params.set<bool>("treat_as_turbine") = getParam<bool>("treat_as_turbine");
-  for (const auto & param :
-       {"mdot_rated", "rho0_rated", "c0_rated", "min_pressure_ratio", "max_pressure_ratio"})
-    params.set<Real>(param) = getParam<Real>(param);
-  params.set<std::vector<Real>>("speeds") = getParam<std::vector<Real>>("speeds");
-  for (const auto & param : {"Rp_functions", "eff_functions"})
-    params.set<std::vector<FunctionName>>(param) = getParam<std::vector<FunctionName>>(param);
+  params.applySpecificParameters(parameters(),
+                                 {"treat_as_turbine",
+                                  "mdot_rated",
+                                  "rho0_rated",
+                                  "c0_rated",
+                                  "min_pressure_ratio",
+                                  "max_pressure_ratio",
+                                  "speeds",
+                                  "Rp_functions",
+                                  "eff_functions"});
   params.set<std::string>("compressor_name") = name();
   getProblem().addUserObject(class_name, _junction_uo_name, params);
   THM::connectComponentControllableParam(*this, "K", class_name, _junction_uo_name);

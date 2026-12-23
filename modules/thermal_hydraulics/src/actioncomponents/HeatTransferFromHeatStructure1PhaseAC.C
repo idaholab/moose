@@ -217,7 +217,7 @@ HeatTransferFromHeatStructure1PhaseAC::addUserObjects()
   params.set<std::vector<VariableName>>("P_hf") = {heatedPerimeterName()};
   params.set<MaterialPropertyName>("Hw") = wallHeatTransferCoefficientName();
   params.set<MaterialPropertyName>("T") = FlowModelSinglePhase::TEMPERATURE;
-  params.set<MooseFunctorName>("scale") = getParam<MooseFunctorName>("scale");
+  params.applySpecificParameters(parameters(), {"scale"});
   params.set<ExecFlagEnum>("execute_on") = execute_on;
   getProblem().addUserObject(class_name, _heat_flux_uo_name, params);
 }

@@ -66,7 +66,7 @@ HeatSourceVolumetric1PhaseAC::actOnAdditionalTasks()
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = THM::RHOEA;
   params.set<std::vector<SubdomainName>>("block") = fch->blocks();
-  params.set<MooseFunctorName>("q") = getParam<MooseFunctorName>("q");
+  params.applySpecificParameters(parameters(), {"q"});
   params.set<std::vector<VariableName>>("A") = {THM::AREA};
   getProblem().addKernel(class_name, genName(name(), "rhoE_heat_source"), params);
 }
