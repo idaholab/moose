@@ -8,11 +8,13 @@
 //* https://www.gnu.org/licenses/lgpl-2.1.html
 
 #include "FlowChannel1PhasePhysics.h"
+#include "SlopeReconstruction1DInterface.h"
 #include "THMNames.h"
 #include "THMUtils.h"
 #include "MooseUtils.h"
 #include "Function.h"
 #include "ClosuresRegistry.h"
+#include "SinglePhaseFluidProperties.h"
 #include "ClosuresBase.h"
 #include "InputParameterWarehouse.h"
 
@@ -37,13 +39,28 @@ FlowChannel1PhasePhysics::sharedComponentParams()
                                           "properties");
   params.addRequiredParam<FunctionName>(
       "A", "Area of the flow channel, can be a constant or a function");
-  params.addRequiredParam<FunctionName>("initial_p", "Initial pressure [Pa]");
-  params.addRequiredParam<FunctionName>("initial_T", "Initial temperature [K]");
-  params.addRequiredParam<FunctionName>("initial_vel", "Initial velocity [m/s]");
+  params.addParam<FunctionName>("initial_p", "Initial pressure [Pa]");
+  params.addParam<FunctionName>("initial_T", "Initial temperature [K]");
+  params.addParam<FunctionName>("initial_vel", "Initial velocity [m/s]");
   params.addParam<std::vector<Real>>(
       "scaling_factor_1phase",
       std::vector<Real>(3, 1.0),
       "Scaling factors for each single phase variable (rhoA, rhouA, rhoEA)");
+
+  params.addParam<std::vector<FunctionName>>(
+      "initial_passives",
+      {},
+      "Initial passive transport variable values in the flow channel, if any (units are "
+      "[amount/m^3], where 'amount' may be mass (kg) or a number (molecules, moles, etc.))");
+  params.addParam<std::vector<VariableName>>(
+      "passives_names",
+      {},
+      "Names for each passive transport variable [amount/m^3]. Note that the conserved (solution) "
+      "variables will be an amount per unit volume multiplied by the channel cross-sectional area, "
+      "yielding an amount per unit length; these solution variable names will append '_times_area' "
+      "to the names given in this parameter.");
+  params.addParam<std::vector<Real>>("scaling_factor_passives",
+                                     "Scaling factor for each passive transport variable");
 
   params.addParam<std::vector<std::string>>("closures",
                                             {},
@@ -53,6 +70,16 @@ FlowChannel1PhasePhysics::sharedComponentParams()
   params.addParam<FunctionName>("D_h", "Hydraulic diameter [m]");
   params.addParam<Real>("roughness", 0.0, "Roughness [m]");
   params.addParam<Real>("PoD", 1, "Pitch-to-diameter ratio for parallel bundle heat transfer [-]");
+  params.addParam<bool>("enable_heat_conduction", false, "Enable heat conduction?");
+  params.addParam<bool>("name_multiple_ht_by_index",
+                        true,
+                        "If true, when there are multiple heat transfer components connected to "
+                        "this flow channel, use their index for naming related quantities; "
+                        "otherwise, use the name of the heat transfer component.");
+  params.addParam<MooseEnum>(
+      "rdg_slope_reconstruction",
+      SlopeReconstruction1DInterface<true>::getSlopeReconstructionMooseEnum("None"),
+      "Slope reconstruction type for rDG spatial discretization");
 
   return params;
 }
@@ -73,32 +100,70 @@ FlowChannel1PhasePhysics::FlowChannel1PhasePhysics(const InputParameters & param
     GravityInterface(params),
     _fp_name(getParam<UserObjectName>("fp")),
     _area_fn_name(getParam<FunctionName>("A")),
-    _initial_p_fn(getParam<FunctionName>("initial_p")),
-    _initial_T_fn(getParam<FunctionName>("initial_T")),
-    _initial_vel_fn(getParam<FunctionName>("initial_vel")),
     _scaling_factors(getParam<std::vector<Real>>("scaling_factor_1phase")),
     _numerical_flux_name(genName(name(), "numerical_flux")),
     _temperature_mode(false)
 {
   if (_scaling_factors.size() != 3)
     paramError("scaling_factor_1phase", "Must have exactly 3 entries (for rhoA, rhouA, rhoEA)");
+
+  const auto & passives_names = getParam<std::vector<VariableName>>("passives_names");
+  if (getParam<std::vector<FunctionName>>("initial_passives").size() != passives_names.size())
+    paramError("initial_passives",
+               "The number of entries must match that of 'passives_names' (",
+               passives_names.size(),
+               ").");
+  if (isParamValid("scaling_factor_passives") &&
+      getParam<std::vector<Real>>("scaling_factor_passives").size() != passives_names.size())
+    paramError("scaling_factor_passives",
+               "The number of entries must match that of 'passives_names' (",
+               passives_names.size(),
+               ").");
+  for (const auto & passive : passives_names)
+    _passives_times_area_names.push_back(passive + "_times_area");
 }
 
 void
 FlowChannel1PhasePhysics::addHeatTransferName(const std::string & ht_name,
-                                              bool is_temperature_type) const
+                                              bool is_temperature_type,
+                                              const std::optional<VariableName> & T_wall_name) const
 {
-  if (!_heat_transfer_name.empty())
+  if (!_heat_transfers.empty() && _heat_transfers.front()._temperature_type != is_temperature_type)
     mooseError(name(),
-               ": At most one heat transfer connection is currently supported for a native "
-               "ActionComponent flow channel, but both '",
-               _heat_transfer_name,
-               "' and '",
-               ht_name,
-               "' connect to it.");
+               ": Heat sources for a flow channel must be all of temperature type or all of heat "
+               "flux type");
 
-  _heat_transfer_name = ht_name;
+  _heat_transfers.push_back({ht_name, is_temperature_type, T_wall_name});
   _temperature_mode = is_temperature_type;
+}
+
+std::string
+FlowChannel1PhasePhysics::connectionSuffix(unsigned int i) const
+{
+  // The connections are only numbered if there is more than one
+  if (_heat_transfers.size() <= 1)
+    return "";
+  return ":" + (getParam<bool>("name_multiple_ht_by_index") ? std::to_string(i + 1)
+                                                            : _heat_transfers[i]._name);
+}
+
+std::string
+FlowChannel1PhasePhysics::heatTransferSuffix(const std::string & ht_name) const
+{
+  for (const auto i : index_range(_heat_transfers))
+    if (_heat_transfers[i]._name == ht_name)
+      return connectionSuffix(i);
+  mooseError(
+      "Heat transfer component '", ht_name, "' was not added to flow channel '", name(), "'");
+}
+
+std::vector<std::string>
+FlowChannel1PhasePhysics::connectionNames(const std::string & base_name) const
+{
+  std::vector<std::string> names;
+  for (const auto i : index_range(_heat_transfers))
+    names.push_back(base_name + connectionSuffix(i));
+  return names;
 }
 
 std::vector<std::shared_ptr<ClosuresBase>>
@@ -114,25 +179,27 @@ FlowChannel1PhasePhysics::getClosuresObjects() const
 std::vector<VariableName>
 FlowChannel1PhasePhysics::getClosuresHeatedPerimeterNames() const
 {
-  if (_heat_transfer_name.empty())
-    return {};
-  return {THM::HEAT_FLUX_PERIMETER};
+  const auto names = connectionNames(THM::HEAT_FLUX_PERIMETER);
+  return {names.begin(), names.end()};
 }
 
 std::vector<VariableName>
 FlowChannel1PhasePhysics::getClosuresWallTemperatureNames() const
 {
-  if (_heat_transfer_name.empty() || !_temperature_mode)
-    return {};
-  return {THM::TEMPERATURE_WALL};
+  std::vector<VariableName> names;
+  if (_temperature_mode)
+    for (const auto i : index_range(_heat_transfers))
+      names.push_back(_heat_transfers[i]._T_wall_name
+                          ? *_heat_transfers[i]._T_wall_name
+                          : VariableName(THM::TEMPERATURE_WALL + connectionSuffix(i)));
+  return names;
 }
 
 std::vector<MaterialPropertyName>
 FlowChannel1PhasePhysics::getClosuresWallHTCNames() const
 {
-  if (_heat_transfer_name.empty())
-    return {};
-  return {THM::HEAT_TRANSFER_COEFFICIENT_WALL};
+  const auto names = connectionNames(THM::HEAT_TRANSFER_COEFFICIENT_WALL);
+  return {names.begin(), names.end()};
 }
 
 void
@@ -201,6 +268,23 @@ FlowChannel1PhasePhysics::addSolverVariables()
   addFlowVariable(true, THM::RHOA, "MONOMIAL", "CONSTANT", _scaling_factors[0]);
   addFlowVariable(true, THM::RHOUA, "MONOMIAL", "CONSTANT", _scaling_factors[1]);
   addFlowVariable(true, THM::RHOEA, "MONOMIAL", "CONSTANT", _scaling_factors[2]);
+
+  for (const auto i : index_range(_passives_times_area_names))
+    addFlowVariable(true,
+                    _passives_times_area_names[i],
+                    "MONOMIAL",
+                    "CONSTANT",
+                    isParamValid("scaling_factor_passives")
+                        ? getParam<std::vector<Real>>("scaling_factor_passives")[i]
+                        : 1.0);
+}
+
+std::vector<VariableName>
+FlowChannel1PhasePhysics::solutionVariableNames() const
+{
+  std::vector<VariableName> vars = {THM::RHOA, THM::RHOUA, THM::RHOEA};
+  vars.insert(vars.end(), _passives_times_area_names.begin(), _passives_times_area_names.end());
+  return vars;
 }
 
 void
@@ -215,6 +299,11 @@ FlowChannel1PhasePhysics::addAuxiliaryVariables()
   addFlowVariable(false, THM::SPECIFIC_INTERNAL_ENERGY);
   addFlowVariable(false, THM::TEMPERATURE);
   addFlowVariable(false, THM::SPECIFIC_TOTAL_ENTHALPY);
+
+  // total heated perimeter of several heat transfer connections; with one connection, the
+  // connection's own variable is the total
+  if (_heat_transfers.size() > 1)
+    addFlowVariable(false, THM::HEAT_FLUX_PERIMETER);
 }
 
 void
@@ -267,11 +356,33 @@ FlowChannel1PhasePhysics::addAreaInitialCondition()
 void
 FlowChannel1PhasePhysics::addInitialConditions()
 {
-  addAreaInitialCondition();
+  // The area is derived from the mesh and functions, so it is not restarted
+  if (!_app.isRestarting())
+    addAreaInitialCondition();
 
-  addFunctionIC(THM::PRESSURE, _initial_p_fn);
-  addFunctionIC(THM::TEMPERATURE, _initial_T_fn);
-  addFunctionIC(THM::VELOCITY, _initial_vel_fn);
+  // The initial conditions are not required when restarting
+  if (THM::shouldAddInitialConditions(*this, getProblem(), icParameters()))
+    addFlowInitialConditions();
+}
+
+void
+FlowChannel1PhasePhysics::addFlowInitialConditions()
+{
+  addFunctionIC(THM::PRESSURE, getParam<FunctionName>("initial_p"));
+  addFunctionIC(THM::TEMPERATURE, getParam<FunctionName>("initial_T"));
+  addFunctionIC(THM::VELOCITY, getParam<FunctionName>("initial_vel"));
+
+  // total heated perimeter of several heat transfer connections
+  if (_heat_transfers.size() > 1 && !_app.isRestarting())
+  {
+    const std::string class_name = "SumIC";
+    InputParameters params = getFactory().getValidParams(class_name);
+    params.set<VariableName>("variable") = THM::HEAT_FLUX_PERIMETER;
+    assignBlocks(params, _blocks);
+    const auto P_hf_names = connectionNames(THM::HEAT_FLUX_PERIMETER);
+    params.set<std::vector<VariableName>>("values") = {P_hf_names.begin(), P_hf_names.end()};
+    getProblem().addInitialCondition(class_name, genName(name(), "P_hf_ic"), params);
+  }
 
   {
     const std::string class_name = "VariableProductIC";
@@ -287,31 +398,22 @@ FlowChannel1PhasePhysics::addInitialConditions()
     params.set<VariableName>("variable") = THM::RHOUA;
     assignBlocks(params, _blocks);
     params.set<std::vector<VariableName>>("var") = {THM::RHOA};
-    params.set<FunctionName>("fn") = _initial_vel_fn;
+    params.set<FunctionName>("fn") = getParam<FunctionName>("initial_vel");
     getProblem().addInitialCondition(class_name, genName(name(), "rhouA_ic"), params);
   }
+  for (const auto i : index_range(_passives_times_area_names))
   {
-    const std::string class_name = "RhoEAFromPressureTemperatureFunctionVelocityIC";
+    const std::string class_name = "VariableFunctionProductIC";
     InputParameters params = getFactory().getValidParams(class_name);
-    params.set<VariableName>("variable") = THM::RHOEA;
+    params.set<VariableName>("variable") = _passives_times_area_names[i];
     assignBlocks(params, _blocks);
-    params.set<std::vector<VariableName>>("p") = {THM::PRESSURE};
-    params.set<std::vector<VariableName>>("T") = {THM::TEMPERATURE};
-    params.set<FunctionName>("vel") = _initial_vel_fn;
-    params.set<std::vector<VariableName>>("A") = {THM::AREA};
-    params.set<UserObjectName>("fp") = _fp_name;
-    getProblem().addInitialCondition(class_name, genName(name(), "rhoEA_ic"), params);
+    params.set<FunctionName>("fn") = getParam<std::vector<FunctionName>>("initial_passives")[i];
+    params.set<std::vector<VariableName>>("var") = {THM::AREA};
+    getProblem().addInitialCondition(
+        class_name, genName(name(), _passives_times_area_names[i], "ic"), params);
   }
-  {
-    const std::string class_name = "RhoFromPressureTemperatureIC";
-    InputParameters params = getFactory().getValidParams(class_name);
-    params.set<VariableName>("variable") = THM::DENSITY;
-    assignBlocks(params, _blocks);
-    params.set<std::vector<VariableName>>("p") = {THM::PRESSURE};
-    params.set<std::vector<VariableName>>("T") = {THM::TEMPERATURE};
-    params.set<UserObjectName>("fp") = _fp_name;
-    getProblem().addInitialCondition(class_name, genName(name(), "rho_ic"), params);
-  }
+  addRhoEAInitialCondition();
+  addDensityInitialCondition();
   {
     const std::string class_name = "SpecificVolumeIC";
     InputParameters params = getFactory().getValidParams(class_name);
@@ -342,6 +444,34 @@ FlowChannel1PhasePhysics::addInitialConditions()
     params.set<std::vector<VariableName>>("A") = {THM::AREA};
     getProblem().addInitialCondition(class_name, genName(name(), "H_ic"), params);
   }
+}
+
+void
+FlowChannel1PhasePhysics::addRhoEAInitialCondition()
+{
+  const std::string class_name = "RhoEAFromPressureTemperatureFunctionVelocityIC";
+  InputParameters params = getFactory().getValidParams(class_name);
+  params.set<VariableName>("variable") = THM::RHOEA;
+  assignBlocks(params, _blocks);
+  params.set<std::vector<VariableName>>("p") = {THM::PRESSURE};
+  params.set<std::vector<VariableName>>("T") = {THM::TEMPERATURE};
+  params.set<FunctionName>("vel") = getParam<FunctionName>("initial_vel");
+  params.set<std::vector<VariableName>>("A") = {THM::AREA};
+  params.set<UserObjectName>("fp") = _fp_name;
+  getProblem().addInitialCondition(class_name, genName(name(), "rhoEA_ic"), params);
+}
+
+void
+FlowChannel1PhasePhysics::addDensityInitialCondition()
+{
+  const std::string class_name = "RhoFromPressureTemperatureIC";
+  InputParameters params = getFactory().getValidParams(class_name);
+  params.set<VariableName>("variable") = THM::DENSITY;
+  assignBlocks(params, _blocks);
+  params.set<std::vector<VariableName>>("p") = {THM::PRESSURE};
+  params.set<std::vector<VariableName>>("T") = {THM::TEMPERATURE};
+  params.set<UserObjectName>("fp") = _fp_name;
+  getProblem().addInitialCondition(class_name, genName(name(), "rho_ic"), params);
 }
 
 void
@@ -402,6 +532,10 @@ FlowChannel1PhasePhysics::addFEKernels()
 
   // Energy equation
   addTimeDerivativeKernelIfTransient(THM::RHOEA);
+
+  // Passive transport equations
+  for (const auto & var : _passives_times_area_names)
+    addTimeDerivativeKernelIfTransient(var);
   {
     const std::string class_name = "ADOneD3EqnEnergyGravity";
     InputParameters params = getFactory().getValidParams(class_name);
@@ -419,21 +553,20 @@ FlowChannel1PhasePhysics::addFEKernels()
 void
 FlowChannel1PhasePhysics::addDGKernels()
 {
-  for (const auto & var : {THM::RHOA, THM::RHOUA, THM::RHOEA})
+  if (getParam<bool>("enable_heat_conduction"))
   {
-    const std::string class_name = "ADNumericalFlux3EqnDGKernel";
+    const std::string class_name = "HeatConduction3EqnDGKernel";
     InputParameters params = getFactory().getValidParams(class_name);
-    params.set<NonlinearVariableName>("variable") = var;
+    params.set<NonlinearVariableName>("variable") = THM::RHOEA;
     assignBlocks(params, _blocks);
-    params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
-    params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
-    params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
-    params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
-    params.set<std::vector<VariableName>>("passives_times_area") = {};
-    params.set<UserObjectName>("numerical_flux") = _numerical_flux_name;
-    params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
-    getProblem().addDGKernel(class_name, genName(name(), "flux_kernel_" + var), params);
+    params.set<MaterialPropertyName>("k") = THM::THERMAL_CONDUCTIVITY;
+    params.set<MaterialPropertyName>("T") = THM::TEMPERATURE;
+    params.set<MaterialPropertyName>("direction") = THM::DIRECTION;
+    params.set<std::vector<VariableName>>("A") = {THM::AREA};
+    getProblem().addDGKernel(class_name, genName(name(), "heat_cond"), params);
   }
+
+  addAdvectionDGKernels();
 }
 
 void
@@ -445,43 +578,22 @@ FlowChannel1PhasePhysics::addMaterials()
     assignBlocks(params, _blocks);
     getProblem().addMaterial(class_name, genName(name(), "dir_mat"), params);
   }
+  addFluidPropertiesMaterial();
+  addSlopeReconstructionMaterial();
+
+  // weighted average wall heat flux of several heat flux connections
+  if (!_temperature_mode && _heat_transfers.size() > 1)
   {
-    const std::string class_name = "ADFluidProperties3EqnMaterial";
+    const std::string class_name = "ADWeightedAverageMaterial";
     InputParameters params = getFactory().getValidParams(class_name);
+    params.set<MaterialPropertyName>("prop_name") = THM::HEAT_FLUX_WALL;
     assignBlocks(params, _blocks);
-    params.set<UserObjectName>("fp") = _fp_name;
-    params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
-    params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
-    params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
-    params.set<std::vector<VariableName>>("A") = {THM::AREA};
-    getProblem().addMaterial(class_name, genName(name(), "fp_mat"), params);
-  }
-  {
-    const std::string class_name = "ADDynamicViscosityMaterial";
-    InputParameters params = getFactory().getValidParams(class_name);
-    assignBlocks(params, _blocks);
-    params.set<UserObjectName>("fp_1phase") = _fp_name;
-    params.set<MaterialPropertyName>("mu") = THM::DYNAMIC_VISCOSITY;
-    params.set<MaterialPropertyName>("v") = THM::SPECIFIC_VOLUME;
-    params.set<MaterialPropertyName>("e") = THM::SPECIFIC_INTERNAL_ENERGY;
-    getProblem().addMaterial(class_name, genName(name(), "mu_mat"), params);
-  }
-  {
-    // No slope reconstruction (piecewise-constant / first-order) for now - see class documentation
-    const std::string class_name = "ADRDG3EqnMaterial";
-    InputParameters params = getFactory().getValidParams(class_name);
-    assignBlocks(params, _blocks);
-    params.set<MooseEnum>("scheme") = "None";
-    params.set<std::vector<VariableName>>("A_elem") = {THM::AREA};
-    params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
-    params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
-    params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
-    params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
-    params.set<std::vector<VariableName>>("passives_times_area") = {};
-    params.set<MaterialPropertyName>("direction") = THM::DIRECTION;
-    params.set<UserObjectName>("fluid_properties") = _fp_name;
-    params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
-    getProblem().addMaterial(class_name, genName(name(), "rdg_3eqn_mat"), params);
+    const auto q_wall_names = connectionNames(THM::HEAT_FLUX_WALL);
+    const auto P_hf_names = connectionNames(THM::HEAT_FLUX_PERIMETER);
+    params.set<std::vector<MaterialPropertyName>>("values") = {q_wall_names.begin(),
+                                                               q_wall_names.end()};
+    params.set<std::vector<VariableName>>("weights") = {P_hf_names.begin(), P_hf_names.end()};
+    getProblem().addMaterial(class_name, genName(name(), THM::HEAT_FLUX_WALL, "w_avg_mat"), params);
   }
 
   const auto & closures_names = getParam<std::vector<std::string>>("closures");
@@ -498,12 +610,123 @@ FlowChannel1PhasePhysics::addMaterials()
 void
 FlowChannel1PhasePhysics::addUserObjects()
 {
+  // Checked before the objects that require the fluid properties are created
+  checkFluidProperties();
+
+  addNumericalFluxUserObject();
+}
+
+void
+FlowChannel1PhasePhysics::checkFluidProperties() const
+{
+  if (!dynamic_cast<const SinglePhaseFluidProperties *>(&getProblem().getUserObjectBase(_fp_name)))
+    paramError("fp", "Supplied fluid properties must be for 1-phase fluids.");
+}
+
+void
+FlowChannel1PhasePhysics::addAdvectionDGKernels()
+{
+  for (const auto & var : solutionVariableNames())
+  {
+    const std::string class_name = "ADNumericalFlux3EqnDGKernel";
+    InputParameters params = getFactory().getValidParams(class_name);
+    params.set<NonlinearVariableName>("variable") = var;
+    assignBlocks(params, _blocks);
+    params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
+    params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
+    params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
+    params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
+    params.set<std::vector<VariableName>>("passives_times_area") = _passives_times_area_names;
+    params.set<UserObjectName>("numerical_flux") = _numerical_flux_name;
+    params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
+    getProblem().addDGKernel(class_name, genName(name(), "flux_kernel_" + var), params);
+  }
+}
+
+void
+FlowChannel1PhasePhysics::addFluidPropertiesMaterial()
+{
+  const std::string class_name = "ADFluidProperties3EqnMaterial";
+  InputParameters params = getFactory().getValidParams(class_name);
+  assignBlocks(params, _blocks);
+  params.set<UserObjectName>("fp") = _fp_name;
+  params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
+  params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
+  params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
+  params.set<std::vector<VariableName>>("A") = {THM::AREA};
+  getProblem().addMaterial(class_name, genName(name(), "fp_mat"), params);
+
+  // The dynamic viscosity is needed by the closures that compute friction and heat transfer
+  {
+    const std::string mu_class_name = "ADDynamicViscosityMaterial";
+    InputParameters mu_params = getFactory().getValidParams(mu_class_name);
+    assignBlocks(mu_params, _blocks);
+    mu_params.set<UserObjectName>("fp_1phase") = _fp_name;
+    mu_params.set<MaterialPropertyName>("mu") = THM::DYNAMIC_VISCOSITY;
+    mu_params.set<MaterialPropertyName>("v") = THM::SPECIFIC_VOLUME;
+    mu_params.set<MaterialPropertyName>("e") = THM::SPECIFIC_INTERNAL_ENERGY;
+    getProblem().addMaterial(mu_class_name, genName(name(), "mu_mat"), mu_params);
+  }
+}
+
+void
+FlowChannel1PhasePhysics::addSlopeReconstructionMaterial()
+{
+  const std::string class_name = "ADRDG3EqnMaterial";
+  InputParameters params = getFactory().getValidParams(class_name);
+  assignBlocks(params, _blocks);
+  params.set<MooseEnum>("scheme") = getParam<MooseEnum>("rdg_slope_reconstruction");
+  params.set<std::vector<VariableName>>("A_elem") = {THM::AREA};
+  params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
+  params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
+  params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
+  params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
+  params.set<std::vector<VariableName>>("passives_times_area") = _passives_times_area_names;
+  params.set<MaterialPropertyName>("direction") = THM::DIRECTION;
+  params.set<UserObjectName>("fluid_properties") = _fp_name;
+  params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
+  getProblem().addMaterial(class_name, genName(name(), "rdg_3eqn_mat"), params);
+}
+
+void
+FlowChannel1PhasePhysics::addNumericalFluxUserObject()
+{
   const std::string class_name = "ADNumericalFlux3EqnHLLC";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<UserObjectName>("fluid_properties") = _fp_name;
   params.set<MooseEnum>("emit_on_nan") = "none";
   params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_LINEAR, EXEC_NONLINEAR};
   addUserObject(class_name, _numerical_flux_name, params);
+}
+
+void
+FlowChannel1PhasePhysics::addPressureTemperatureAuxKernels()
+{
+  ExecFlagEnum state_execute_on(MooseUtils::getDefaultExecFlagEnum());
+  state_execute_on = {EXEC_INITIAL, EXEC_TIMESTEP_END};
+
+  {
+    const std::string class_name = "PressureAux";
+    InputParameters params = getFactory().getValidParams(class_name);
+    params.set<AuxVariableName>("variable") = THM::PRESSURE;
+    assignBlocks(params, _blocks);
+    params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
+    params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
+    params.set<UserObjectName>("fp") = _fp_name;
+    params.set<ExecFlagEnum>("execute_on") = state_execute_on;
+    getProblem().addAuxKernel(class_name, genName(name(), "pressure_uv_auxkernel"), params);
+  }
+  {
+    const std::string class_name = "TemperatureAux";
+    InputParameters params = getFactory().getValidParams(class_name);
+    params.set<AuxVariableName>("variable") = THM::TEMPERATURE;
+    assignBlocks(params, _blocks);
+    params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
+    params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
+    params.set<UserObjectName>("fp") = _fp_name;
+    params.set<ExecFlagEnum>("execute_on") = state_execute_on;
+    getProblem().addAuxKernel(class_name, genName(name(), "T_auxkernel"), params);
+  }
 }
 
 void
@@ -532,26 +755,7 @@ FlowChannel1PhasePhysics::addAuxiliaryKernels()
     params.set<ExecFlagEnum>("execute_on") = ts_execute_on;
     getProblem().addAuxKernel(class_name, genName(name(), "area_aux"), params);
   }
-  {
-    const std::string class_name = "PressureAux";
-    InputParameters params = getFactory().getValidParams(class_name);
-    params.set<AuxVariableName>("variable") = THM::PRESSURE;
-    assignBlocks(params, _blocks);
-    params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
-    params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
-    params.set<UserObjectName>("fp") = _fp_name;
-    getProblem().addAuxKernel(class_name, genName(name(), "pressure_uv_auxkernel"), params);
-  }
-  {
-    const std::string class_name = "TemperatureAux";
-    InputParameters params = getFactory().getValidParams(class_name);
-    params.set<AuxVariableName>("variable") = THM::TEMPERATURE;
-    assignBlocks(params, _blocks);
-    params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
-    params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
-    params.set<UserObjectName>("fp") = _fp_name;
-    getProblem().addAuxKernel(class_name, genName(name(), "T_auxkernel"), params);
-  }
+  addPressureTemperatureAuxKernels();
   {
     const std::string class_name = "QuotientAux";
     InputParameters params = getFactory().getValidParams(class_name);
@@ -604,5 +808,18 @@ FlowChannel1PhasePhysics::addAuxiliaryKernels()
     params.set<std::vector<VariableName>>("A") = {THM::AREA};
     params.set<ExecFlagEnum>("execute_on") = state_execute_on;
     getProblem().addAuxKernel(class_name, genName(name(), "H_auxkernel"), params);
+  }
+
+  // total heated perimeter of several heat transfer connections
+  if (_heat_transfers.size() > 1)
+  {
+    const std::string class_name = "SumAux";
+    InputParameters params = getFactory().getValidParams(class_name);
+    params.set<AuxVariableName>("variable") = THM::HEAT_FLUX_PERIMETER;
+    assignBlocks(params, _blocks);
+    const auto P_hf_names = connectionNames(THM::HEAT_FLUX_PERIMETER);
+    params.set<std::vector<VariableName>>("values") = {P_hf_names.begin(), P_hf_names.end()};
+    params.set<ExecFlagEnum>("execute_on") = {EXEC_INITIAL, EXEC_LINEAR};
+    getProblem().addAuxKernel(class_name, genName(name(), "P_hf_auxkernel"), params);
   }
 }

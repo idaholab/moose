@@ -72,11 +72,6 @@ std::unique_ptr<MeshBase>
 ParsedGenerateSideset::generate()
 {
   std::unique_ptr<MeshBase> mesh = std::move(_input);
-  if (!mesh->is_replicated())
-    mooseWarning(
-        "ParsedGenerateSideset is not implemented for distributed meshes. Make sure the "
-        "parsed sideset does NOT cross any mesh distribution boundaries, using the ProcessorAux");
-
   setup(*mesh);
 
   // Get a reference to our BoundaryInfo object for later use
@@ -116,28 +111,43 @@ ParsedGenerateSideset::generate()
     }
   };
 
+  // On a distributed mesh, each process modifies only the sides of its own elements, as the
+  // neighbors of ghost elements may be remote, and the sides of ghost elements are synchronized
+  // afterward. A serial mesh has the same boundary information on every process, so every element
+  // is processed.
+  const bool serial = mesh->is_serial();
+  const auto process_elem = [&](const Elem * const elem)
+  { return (serial || elem->processor_id() == mesh->processor_id()); };
+
   // The candidate sides are all collected before any of them is modified, as that may change the
   // boundaries that they are collected from
   if (const auto included_boundary_sides = getIncludedBoundarySides(*mesh))
   {
     for (const auto & [elem, side] : *included_boundary_sides)
       // check if the element is included
-      if (!_check_subdomains ||
-          MeshTraversingUtils::elementSubdomainIdInList(elem, _included_subdomain_ids))
+      if (process_elem(elem) &&
+          (!_check_subdomains ||
+           MeshTraversingUtils::elementSubdomainIdInList(elem, _included_subdomain_ids)))
         process_side(elem, side);
   }
   else
     for (const auto & elem : mesh->active_element_ptr_range())
     {
       // check if the element is included
-      if (_check_subdomains &&
-          !MeshTraversingUtils::elementSubdomainIdInList(elem, _included_subdomain_ids))
+      if (!process_elem(elem) ||
+          (_check_subdomains &&
+           !MeshTraversingUtils::elementSubdomainIdInList(elem, _included_subdomain_ids)))
         continue;
 
       for (const auto side : make_range(elem->n_sides()))
         process_side(elem, side);
     }
   finalize();
+
+  // The sides of ghost elements were not modified on the processors that ghost them
+  if (!serial)
+    boundary_info.parallel_sync_side_ids();
+
   boundary_info.sideset_name(boundary_ids[0]) = _boundary_names[0];
 
   // Only boundary information was modified

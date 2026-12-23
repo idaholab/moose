@@ -27,6 +27,18 @@ registerMooseActionAliased("ThermalHydraulicsApp",
                            HeatStructurePlateAC,
                            "HeatStructurePlate",
                            "check_integrity");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructurePlateAC,
+                           "HeatStructurePlate",
+                           "add_functor_material");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructurePlateAC,
+                           "HeatStructurePlate",
+                           "add_postprocessor");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructurePlateAC,
+                           "HeatStructurePlate",
+                           "add_convergence");
 registerActionComponentAliased("ThermalHydraulicsApp", HeatStructurePlateAC, "HeatStructurePlate");
 
 InputParameters
@@ -56,4 +68,16 @@ HeatStructurePlateAC::getUnitPerimeter(ExteriorBoundaryType side) const
       return std::numeric_limits<Real>::quiet_NaN();
   }
   mooseError(name(), ": Unknown exterior boundary type.");
+}
+
+Real
+HeatStructurePlateAC::computeRadialBoundaryArea(Real length, Real /*y*/) const
+{
+  return length * _depth;
+}
+
+Real
+HeatStructurePlateAC::computeAxialBoundaryArea(Real y_min, Real y_max) const
+{
+  return (y_max - y_min) * _depth;
 }

@@ -9,6 +9,7 @@
 
 #include "HeatSourceBaseAC.h"
 #include "HeatStructureInterfaceAC.h"
+#include "THMUtils.h"
 
 InputParameters
 HeatSourceBaseAC::validParams()
@@ -29,7 +30,8 @@ HeatSourceBaseAC::HeatSourceBaseAC(const InputParameters & params) : ActionCompo
 const HeatStructureInterfaceAC &
 HeatSourceBaseAC::hs() const
 {
-  return component<HeatStructureInterfaceAC>("hs", "HeatStructureInterface");
+  return THM::getComponent<HeatStructureInterfaceAC>(
+      _awh, *this, "hs", getParam<std::string>("hs"), "HeatStructureInterface");
 }
 
 void

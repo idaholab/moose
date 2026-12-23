@@ -4,7 +4,7 @@
 
   [phy]
     requirement = 'The system shall be able to model an inlet boundary condition for 1D single '
-                  'phase flow in a flow channel ActionComponent with a specified mass flow rate '
+                  'phase flow in a flow channel action component with a specified mass flow rate '
                   'and temperature at the inlet, using the same inputs and reference results as '
                   'the classic InletMassFlowRateTemperature1Phase Component,'
 
@@ -35,7 +35,7 @@
     max_parallel = 1
     requirement = 'The system shall compute numerically accurate Jacobians when using an inlet '
                   'with specified mass flow rate and temperature in a flow channel '
-                  'ActionComponent.'
+                  'action component.'
   []
   [run_water97]
     type = RunApp
@@ -43,11 +43,11 @@
     capabilities = 'method!=dbg'
     requirement = 'The system shall be able to use IAPWS-97 water fluid properties when using an '
                   'inlet with specified mass flow rate and temperature in a flow channel '
-                  'ActionComponent.'
+                  'action component.'
   []
 
   [clg]
-    requirement = 'The system shall be able to control the mass flow rate and the fluid temperature at a 1D single phase flow inlet of a flow channel ActionComponent defined by a temperature and a mass flow rate, using the same inputs and reference results as the classic InletMassFlowRateTemperature1Phase Component,'
+    requirement = 'The system shall be able to control the mass flow rate and the fluid temperature at a 1D single phase flow inlet of a flow channel action component defined by a temperature and a mass flow rate, using the same inputs and reference results as the classic InletMassFlowRateTemperature1Phase Component,'
 
     [ctrl_m_dot_3eqn_rdg]
       type = 'CSVDiff'

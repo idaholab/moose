@@ -12,8 +12,10 @@
 #include "ActionComponent.h"
 #include "ComponentMeshTransformHelper.h"
 #include "GravityInterface.h"
+#include "ActionComponentConvergenceInterface.h"
 
 class FlowChannel1PhasePhysics;
+class ActionWarehouse;
 
 /**
  * A 1D single-phase flow channel.
@@ -28,7 +30,8 @@ class FlowChannel1PhasePhysics;
  */
 class FlowChannel1PhaseAC : public virtual ActionComponent,
                             public ComponentMeshTransformHelper,
-                            public GravityInterface
+                            public GravityInterface,
+                            public ActionComponentConvergenceInterface
 {
 public:
   static InputParameters validParams();
@@ -38,13 +41,44 @@ public:
   /// look up this flow channel's fluid properties/numerical flux user object names
   const FlowChannel1PhasePhysics & getPhysics() const;
 
+  /// Length of the flow channel
+  Real length() const { return _length; }
+  /// Number of elements along the flow channel
+  unsigned int numElems() const { return _n_elems; }
+
+  /// Name of the nonlinear convergence of the flow channel
+  virtual std::optional<ConvergenceName> nonlinearConvergenceName() const override;
+
 protected:
   virtual void addMeshGenerators() override;
   virtual void addPhysics() override;
+  virtual void actOnAdditionalTasks() override;
 
-  /// Length of the flow channel
-  const Real _length;
-  /// Number of elements along the flow channel
+  /// Adds the objects that ComponentsConvergence uses: the step and residual of the pressure,
+  /// temperature and velocity, and their combination into one Convergence object
+  virtual void addConvergence();
+
+  /// Coordinate (x, y or z) along which the vector postprocessor values are sorted: the dominant
+  /// direction of the flow channel
+  std::string sortBy() const;
+  /// Adds the vector postprocessors that sample variables ('vpp_vars') and the numerical fluxes
+  /// ('create_flux_vpp') along the flow channel
+  void addVectorPostprocessors();
+
+  /// Adds mesh generators that modify the straight mesh of the flow channel, which is generated
+  /// along the x axis and has the name of the last mesh generator in _mg_names. Derived classes
+  /// that are not straight override this; it is called before the rotation and the translation.
+  virtual void addShapeMeshGenerators() {}
+
+  /// Length of each axial section
+  const std::vector<Real> _lengths;
+  /// Number of elements of each axial section
+  const std::vector<unsigned int> _n_elems_sections;
+  /// Names of the axial sections (empty if the flow channel is one, unnamed section)
+  const std::vector<std::string> _axial_region_names;
+  /// Total length of the flow channel
+  Real _length;
+  /// Total number of elements along the flow channel
   const unsigned int _n_elems;
 
   /// The physics this component creates and owns; attaches itself to this component in addPhysics()

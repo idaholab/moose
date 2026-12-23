@@ -25,6 +25,10 @@ registerMooseActionAliased("ThermalHydraulicsApp",
                            JunctionOneToOne1PhaseAC,
                            "JunctionOneToOne1Phase",
                            "add_bc");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           JunctionOneToOne1PhaseAC,
+                           "JunctionOneToOne1Phase",
+                           "append_mesh_generator");
 registerActionComponentAliased("ThermalHydraulicsApp",
                                JunctionOneToOne1PhaseAC,
                                "JunctionOneToOne1Phase");
@@ -60,30 +64,42 @@ JunctionOneToOne1PhaseAC::JunctionOneToOne1PhaseAC(const InputParameters & param
 
   addRequiredTask("add_user_object");
   addRequiredTask("add_bc");
+  addRequiredTask("append_mesh_generator");
 }
 
 const FlowChannel1PhasePhysics &
 JunctionOneToOne1PhaseAC::connectedPhysics(unsigned int i) const
 {
-  return _awh.getAction<FlowChannel1PhaseAC>(_connected_component_names[i]).getPhysics();
+  return THM::getComponent<FlowChannel1PhaseAC>(
+             _awh, *this, "connections", _connected_component_names[i], "FlowChannel1Phase")
+      .getPhysics();
 }
 
 void
 JunctionOneToOne1PhaseAC::addUserObjects()
 {
+  for (const auto i : index_range(_connected_component_names))
+    if (!connectedPhysics(i).passiveTransportSolutionVariableNames().empty())
+      paramError("connections", "This Component type does not support passive transport.");
+
   // Build the element-adjacency map for AugmentSparsityBetweenElements now that the mesh exists -
   // the two connected pipes' end elements are not mesh-adjacent, since each pipe's mesh was built
   // and combined independently.
-  std::vector<processor_id_type> processor_ids;
   {
     auto & mesh = getProblem().mesh();
     const auto connected = THM::findConnectedElements(mesh, _connections, *this);
     for (const auto & elem : connected)
-      processor_ids.push_back(elem._processor_id);
+      _processor_ids.push_back(elem._processor_id);
     _elem_map[connected[0]._elem_id].push_back(connected[1]._elem_id);
     _elem_map[connected[1]._elem_id].push_back(connected[0]._elem_id);
   }
 
+  buildJunctionUserObject();
+}
+
+void
+JunctionOneToOne1PhaseAC::buildJunctionUserObject()
+{
   ExecFlagEnum execute_on(MooseUtils::getDefaultExecFlagEnum());
   execute_on = {EXEC_INITIAL, EXEC_LINEAR, EXEC_NONLINEAR};
 
@@ -100,7 +116,7 @@ JunctionOneToOne1PhaseAC::addUserObjects()
   params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
   params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
   params.set<std::string>("junction_name") = name();
-  params.set<std::vector<processor_id_type>>("processor_ids") = processor_ids;
+  params.set<std::vector<processor_id_type>>("processor_ids") = _processor_ids;
   // No slope reconstruction (piecewise-constant / first-order) for now, matching
   // FlowChannel1PhasePhysics
   params.set<MooseEnum>("scheme") = "None";
@@ -113,21 +129,24 @@ JunctionOneToOne1PhaseAC::addWeakBCs()
 {
   for (std::size_t i = 0; i < _connections.size(); i++)
     for (const auto & var : {THM::RHOA, THM::RHOUA, THM::RHOEA})
-    {
-      const std::string class_name = "ADJunctionOneToOne1PhaseBC";
-      InputParameters params = _factory.getValidParams(class_name);
-      params.set<std::vector<BoundaryName>>("boundary") = {_connections[i]};
-      params.set<Real>("normal") = _normals[i];
-      params.set<NonlinearVariableName>("variable") = var;
-      params.set<UserObjectName>("junction_uo") = _junction_uo_name;
-      params.set<unsigned int>("connection_index") = i;
-      params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
-      params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
-      params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
-      params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
-      getProblem().addBoundaryCondition(
-          class_name, genName(name(), i, var + ":junction_bc"), params);
-    }
+      addWeakBC(i, var);
+}
+
+void
+JunctionOneToOne1PhaseAC::addWeakBC(unsigned int i, const NonlinearVariableName & var)
+{
+  const std::string class_name = "ADJunctionOneToOne1PhaseBC";
+  InputParameters params = _factory.getValidParams(class_name);
+  params.set<std::vector<BoundaryName>>("boundary") = {_connections[i]};
+  params.set<Real>("normal") = _normals[i];
+  params.set<NonlinearVariableName>("variable") = var;
+  params.set<UserObjectName>("junction_uo") = _junction_uo_name;
+  params.set<unsigned int>("connection_index") = i;
+  params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
+  params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
+  params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
+  params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
+  getProblem().addBoundaryCondition(class_name, genName(name(), i, var + ":junction_bc"), params);
 }
 
 void
@@ -135,6 +154,23 @@ JunctionOneToOne1PhaseAC::actOnAdditionalTasks()
 {
   if (_current_task == "add_bc")
     addWeakBCs();
+  else if (_current_task == "append_mesh_generator")
+    addJunctionSideset();
+}
+
+void
+JunctionOneToOne1PhaseAC::addJunctionSideset()
+{
+  // Classic THM junctions create a sideset named after themselves with the sides of all the
+  // connected component ends, which inputs use to refer to the junction (e.g. in postprocessors).
+  // It is added once the meshes of the components are combined, since each flow channel would
+  // otherwise create a sideset of the same name with a different ID.
+  InputParameters params = _factory.getValidParams("ParsedGenerateSideset");
+  params.set<std::vector<BoundaryName>>("included_boundaries") = _connections;
+  params.set<std::string>("combinatorial_geometry") = "1";
+  params.set<BoundaryName>("new_sideset_name") = name();
+  _app.getMeshGeneratorSystem().appendMeshGenerator(
+      "ParsedGenerateSideset", genName(name(), "sideset"), params);
 }
 
 void

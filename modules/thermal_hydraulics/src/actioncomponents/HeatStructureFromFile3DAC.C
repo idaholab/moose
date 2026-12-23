@@ -90,29 +90,33 @@ HeatStructureFromFile3DAC::HeatStructureFromFile3DAC(const InputParameters & par
   createPhysics(params, /*second_order=*/false);
 }
 
+bool
+HeatStructureFromFile3DAC::hasBoundary(const BoundaryName & boundary) const
+{
+  for (const auto & file_boundary_name : _file_boundary_names)
+    if (boundary == genName(name(), file_boundary_name))
+      return true;
+  return false;
+}
+
 void
 HeatStructureFromFile3DAC::addMeshGenerators()
 {
-  const std::string file_mg_name = genSafeName(name(), "file");
   {
     InputParameters params = _factory.getValidParams("FileMeshGenerator");
     params.set<MeshFileName>("file") = getParam<FileName>("file");
-    _app.getMeshGeneratorSystem().addMeshGenerator("FileMeshGenerator", file_mg_name, params);
-    _mg_names.push_back(file_mg_name);
+    addMeshGenerator("FileMeshGenerator", "file", params);
   }
 
-  const std::string block_mg_name = genSafeName(name(), "block_names");
   {
     InputParameters params = _factory.getValidParams("RenameBlockGenerator");
-    params.set<MeshGeneratorName>("input") = file_mg_name;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<std::vector<SubdomainName>>("old_block") =
         std::vector<SubdomainName>(_region_names.begin(), _region_names.end());
     params.set<std::vector<SubdomainName>>("new_block") = _blocks;
-    _app.getMeshGeneratorSystem().addMeshGenerator("RenameBlockGenerator", block_mg_name, params);
-    _mg_names.push_back(block_mg_name);
+    addMeshGenerator("RenameBlockGenerator", "block_names", params);
   }
 
-  const std::string boundary_mg_name = genSafeName(name(), "boundary_names");
   {
     std::vector<BoundaryName> old_boundary, new_boundary;
     for (const auto & file_boundary_name : _file_boundary_names)
@@ -121,15 +125,13 @@ HeatStructureFromFile3DAC::addMeshGenerators()
       new_boundary.push_back(genName(name(), file_boundary_name));
     }
     InputParameters params = _factory.getValidParams("RenameBoundaryGenerator");
-    params.set<MeshGeneratorName>("input") = block_mg_name;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<std::vector<BoundaryName>>("old_boundary") = old_boundary;
     params.set<std::vector<BoundaryName>>("new_boundary") = new_boundary;
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "RenameBoundaryGenerator", boundary_mg_name, params);
-    _mg_names.push_back(boundary_mg_name);
+    addMeshGenerator("RenameBoundaryGenerator", "boundary_names", params);
   }
 
-  _top_mg_name = boundary_mg_name;
+  _top_mg_name = _mg_names.back();
 
   ComponentMeshTransformHelper::addMeshGenerators();
 }

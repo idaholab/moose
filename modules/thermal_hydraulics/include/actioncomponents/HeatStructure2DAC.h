@@ -9,8 +9,11 @@
 
 #pragma once
 
+#include <numeric>
+
 #include "ActionComponent.h"
 #include "ComponentMeshTransformHelper.h"
+#include "ActionComponentConvergenceInterface.h"
 #include "NamingInterface.h"
 #include "HeatStructureInterfaceAC.h"
 
@@ -35,7 +38,8 @@
 class HeatStructure2DAC : public virtual ActionComponent,
                           public HeatStructureInterfaceAC,
                           public ComponentMeshTransformHelper,
-                          public NamingInterface
+                          public NamingInterface,
+                          public ActionComponentConvergenceInterface
 {
 public:
   static InputParameters validParams();
@@ -60,14 +64,37 @@ public:
   }
   /// Type of the exterior boundary \p boundary; errors if it is not an exterior boundary
   ExteriorBoundaryType getExteriorBoundaryType(const BoundaryName & boundary) const;
+  /// Whether \p boundary is a boundary of this heat structure, external or interior
+  bool hasBoundary(const BoundaryName & boundary) const;
+  /// Area of the boundary \p boundary of one unit of the heat structure, mirroring classic THM's
+  /// Component2D::getBoundaryArea()
+  Real getBoundaryArea(const BoundaryName & boundary) const;
+  /// Total width of the heat structure
+  Real totalWidth() const { return std::accumulate(_widths.begin(), _widths.end(), 0.0); }
+
   /// Perimeter of one unit of the heat structure on the given side (NaN for the start/end sides,
   /// which have no well-defined perimeter), mirroring HeatStructureBase::getUnitPerimeter()
   virtual Real getUnitPerimeter(ExteriorBoundaryType side) const = 0;
+  /// Area of a boundary of the given \p length and at the distance \p y from the inner side of the
+  /// heat structure, whose normal is in the transverse direction
+  virtual Real computeRadialBoundaryArea(Real length, Real y) const = 0;
+  /// Area of a boundary between the distances \p y_min and \p y_max from the inner side of the heat
+  /// structure, whose normal is in the axial direction
+  virtual Real computeAxialBoundaryArea(Real y_min, Real y_max) const = 0;
+
+  /// Name of the nonlinear convergence of the heat structure, which is only available if the
+  /// 'solid_properties' are provided
+  virtual std::optional<ConvergenceName> nonlinearConvergenceName() const override;
 
 protected:
   virtual void addMeshGenerators() override;
   virtual void addMaterials() override;
   virtual void checkIntegrity() override;
+  virtual void actOnAdditionalTasks() override;
+
+  /// Adds the objects that ComponentsConvergence uses: the temperature step and residual of each
+  /// region, and their combination into one Convergence object
+  void addConvergence();
 
   /// Returns the transverse offset of the innermost region's inner face from the component's
   /// own axis - the inner radius for a cylindrical heat structure, or 0 for a plate

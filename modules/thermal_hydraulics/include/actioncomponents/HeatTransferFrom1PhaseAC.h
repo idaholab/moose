@@ -9,11 +9,16 @@
 
 #pragma once
 
+#include "ActionComponentConvergenceInterface.h"
 #include "ActionComponent.h"
 #include "NamingInterface.h"
 #include "HeatTransferClosuresInterface.h"
 #include "MooseTypes.h"
+#include "THMNames.h"
 
+#include <optional>
+
+class FlowChannel1PhaseAC;
 class FlowChannel1PhasePhysics;
 
 /// Registers a HeatTransferFrom1PhaseAC-derived component to all the tasks it acts on
@@ -47,7 +52,8 @@ class FlowChannel1PhasePhysics;
  */
 class HeatTransferFrom1PhaseAC : public virtual ActionComponent,
                                  public NamingInterface,
-                                 public HeatTransferClosuresInterface
+                                 public HeatTransferClosuresInterface,
+                                 public NoNonlinearConvergenceAC
 {
 public:
   static InputParameters validParams();
@@ -64,27 +70,58 @@ public:
     return getParam<FunctionName>("Hw");
   }
   virtual const MaterialPropertyName &
-  getClosuresWallHeatTransferCoefficient1PhaseName() const override
-  {
-    return _Hw_name;
-  }
+  getClosuresWallHeatTransferCoefficient1PhaseName() const override;
 
 protected:
   virtual void actOnAdditionalTasks() override;
   virtual void addMaterials() override;
-  virtual void checkIntegrity() override;
 
   /// Whether this connection specifies a wall temperature (true) or a wall heat flux (false).
   /// Mirrors HeatTransferBase::isTemperatureType(); drives the flow channel's temperature mode.
   virtual bool isTemperatureType() const = 0;
+
+  /// Name of the wall temperature variable of a temperature-type connection if it is not created by
+  /// the flow channel's naming (e.g. it is created by another application)
+  virtual std::optional<VariableName> specifiedWallTemperatureName() const { return std::nullopt; }
+
+  /// Suffix of the names of this connection's wall quantities, which is not empty if there is more
+  /// than one heat transfer connection to the flow channel. Only valid after the task
+  /// THM:add_heat_transfers, once all the connections are known.
+  std::string suffix() const;
+  /// Name of the heated perimeter variable of this connection
+  VariableName heatedPerimeterName() const { return THM::HEAT_FLUX_PERIMETER + suffix(); }
+  /// Name of the wall temperature variable of this connection
+  VariableName wallTemperatureName() const;
+  /// Name of the wall heat flux of this connection
+  std::string wallHeatFluxName() const { return THM::HEAT_FLUX_WALL + suffix(); }
+  /// Name of the wall heat transfer coefficient of this connection
+  MaterialPropertyName wallHeatTransferCoefficientName() const
+  {
+    return THM::HEAT_TRANSFER_COEFFICIENT_WALL + suffix();
+  }
 
   /// Physics of the connected flow channel component, looked up by name lazily so that
   /// 'flow_channel' may name a component declared before or after this one (mirrors
   /// FlowBoundary1PhaseAC::connectedPhysics()).
   const FlowChannel1PhasePhysics & connectedPhysics() const;
 
-  /// Blocks of the connected flow channel component
-  const std::vector<SubdomainName> & connectedBlocks() const;
+  /// Physics of all the flow channels this component connects to. Derived classes that connect
+  /// several flow channels override this; the tasks of this class are applied to each of them.
+  virtual std::vector<const FlowChannel1PhasePhysics *> connectedPhysicsList() const
+  {
+    return {&connectedPhysics()};
+  }
+  /// Flow channel components this component connects to. Derived classes that connect several flow
+  /// channels override this.
+  virtual std::vector<const FlowChannel1PhaseAC *> connectedFlowChannels() const;
+  /// Union of the blocks of all the connected flow channels
+  std::vector<SubdomainName> connectedBlocks() const;
+  /// Requests a finite element auxiliary variable on the blocks of the connected flow channels from
+  /// the PhysicsVariableCoordinator, so that it may be shared with the other heat transfer
+  /// components and flow channels
+  void requestFlowChannelAuxVariable(const VariableName & var_name,
+                                     const std::string & family,
+                                     const std::string & order);
 
   // Source-specific hooks for leaves (all no-ops by default) ----
   /// Add source-specific variables (e.g. the wall temperature variable)
@@ -101,6 +138,7 @@ protected:
   /// The heated perimeter function name: the 'P_hf' parameter if given, otherwise the name of a
   /// GeneralizedCircumference function this component builds from the flow channel area
   const FunctionName _P_hf_fn_name;
-  /// Wall heat transfer coefficient material property name (bare, since at most one connection)
-  const MaterialPropertyName _Hw_name;
+  /// Wall heat transfer coefficient material property name, updated when it is requested because
+  /// the suffix is not known until all the connections are
+  mutable MaterialPropertyName _Hw_name;
 };
