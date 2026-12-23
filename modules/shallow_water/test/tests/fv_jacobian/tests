@@ -1,0 +1,61 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVFluxKernel.md SWEFVWallBC.md SWEFVCoriolisSource.md'
+
+  [jacobian]
+    requirement = 'The system shall compute the exact Jacobian of the finite volume shallow water face flux and wall boundary condition over a non-constant bed for'
+    [hll_upwind]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hll limiter=upwind'
+      detail = 'the HLL flux with first-order upwind reconstruction,'
+    []
+    [hllc_upwind]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=upwind'
+      detail = 'the HLLC flux with first-order upwind reconstruction,'
+    []
+    [hllc_upwind_tri]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=upwind Mesh/elem_type=TRI3'
+      detail = 'the HLLC flux with first-order upwind reconstruction on triangles,'
+    []
+    [hll_sou]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hll limiter=sou'
+      detail = 'the HLL flux with unlimited linear reconstruction,'
+    []
+    [hllc_sou]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=sou'
+      detail = 'the HLLC flux with unlimited linear reconstruction,'
+    []
+    [hllc_sou_tri]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=sou Mesh/elem_type=TRI3'
+      detail = 'the HLLC flux with unlimited linear reconstruction on triangles,'
+    []
+    # The Venkatakrishnan limiter receives the extrema of the neighboring cell values without
+    # their derivatives (Moose::FV::computeMinMaxValue), so the Jacobian lacks the dependence of
+    # the limiter on the cells that hold the extrema.
+    [hllc_venkatakrishnan]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=venkatakrishnan'
+      detail = 'the HLLC flux with Venkatakrishnan-limited linear reconstruction, and'
+      skip = 'The framework Venkatakrishnan limiter drops the derivatives of the cell extrema, see #31408'
+    []
+    [hllc_venkatakrishnan_tri]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'flux=hllc limiter=venkatakrishnan Mesh/elem_type=TRI3'
+      detail = 'the HLLC flux with Venkatakrishnan-limited linear reconstruction on triangles.'
+      skip = 'The framework Venkatakrishnan limiter drops the derivatives of the cell extrema, see #31408'
+    []
+  []
+[]

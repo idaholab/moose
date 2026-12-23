@@ -35,6 +35,7 @@ ifeq ($(ALL_MODULES),yes)
         RDG                         := yes
         REACTOR                     := yes
         SCALAR_TRANSPORT            := yes
+        SHALLOW_WATER               := yes
         SHIFTED_BOUNDARY_METHOD     := yes
         SOLID_MECHANICS             := yes
         SOLID_PROPERTIES            := yes
@@ -136,7 +137,7 @@ ifeq ($(SHIFTED_BOUNDARY_METHOD),yes)
 endif
 
 # The complete list of all moose modules
-MODULE_NAMES := "chemical_reactions contact electromagnetics external_petsc_solver fluid_properties fsi functional_expansion_tools geochemistry heat_transfer level_set misc navier_stokes optimization peridynamics phase_field porous_flow ray_tracing rdg reactor scalar_transport shifted_boundary_method solid_properties stochastic_tools solid_mechanics thermal_hydraulics xfem"
+MODULE_NAMES := "chemical_reactions contact electromagnetics external_petsc_solver fluid_properties fsi functional_expansion_tools geochemistry heat_transfer level_set misc navier_stokes optimization peridynamics phase_field porous_flow ray_tracing rdg reactor scalar_transport shallow_water shifted_boundary_method solid_properties stochastic_tools solid_mechanics thermal_hydraulics xfem"
 
 ################################################################################
 ########################## MODULE REGISTRATION #################################
@@ -344,6 +345,13 @@ ifeq ($(SCALAR_TRANSPORT),yes)
   APPLICATION_NAME   := scalar_transport
   DEPEND_MODULES     := chemical_reactions navier_stokes thermal_hydraulics fluid_properties heat_transfer rdg ray_tracing solid_properties misc
   SUFFIX             := st
+  include $(FRAMEWORK_DIR)/app.mk
+endif
+
+ifeq ($(SHALLOW_WATER),yes)
+  APPLICATION_DIR    := $(MOOSE_DIR)/modules/shallow_water
+  APPLICATION_NAME   := shallow_water
+  SUFFIX            := sw
   include $(FRAMEWORK_DIR)/app.mk
 endif
 
