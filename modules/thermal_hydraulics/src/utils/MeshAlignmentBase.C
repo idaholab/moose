@@ -60,6 +60,48 @@ gatherUniqueNodes(const Parallel::Communicator & comm,
       node_points.push_back(all_points[i]);
     }
 }
+
+/// Replaces the element IDs and points by those of all processes, with each element once
+void
+gatherUniqueElems(const Parallel::Communicator & comm,
+                  std::vector<dof_id_type> & elem_ids,
+                  std::vector<Point> & elem_points)
+{
+  const auto all_ids = gatherAll(comm, elem_ids);
+  const auto all_points = gatherAll(comm, elem_points);
+  elem_ids.clear();
+  elem_points.clear();
+  std::set<dof_id_type> seen;
+  for (const auto i : index_range(all_ids))
+    if (seen.insert(all_ids[i]).second)
+    {
+      elem_ids.push_back(all_ids[i]);
+      elem_points.push_back(all_points[i]);
+    }
+}
+
+/// Replaces the element IDs, side IDs, and points by those of all processes, with each side once
+void
+gatherUniqueSides(const Parallel::Communicator & comm,
+                  std::vector<dof_id_type> & elem_ids,
+                  std::vector<unsigned short int> & side_ids,
+                  std::vector<Point> & side_points)
+{
+  const auto all_elem_ids = gatherAll(comm, elem_ids);
+  const auto all_side_ids = gatherAll(comm, side_ids);
+  const auto all_points = gatherAll(comm, side_points);
+  elem_ids.clear();
+  side_ids.clear();
+  side_points.clear();
+  std::set<std::pair<dof_id_type, unsigned short int>> seen;
+  for (const auto i : index_range(all_elem_ids))
+    if (seen.emplace(all_elem_ids[i], all_side_ids[i]).second)
+    {
+      elem_ids.push_back(all_elem_ids[i]);
+      side_ids.push_back(all_side_ids[i]);
+      side_points.push_back(all_points[i]);
+    }
+}
 }
 
 MeshAlignmentBase::MeshAlignmentBase(const MooseMesh & mesh)
@@ -98,17 +140,7 @@ MeshAlignmentBase::extractFrom1DElements(std::vector<dof_id_type> & elem_ids,
   // meshes can only be aligned using all of the elements
   if (_mesh.comm().size() > 1)
   {
-    const auto all_elem_ids = gatherAll(_mesh.comm(), elem_ids);
-    const auto all_elem_points = gatherAll(_mesh.comm(), elem_points);
-    elem_ids.clear();
-    elem_points.clear();
-    std::set<dof_id_type> seen;
-    for (const auto i : index_range(all_elem_ids))
-      if (seen.insert(all_elem_ids[i]).second)
-      {
-        elem_ids.push_back(all_elem_ids[i]);
-        elem_points.push_back(all_elem_points[i]);
-      }
+    gatherUniqueElems(_mesh.comm(), elem_ids, elem_points);
     gatherUniqueNodes(_mesh.comm(), node_ids, node_points);
   }
 }
@@ -158,20 +190,7 @@ MeshAlignmentBase::extractFromBoundaryInfo(
   // meshes can only be aligned using all of the sides
   if (_mesh.comm().size() > 1)
   {
-    const auto all_elem_ids = gatherAll(_mesh.comm(), elem_ids);
-    const auto all_side_ids = gatherAll(_mesh.comm(), side_ids);
-    const auto all_side_points = gatherAll(_mesh.comm(), side_points);
-    elem_ids.clear();
-    side_ids.clear();
-    side_points.clear();
-    std::set<std::pair<dof_id_type, unsigned short int>> seen;
-    for (const auto i : index_range(all_elem_ids))
-      if (seen.emplace(all_elem_ids[i], all_side_ids[i]).second)
-      {
-        elem_ids.push_back(all_elem_ids[i]);
-        side_ids.push_back(all_side_ids[i]);
-        side_points.push_back(all_side_points[i]);
-      }
+    gatherUniqueSides(_mesh.comm(), elem_ids, side_ids, side_points);
     gatherUniqueNodes(_mesh.comm(), node_ids, node_points);
   }
 }
