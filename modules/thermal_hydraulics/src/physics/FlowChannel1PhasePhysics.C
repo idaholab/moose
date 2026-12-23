@@ -706,6 +706,7 @@ FlowChannel1PhasePhysics::addPressureTemperatureAuxKernels()
     params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
     params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
     params.set<UserObjectName>("fp") = _fp_name;
+    params.set<ExecFlagEnum>("execute_on") = state_execute_on;
     getProblem().addAuxKernel(class_name, genName(name(), "pressure_uv_auxkernel"), params);
   }
   {
@@ -716,6 +717,7 @@ FlowChannel1PhasePhysics::addPressureTemperatureAuxKernels()
     params.set<std::vector<VariableName>>("e") = {THM::SPECIFIC_INTERNAL_ENERGY};
     params.set<std::vector<VariableName>>("v") = {THM::SPECIFIC_VOLUME};
     params.set<UserObjectName>("fp") = _fp_name;
+    params.set<ExecFlagEnum>("execute_on") = state_execute_on;
     getProblem().addAuxKernel(class_name, genName(name(), "T_auxkernel"), params);
   }
 }
