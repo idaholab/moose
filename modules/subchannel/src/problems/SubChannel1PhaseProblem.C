@@ -170,6 +170,11 @@ SubChannel1PhaseProblem::validParams()
       "Interpolation scheme used to evaluate values at the cell center. Default is "
       "central_difference");
   params.addParam<MooseEnum>(
+      "enthalpy_interpolation_scheme",
+      MooseEnum("upwind downwind central_difference exponential"),
+      "Interpolation scheme used to evaluate values at the cell center in the enthalpy "
+      "equation. Default is interpolation_scheme");
+  params.addParam<MooseEnum>(
       "gravity", gravity_direction, "Direction of gravity. Default is counter_flow");
   params.addParam<bool>(
       "implicit", false, "Boolean to define the use of explicit or implicit solution.");
@@ -224,7 +229,8 @@ SubChannel1PhaseProblem::validParams()
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
       "monolithic_preconditioner",
       "Monolithic solver");
-  params.addParamNamesToGroup("implicit segregated interpolation_scheme", "Solution method");
+  params.addParamNamesToGroup(
+      "implicit segregated interpolation_scheme enthalpy_interpolation_scheme", "Solution method");
   params.addParamNamesToGroup("fp friction_closure mixing_closure pin_HTC_closure duct_HTC_closure",
                               "Closures");
   params.addParamNamesToGroup("compute_density compute_viscosity compute_power gravity",
@@ -278,6 +284,9 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
+    _enthalpy_interpolation_scheme(isParamValid("enthalpy_interpolation_scheme")
+                                       ? getParam<MooseEnum>("enthalpy_interpolation_scheme")
+                                       : _interpolation_scheme),
     _gravity_direction(getParam<MooseEnum>("gravity")),
     _dir_grav(computeGravityDir(_gravity_direction)),
     _implicit_bool(getParam<bool>("implicit")),
@@ -646,9 +655,10 @@ SubChannel1PhaseProblem::solverSystemConverged(const unsigned int)
 }
 
 PetscScalar
-SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) const
+SubChannel1PhaseProblem::computeInterpolationCoefficients(const MooseEnum & scheme,
+                                                          PetscScalar Peclet) const
 {
-  switch (_interpolation_scheme)
+  switch (scheme)
   {
     case 0: // upwind interpolation
       return 1.0;
@@ -677,6 +687,12 @@ SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) co
 }
 
 PetscScalar
+SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) const
+{
+  return computeInterpolationCoefficients(_interpolation_scheme, Peclet);
+}
+
+PetscScalar
 SubChannel1PhaseProblem::computeInterpolatedValue(PetscScalar topValue,
                                                   PetscScalar botValue,
                                                   PetscScalar Peclet)
@@ -689,7 +705,7 @@ PetscScalar
 SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, unsigned int iz)
 {
   PetscScalar Pe = 0.5;
-  if (_interpolation_scheme == 3)
+  if (_enthalpy_interpolation_scheme == 3)
   {
     // Compute the cell Peclet number. Its inputs are arithmetic means of the face values, so
     // that it does not depend on the interpolation weight it determines
@@ -709,7 +725,7 @@ SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, u
     auto Dh_i = 4.0 * S_interp / w_perim_interp;
     Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
   }
-  return computeInterpolationCoefficients(Pe);
+  return computeInterpolationCoefficients(_enthalpy_interpolation_scheme, Pe);
 }
 
 void

@@ -1,6 +1,6 @@
 [Tests]
     design = 'TriSubChannel1PhaseProblem.md'
-    issues = '#29237'
+    issues = '#29237 #34604'
     [ORNL-19]
         type = CSVDiff
         input = test_ORNL_19.i

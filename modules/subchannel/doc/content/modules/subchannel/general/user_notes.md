@@ -81,6 +81,14 @@ together, by default with a field-split preconditioner and crossflow damping
   the discrete flow equations of a coarse axial mesh can have no solution close to the
   `central_difference` one; the solve then diverges, often with a negative enthalpy or a growing
   pressure error. Refining the axial mesh or using `central_difference` restores a converging solve.
+- +The enthalpy solve diverges with `upwind`.+ With `upwind`, radial heat conduction, turbulent
+  mixing, and diversion crossflow in the enthalpy equation act on the enthalpies of the level below
+  each cell, so they are explicit in the axial direction. At low flow, where the conduction over a
+  cell is large compared with the axial advection, the enthalpy solve then diverges. Setting
+  [!param](/Problem/TriSubChannel1PhaseProblem/enthalpy_interpolation_scheme) to `downwind` makes
+  these terms implicit while the flow equations keep `upwind`. The flow and enthalpy equations stay
+  coupled through the outer iterations, as with every scheme, and the mismatch of the two schemes
+  may take a few more iterations to converge.
 - +Other options+ of the monolithic solve can be passed as PETSc options prefixed with
   `-scm_monolithic_`, for example `-scm_monolithic_ksp_monitor` to follow its convergence. With
   `fieldsplit_lu`, the factorization of a split can be replaced, for example with
