@@ -64,7 +64,7 @@ protected:
       const std::vector<const MaterialPropertyInterface *> & material_consumers,
       BoundaryID bnd_id,
       SubdomainID subdomain_id,
-      std::deque<MaterialBase *> & required_face_materials,
+      std::deque<MaterialBase *> & required_block_materials,
       std::deque<MaterialBase *> & required_boundary_materials,
       bool neighbor = false) const;
   FEProblemBase & _fe_problem;
@@ -212,11 +212,11 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
     const std::vector<const MaterialPropertyInterface *> & material_consumers,
     const BoundaryID bnd_id,
     const SubdomainID subdomain_id,
-    std::deque<MaterialBase *> & required_face_materials,
+    std::deque<MaterialBase *> & required_block_materials,
     std::deque<MaterialBase *> & required_boundary_materials,
     bool neighbor) const
 {
-  required_face_materials.clear();
+  required_block_materials.clear();
   required_boundary_materials.clear();
 
   std::unordered_set<unsigned int> needed_face_props;
@@ -226,9 +226,9 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
     needed_face_props.insert(dependencies.begin(), dependencies.end());
   }
 
-  const auto & materials = _fe_problem.getRegularMaterialsWarehouse();
+  const auto & warehouse = _fe_problem.getRegularMaterialsWarehouse();
   const auto & boundary_materials =
-      materials[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::BOUNDARY_MATERIAL_DATA];
+      warehouse[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::BOUNDARY_MATERIAL_DATA];
   // Resolve boundary materials first. A boundary material can depend on a property supplied by a
   // face material, while a property supplied by the boundary-material chain does not also need a
   // face producer.
@@ -255,12 +255,12 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
   if (!needed_face_props.empty())
   {
     const auto & face_materials =
-        materials[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::FACE_MATERIAL_DATA];
+        warehouse[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::FACE_MATERIAL_DATA];
     if (face_materials.hasActiveBlockObjects(subdomain_id, this->_tid))
     {
       const MaterialDependencyConsumer face_consumer{needed_face_props};
       const std::vector<const MaterialDependencyConsumer *> face_consumers{&face_consumer};
-      required_face_materials = MaterialBase::buildRequiredMaterials(
+      required_block_materials = MaterialBase::buildRequiredMaterials(
           face_consumers, face_materials.getActiveBlockObjects(subdomain_id, this->_tid), true);
     }
   }

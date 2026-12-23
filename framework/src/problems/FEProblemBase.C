@@ -149,7 +149,7 @@
 // Anonymous namespace for helper function
 namespace
 {
-// Residual and Jacobian specializations of the same material share their properties.
+// The residual and Jacobian versions of an AD material can declare the same properties.
 bool
 isADMaterialPair(const MaterialBase & first, const MaterialBase & second)
 {
@@ -4311,7 +4311,7 @@ FEProblemBase::getMaterial(std::string name,
   switch (type)
   {
     case Moose::NEIGHBOR_MATERIAL_DATA:
-      // A neighbor-only boundary material retains its input name.
+      // A neighbor-only material keeps its input name. MOOSE adds "_neighbor" only to copies.
       if (!_all_materials[type].hasActiveObject(name, tid))
         name += "_neighbor";
       break;
@@ -4690,17 +4690,15 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
     const SubdomainID blk_id,
     const THREAD_ID tid,
     const bool swap_stateful,
-    const std::deque<MaterialBase *> * const reinit_mats,
-    const std::deque<MaterialBase *> * const boundary_mats)
+    const std::deque<MaterialBase *> * const reinit_block_mats,
+    const std::deque<MaterialBase *> * const reinit_boundary_mats)
 {
-  // Since objects don't declare whether they need the face or neighbor (side) material properties,
-  // we use the same criteria for skipping material property computations as for face material
-  // properties This could be a future optimization.
+  // Objects do not specify which side they read, so use the same checks as for the primary face.
   if (hasActiveMaterialProperties(tid) && (needBoundaryMaterialOnSide(boundary_id, tid) ||
                                            needInterfaceMaterialOnSide(boundary_id, tid) ||
                                            needInternalNeighborSideMaterial(blk_id, tid)))
   {
-    reinitMaterialsNeighbor(blk_id, tid, swap_stateful, reinit_mats);
+    reinitMaterialsNeighbor(blk_id, tid, swap_stateful, reinit_block_mats);
 
     // Use the same neighbor data and state swap as the block materials.
     auto & data = _neighbor_material_props.getMaterialData(tid);
@@ -4709,8 +4707,8 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
       data.reset(discrete.getActiveBoundaryObjects(boundary_id, tid));
 
     const auto & neighbors = _materials[Moose::NEIGHBOR_MATERIAL_DATA];
-    if (boundary_mats)
-      data.reinit(*boundary_mats);
+    if (reinit_boundary_mats)
+      data.reinit(*reinit_boundary_mats);
     else if (neighbors.hasActiveBoundaryObjects(boundary_id, tid))
       data.reinit(neighbors.getActiveBoundaryObjects(boundary_id, tid));
   }

@@ -224,13 +224,13 @@ ComputeUserObjectsThread::getInternalSideMaterialReinitCache(
 
   // TwoMaterialPropertyInterface exposes one dependency set for face and neighbor properties, so
   // use the same consumers to select both material data types.
-  const auto & materials = _fe_problem.getRegularMaterialsWarehouse();
-  const auto & face_materials = materials[Moose::FACE_MATERIAL_DATA];
+  const auto & warehouse = _fe_problem.getRegularMaterialsWarehouse();
+  const auto & face_materials = warehouse[Moose::FACE_MATERIAL_DATA];
   if (face_materials.hasActiveBlockObjects(subdomain_id, _tid))
     cache.face_materials = MaterialBase::buildRequiredMaterials(
         material_consumers, face_materials.getActiveBlockObjects(subdomain_id, _tid), true);
 
-  const auto & neighbor_materials = materials[Moose::NEIGHBOR_MATERIAL_DATA];
+  const auto & neighbor_materials = warehouse[Moose::NEIGHBOR_MATERIAL_DATA];
   if (neighbor_materials.hasActiveBlockObjects(neighbor_subdomain_id, _tid))
     cache.neighbor_materials = MaterialBase::buildRequiredMaterials(
         material_consumers,

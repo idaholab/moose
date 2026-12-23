@@ -79,10 +79,12 @@ private:
     _query_boundary.queryInto(results, _tid, std::make_tuple(bnd, false), iface);
   }
 
-  /// Materials evaluated at face quadrature points on one side, grouped by restriction.
+  /// Both lists contain materials evaluated at face quadrature points on the same side.
   struct SideMaterials
   {
+    /// Block-restricted materials selected by the block ID of the element on this side.
     std::deque<MaterialBase *> block;
+    /// Boundary-restricted materials selected by the sideset ID.
     std::deque<MaterialBase *> boundary;
   };
 
@@ -92,6 +94,7 @@ private:
     std::deque<MaterialBase *> neighbor_materials;
   };
 
+  /// The primary element carries the sideset ID. The neighbor shares the face.
   struct InterfaceMaterialReinitCache
   {
     SideMaterials primary;
