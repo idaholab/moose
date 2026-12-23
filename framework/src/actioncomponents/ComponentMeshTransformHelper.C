@@ -45,8 +45,8 @@ ComponentMeshTransformHelper::ComponentMeshTransformHelper(const InputParameters
     _translation(getParam<Point>("position"))
 {
   addRequiredTask("add_mesh_generator");
-  // A derived component may redefine 'rotation' as another type, e.g. a roll angle about its axis,
-  // which is compatible with the direction
+  // A derived component may reuse the 'rotation' parameter for another type, e.g. a roll angle
+  // about its axis, which is compatible with the direction
   if (_rotation)
     checkSecondParamNotSetIfFirstOneSet("rotation", "direction");
 }

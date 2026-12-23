@@ -161,7 +161,6 @@ protected:
   /// Adds an ADTimeDerivative kernel for the given variable if the physics is transient
   void addTimeDerivativeKernelIfTransient(const VariableName & var_name);
 
-protected:
   /// Name of the user object that defines fluid properties
   const UserObjectName _fp_name;
   /// Area of the flow channel; can be a constant or a function
