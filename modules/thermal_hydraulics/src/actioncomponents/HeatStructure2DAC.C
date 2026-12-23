@@ -148,7 +148,6 @@ HeatStructure2DAC::addMeshGenerators()
   std::vector<MeshGeneratorName> region_mg_names;
   for (unsigned int i = 0; i < _region_names.size(); i++)
   {
-    const std::string base_name = genSafeName(name(), _region_names[i], "base");
     InputParameters params = _factory.getValidParams("CartesianMeshGenerator");
     params.set<MooseEnum>("dim") = "2";
     params.set<std::vector<Real>>("dx") = _lengths;
@@ -160,19 +159,15 @@ HeatStructure2DAC::addMeshGenerators()
     // explicit, unique id per region (the same for each of its axial sections) is required here.
     params.set<std::vector<unsigned int>>("subdomain_id") =
         std::vector<unsigned int>(_lengths.size(), i);
-    _app.getMeshGeneratorSystem().addMeshGenerator("CartesianMeshGenerator", base_name, params);
-    _mg_names.push_back(base_name);
+    addMeshGenerator("CartesianMeshGenerator", _region_names[i] + "_base", params);
 
     // Name the region's subdomain; StackGenerator preserves it
-    const std::string block_name = genSafeName(name(), _region_names[i], "block_name");
     InputParameters rename_params = _factory.getValidParams("RenameBlockGenerator");
-    rename_params.set<MeshGeneratorName>("input") = base_name;
+    rename_params.set<MeshGeneratorName>("input") = _mg_names.back();
     rename_params.set<std::vector<SubdomainName>>("old_block") = {std::to_string(i)};
     rename_params.set<std::vector<SubdomainName>>("new_block") = {_blocks[i]};
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "RenameBlockGenerator", block_name, rename_params);
-    _mg_names.push_back(block_name);
-    region_mg_names.push_back(block_name);
+    addMeshGenerator("RenameBlockGenerator", _region_names[i] + "_block_name", rename_params);
+    region_mg_names.push_back(_mg_names.back());
   }
 
   // Stack the regions along the transverse ('y') direction. All regions were left with their
@@ -180,10 +175,8 @@ HeatStructure2DAC::addMeshGenerators()
   // together automatically; the outermost region's 'top' and innermost region's 'bottom' survive
   // un-stitched. StackGenerator requires at least 2 inputs (it indexes into a "rest of the inputs"
   // vector unconditionally), so a single region is instead just translated by the same offset.
-  std::string stack_name;
   if (region_mg_names.size() > 1)
   {
-    stack_name = genSafeName(name(), "stack");
     InputParameters params = _factory.getValidParams("StackGenerator");
     params.set<MooseEnum>("dim") = "2";
     params.set<std::vector<MeshGeneratorName>>("inputs") = region_mg_names;
@@ -195,39 +188,33 @@ HeatStructure2DAC::addMeshGenerators()
     params.set<std::vector<BoundaryName>>("interface_boundaries") = interfaces;
     params.set<BoundaryName>("new_top_boundary") = genName(name(), "outer");
     params.set<BoundaryName>("new_bottom_boundary") = genName(name(), "inner");
-    _app.getMeshGeneratorSystem().addMeshGenerator("StackGenerator", stack_name, params);
+    addMeshGenerator("StackGenerator", "stack", params);
   }
   else
   {
-    stack_name = genSafeName(name(), "stack");
     InputParameters params = _factory.getValidParams("TransformGenerator");
     params.set<MeshGeneratorName>("input") = region_mg_names[0];
     params.set<MooseEnum>("transform") = "TRANSLATE";
     params.set<RealVectorValue>("vector_value") = RealVectorValue(0, transverseOffset(), 0);
-    _app.getMeshGeneratorSystem().addMeshGenerator("TransformGenerator", stack_name, params);
+    addMeshGenerator("TransformGenerator", "stack", params);
   }
-  _mg_names.push_back(stack_name);
 
   // With a single region, the surviving 'top'/'bottom' boundaries still carry their default names;
   // StackGenerator has already named them in the multiple region case.
-  std::string renamed_name = stack_name;
   if (region_mg_names.size() == 1)
   {
-    renamed_name = genSafeName(name(), "outer_inner");
     InputParameters params = _factory.getValidParams("RenameBoundaryGenerator");
-    params.set<MeshGeneratorName>("input") = stack_name;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<std::vector<BoundaryName>>("old_boundary") = {"top", "bottom"};
     params.set<std::vector<BoundaryName>>("new_boundary") = {genName(name(), "outer"),
                                                              genName(name(), "inner")};
-    _app.getMeshGeneratorSystem().addMeshGenerator("RenameBoundaryGenerator", renamed_name, params);
-    _mg_names.push_back(renamed_name);
+    addMeshGenerator("RenameBoundaryGenerator", "outer_inner", params);
   }
 
   // Tag the start/end faces, per region and in aggregate (spanning every region), directly from
   // geometry on the now-stacked mesh - SideSetsAroundSubdomainGenerator before stacking would only
   // have survived for the primary (first) region, the same way subdomain names did not survive
   // for the others (see the RenameBlockGenerator step above).
-  std::string current = renamed_name;
   std::vector<std::pair<std::string, std::vector<SubdomainName>>> start_end_blocks;
   for (unsigned int i = 0; i < _region_names.size(); i++)
     start_end_blocks.emplace_back(_region_names[i], std::vector<SubdomainName>{_blocks[i]});
@@ -237,20 +224,18 @@ HeatStructure2DAC::addMeshGenerators()
          {std::make_pair(std::string("start"), RealVectorValue(-1, 0, 0)),
           std::make_pair(std::string("end"), RealVectorValue(1, 0, 0))})
     {
-      const std::string step_name = genSafeName(
-          name(), name_and_blocks.first.empty() ? "agg" : name_and_blocks.first, side_normal.first);
       InputParameters params = _factory.getValidParams("SideSetsAroundSubdomainGenerator");
-      params.set<MeshGeneratorName>("input") = current;
+      params.set<MeshGeneratorName>("input") = _mg_names.back();
       params.set<std::vector<SubdomainName>>("block") = name_and_blocks.second;
       params.set<Point>("normal") = side_normal.second;
       params.set<std::vector<BoundaryName>>("new_boundary") = {
           name_and_blocks.first.empty()
               ? genName(name(), side_normal.first)
               : genName(name(), name_and_blocks.first, side_normal.first)};
-      _app.getMeshGeneratorSystem().addMeshGenerator(
-          "SideSetsAroundSubdomainGenerator", step_name, params);
-      _mg_names.push_back(step_name);
-      current = step_name;
+      addMeshGenerator("SideSetsAroundSubdomainGenerator",
+                       (name_and_blocks.first.empty() ? "agg" : name_and_blocks.first) + "_" +
+                           side_normal.first,
+                       params);
     }
 
   if (_has_axial_regions)
@@ -269,18 +254,15 @@ HeatStructure2DAC::addMeshGenerators()
     for (const auto i : index_range(_axial_region_names))
       for (const auto & side : {"inner", "outer"})
       {
-        const std::string step_name = genSafeName(name(), _axial_region_names[i], side);
         InputParameters params = _factory.getValidParams("ParsedGenerateSideset");
-        params.set<MeshGeneratorName>("input") = current;
+        params.set<MeshGeneratorName>("input") = _mg_names.back();
         params.set<std::vector<BoundaryName>>("included_boundaries") = {genName(name(), side)};
         params.set<std::string>("combinatorial_geometry") =
             "x > " + Moose::stringifyExact(x_ends[i] - _lengths[i]) + " & x < " +
             Moose::stringifyExact(x_ends[i]);
         params.set<BoundaryName>("new_sideset_name") =
             genName(name(), _axial_region_names[i], side);
-        _app.getMeshGeneratorSystem().addMeshGenerator("ParsedGenerateSideset", step_name, params);
-        _mg_names.push_back(step_name);
-        current = step_name;
+        addMeshGenerator("ParsedGenerateSideset", _axial_region_names[i] + "_" + side, params);
       }
 
     // Per radial region, the interior axial interfaces between consecutive axial regions. The
@@ -290,18 +272,15 @@ HeatStructure2DAC::addMeshGenerators()
       {
         const std::string interface_name =
             _axial_region_names[i] + ":" + _axial_region_names[i + 1];
-        const std::string step_name = genSafeName(name(), _region_names[j], interface_name);
         InputParameters params = _factory.getValidParams("ParsedGenerateSideset");
-        params.set<MeshGeneratorName>("input") = current;
+        params.set<MeshGeneratorName>("input") = _mg_names.back();
         params.set<std::vector<SubdomainName>>("included_subdomains") = {_blocks[j]};
         params.set<Point>("normal") = Point(1, 0, 0);
         params.set<std::string>("combinatorial_geometry") =
             "abs(x - " + Moose::stringifyExact(x_ends[i]) + ") < " + Moose::stringifyExact(x_tol);
         params.set<BoundaryName>("new_sideset_name") =
             genName(name(), _region_names[j], interface_name);
-        _app.getMeshGeneratorSystem().addMeshGenerator("ParsedGenerateSideset", step_name, params);
-        _mg_names.push_back(step_name);
-        current = step_name;
+        addMeshGenerator("ParsedGenerateSideset", _region_names[j] + "_" + interface_name, params);
       }
   }
 
@@ -311,43 +290,33 @@ HeatStructure2DAC::addMeshGenerators()
   // being unprefixed, collide by name with every other heat structure's own leftover 'left'/
   // 'right' tags once multiple instances are combined into one simulation - so delete them here.
   {
-    const std::string step_name = genSafeName(name(), "cleanup");
     InputParameters params = _factory.getValidParams("BoundaryDeletionGenerator");
-    params.set<MeshGeneratorName>("input") = current;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<std::vector<BoundaryName>>("boundary_names") = {"left", "right"};
-    _app.getMeshGeneratorSystem().addMeshGenerator("BoundaryDeletionGenerator", step_name, params);
-    _mg_names.push_back(step_name);
-    current = step_name;
+    addMeshGenerator("BoundaryDeletionGenerator", "cleanup", params);
   }
 
   if (_second_order)
   {
-    const std::string step_name = genSafeName(name(), "2nd_order");
     InputParameters params = _factory.getValidParams("ElementOrderConversionGenerator");
-    params.set<MeshGeneratorName>("input") = current;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<MooseEnum>("conversion_type") = "SECOND_ORDER";
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "ElementOrderConversionGenerator", step_name, params);
-    _mg_names.push_back(step_name);
-    current = step_name;
+    addMeshGenerator("ElementOrderConversionGenerator", "2nd_order", params);
   }
 
-  _top_mg_name = current;
+  _top_mg_name = _mg_names.back();
 
   // Roll the heat structure about its axis (the x axis, along which it is generated) before it is
   // oriented
   if (const auto rotation = getParam<Real>("rotation"); rotation != 0.0)
   {
-    const std::string step_name = genSafeName(name(), "rotation");
     InputParameters params = _factory.getValidParams("TransformGenerator");
-    params.set<MeshGeneratorName>("input") = current;
+    params.set<MeshGeneratorName>("input") = _mg_names.back();
     params.set<MooseEnum>("transform") = "ROTATE_WITH_MATRIX";
     params.set<RealTensorValue>("rotation_matrix") =
         DiscreteLineSegmentInterface::computeXRotationTransformationTensor(rotation);
-    _app.getMeshGeneratorSystem().addMeshGenerator("TransformGenerator", step_name, params);
-    _mg_names.push_back(step_name);
-    current = step_name;
-    _top_mg_name = current;
+    addMeshGenerator("TransformGenerator", "rotation", params);
+    _top_mg_name = _mg_names.back();
   }
 
   ComponentMeshTransformHelper::addMeshGenerators();

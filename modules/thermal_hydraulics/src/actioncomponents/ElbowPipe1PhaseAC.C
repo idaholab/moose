@@ -95,7 +95,5 @@ ElbowPipe1PhaseAC::addShapeMeshGenerators()
   params.set<std::vector<std::string>>("constant_names") = {"pi"};
   params.set<std::vector<std::string>>("constant_expressions") = {
       Moose::stringifyExact(libMesh::pi)};
-  _app.getMeshGeneratorSystem().addMeshGenerator(
-      "ParsedNodeTransformGenerator", name() + "_elbow", params);
-  _mg_names.push_back(name() + "_elbow");
+  addMeshGenerator("ParsedNodeTransformGenerator", "elbow", params);
 }

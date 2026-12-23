@@ -198,9 +198,7 @@ FlowChannel1PhaseAC::addMeshGenerators()
   params.set<unsigned int>("nx") = _n_elems;
   params.set<std::string>("boundary_name_prefix") = name();
   params.set<SubdomainName>("subdomain_name") = name();
-  _app.getMeshGeneratorSystem().addMeshGenerator(
-      "GeneratedMeshGenerator", name() + "_base", params);
-  _mg_names.push_back(name() + "_base");
+  addMeshGenerator("GeneratedMeshGenerator", "base", params);
   _blocks.push_back(name());
 
   // Axial sections each have their own block, named like classic THM's '<name>:<section>'. The
@@ -239,16 +237,13 @@ FlowChannel1PhaseAC::addMeshGenerators()
     InputParameters nodes_params = _factory.getValidParams("ParsedNodeTransformGenerator");
     nodes_params.set<MeshGeneratorName>("input") = _mg_names.back();
     nodes_params.set<ParsedFunctionExpression>("x_function") = x_function;
-    _app.getMeshGeneratorSystem().addMeshGenerator(
-        "ParsedNodeTransformGenerator", name() + "_sections", nodes_params);
-    _mg_names.push_back(name() + "_sections");
+    addMeshGenerator("ParsedNodeTransformGenerator", "sections", nodes_params);
 
     // Subdomains of the sections
     _blocks.clear();
     Real x_lo = 0;
     for (const auto s : index_range(_lengths))
     {
-      const std::string step_name = name() + "_" + _axial_region_names[s] + "_block";
       InputParameters block_params = _factory.getValidParams("ParsedSubdomainMeshGenerator");
       block_params.set<MeshGeneratorName>("input") = _mg_names.back();
       block_params.set<std::string>("combinatorial_geometry") =
@@ -259,9 +254,8 @@ FlowChannel1PhaseAC::addMeshGenerators()
       block_params.set<subdomain_id_type>("block_id") = s + 1;
       block_params.set<SubdomainName>("block_name") = name() + ":" + _axial_region_names[s];
       block_params.set<std::vector<SubdomainName>>("excluded_subdomains") = {};
-      _app.getMeshGeneratorSystem().addMeshGenerator(
-          "ParsedSubdomainMeshGenerator", step_name, block_params);
-      _mg_names.push_back(step_name);
+      addMeshGenerator(
+          "ParsedSubdomainMeshGenerator", _axial_region_names[s] + "_block", block_params);
       _blocks.push_back(name() + ":" + _axial_region_names[s]);
       x_lo += _lengths[s];
     }
@@ -274,9 +268,7 @@ FlowChannel1PhaseAC::addMeshGenerators()
   rename_params.set<std::vector<BoundaryName>>("old_boundary") = {name() + "_left",
                                                                   name() + "_right"};
   rename_params.set<std::vector<BoundaryName>>("new_boundary") = {name() + ":in", name() + ":out"};
-  _app.getMeshGeneratorSystem().addMeshGenerator(
-      "RenameBoundaryGenerator", name() + "_renamed", rename_params);
-  _mg_names.push_back(name() + "_renamed");
+  addMeshGenerator("RenameBoundaryGenerator", "renamed", rename_params);
 
   addShapeMeshGenerators();
 
@@ -287,16 +279,13 @@ FlowChannel1PhaseAC::addMeshGenerators()
   for (const auto * boundary : _awh.getActions<FlowBoundary1PhaseAC>())
     if (boundary->connectedComponentName() == name())
     {
-      const std::string step_name = name() + "_" + boundary->name() + "_sideset";
       InputParameters sideset_params = _factory.getValidParams("ParsedGenerateSideset");
       sideset_params.set<MeshGeneratorName>("input") = _mg_names.back();
       sideset_params.set<std::vector<BoundaryName>>("included_boundaries") = {
           boundary->flowBoundary()};
       sideset_params.set<std::string>("combinatorial_geometry") = "1";
       sideset_params.set<BoundaryName>("new_sideset_name") = boundary->name();
-      _app.getMeshGeneratorSystem().addMeshGenerator(
-          "ParsedGenerateSideset", step_name, sideset_params);
-      _mg_names.push_back(step_name);
+      addMeshGenerator("ParsedGenerateSideset", boundary->name() + "_sideset", sideset_params);
     }
 
   // Add a nodeset with all the nodes of the flow channel, named after the component as in classic
@@ -308,9 +297,7 @@ FlowChannel1PhaseAC::addMeshGenerators()
   nodeset_params.set<std::string>("expression") = "1";
   // The expression does not depend on the distribution of the mesh
   nodeset_params.set<bool>("allow_distributed_meshes") = true;
-  _app.getMeshGeneratorSystem().addMeshGenerator(
-      "ParsedGenerateNodeset", name() + "_nodeset", nodeset_params);
-  _mg_names.push_back(name() + "_nodeset");
+  addMeshGenerator("ParsedGenerateNodeset", "nodeset", nodeset_params);
 
   _top_mg_name = _mg_names.back();
 
