@@ -1,0 +1,22 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVTidalForce.md SWELongitudeLatitudeFunction.md'
+
+  [ocean_tide]
+    requirement = 'The system shall provide an example of the tides of the global ocean over realistic bathymetry, driven by the tide-generating forces of the Sun and the Moon, with'
+    [explicit]
+      type = RunApp
+      input = ocean_tide.i
+      check_input = true
+      capabilities = 'vtk'
+      detail = 'explicit and'
+    []
+    [implicit]
+      type = RunApp
+      input = ocean_tide_implicit.i
+      check_input = true
+      capabilities = 'vtk'
+      detail = 'implicit time integration.'
+    []
+  []
+[]

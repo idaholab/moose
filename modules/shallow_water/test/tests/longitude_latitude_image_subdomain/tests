@@ -1,0 +1,14 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWELongitudeLatitudeImageSubdomainGenerator.md'
+
+  [regions]
+    type = Exodiff
+    input = regions.i
+    cli_args = '--mesh-only'
+    exodiff = regions_in.e
+    capabilities = 'vtk'
+    recover = false
+    requirement = 'The system shall assign subdomain IDs to the elements of a sphere surface mesh from an image in east longitude and latitude.'
+  []
+[]
