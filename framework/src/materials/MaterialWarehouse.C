@@ -26,9 +26,12 @@ MaterialWarehouse::addObjects(std::shared_ptr<MaterialBase> block,
                               std::shared_ptr<MaterialBase> face,
                               THREAD_ID tid /*=0*/)
 {
-  MooseObjectWarehouse<MaterialBase>::addObject(block, tid);
-  _neighbor_materials.addObject(neighbor, tid);
-  _face_materials.addObject(face, tid);
+  if (block)
+    MooseObjectWarehouse<MaterialBase>::addObject(block, tid);
+  if (neighbor)
+    _neighbor_materials.addObject(neighbor, tid);
+  if (face)
+    _face_materials.addObject(face, tid);
 }
 
 const MooseObjectWarehouse<MaterialBase> &

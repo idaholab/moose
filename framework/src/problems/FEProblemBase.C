@@ -1319,7 +1319,8 @@ FEProblemBase::initialSetup()
   }
 
   // Materials
-  if (_all_materials.hasActiveObjects(0))
+  const auto & neighbor_materials = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
+  if (_all_materials.hasActiveObjects(0) || neighbor_materials.hasBoundaryObjects())
   {
     TIME_SECTION("materialInitialSetup", 3, "Setting Up Materials");
 
@@ -1335,7 +1336,8 @@ FEProblemBase::initialSetup()
       // Discrete materials may insert additional dependencies on materials during the initial
       // setup. Therefore we resolve the dependencies once more, now with the additional
       // dependencies due to discrete materials.
-      if (_discrete_materials.hasActiveObjects())
+      if (_discrete_materials.hasActiveObjects() ||
+          _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA].hasActiveBoundaryObjects())
       {
         _materials.sort(tid);
         _interface_materials.sort(tid);
@@ -4295,7 +4297,9 @@ FEProblemBase::getMaterial(std::string name,
   switch (type)
   {
     case Moose::NEIGHBOR_MATERIAL_DATA:
-      name += "_neighbor";
+      // A neighbor-only boundary material retains its input name.
+      if (!_all_materials[type].hasActiveObject(name, tid))
+        name += "_neighbor";
       break;
     case Moose::FACE_MATERIAL_DATA:
       name += "_face";
@@ -4464,65 +4468,50 @@ FEProblemBase::addMaterialHelper(std::vector<MaterialWarehouse *> warehouses,
     n_threads = 1;
 #endif
 
+  const bool neighbor_only = parameters.isParamValid("boundary_side") &&
+                             parameters.get<MooseEnum>("boundary_side") == "neighbor";
+  const bool both = parameters.isParamValid("boundary_side") &&
+                    parameters.get<MooseEnum>("boundary_side") == "both";
   for (THREAD_ID tid = 0; tid < n_threads; tid++)
   {
-    // Create the general Block/Boundary MaterialBase object
-    std::shared_ptr<MaterialBase> material =
-        _factory.create<MaterialBase>(mat_name, name, parameters, tid);
-    logAdd("Material", name, mat_name, parameters);
-    bool discrete = !material->getParam<bool>("compute");
+    std::shared_ptr<MaterialBase> material, face_material, neighbor_material;
+    if (!neighbor_only)
+      material = _factory.create<MaterialBase>(mat_name, name, parameters, tid);
 
-    // If the object is boundary restricted or if it is a functor material we do not create the
-    // neighbor and face objects
-    if (material->boundaryRestricted() || dynamic_cast<FunctorMaterial *>(material.get()))
+    // Block materials have face and neighbor copies. Boundary materials need only the selected
+    // sides.
+    // TODO: Only create the block copies when face materials are needed (e.g. FV or DG).
+    const bool block = material && !material->boundaryRestricted() &&
+                       !dynamic_cast<FunctorMaterial *>(material.get());
+    if (block || both || neighbor_only)
     {
-      _all_materials.addObject(material, tid);
-      if (discrete)
-        _discrete_materials.addObject(material, tid);
-      else
-        for (auto && warehouse : warehouses)
-          warehouse->addObject(material, tid);
-    }
-
-    // Non-boundary restricted require face and neighbor objects
-    else
-    {
-      // TODO: we only need to do this if we have needs for face materials (e.g.
-      // FV, DG, etc.) - but currently we always do it.  Figure out how to fix
-      // this.
-
-      // The name of the object being created, this is changed multiple times as objects are
-      // created below
-      std::string object_name;
-
-      // Create a copy of the supplied parameters to the setting for "_material_data_type" isn't
-      // used from a previous tid loop
+      // Keep the original parameters for the next thread.
       InputParameters current_parameters = parameters;
+      if (block)
+      {
+        current_parameters.set<Moose::MaterialDataType>("_material_data_type") =
+            Moose::FACE_MATERIAL_DATA;
+        face_material =
+            _factory.create<MaterialBase>(mat_name, name + "_face", current_parameters, tid);
+      }
 
-      // face material
-      current_parameters.set<Moose::MaterialDataType>("_material_data_type") =
-          Moose::FACE_MATERIAL_DATA;
-      object_name = name + "_face";
-      std::shared_ptr<MaterialBase> face_material =
-          _factory.create<MaterialBase>(mat_name, object_name, current_parameters, tid);
-
-      // neighbor material
       current_parameters.set<Moose::MaterialDataType>("_material_data_type") =
           Moose::NEIGHBOR_MATERIAL_DATA;
       current_parameters.set<bool>("_neighbor") = true;
-      object_name = name + "_neighbor";
-      std::shared_ptr<MaterialBase> neighbor_material =
-          _factory.create<MaterialBase>(mat_name, object_name, current_parameters, tid);
+      neighbor_material = _factory.create<MaterialBase>(
+          mat_name, neighbor_only ? name : name + "_neighbor", current_parameters, tid);
+    }
 
-      // Store the material objects
-      _all_materials.addObjects(material, neighbor_material, face_material, tid);
+    logAdd("Material", name, mat_name, parameters);
+    _all_materials.addObjects(material, neighbor_material, face_material, tid);
+    if (!parameters.get<bool>("compute"))
+      _discrete_materials.addObjects(material, neighbor_material, face_material, tid);
+    else
+      for (auto warehouse : warehouses)
+        warehouse->addObjects(material, neighbor_material, face_material, tid);
 
-      if (discrete)
-        _discrete_materials.addObjects(material, neighbor_material, face_material, tid);
-      else
-        for (auto && warehouse : warehouses)
-          warehouse->addObjects(material, neighbor_material, face_material, tid);
-
+    if (material && neighbor_material)
+    {
       // Names of all controllable parameters for this Material object
       const std::string & base = parameters.getBase();
       MooseObjectParameterName name(MooseObjectName(base, material->name()), "*");
@@ -4535,12 +4524,15 @@ FEProblemBase::addMaterialHelper(std::vector<MaterialWarehouse *> warehouses,
       {
         MooseObjectParameterName primary_name(MooseObjectName(base, material->name()),
                                               p_name.parameter());
-        MooseObjectParameterName face_name(MooseObjectName(base, face_material->name()),
-                                           p_name.parameter());
         MooseObjectParameterName neighbor_name(MooseObjectName(base, neighbor_material->name()),
                                                p_name.parameter());
-        _app.getInputParameterWarehouse().addControllableParameterConnection(
-            primary_name, face_name, false);
+        if (face_material)
+        {
+          MooseObjectParameterName face_name(MooseObjectName(base, face_material->name()),
+                                             p_name.parameter());
+          _app.getInputParameterWarehouse().addControllableParameterConnection(
+              primary_name, face_name, false);
+        }
         _app.getInputParameterWarehouse().addControllableParameterConnection(
             primary_name, neighbor_name, false);
       }
@@ -4563,10 +4555,21 @@ FEProblemBase::prepareMaterials(const std::unordered_set<unsigned int> & consume
   }
 
   const auto & ids = _mesh.getSubdomainBoundaryIds(blk_id);
+  const auto & neighbors = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
   for (const auto id : ids)
   {
     _materials.updateBoundaryVariableDependency(id, needed_moose_vars, tid);
     _materials.updateBoundaryMatPropDependency(id, needed_mat_props, tid);
+    neighbors.updateBoundaryVariableDependency(id, needed_moose_vars, tid);
+    neighbors.updateBoundaryMatPropDependency(id, needed_mat_props, tid);
+  }
+
+  if (neighbors.hasActiveBoundaryObjects(tid))
+  {
+    auto tags = getActiveFEVariableCoupleableVectorTags(tid);
+    for (const auto id : ids)
+      neighbors.updateBoundaryFEVariableCoupledVectorTagDependency(id, tags, tid);
+    setActiveFEVariableCoupleableVectorTags(tags, tid);
   }
 
   const auto & current_active_elemental_moose_variables = getActiveElementalMooseVariables(tid);
@@ -4673,7 +4676,8 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
     const SubdomainID blk_id,
     const THREAD_ID tid,
     const bool swap_stateful,
-    const std::deque<MaterialBase *> * const reinit_mats)
+    const std::deque<MaterialBase *> * const reinit_mats,
+    const std::deque<MaterialBase *> * const boundary_mats)
 {
   // Since objects don't declare whether they need the face or neighbor (side) material properties,
   // we use the same criteria for skipping material property computations as for face material
@@ -4681,7 +4685,21 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
   if (hasActiveMaterialProperties(tid) && (needBoundaryMaterialOnSide(boundary_id, tid) ||
                                            needInterfaceMaterialOnSide(boundary_id, tid) ||
                                            needInternalNeighborSideMaterial(blk_id, tid)))
+  {
     reinitMaterialsNeighbor(blk_id, tid, swap_stateful, reinit_mats);
+
+    // Use the same neighbor data and state swap as the block materials.
+    auto & data = _neighbor_material_props.getMaterialData(tid);
+    const auto & discrete = _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA];
+    if (discrete.hasActiveBoundaryObjects(boundary_id, tid))
+      data.reset(discrete.getActiveBoundaryObjects(boundary_id, tid));
+
+    const auto & neighbors = _materials[Moose::NEIGHBOR_MATERIAL_DATA];
+    if (boundary_mats)
+      data.reinit(*boundary_mats);
+    else if (neighbors.hasActiveBoundaryObjects(boundary_id, tid))
+      data.reinit(neighbors.getActiveBoundaryObjects(boundary_id, tid));
+  }
 }
 
 void
@@ -5449,6 +5467,9 @@ FEProblemBase::customSetup(const ExecFlagType & exec_type)
   for (THREAD_ID tid = 0; tid < n_threads; tid++)
   {
     _all_materials.customSetup(exec_type, tid);
+    for (const auto & mat : _all_materials[Moose::NEIGHBOR_MATERIAL_DATA].getActiveObjects(tid))
+      if (mat->boundaryRestricted())
+        mat->customSetup(exec_type);
     _functions.customSetup(exec_type, tid);
   }
 

@@ -55,6 +55,7 @@ public:
 
   /**
    * A special method unique to this class for adding Block, Neighbor, and Face material objects.
+   * Null pointers are skipped, since a boundary material may have only a neighbor copy.
    */
   void addObjects(std::shared_ptr<MaterialBase> block,
                   std::shared_ptr<MaterialBase> neighbor,

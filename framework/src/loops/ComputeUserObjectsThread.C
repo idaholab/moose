@@ -279,13 +279,12 @@ ComputeUserObjectsThread::getInterfaceMaterialReinitCache(
   getRequiredBoundaryMaterials(
       material_consumers, bnd_id, subdomain_id, cache.face_materials, cache.boundary_materials);
 
-  const auto & neighbor_materials =
-      _fe_problem.getRegularMaterialsWarehouse()[Moose::NEIGHBOR_MATERIAL_DATA];
-  if (neighbor_materials.hasActiveBlockObjects(neighbor_subdomain_id, _tid))
-    cache.neighbor_materials = MaterialBase::buildRequiredMaterials(
-        material_consumers,
-        neighbor_materials.getActiveBlockObjects(neighbor_subdomain_id, _tid),
-        true);
+  getRequiredBoundaryMaterials(material_consumers,
+                               bnd_id,
+                               neighbor_subdomain_id,
+                               cache.neighbor_materials,
+                               cache.neighbor_boundary_materials,
+                               /*neighbor=*/true);
 
   return cache;
 }
@@ -448,8 +447,12 @@ ComputeUserObjectsThread::onInterface(const Elem * elem, unsigned int side, Boun
   _fe_problem.reinitMaterialsBoundary(bnd_id, _tid, true, &required_mats.boundary_materials);
 
   SwapBackSentinel neighbor_sentinel(_fe_problem, &FEProblem::swapBackMaterialsNeighbor, _tid);
-  _fe_problem.reinitMaterialsNeighbor(
-      neighbor->subdomain_id(), _tid, true, &required_mats.neighbor_materials);
+  _fe_problem.reinitMaterialsNeighborOnBoundary(bnd_id,
+                                                neighbor->subdomain_id(),
+                                                _tid,
+                                                true,
+                                                &required_mats.neighbor_materials,
+                                                &required_mats.neighbor_boundary_materials);
   // Has to happen after face and neighbor properties have been computed. Note that we don't use
   // a sentinel here because FEProblem::swapBackMaterialsFace is going to handle face materials,
   // boundary materials, and interface materials (e.g. it queries the boundary material data

@@ -1,0 +1,11 @@
+[Tests]
+  issues = '#34802'
+  design = 'syntax/Materials/index.md'
+
+  [coupled]
+    type = CSVDiff
+    input = coupled.i
+    csvdiff = coupled_out.csv
+    requirement = 'The system shall evaluate a boundary material using the coupled variable on each side of an interface and make both values available to an interface material.'
+  []
+[]

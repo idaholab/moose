@@ -96,6 +96,7 @@ private:
     std::deque<MaterialBase *> face_materials;
     std::deque<MaterialBase *> boundary_materials;
     std::deque<MaterialBase *> neighbor_materials;
+    std::deque<MaterialBase *> neighbor_boundary_materials;
   };
 
   /// Return the exact face and boundary materials required while executing on this boundary.
