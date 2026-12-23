@@ -20,6 +20,7 @@
 #include "gtest/gtest.h"
 
 #include <array>
+#include <cmath>
 
 namespace
 {
@@ -203,6 +204,24 @@ makeTwoCubesMesh(const Parallel::Communicator & comm)
   return mesh;
 }
 
+// Unit cubes [0,1]^3 and [2,3] x [1.0005,2.0005]^2. Points just outside a face, edge or vertex of
+// the first cube lie inside the bounding box of the pair, so they reach the near-surface test. The
+// offset of the second cube puts a yz grid line between y = z = 1 and the edge probes of
+// nearSurfaceBand, whose surface tolerance is 1e-3.
+std::unique_ptr<libMesh::ReplicatedMesh>
+makeDiagonalCubesMesh(const Parallel::Communicator & comm)
+{
+  auto mesh = std::make_unique<libMesh::ReplicatedMesh>(comm);
+  mesh->set_mesh_dimension(2);
+  mesh->set_spatial_dimension(3);
+
+  addCube(*mesh, Point(0, 0, 0));
+  addCube(*mesh, Point(2, 1.0005, 1.0005));
+
+  mesh->prepare_for_use();
+  return mesh;
+}
+
 } // namespace
 
 TEST_F(TriangleManifoldTest, containmentBasic)
@@ -275,6 +294,51 @@ TEST_F(TriangleManifoldTest, sidenessOnEdge)
 
   // A point on a cube edge (the x=1, y=0 edge), within tolerance of the surface, is ON.
   EXPECT_EQ(manifold.sideness(Point(1.0, 0.0, 0.5)), SurfaceGeometry::SurfaceSide::ON);
+}
+
+TEST_F(TriangleManifoldTest, nestedShellParity)
+{
+  // The decimal coordinates of the hollow-box benchmark exercise roundoff on a face diagonal.
+  const std::array<Point, 2> outer_bounds = {Point(0.12, 0.15, 0.21), Point(0.88, 0.85, 0.79)};
+  const std::array<Point, 2> inner_bounds = {Point(0.28, 0.32, 0.38), Point(0.72, 0.68, 0.62)};
+  for (const bool reverse_outer : {false, true})
+    for (const bool reverse_inner : {false, true})
+    {
+      libMesh::ReplicatedMesh mesh(_app->comm());
+      mesh.set_mesh_dimension(2);
+      mesh.set_spatial_dimension(3);
+      const auto outer = addCubeNodes(mesh, Point(0, 0, 0));
+      std::array<libMesh::Node *, 8> inner;
+      for (const auto i : index_range(outer))
+      {
+        Point inner_point;
+        for (const auto d : make_range(3u))
+        {
+          const bool upper = (*outer[i])(d) != 0.0;
+          inner_point(d) = inner_bounds[upper](d);
+          (*outer[i])(d) = outer_bounds[upper](d);
+        }
+        inner[i] = mesh.add_point(inner_point);
+      }
+      for (const auto & face : cube_faces)
+      {
+        addTri(mesh,
+               outer[face[0]],
+               outer[face[reverse_outer ? 2 : 1]],
+               outer[face[reverse_outer ? 1 : 2]]);
+        addTri(mesh,
+               inner[face[0]],
+               inner[face[reverse_inner ? 2 : 1]],
+               inner[face[reverse_inner ? 1 : 2]]);
+      }
+      mesh.prepare_for_use();
+      TriangleManifold manifold(mesh, 1e-6);
+
+      // The probes at y == z bisect face diagonals. The offset cavity probe is a clean crossing.
+      EXPECT_FALSE(manifold.contains(Point(0.5, 0.5, 0.5)));
+      EXPECT_FALSE(manifold.contains(Point(0.5, 0.501, 0.5)));
+      EXPECT_TRUE(manifold.contains(Point(0.8, 0.5, 0.5)));
+    }
 }
 
 TEST_F(TriangleManifoldTest, multiCrossingTwoCubes)
@@ -393,4 +457,30 @@ TEST_F(TriangleManifoldTest, classifierAmbiguousUserSelectedRay)
   // this regression to expect INSIDE instead of an ambiguity error.
   EXPECT_MOOSEERROR_MSG_CONTAINS(classifier.sideness(Point(0.5, 0.25, 0.25)),
                                  "ambiguous (grazing or tangent) intersection");
+}
+
+TEST_F(TriangleManifoldTest, nearSurfaceBand)
+{
+  auto mesh = makeDiagonalCubesMesh(_app->comm());
+  const Real tol = 1e-3;
+  TriangleManifold manifold(*mesh, tol);
+  using Side = SurfaceGeometry::SurfaceSide;
+
+  // Within the tolerance of the face z = 1, whose triangles have no extent in z, a point is ON on
+  // either side; beyond it the ray decides
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 - 0.5 * tol)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 + 0.5 * tol)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 - 2 * tol)), Side::INSIDE);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 0.4, 1 + 2 * tol)), Side::OUTSIDE);
+
+  // Outside both faces of the edge y = z = 1. A yz grid line lies between these probes and the
+  // triangles of the first cube, so only the padding of the grid offers them as candidates
+  const Real e = tol / std::sqrt(2.0);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 1 + 0.9 * e, 1 + 0.9 * e)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(0.5, 1 + 1.1 * e, 1 + 1.1 * e)), Side::OUTSIDE);
+
+  // Along the diagonal outside the vertex (1, 1, 1)
+  const Real v = tol / std::sqrt(3.0);
+  EXPECT_EQ(manifold.sideness(Point(1 + 0.9 * v, 1 + 0.9 * v, 1 + 0.9 * v)), Side::ON);
+  EXPECT_EQ(manifold.sideness(Point(1 + 1.1 * v, 1 + 1.1 * v, 1 + 1.1 * v)), Side::OUTSIDE);
 }
