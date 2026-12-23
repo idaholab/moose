@@ -157,6 +157,12 @@ ThermalContactAction::ThermalContactAction(const InputParameters & params)
       getParam<std::string>("type") != "GapPerfectConductance")
     paramError("penalty",
                "This parameter should only be set by the user when 'type=GapPerfectConductance'.");
+
+  // The quadrature based gap heat transfer computes the gap distance without the offsets
+  if (_quadrature)
+    for (const auto & offset : {"secondary_gap_offset", "mapped_primary_gap_offset"})
+      if (isParamValid(offset))
+        paramError(offset, "Gap offsets are only supported with 'quadrature = false'.");
 }
 
 void
