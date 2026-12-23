@@ -37,6 +37,34 @@
     expect_err = 'A boundary restriction is required to select a side'
     requirement = 'The system shall reject a boundary side selection without a boundary restriction.'
   []
+  [missing_primary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/inactive=primary'
+    expect_err = "is not defined on boundary"
+    requirement = 'The system shall report a missing primary property even if a neighbor material supplies a property with the same name.'
+  []
+  [missing_neighbor]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/inactive=neighbor'
+    expect_err = "is not defined on the neighbor side of boundary"
+    requirement = 'The system shall report a missing neighbor property even if a primary material supplies a property with the same name.'
+  []
+  [duplicate_primary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/neighbor/boundary_side=both'
+    expect_err = "Multiple materials supply primary property 'diffusivity'"
+    requirement = 'The system shall reject a material evaluated on both sides if another material already supplies the same property on the primary side.'
+  []
+  [duplicate_neighbor]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/primary/boundary_side=both'
+    expect_err = "Multiple materials supply neighbor property 'diffusivity'"
+    requirement = 'The system shall reject multiple materials supplying the same neighbor property on the same sideset.'
+  []
   [adaptive_history]
     type = RunException
     input = stateful.i

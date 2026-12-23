@@ -2383,6 +2383,11 @@ public:
    */
   const MooseObjectWarehouse<Function> & getFunctionWarehouse() { return _functions; }
 
+  /// Record a property read from the neighbor of an internal sideset for the integrity check.
+  void storeNeighborDelayedCheckMatProp(const std::string & requestor,
+                                        BoundaryID boundary_id,
+                                        const std::string & name);
+
   /*
    * Return a reference to the material warehouse of *all* Material objects.
    */
@@ -3343,6 +3348,9 @@ protected:
 #endif
   ///@}
 
+  /// Neighbor requests, indexed by the boundary ID on the primary side.
+  std::map<BoundaryID, std::multimap<std::string, std::string>> _neighbor_mat_prop_requests;
+
   ///@{
   // Indicator Warehouses
   MooseObjectWarehouse<Indicator> _indicators;
@@ -3423,7 +3431,7 @@ protected:
   void checkDependMaterialsHelper(
       const std::map<SubdomainID, std::vector<std::shared_ptr<MaterialBase>>> & materials_map);
 
-  /// Check the sideset geometry for neighbor boundary materials.
+  /// Check the sideset geometry and the properties available on each side of an interface.
   void checkInterfaceMaterials();
 
   /// Verify that there are no element type/coordinate type conflicts
