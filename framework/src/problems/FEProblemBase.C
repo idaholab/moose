@@ -9760,6 +9760,8 @@ FEProblemBase::checkProblemIntegrity()
       }
     }
 
+    checkInterfaceMaterials();
+
     // Check material properties on blocks and boundaries
     checkBlockMatProps();
     checkBoundaryMatProps();
@@ -9885,6 +9887,50 @@ FEProblemBase::checkGradientMethods()
   theWarehouse().query().condition<AttribSystem>("FVGradientMethod").queryInto(methods);
   for (auto * method : methods)
     method->resolveGradientMethodDependencies(*this);
+}
+
+void
+FEProblemBase::checkInterfaceMaterials()
+{
+  const auto & neighbors = _all_materials[Moose::NEIGHBOR_MATERIAL_DATA];
+  std::set<BoundaryID> stateful_boundaries;
+  for (const auto & [bid, materials] : neighbors.getBoundaryObjects())
+  {
+    for (const auto & material : materials)
+    {
+      material->checkStatefulSanity();
+      for (const auto id : material->getSuppliedPropIDs())
+        if (_neighbor_material_props.getPropRecord(id).stateful())
+          stateful_boundaries.insert(bid);
+    }
+  }
+  // Check each side since a single sideset can contain both interior and exterior faces.
+  if (neighbors.hasBoundaryObjects())
+    for (const auto * belem : *_mesh.getBoundaryElementRange())
+    {
+      const auto bid = belem->_bnd_id;
+      if (belem->_elem->processor_id() != processor_id() || !neighbors.hasBoundaryObjects(bid, 0))
+        continue;
+
+      const auto & material = neighbors.getBoundaryObjects(bid, 0).front();
+      const auto * neighbor = belem->_elem->neighbor_ptr(belem->_side);
+      if (!neighbor)
+        material->paramError(
+            "boundary_side",
+            "The neighbor and both options require an internal sideset. Boundary '",
+            _mesh.getBoundaryName(bid),
+            "' contains an exterior side.");
+#ifdef LIBMESH_ENABLE_AMR
+      // History is keyed by element and side. Several fine faces can share a coarse side.
+      if (stateful_boundaries.count(bid) &&
+          (_adaptivity.isOn() || _num_grid_steps ||
+           (neighbor != libMesh::remote_elem &&
+            (!neighbor->active() || neighbor->level() != belem->_elem->level()))))
+        material->paramError(
+            "boundary_side",
+            "Stateful neighbor boundary materials require a fixed, conforming interface.");
+#endif
+    }
 }
 
 void

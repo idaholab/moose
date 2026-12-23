@@ -71,6 +71,10 @@ ComputeMaterialsObjectThread::subdomainChanged()
   std::set<MooseVariableFEBase *> needed_moose_vars;
   _materials.updateVariableDependency(needed_moose_vars, _tid);
   _discrete_materials.updateVariableDependency(needed_moose_vars, _tid);
+  _materials[Moose::NEIGHBOR_MATERIAL_DATA].updateBoundaryVariableDependency(needed_moose_vars,
+                                                                             _tid);
+  _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA].updateBoundaryVariableDependency(
+      needed_moose_vars, _tid);
   _fe_problem.setActiveElementalMooseVariables(needed_moose_vars, _tid);
 
   std::set<TagID> needed_fe_var_vector_tags;
@@ -78,6 +82,14 @@ ComputeMaterialsObjectThread::subdomainChanged()
       _subdomain, needed_fe_var_vector_tags, _tid);
   _discrete_materials.updateBlockFEVariableCoupledVectorTagDependency(
       _subdomain, needed_fe_var_vector_tags, _tid);
+  for (const auto * warehouse : {&_materials, &_discrete_materials})
+  {
+    const auto & neighbors = (*warehouse)[Moose::NEIGHBOR_MATERIAL_DATA];
+    if (neighbors.hasActiveBoundaryObjects(_tid))
+      for (const auto id : _fe_problem.mesh().getSubdomainBoundaryIds(_subdomain))
+        neighbors.updateBoundaryFEVariableCoupledVectorTagDependency(
+            id, needed_fe_var_vector_tags, _tid);
+  }
   _fe_problem.setActiveFEVariableCoupleableVectorTags(needed_fe_var_vector_tags, _tid);
 
   // Note that we do not know here which materials will be active on this subdomain because we don't
@@ -272,26 +284,23 @@ ComputeMaterialsObjectThread::onInterface(const Elem * elem, unsigned int side, 
 
   if (_has_neighbor_stateful_props && neighbor->active())
   {
-    // Neighbor Materials
-    if (_discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA].hasActiveBlockObjects(
-            neighbor->subdomain_id(), _tid))
-      _neighbor_material_props.initStatefulProps(
-          _tid,
-          _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA].getActiveBlockObjects(
-              neighbor->subdomain_id(), _tid),
-          face_n_points,
-          *neighbor,
-          neighbor_side);
+    const auto & discrete = _discrete_materials[Moose::NEIGHBOR_MATERIAL_DATA];
+    const auto & materials = _materials[Moose::NEIGHBOR_MATERIAL_DATA];
+    const auto neighbor_id = neighbor->subdomain_id();
+    const auto n_points = _assembly[_tid][0]->qRuleNeighbor()->n_points();
+    const auto init = [&](const auto & objects)
+    {
+      _neighbor_material_props.initStatefulProps(_tid, objects, n_points, *neighbor, neighbor_side);
+    };
 
-    if (_materials[Moose::NEIGHBOR_MATERIAL_DATA].hasActiveBlockObjects(neighbor->subdomain_id(),
-                                                                        _tid))
-      _neighbor_material_props.initStatefulProps(
-          _tid,
-          _materials[Moose::NEIGHBOR_MATERIAL_DATA].getActiveBlockObjects(neighbor->subdomain_id(),
-                                                                          _tid),
-          face_n_points,
-          *neighbor,
-          neighbor_side);
+    if (discrete.hasActiveBlockObjects(neighbor_id, _tid))
+      init(discrete.getActiveBlockObjects(neighbor_id, _tid));
+    if (materials.hasActiveBlockObjects(neighbor_id, _tid))
+      init(materials.getActiveBlockObjects(neighbor_id, _tid));
+    if (discrete.hasActiveBoundaryObjects(bnd_id, _tid))
+      init(discrete.getActiveBoundaryObjects(bnd_id, _tid));
+    if (materials.hasActiveBoundaryObjects(bnd_id, _tid))
+      init(materials.getActiveBoundaryObjects(bnd_id, _tid));
   }
 
   // Interface Materials. Make sure we do these after neighbors

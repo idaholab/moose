@@ -8,4 +8,33 @@
     csvdiff = coupled_out.csv
     requirement = 'The system shall evaluate a boundary material using the coupled variable on each side of an interface and make both values available to an interface material.'
   []
+  [stateful]
+    type = CSVDiff
+    input = stateful.i
+    csvdiff = stateful_out.csv
+    # InterfaceQpUserObjectBase does not join per-thread QP values.
+    max_threads = 1
+    requirement = 'The system shall maintain independent material histories on the two sides of an internal sideset and evaluate the materials required by an interface user object on each side.'
+  []
+  [exterior]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/unused/boundary=right'
+    expect_err = 'The neighbor and both options require an internal sideset'
+    requirement = 'The system shall reject a neighbor material on an exterior boundary.'
+  []
+  [no_boundary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/extra/type=StatefulMaterial Materials/extra/block=0 Materials/extra/boundary_side=both'
+    expect_err = 'A boundary restriction is required to select a side'
+    requirement = 'The system shall reject a boundary side selection without a boundary restriction.'
+  []
+  [adaptive_history]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Adaptivity/steps=1'
+    expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
+    requirement = 'The system shall reject adaptive mesh refinement with stateful neighbor boundary materials.'
+  []
 []

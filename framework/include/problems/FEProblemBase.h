@@ -3423,6 +3423,9 @@ protected:
   void checkDependMaterialsHelper(
       const std::map<SubdomainID, std::vector<std::shared_ptr<MaterialBase>>> & materials_map);
 
+  /// Check the sideset geometry for neighbor boundary materials.
+  void checkInterfaceMaterials();
+
   /// Verify that there are no element type/coordinate type conflicts
   void checkCoordinateSystems();
 
