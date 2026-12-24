@@ -133,6 +133,16 @@ public:
   std::vector<std::string> buildHitParams();
 
   /**
+   * @return The parameter paths given to the "--remove-param" options, in the order
+   * that they appear on the command line.
+   *
+   * Each "--remove-param" takes exactly one path; the option may be repeated to
+   * remove several paths. This will also mark all found "--remove-param" options
+   * as used.
+   */
+  std::vector<std::string> buildRemoveParams();
+
+  /**
    * @return The raw argv arguments as a vector
    */
   const std::vector<std::string> & getArguments() { return _argv; }
