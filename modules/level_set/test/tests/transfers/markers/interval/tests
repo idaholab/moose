@@ -1,0 +1,10 @@
+[Tests]
+  issues = '#14909'
+  design = 'LevelSetMeshRefinementTransfer.md LevelSetProblem.md'
+  [test]
+    type = Exodiff
+    input = parent.i
+    exodiff = 'parent_out.e parent_out.e-s002 parent_out_sub0.e parent_out_sub0.e-s002'
+    requirement = "The level set module shall refine the sub-application mesh only when the parent application's mesh changes, so that the two meshes stay identical when the parent adapts at an interval of time steps."
+  []
+[]

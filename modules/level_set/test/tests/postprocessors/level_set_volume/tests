@@ -1,0 +1,69 @@
+[Tests]
+  design = 'LevelSetVolume.md'
+  issues = '#8464'
+  [volume]
+    requirement = "The level set module shall compute the area or volume on each side of a level set contour"
+    [quad]
+      type = CSVDiff
+      input = level_set_volume.i
+      csvdiff = level_set_volume_out.csv
+      detail = "on quadrilateral elements, cut along the linear interpolant on their triangles,"
+    []
+    [tri]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = 'Mesh/gen/elem_type=TRI3 Outputs/file_base=tri'
+      csvdiff = tri.csv
+      detail = "on triangular elements, which a first-order variable cuts exactly,"
+    []
+    [hex]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = "Mesh/gen/dim=3 Mesh/gen/nz=16 Mesh/gen/elem_type=HEX8 Functions/shape/symbol_values='0.25 0.5 0.5' Outputs/file_base=hex"
+      csvdiff = hex.csv
+      detail = "on hexahedral elements,"
+    []
+    [tet]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = "Mesh/gen/dim=3 Mesh/gen/nz=16 Mesh/gen/elem_type=TET4 Functions/shape/symbol_values='0.25 0.5 0.5' Outputs/file_base=tet"
+      csvdiff = tet.csv
+      detail = "on tetrahedral elements, which a first-order variable cuts exactly,"
+    []
+    [rz]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = "Mesh/coord_type=RZ Functions/shape/symbol_values='0.25 0 0' Outputs/file_base=rz"
+      csvdiff = rz.csv
+      detail = "in an axisymmetric coordinate system, for a sphere on the axis,"
+    []
+    [second_order]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = 'Mesh/gen/elem_type=QUAD9 AuxVariables/u/order=SECOND Postprocessors/inside/subdivisions=1 Postprocessors/outside/subdivisions=1 Outputs/file_base=second_order'
+      csvdiff = second_order.csv
+      detail = "of a second-order variable from its corner values when one subdivision is requested,"
+    []
+    [second_order_default]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = 'Mesh/gen/elem_type=QUAD9 AuxVariables/u/order=SECOND Outputs/file_base=second_order_default'
+      csvdiff = second_order_default.csv
+      detail = "of a second-order variable along its subdivided interpolant by default, and"
+    []
+    [constant]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = 'AuxVariables/u/family=MONOMIAL AuxVariables/u/order=CONSTANT Outputs/file_base=constant'
+      csvdiff = constant.csv
+      detail = "of a constant variable from its element values, and"
+    []
+    [prism]
+      type = CSVDiff
+      input = level_set_volume.i
+      cli_args = "Mesh/gen/dim=3 Mesh/gen/nz=16 Mesh/gen/elem_type=PRISM6 Functions/shape/symbol_values='0.25 0.5 0.5' Outputs/file_base=prism"
+      csvdiff = prism.csv
+      detail = "on prism elements, from the fraction of their quadrature points on each side."
+    []
+  []
+[]

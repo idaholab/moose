@@ -22,4 +22,16 @@
     requirement = "The level set module shall be capable of solving the level set equation with modified reinitialization."
     issues = '#8465'
   []
+  [full_nodal_normal_reinitialization]
+    # Runs two steps of a full original reinitialization problem with the normal from LevelSetNodalNormal
+    type = Exodiff
+    input = parent.i
+    exodiff = parent_nodal_normal.e
+    cli_args = 'Executioner/num_steps=2 Outputs/file_base=parent_nodal_normal reinit:AuxVariables/normal/family=LAGRANGE_VEC reinit:UserObjects/normal/type=LevelSetNodalNormal reinit:UserObjects/normal/level_set=phi_0 reinit:UserObjects/normal/normal=normal reinit:Kernels/reinit/normal=normal'
+    capabilities = 'method!=dbg' # complete reinitilization solve, debug is slow and not needed
+    valgrind = HEAVY
+    requirement = "The level set module shall be capable of solving the level set equation with original reinitialization using a continuous normal from a lumped L2 projection."
+    design = 'LevelSetOlssonReinitialization.md LevelSetNodalNormal.md'
+    issues = '#8464'
+  []
 []

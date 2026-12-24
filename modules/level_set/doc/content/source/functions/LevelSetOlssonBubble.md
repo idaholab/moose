@@ -1,9 +1,8 @@
 # LevelSetOlssonBubble
 
 [!cite](olsson2005conservative) define a level set function ($\Phi$) that differs from the traditional
-signed distance function. They define a level set function ranging from 0 to 1 with a defined
-thickness ($\epsilon$), which is a commonly referred to as a smeared Heaviside function
-($H_{sm}(\Phi)$):
+signed distance function. It ranges from 0 to 1 across a defined thickness ($\epsilon$) and is
+commonly called a smeared Heaviside function ($H_{sm}(\Phi)$):
 
 \begin{equation}
 H_{sm}(\Phi) =
@@ -14,11 +13,10 @@ H_{sm}(\Phi) =
 \end{cases}
 \end{equation}
 
-Typically, the interface of the level set function is defined by the 0.5 contour and the interface or
-boundary layer is defined between 0 and 1.
+The interface is typically the 0.5 contour, and the boundary layer lies between 0 and 1.
 
-For example, the following code creates a "bubble" in the lower left corner in a domain ranging from
-0 to 1 in the x- and y-direction, as shown in the figure.
+For example, the following input creates a "bubble" in the lower left corner of a domain ranging from
+0 to 1 in the x- and y-direction.
 
 !listing modules/level_set/test/tests/functions/olsson_bubble/olsson_bubble.i block=Functions
 

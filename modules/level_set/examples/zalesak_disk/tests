@@ -1,0 +1,36 @@
+[Tests]
+  issues = '#8464'
+  design = 'modules/level_set/example_zalesak.md'
+  [example]
+    requirement = "The level set module shall include an example solution of Zalesak's slotted disk problem"
+    [level_set_only]
+      type = RunApp
+      input = zalesak_disk.i
+      cli_args = Executioner/num_steps=2
+      capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
+      detail = "with the level set equation alone,"
+    []
+    [level_set_reinit]
+      type = RunApp
+      input = zalesak_disk_reinit.i
+      cli_args = Executioner/num_steps=2
+      capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+      detail = "with SUPG stabilization and reinitialization, and"
+    []
+    [level_set_monolithic]
+      type = RunApp
+      input = zalesak_disk_monolithic.i
+      cli_args = Executioner/num_steps=2
+      capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+      detail = "with the monolithic conservative level set."
+    []
+  []
+  [level_set_monolithic_full]
+    type = CSVDiff
+    input = zalesak_disk_monolithic.i
+    cli_args = 'n=24 Postprocessors/cfl/outputs=none Outputs/exodus=false Outputs/file_base=zalesak_disk_monolithic_full'
+    csvdiff = zalesak_disk_monolithic_full.csv
+    capabilities = 'method=opt & superlu'
+    requirement = "The level set module shall solve Zalesak's slotted disk example over a whole revolution on a coarse mesh with the monolithic conservative level set."
+  []
+[]

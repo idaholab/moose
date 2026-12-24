@@ -9,4 +9,21 @@
     capabilities = 'superlu'
     requirement = "The LevelSetAdvection Kernel shall converage at the correct rate as tested by the method of manufactured solutions."
   []
+  [conservative_form]
+    issues = '#8464'
+    design = 'LevelSetAdvection.md LevelSetAdvectionSUPG.md'
+    requirement = "The level set module shall conserve the integral of a level set advected in conservative form by a velocity whose interpolant is not divergence-free"
+    [conservative]
+      type = CSVDiff
+      input = advection_conservative.i
+      csvdiff = advection_conservative_out.csv
+      detail = "without stabilization and"
+    []
+    [conservative_supg]
+      type = CSVDiff
+      input = advection_conservative_supg.i
+      csvdiff = advection_conservative_supg_out.csv
+      detail = "with SUPG stabilization of its full residual."
+    []
+  []
 []
