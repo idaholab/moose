@@ -257,6 +257,25 @@
       mesh_mode = REPLICATED
     []
   []
+  [csg_material_names]
+    design = 'meshgenerators/AssemblyMeshGenerator.md CSGBase.md'
+    issues = '#34532'
+    requirement = 'The system shall generate a CSG representation of a 2D Cartesian assembly with a background and duct region whose material fills, including the lattice outer fill, keep the region IDs as material IDs and gain the material names provided for them in the input file.'
+    type = JSONDiff
+    input = 'assembly_square_2d.i'
+    cli_args = "Mesh/pin1/pitch=1.25
+                Mesh/pin1/duct_halfpitch=0.58
+                Mesh/pin2/pitch=1.25
+                Mesh/amg/background_region_id='6'
+                Mesh/amg/background_intervals=1
+                Outputs/file_base=assembly_square_2d_background_material_names
+                ConstructiveSolidGeometry/material_ids='1 2 3 5 6'
+                ConstructiveSolidGeometry/material_names='mat_1 mat_2 mat_3 mat_5 mat_6'
+                --csg-only"
+    jsondiff = 'assembly_square_2d_background_material_names_csg.json'
+    recover = false
+    mesh_mode = REPLICATED
+  []
   issues = '#33088'
   [param_errors]
     design = 'meshgenerators/AssemblyMeshGenerator.md'

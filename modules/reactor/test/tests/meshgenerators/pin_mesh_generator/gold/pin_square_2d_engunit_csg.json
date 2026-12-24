@@ -16,15 +16,23 @@
     "pin1_ducted_pin_unit": {
       "attributes": {
         "duct_apothems": [],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_3",
-            "rgmb_region_4"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            },
+            {
+              "id": 4
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": [
           0.3385,
           0.3705,

@@ -114,13 +114,13 @@ CSGLattice::getOuterUniverse() const
     return *_outer_universe;
 }
 
-const std::string &
+const CSGMaterial &
 CSGLattice::getOuterMaterial() const
 {
   if (getOuterType() != "CSG_MATERIAL")
     mooseError("Lattice '" + getName() + "' has " + getOuterType() + " outer, not CSG_MATERIAL.");
   else
-    return _outer_material;
+    return *_outer_material;
 }
 
 void
@@ -128,22 +128,28 @@ CSGLattice::updateOuter(const CSGUniverse & outer_universe)
 {
   _outer_type = "UNIVERSE";
   _outer_universe = &outer_universe;
-  _outer_material = "";
+  _outer_material.reset();
+}
+
+void
+CSGLattice::updateOuter(const CSGMaterial & outer_material)
+{
+  _outer_type = "CSG_MATERIAL";
+  _outer_material = outer_material;
+  _outer_universe = nullptr;
 }
 
 void
 CSGLattice::updateOuter(const std::string & outer_name)
 {
-  _outer_type = "CSG_MATERIAL";
-  _outer_material = outer_name;
-  _outer_universe = nullptr;
+  updateOuter(CSGMaterial(outer_name));
 }
 
 void
 CSGLattice::resetOuter()
 {
   _outer_type = "VOID";
-  _outer_material = "";
+  _outer_material.reset();
   _outer_universe = nullptr;
 }
 

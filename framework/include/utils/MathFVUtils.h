@@ -662,8 +662,8 @@ template <typename T,
 std::pair<Real, Real>
 computeMinMaxValue(const FunctorBase<T> & functor, const FaceArg & face, const StateArg & time)
 {
-  // Initialize max_value to 0 and min_value to a large value
-  Real max_value(std::numeric_limits<Real>::min()), min_value(std::numeric_limits<Real>::max());
+  // Initialize max_value to the most negative and min_value to the largest representable value
+  Real max_value(std::numeric_limits<Real>::lowest()), min_value(std::numeric_limits<Real>::max());
 
   // Iterate over the direct neighbors of the element associated with the face
   for (const auto neighbor : (*face.fi).elem().neighbor_ptr_range())
@@ -731,8 +731,8 @@ computeMinMaxValue(const FunctorBase<VectorValue<T>> & functor,
                    const StateArg & time,
                    const unsigned int & component)
 {
-  // Initialize max_value to 0 and min_value to a large value
-  Real max_value(std::numeric_limits<Real>::min()), min_value(std::numeric_limits<Real>::max());
+  // Initialize max_value to the most negative and min_value to the largest representable value
+  Real max_value(std::numeric_limits<Real>::lowest()), min_value(std::numeric_limits<Real>::max());
 
   // Iterate over the direct neighbors of the element associated with the face
   for (const auto neighbor : (*face.fi).elem().neighbor_ptr_range())
@@ -849,7 +849,8 @@ interpCoeffsAndAdvected(const FunctorBase<T> & functor, const FaceArg & face, co
       time_arg = &temp_state;
     }
 
-    Real max_value(std::numeric_limits<Real>::min()), min_value(std::numeric_limits<Real>::max());
+    Real max_value(std::numeric_limits<Real>::lowest()),
+        min_value(std::numeric_limits<Real>::max());
 
     // Compute min-max values for min-max limiters
     if (face.limiter_type == LimiterType::Venkatakrishnan || face.limiter_type == LimiterType::SOU)
@@ -951,7 +952,8 @@ interpolate(const FunctorBase<T> & functor, const FaceArg & face, const StateArg
     }
 
     // Initialize min-max values
-    Real max_value(std::numeric_limits<Real>::min()), min_value(std::numeric_limits<Real>::max());
+    Real max_value(std::numeric_limits<Real>::lowest()),
+        min_value(std::numeric_limits<Real>::max());
     if (face.limiter_type == LimiterType::Venkatakrishnan || face.limiter_type == LimiterType::SOU)
       std::tie(max_value, min_value) = computeMinMaxValue(functor, face, *time_arg);
 
@@ -1059,7 +1061,8 @@ interpolate(const FunctorBase<libMesh::VectorValue<T>> & functor,
                                                 coeffs.second * grad_phi_downwind.row(i);
 
       // Initialize min-max values
-      Real max_value(std::numeric_limits<Real>::min()), min_value(std::numeric_limits<Real>::max());
+      Real max_value(std::numeric_limits<Real>::lowest()),
+          min_value(std::numeric_limits<Real>::max());
       if (face.limiter_type == LimiterType::Venkatakrishnan ||
           face.limiter_type == LimiterType::SOU)
         std::tie(max_value, min_value) = computeMinMaxValue(functor, face, *time_arg, i);

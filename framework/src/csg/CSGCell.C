@@ -16,43 +16,50 @@
 namespace CSG
 {
 
-CSGCell::CSGCell(const std::string & name, const CSGRegion & region)
-  : _name(name), _fill_name(""), _region(region)
+CSGCell::CSGCell(const std::string & name, const CSGRegion & region) : _name(name), _region(region)
 {
   CSGUtils::checkValidCSGName(name);
   _fill_type = "VOID";
 }
 
-CSGCell::CSGCell(const std::string & name, const std::string & mat_name, const CSGRegion & region)
-  : _name(name), _fill_name(mat_name), _region(region)
+CSGCell::CSGCell(const std::string & name, const CSGMaterial & material, const CSGRegion & region)
+  : _name(name), _fill_material(material), _region(region)
 {
   CSGUtils::checkValidCSGName(name);
   _fill_type = "CSG_MATERIAL";
 }
 
+CSGCell::CSGCell(const std::string & name, const std::string & mat_name, const CSGRegion & region)
+  : CSGCell(name, CSGMaterial(mat_name), region)
+{
+}
+
 CSGCell::CSGCell(const std::string & name, const CSGUniverse * univ, const CSGRegion & region)
-  : _name(name), _fill_name(""), _region(region), _fill_universe(univ)
+  : _name(name), _region(region), _fill_universe(univ)
 {
   CSGUtils::checkValidCSGName(name);
   _fill_type = "UNIVERSE";
 }
 
 CSGCell::CSGCell(const std::string & name, const CSGLattice * lattice, const CSGRegion & region)
-  : _name(name), _fill_name(""), _region(region), _fill_lattice(lattice)
+  : _name(name), _region(region), _fill_lattice(lattice)
 {
   CSGUtils::checkValidCSGName(name);
   _fill_type = "LATTICE";
 }
 
-const std::string &
+std::string
 CSGCell::getFillName() const
 {
   if (getFillType() == "UNIVERSE")
     return _fill_universe->getName();
   else if (getFillType() == "LATTICE")
     return _fill_lattice->getName();
+  else if (getFillType() == "CSG_MATERIAL")
+    return _fill_material->hasName() ? _fill_material->getName()
+                                     : std::to_string(_fill_material->getID());
   else
-    return _fill_name;
+    return "";
 }
 
 const CSGUniverse &
@@ -64,13 +71,13 @@ CSGCell::getFillUniverse() const
     return *_fill_universe;
 }
 
-const std::string &
+const CSGMaterial &
 CSGCell::getFillMaterial() const
 {
   if (getFillType() != "CSG_MATERIAL")
     mooseError("Cell '" + getName() + "' has " + getFillType() + " fill, not CSG_MATERIAL.");
   else
-    return _fill_name;
+    return *_fill_material;
 }
 
 const CSGLattice &
@@ -85,18 +92,24 @@ CSGCell::getFillLattice() const
 void
 CSGCell::resetCellFill()
 {
-  _fill_name = "";
+  _fill_material.reset();
   _fill_universe = nullptr;
   _fill_lattice = nullptr;
   _fill_type = "VOID";
 }
 
 void
-CSGCell::updateCellFill(const std::string & mat_name)
+CSGCell::updateCellFill(const CSGMaterial & material)
 {
   resetCellFill();
   _fill_type = "CSG_MATERIAL";
-  _fill_name = mat_name;
+  _fill_material = material;
+}
+
+void
+CSGCell::updateCellFill(const std::string & mat_name)
+{
+  updateCellFill(CSGMaterial(mat_name));
 }
 
 void

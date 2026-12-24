@@ -7,6 +7,17 @@
     exodiff = 'array_diffusion_test_out.e'
     requirement = 'The system shall provide array diffusion kernels on an array variable.'
   []
+  [test_diagonal_coupling]
+    type = 'Exodiff'
+    input = 'array_diffusion_test.i'
+    exodiff = 'array_diffusion_test_out.e'
+    cli_args = 'Executioner/solve_type=PJFNK'
+    prereq = 'test'
+    issues = '#34741'
+    requirement = 'The system shall apply Dirichlet boundary conditions to array variables with a '
+                  'preconditioning matrix that does not couple the components of an array variable '
+                  'with each other.'
+  []
   [test_ad]
     type = 'Exodiff'
     input = 'ad_array_diffusion_test.i'

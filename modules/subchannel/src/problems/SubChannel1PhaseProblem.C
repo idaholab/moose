@@ -162,13 +162,18 @@ SubChannel1PhaseProblem::validParams()
       monolithic_preconditioners,
       "Preconditioner of the monolithic flow system: 'lu' factors the monolithic matrix "
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
-      "with one split per field, factored exactly or with ILU(0). 'fieldsplit_ilu' is the "
-      "cheapest per iteration and scales best to large assemblies.");
+      "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
+      "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
       "Interpolation scheme used to evaluate values at the cell center. Default is "
       "central_difference");
+  params.addParam<MooseEnum>(
+      "enthalpy_interpolation_scheme",
+      MooseEnum("upwind downwind central_difference exponential"),
+      "Interpolation scheme used to evaluate values at the cell center in the enthalpy "
+      "equation. Default is interpolation_scheme");
   params.addParam<MooseEnum>(
       "gravity", gravity_direction, "Direction of gravity. Default is counter_flow");
   params.addParam<bool>(
@@ -224,7 +229,8 @@ SubChannel1PhaseProblem::validParams()
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
       "monolithic_preconditioner",
       "Monolithic solver");
-  params.addParamNamesToGroup("implicit segregated interpolation_scheme", "Solution method");
+  params.addParamNamesToGroup(
+      "implicit segregated interpolation_scheme enthalpy_interpolation_scheme", "Solution method");
   params.addParamNamesToGroup("fp friction_closure mixing_closure pin_HTC_closure duct_HTC_closure",
                               "Closures");
   params.addParamNamesToGroup("compute_density compute_viscosity compute_power gravity",
@@ -278,6 +284,9 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
+    _enthalpy_interpolation_scheme(isParamValid("enthalpy_interpolation_scheme")
+                                       ? getParam<MooseEnum>("enthalpy_interpolation_scheme")
+                                       : _interpolation_scheme),
     _gravity_direction(getParam<MooseEnum>("gravity")),
     _dir_grav(computeGravityDir(_gravity_direction)),
     _implicit_bool(getParam<bool>("implicit")),
@@ -646,9 +655,10 @@ SubChannel1PhaseProblem::solverSystemConverged(const unsigned int)
 }
 
 PetscScalar
-SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) const
+SubChannel1PhaseProblem::computeInterpolationCoefficients(const MooseEnum & scheme,
+                                                          PetscScalar Peclet) const
 {
-  switch (_interpolation_scheme)
+  switch (scheme)
   {
     case 0: // upwind interpolation
       return 1.0;
@@ -677,6 +687,12 @@ SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) co
 }
 
 PetscScalar
+SubChannel1PhaseProblem::computeInterpolationCoefficients(PetscScalar Peclet) const
+{
+  return computeInterpolationCoefficients(_interpolation_scheme, Peclet);
+}
+
+PetscScalar
 SubChannel1PhaseProblem::computeInterpolatedValue(PetscScalar topValue,
                                                   PetscScalar botValue,
                                                   PetscScalar Peclet)
@@ -689,7 +705,7 @@ PetscScalar
 SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, unsigned int iz)
 {
   PetscScalar Pe = 0.5;
-  if (_interpolation_scheme == 3)
+  if (_enthalpy_interpolation_scheme == 3)
   {
     // Compute the cell Peclet number. Its inputs are arithmetic means of the face values, so
     // that it does not depend on the interpolation weight it determines
@@ -709,7 +725,7 @@ SubChannel1PhaseProblem::computeEnthalpyInterpolationWeight(unsigned int i_ch, u
     auto Dh_i = 4.0 * S_interp / w_perim_interp;
     Pe = mdot_loc * Dh_i * cp / (K * S_interp) * (mdot_loc / std::abs(mdot_loc));
   }
-  return computeInterpolationCoefficients(Pe);
+  return computeInterpolationCoefficients(_enthalpy_interpolation_scheme, Pe);
 }
 
 void
@@ -873,7 +889,10 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
         // Without this Jacobian contribution, pressure-density coupling remains in the outer
         // fixed-point iteration and scales as O(1 / dt). As the time step decreases, the iteration
         // can become increasingly slow or noncontractive and may require stronger relaxation.
-        if (_TR && _compute_density && _compute_power && iz < last_node)
+        // Only the monolithic solve couples _mc_density_pressure_mat to the pressure. The
+        // segregated mass solve uses _mc_axial_convection_mat alone, so the right-hand-side half
+        // of the linearization would remain as a mass source proportional to the pressure.
+        if (!_segregated_bool && _TR && _compute_density && _compute_power && iz < last_node)
         {
           Real rho, drho_dp_T, drho_dT;
           _fp->rho_from_p_T(
@@ -941,6 +960,7 @@ SubChannel1PhaseProblem::computeMdot(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_mc_axial_convection_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_mdot_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _mc_axial_convection_mat, _mc_axial_convection_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -1528,6 +1548,7 @@ SubChannel1PhaseProblem::computeP(int iblock)
       Vec sol;
       LibmeshPetscCall(VecDuplicate(_amc_pressure_force_rhs, &sol));
       LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksploc));
+      LibmeshPetscCall(KSPSetOptionsPrefix(ksploc, "scm_pressure_"));
       LibmeshPetscCall(KSPSetOperators(ksploc, _amc_pressure_force_mat, _amc_pressure_force_mat));
       LibmeshPetscCall(KSPGetPC(ksploc, &pc));
       LibmeshPetscCall(PCSetType(pc, PCJACOBI));
@@ -2159,13 +2180,14 @@ SubChannel1PhaseProblem::petscSnesSolver(int iblock,
 
   PetscFunctionBegin;
   LibmeshPetscCall(SNESCreate(PETSC_COMM_SELF, &snes));
+  LibmeshPetscCall(SNESSetOptionsPrefix(snes, "scm_crossflow_"));
   LibmeshPetscCall(VecCreate(PETSC_COMM_SELF, &x));
   LibmeshPetscCall(VecSetSizes(x, PETSC_DECIDE, _block_size * _n_gaps));
   LibmeshPetscCall(VecSetFromOptions(x));
   LibmeshPetscCall(VecDuplicate(x, &r));
 
 #if PETSC_VERSION_LESS_THAN(3, 13, 0)
-  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-snes_mf", PETSC_NULL));
+  LibmeshPetscCall(PetscOptionsSetValue(PETSC_NULL, "-scm_crossflow_snes_mf", PETSC_NULL));
 #else
   LibmeshPetscCall(SNESSetUseMatrixFree(snes, PETSC_FALSE, PETSC_TRUE));
 #endif
@@ -2649,7 +2671,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   LibmeshPetscCall(KSPSetFromOptions(ksp));
   if (_monolithic_preconditioner == "fieldsplit_lu")
   {
-    // Each split is factored exactly; the default of each split is ILU(0)
+    // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
+    // The multiplicative split omits the blocks above the diagonal, so it is a block
+    // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
     LibmeshPetscCall(KSPSetUp(ksp));
     PetscInt n_splits;
     KSP * sub_ksp;
@@ -2659,6 +2683,9 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       PC sub_pc;
       LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
       LibmeshPetscCall(PCSetType(sub_pc, PCLU));
+      // The split solvers exist only after the setup above, so their options, under the
+      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
+      LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
     }
     LibmeshPetscCall(PetscFree(sub_ksp));
   }

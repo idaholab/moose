@@ -18,14 +18,20 @@
         "duct_apothems": [
           3.0
         ],
-        "geometry_type": "Square",
-        "region_names": [
+        "fill_mats": [
           [
-            "rgmb_region_1",
-            "rgmb_region_2",
-            "rgmb_region_3"
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            }
           ]
         ],
+        "geometry_type": "Square",
         "ring_radii": [
           2.0
         ]
