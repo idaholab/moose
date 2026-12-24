@@ -25,6 +25,10 @@ This system is in charge of:
 - reinitializing these quantities, through the `reinit...` methods,
   such as `reinit(Elem* elem)` for the current element, `reinitAtPhysical(...)` for a given vector of points
   or `reinitFVFace(face_info)` for the current face.
+  On each element, it reinitializes only the finite element types that some object reads on the
+  subdomain of that element. So a mesh can mix element types, for example first-order and
+  second-order elements, when each variable is restricted to blocks whose elements support its
+  finite element type.
 
 - getting the shape function values and its derivatives at the quadrature points, as well as the locations of the
   quadrature points from libMesh in the `buildFE...` routines for various locations.

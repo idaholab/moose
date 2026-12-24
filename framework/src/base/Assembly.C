@@ -76,6 +76,31 @@ coordTransformFactor(const MooseMesh & mesh,
     MooseMeshUtils::coordTransformFactor(point, factor, coord_type, libMesh::invalid_uint);
 }
 
+namespace
+{
+/**
+ * The order of the Lagrange helper FE objects. The helpers supply only the geometric map, which
+ * libMesh computes from the order of each element. So the helper order must only be valid on every
+ * element. SECOND, where every element supports it, lets the helpers share their FE objects with
+ * second-order variables. A mesh without elements gets FIRST, which every element supports, because
+ * some problems add their elements after the assembly objects exist.
+ */
+Order
+helperOrder(const MooseMesh & mesh)
+{
+  int order = SECOND;
+  bool has_elems = false;
+  for (const auto * const elem : mesh.getMesh().active_local_element_ptr_range())
+  {
+    order = std::min(order, static_cast<int>(elem->supported_nodal_order()));
+    has_elems = true;
+  }
+  mesh.comm().min(order);
+  mesh.comm().max(has_elems);
+  return has_elems ? static_cast<Order>(order) : FIRST;
+}
+}
+
 Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
   : _sys(sys),
     _subproblem(_sys.subproblem()),
@@ -88,8 +113,7 @@ Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
     _tid(tid),
     _mesh(sys.mesh()),
     _mesh_dimension(_mesh.dimension()),
-    _helper_type(
-        FEType(_mesh.hasSecondOrderElements() ? SECOND : FIRST, LAGRANGE).set_p_refinement(false)),
+    _helper_type(FEType(helperOrder(_mesh), LAGRANGE).set_p_refinement(false)),
     _user_added_fe_of_helper_type(false),
     _user_added_fe_face_of_helper_type(false),
     _user_added_fe_face_neighbor_of_helper_type(false),
@@ -142,14 +166,14 @@ Assembly::Assembly(SystemBase & sys, THREAD_ID tid)
     _calculate_ad_coord(false),
     _prepared_for_p_refinement(false)
 {
-  const Order helper_order = _mesh.hasSecondOrderElements() ? SECOND : FIRST;
+  const Order helper_order = _helper_type.order;
   _building_helpers = true;
   // Build fe's for the helpers
-  buildFE(_helper_type);
-  buildFaceFE(_helper_type);
-  buildNeighborFE(_helper_type);
-  buildFaceNeighborFE(_helper_type);
-  buildLowerDFE(_helper_type);
+  buildFE(_helper_type, {});
+  buildFaceFE(_helper_type, {});
+  buildNeighborFE(_helper_type, {});
+  buildFaceNeighborFE(_helper_type, {});
+  buildLowerDFE(_helper_type, {});
   _building_helpers = false;
 
   // Build an FE helper object for this type for each dimension up to the dimension of the current
@@ -263,9 +287,48 @@ Assembly::JxWNeighbor() const
   return _current_JxW_neighbor;
 }
 
-void
-Assembly::buildFE(FEType type) const
+namespace
 {
+/// Empty the shape function data of an FE type that reinitialization skips, so that no caller can
+/// read the data of a previous element
+template <typename ShapeData>
+void
+clearShapeData(ShapeData & fesd)
+{
+  fesd._phi.shallowCopy(decltype(fesd._phi)());
+  fesd._grad_phi.shallowCopy(decltype(fesd._grad_phi)());
+  fesd._second_phi.shallowCopy(decltype(fesd._second_phi)());
+  fesd._curl_phi.shallowCopy(decltype(fesd._curl_phi)());
+  fesd._div_phi.shallowCopy(decltype(fesd._div_phi)());
+}
+}
+
+void
+Assembly::addFESubdomains(const FEType & type, const std::set<SubdomainID> & subdomains) const
+{
+  const auto [it, inserted] = _fe_subdomains.try_emplace(type, subdomains);
+  auto & needed = it->second;
+  // An empty set means all subdomains
+  if (inserted || needed.empty())
+    return;
+  if (subdomains.empty())
+    needed.clear();
+  else
+    needed.insert(subdomains.begin(), subdomains.end());
+}
+
+bool
+Assembly::feNeededOn(const FEType & type, const SubdomainID subdomain) const
+{
+  const auto & needed = libmesh_map_find(_fe_subdomains, type);
+  return needed.empty() || needed.count(subdomain);
+}
+
+void
+Assembly::buildFE(FEType type, const std::set<SubdomainID> & subdomains) const
+{
+  addFESubdomains(type, subdomains);
+
   if (!_building_helpers && type == _helper_type)
     _user_added_fe_of_helper_type = true;
 
@@ -293,8 +356,10 @@ Assembly::buildFE(FEType type) const
 }
 
 void
-Assembly::buildFaceFE(FEType type) const
+Assembly::buildFaceFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_building_helpers && type == _helper_type)
     _user_added_fe_face_of_helper_type = true;
 
@@ -318,8 +383,10 @@ Assembly::buildFaceFE(FEType type) const
 }
 
 void
-Assembly::buildNeighborFE(FEType type) const
+Assembly::buildNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_building_helpers && type == _helper_type)
     _user_added_fe_neighbor_of_helper_type = true;
 
@@ -343,8 +410,10 @@ Assembly::buildNeighborFE(FEType type) const
 }
 
 void
-Assembly::buildFaceNeighborFE(FEType type) const
+Assembly::buildFaceNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_building_helpers && type == _helper_type)
     _user_added_fe_face_neighbor_of_helper_type = true;
 
@@ -368,8 +437,10 @@ Assembly::buildFaceNeighborFE(FEType type) const
 }
 
 void
-Assembly::buildLowerDFE(FEType type) const
+Assembly::buildLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_building_helpers && type == _helper_type)
     _user_added_fe_lower_of_helper_type = true;
 
@@ -395,8 +466,10 @@ Assembly::buildLowerDFE(FEType type) const
 }
 
 void
-Assembly::buildLowerDDualFE(FEType type) const
+Assembly::buildLowerDDualFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_fe_shape_data_dual_lower[type])
     _fe_shape_data_dual_lower[type] = std::make_unique<FEShapeData>();
 
@@ -419,8 +492,10 @@ Assembly::buildLowerDDualFE(FEType type) const
 }
 
 void
-Assembly::buildVectorLowerDFE(FEType type) const
+Assembly::buildVectorLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data_lower[type])
     _vector_fe_shape_data_lower[type] = std::make_unique<VectorFEShapeData>();
 
@@ -447,8 +522,10 @@ Assembly::buildVectorLowerDFE(FEType type) const
 }
 
 void
-Assembly::buildVectorDualLowerDFE(FEType type) const
+Assembly::buildVectorDualLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data_dual_lower[type])
     _vector_fe_shape_data_dual_lower[type] = std::make_unique<VectorFEShapeData>();
 
@@ -475,8 +552,10 @@ Assembly::buildVectorDualLowerDFE(FEType type) const
 }
 
 void
-Assembly::buildVectorFE(const FEType type) const
+Assembly::buildVectorFE(const FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data[type])
     _vector_fe_shape_data[type] = std::make_unique<VectorFEShapeData>();
 
@@ -509,8 +588,10 @@ Assembly::buildVectorFE(const FEType type) const
 }
 
 void
-Assembly::buildVectorFaceFE(const FEType type) const
+Assembly::buildVectorFaceFE(const FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data_face[type])
     _vector_fe_shape_data_face[type] = std::make_unique<VectorFEShapeData>();
 
@@ -542,8 +623,10 @@ Assembly::buildVectorFaceFE(const FEType type) const
 }
 
 void
-Assembly::buildVectorNeighborFE(const FEType type) const
+Assembly::buildVectorNeighborFE(const FEType type, const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data_neighbor[type])
     _vector_fe_shape_data_neighbor[type] = std::make_unique<VectorFEShapeData>();
 
@@ -575,8 +658,11 @@ Assembly::buildVectorNeighborFE(const FEType type) const
 }
 
 void
-Assembly::buildVectorFaceNeighborFE(const FEType type) const
+Assembly::buildVectorFaceNeighborFE(const FEType type,
+                                    const std::set<SubdomainID> & subdomains) const
 {
+  addFESubdomains(type, subdomains);
+
   if (!_vector_fe_shape_data_face_neighbor[type])
     _vector_fe_shape_data_face_neighbor[type] = std::make_unique<VectorFEShapeData>();
 
@@ -797,6 +883,7 @@ void
 Assembly::reinitFE(const Elem * elem)
 {
   unsigned int dim = elem->dim();
+  const SubdomainID subdomain = elem->subdomain_id();
 
   for (const auto & it : _fe[dim])
   {
@@ -806,6 +893,12 @@ Assembly::reinitFE(const Elem * elem)
     _current_fe[fe_type] = &fe;
 
     FEShapeData & fesd = *_fe_shape_data[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe.reinit(elem);
 
@@ -824,6 +917,12 @@ Assembly::reinitFE(const Elem * elem)
     _current_vector_fe[fe_type] = &fe;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe.reinit(elem);
 
@@ -882,8 +981,13 @@ Assembly::reinitFE(const Elem * elem)
         break;
       FEBase & fe = *it.second;
       auto fe_type = it.first;
-      auto num_shapes = FEInterface::n_shape_functions(fe_type, elem);
       auto & grad_phi = _ad_grad_phi_data[fe_type];
+      if (!feNeededOn(fe_type, subdomain))
+      {
+        grad_phi.resize(0);
+        continue;
+      }
+      auto num_shapes = FEInterface::n_shape_functions(fe_type, elem);
 
       grad_phi.resize(num_shapes);
       for (decltype(num_shapes) i = 0; i < num_shapes; ++i)
@@ -905,8 +1009,13 @@ Assembly::reinitFE(const Elem * elem)
         break;
       FEVectorBase & fe = *it.second;
       auto fe_type = it.first;
-      auto num_shapes = FEInterface::n_shape_functions(fe_type, elem);
       auto & grad_phi = _ad_vector_grad_phi_data[fe_type];
+      if (!feNeededOn(fe_type, subdomain))
+      {
+        grad_phi.resize(0);
+        continue;
+      }
+      auto num_shapes = FEInterface::n_shape_functions(fe_type, elem);
 
       grad_phi.resize(num_shapes);
       for (decltype(num_shapes) i = 0; i < num_shapes; ++i)
@@ -1352,12 +1461,19 @@ void
 Assembly::reinitFEFace(const Elem * elem, unsigned int side)
 {
   unsigned int dim = elem->dim();
+  const SubdomainID subdomain = elem->subdomain_id();
 
   for (const auto & it : _fe_face[dim])
   {
     FEBase & fe_face = *it.second;
     const FEType & fe_type = it.first;
     FEShapeData & fesd = *_fe_shape_data_face[fe_type];
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
+
     fe_face.reinit(elem, side);
     _current_fe_face[fe_type] = &fe_face;
 
@@ -1376,6 +1492,12 @@ Assembly::reinitFEFace(const Elem * elem, unsigned int side)
     _current_vector_fe_face[fe_type] = &fe_face;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data_face[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face.reinit(elem, side);
 
@@ -1638,6 +1760,7 @@ void
 Assembly::reinitFEFaceNeighbor(const Elem * neighbor, const std::vector<Point> & reference_points)
 {
   unsigned int neighbor_dim = neighbor->dim();
+  const SubdomainID subdomain = neighbor->subdomain_id();
 
   // reinit neighbor face
   for (const auto & it : _fe_face_neighbor[neighbor_dim])
@@ -1645,6 +1768,12 @@ Assembly::reinitFEFaceNeighbor(const Elem * neighbor, const std::vector<Point> &
     FEBase & fe_face_neighbor = *it.second;
     FEType fe_type = it.first;
     FEShapeData & fesd = *_fe_shape_data_face_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face_neighbor.reinit(neighbor, &reference_points);
 
@@ -1665,6 +1794,12 @@ Assembly::reinitFEFaceNeighbor(const Elem * neighbor, const std::vector<Point> &
     _current_vector_fe_face_neighbor[fe_type] = &fe_face_neighbor;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data_face_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face_neighbor.reinit(neighbor, &reference_points);
 
@@ -1697,6 +1832,7 @@ void
 Assembly::reinitFENeighbor(const Elem * neighbor, const std::vector<Point> & reference_points)
 {
   unsigned int neighbor_dim = neighbor->dim();
+  const SubdomainID subdomain = neighbor->subdomain_id();
 
   // reinit neighbor face
   for (const auto & it : _fe_neighbor[neighbor_dim])
@@ -1704,6 +1840,12 @@ Assembly::reinitFENeighbor(const Elem * neighbor, const std::vector<Point> & ref
     FEBase & fe_neighbor = *it.second;
     FEType fe_type = it.first;
     FEShapeData & fesd = *_fe_shape_data_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_neighbor.reinit(neighbor, &reference_points);
 
@@ -1724,6 +1866,12 @@ Assembly::reinitFENeighbor(const Elem * neighbor, const std::vector<Point> & ref
     _current_vector_fe_neighbor[fe_type] = &fe_neighbor;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_neighbor.reinit(neighbor, &reference_points);
 
@@ -2090,6 +2238,7 @@ Assembly::reinitElemFaceRef(const Elem * elem,
   _current_elem = elem;
 
   unsigned int elem_dim = elem->dim();
+  const SubdomainID subdomain = elem->subdomain_id();
 
   // Attach the quadrature rules
   if (pts)
@@ -2112,6 +2261,12 @@ Assembly::reinitElemFaceRef(const Elem * elem,
     FEType fe_type = it.first;
     FEShapeData & fesd = *_fe_shape_data_face[fe_type];
 
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
+
     fe_face.reinit(elem, elem_side, tolerance, pts, weights);
 
     _current_fe_face[fe_type] = &fe_face;
@@ -2131,6 +2286,12 @@ Assembly::reinitElemFaceRef(const Elem * elem,
     _current_vector_fe_face[fe_type] = &fe_face;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data_face[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face.reinit(elem, elem_side, tolerance, pts, weights);
 
@@ -2241,8 +2402,13 @@ Assembly::computeADFace(const Elem & elem, const unsigned int side)
       {
         FEBase & fe = *it.second;
         auto fe_type = it.first;
-        auto num_shapes = FEInterface::n_shape_functions(fe_type, &elem);
         auto & grad_phi = _ad_grad_phi_data_face[fe_type];
+        if (!feNeededOn(fe_type, elem.subdomain_id()))
+        {
+          grad_phi.resize(0);
+          continue;
+        }
+        auto num_shapes = FEInterface::n_shape_functions(fe_type, &elem);
 
         grad_phi.resize(num_shapes);
         for (decltype(num_shapes) i = 0; i < num_shapes; ++i)
@@ -2261,8 +2427,13 @@ Assembly::computeADFace(const Elem & elem, const unsigned int side)
       {
         FEVectorBase & fe = *it.second;
         auto fe_type = it.first;
-        auto num_shapes = FEInterface::n_shape_functions(fe_type, &elem);
         auto & grad_phi = _ad_vector_grad_phi_data_face[fe_type];
+        if (!feNeededOn(fe_type, elem.subdomain_id()))
+        {
+          grad_phi.resize(0);
+          continue;
+        }
+        auto num_shapes = FEInterface::n_shape_functions(fe_type, &elem);
 
         grad_phi.resize(num_shapes);
         for (decltype(num_shapes) i = 0; i < num_shapes; ++i)
@@ -2291,6 +2462,7 @@ Assembly::reinitNeighborFaceRef(const Elem * neighbor,
   _current_neighbor_elem = neighbor;
 
   unsigned int neighbor_dim = neighbor->dim();
+  const SubdomainID subdomain = neighbor->subdomain_id();
 
   ArbitraryQuadrature * neighbor_rule =
       qrules(neighbor_dim, neighbor->subdomain_id()).neighbor.get();
@@ -2309,6 +2481,12 @@ Assembly::reinitNeighborFaceRef(const Elem * neighbor,
     FEBase & fe_face_neighbor = *it.second;
     FEType fe_type = it.first;
     FEShapeData & fesd = *_fe_shape_data_face_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face_neighbor.reinit(neighbor, neighbor_side, tolerance, pts, weights);
 
@@ -2329,6 +2507,12 @@ Assembly::reinitNeighborFaceRef(const Elem * neighbor,
     _current_vector_fe_face_neighbor[fe_type] = &fe_face_neighbor;
 
     VectorFEShapeData & fesd = *_vector_fe_shape_data_face_neighbor[fe_type];
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      clearShapeData(fesd);
+      continue;
+    }
 
     fe_face_neighbor.reinit(neighbor, neighbor_side, tolerance, pts, weights);
 
@@ -2383,6 +2567,7 @@ Assembly::reinitDual(const Elem * elem,
                      const bool lm_inactive)
 {
   const unsigned int elem_dim = elem->dim();
+  const SubdomainID subdomain = elem->subdomain_id();
   mooseAssert(elem_dim == _mesh_dimension - 1,
               "Dual shape functions should only be computed on lower dimensional face elements");
 
@@ -2390,6 +2575,8 @@ Assembly::reinitDual(const Elem * elem,
   {
     const auto dual_shape_data = _fe_shape_data_dual_lower.find(fe_type);
     if (dual_shape_data == _fe_shape_data_dual_lower.end() || !dual_shape_data->second)
+      continue;
+    if (!feNeededOn(fe_type, subdomain))
       continue;
 
     fe_lower->set_calculate_default_dual_coeff(false);
@@ -2428,6 +2615,7 @@ Assembly::reinitLowerDElem(const Elem * elem,
   _current_lower_d_elem = elem;
 
   const unsigned int elem_dim = elem->dim();
+  const SubdomainID subdomain = elem->subdomain_id();
   mooseAssert(elem_dim < _mesh_dimension,
               "The lower dimensional element should truly be a lower dimensional element");
 
@@ -2451,6 +2639,15 @@ Assembly::reinitLowerDElem(const Elem * elem,
   {
     FEBase & fe_lower = *it.second;
     FEType fe_type = it.first;
+
+    if (!feNeededOn(fe_type, subdomain))
+    {
+      if (FEShapeData * fesd = _fe_shape_data_lower[fe_type].get())
+        clearShapeData(*fesd);
+      if (FEShapeData * fesd = _fe_shape_data_dual_lower[fe_type].get())
+        clearShapeData(*fesd);
+      continue;
+    }
 
     fe_lower.reinit(elem);
 
@@ -4697,224 +4894,242 @@ Assembly::modifyArbitraryWeights(const std::vector<Real> & weights)
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhi<VectorValue<Real>>(FEType type) const
+Assembly::fePhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFE(type);
+  buildVectorFE(type, subdomains);
   return _vector_fe_shape_data[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhi<VectorValue<Real>>(FEType type) const
+Assembly::feGradPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFE(type);
+  buildVectorFE(type, subdomains);
   return _vector_fe_shape_data[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhi<VectorValue<Real>>(FEType type) const
+Assembly::feSecondPhi<VectorValue<Real>>(FEType type,
+                                         const std::set<SubdomainID> & subdomains) const
 {
   _need_second_derivative.insert(type);
-  buildVectorFE(type);
+  buildVectorFE(type, subdomains);
   return _vector_fe_shape_data[type]->_second_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiLower<VectorValue<Real>>(FEType type) const
+Assembly::fePhiLower<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorLowerDFE(type);
+  buildVectorLowerDFE(type, subdomains);
   return _vector_fe_shape_data_lower[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::feDualPhiLower<VectorValue<Real>>(FEType type) const
+Assembly::feDualPhiLower<VectorValue<Real>>(FEType type,
+                                            const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorDualLowerDFE(type);
+  buildVectorDualLowerDFE(type, subdomains);
   return _vector_fe_shape_data_dual_lower[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiLower<VectorValue<Real>>(FEType type) const
+Assembly::feGradPhiLower<VectorValue<Real>>(FEType type,
+                                            const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorLowerDFE(type);
+  buildVectorLowerDFE(type, subdomains);
   return _vector_fe_shape_data_lower[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradDualPhiLower<VectorValue<Real>>(FEType type) const
+Assembly::feGradDualPhiLower<VectorValue<Real>>(FEType type,
+                                                const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorDualLowerDFE(type);
+  buildVectorDualLowerDFE(type, subdomains);
   return _vector_fe_shape_data_dual_lower[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiFace<VectorValue<Real>>(FEType type) const
+Assembly::fePhiFace<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFaceFE(type);
+  buildVectorFaceFE(type, subdomains);
   return _vector_fe_shape_data_face[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiFace<VectorValue<Real>>(FEType type) const
+Assembly::feGradPhiFace<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFaceFE(type);
+  buildVectorFaceFE(type, subdomains);
   return _vector_fe_shape_data_face[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiFace<VectorValue<Real>>(FEType type) const
+Assembly::feSecondPhiFace<VectorValue<Real>>(FEType type,
+                                             const std::set<SubdomainID> & subdomains) const
 {
   _need_second_derivative.insert(type);
-  buildVectorFaceFE(type);
+  buildVectorFaceFE(type, subdomains);
 
   // If we're building for a face we probably need to build for a
   // neighbor while _need_second_derivative is set;
   // onInterface/reinitNeighbor/etc don't distinguish
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
 
   return _vector_fe_shape_data_face[type]->_second_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::fePhiNeighbor<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorNeighborFE(type);
+  buildVectorNeighborFE(type, subdomains);
   return _vector_fe_shape_data_neighbor[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feGradPhiNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorNeighborFE(type);
+  buildVectorNeighborFE(type, subdomains);
   return _vector_fe_shape_data_neighbor[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feSecondPhiNeighbor<VectorValue<Real>>(FEType type,
+                                                 const std::set<SubdomainID> & subdomains) const
 {
   _need_second_derivative_neighbor.insert(type);
-  buildVectorNeighborFE(type);
+  buildVectorNeighborFE(type, subdomains);
   return _vector_fe_shape_data_neighbor[type]->_second_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiFaceNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::fePhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
   return _vector_fe_shape_data_face_neighbor[type]->_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiFaceNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feGradPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                   const std::set<SubdomainID> & subdomains) const
 {
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
   return _vector_fe_shape_data_face_neighbor[type]->_grad_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiFaceNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feSecondPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                     const std::set<SubdomainID> & subdomains) const
 {
   _need_second_derivative_neighbor.insert(type);
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
   return _vector_fe_shape_data_face_neighbor[type]->_second_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhi<VectorValue<Real>>(FEType type) const
+Assembly::feCurlPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
   _need_curl.insert(type);
-  buildVectorFE(type);
+  buildVectorFE(type, subdomains);
   return _vector_fe_shape_data[type]->_curl_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiFace<VectorValue<Real>>(FEType type) const
+Assembly::feCurlPhiFace<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const
 {
   _need_curl.insert(type);
-  buildVectorFaceFE(type);
+  buildVectorFaceFE(type, subdomains);
 
   // If we're building for a face we probably need to build for a
   // neighbor while _need_curl is set;
   // onInterface/reinitNeighbor/etc don't distinguish
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
 
   return _vector_fe_shape_data_face[type]->_curl_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feCurlPhiNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const
 {
   _need_curl.insert(type);
-  buildVectorNeighborFE(type);
+  buildVectorNeighborFE(type, subdomains);
   return _vector_fe_shape_data_neighbor[type]->_curl_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiFaceNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feCurlPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                   const std::set<SubdomainID> & subdomains) const
 {
   _need_curl.insert(type);
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
 
   return _vector_fe_shape_data_face_neighbor[type]->_curl_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhi<VectorValue<Real>>(FEType type) const
+Assembly::feDivPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const
 {
   _need_div.insert(type);
-  buildVectorFE(type);
+  buildVectorFE(type, subdomains);
   return _vector_fe_shape_data[type]->_div_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiFace<VectorValue<Real>>(FEType type) const
+Assembly::feDivPhiFace<VectorValue<Real>>(FEType type,
+                                          const std::set<SubdomainID> & subdomains) const
 {
   _need_face_div.insert(type);
-  buildVectorFaceFE(type);
+  buildVectorFaceFE(type, subdomains);
 
   // If we're building for a face we probably need to build for a
   // neighbor while _need_face_div is set;
   // onInterface/reinitNeighbor/etc don't distinguish
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
 
   return _vector_fe_shape_data_face[type]->_div_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feDivPhiNeighbor<VectorValue<Real>>(FEType type,
+                                              const std::set<SubdomainID> & subdomains) const
 {
   _need_neighbor_div.insert(type);
-  buildVectorNeighborFE(type);
+  buildVectorNeighborFE(type, subdomains);
   return _vector_fe_shape_data_neighbor[type]->_div_phi;
 }
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiFaceNeighbor<VectorValue<Real>>(FEType type) const
+Assembly::feDivPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                  const std::set<SubdomainID> & subdomains) const
 {
   _need_face_neighbor_div.insert(type);
-  buildVectorFaceNeighborFE(type);
+  buildVectorFaceNeighborFE(type, subdomains);
   return _vector_fe_shape_data_face_neighbor[type]->_div_phi;
 }
 

@@ -137,4 +137,15 @@
     requirement = 'The system shall issue an error for lower-dimensional variables undefined on all boundaries in a boundary condition with hybrid finite element method (HFEM) calculations.'
     capabilities = 'mumps'
   []
+  [lower_d_variable_on_volume_block]
+    type = 'RunException'
+    input = 'neumann.i'
+    cli_args = 'Kernels/lambda_on_volume/type=Reaction Kernels/lambda_on_volume/variable=lambda '
+               'Kernels/lambda_on_volume/block=0'
+    expect_err = "The 'block' parameter of the object 'lambda_on_volume' must be a subset of the "
+                 "'block' parameter of the variable 'lambda'"
+    requirement = 'The system shall issue an error for an object on a volume block whose variable is a lower-dimensional variable of hybrid finite element method (HFEM) calculations.'
+    issues = '#34711'
+    design = 'BlockRestrictable.md'
+  []
 []

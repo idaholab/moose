@@ -123,7 +123,7 @@ public:
    */
   const FEBase * const & getFE(FEType type, unsigned int dim) const
   {
-    buildFE(type);
+    buildFE(type, {});
     return constify_ref(_fe[dim][type]);
   }
 
@@ -135,7 +135,7 @@ public:
    */
   const FEBase * const & getFENeighbor(FEType type, unsigned int dim) const
   {
-    buildNeighborFE(type);
+    buildNeighborFE(type, {});
     return constify_ref(_fe_neighbor[dim][type]);
   }
 
@@ -147,7 +147,7 @@ public:
    */
   const FEBase * const & getFEFace(FEType type, unsigned int dim) const
   {
-    buildFaceFE(type);
+    buildFaceFE(type, {});
     return constify_ref(_fe_face[dim][type]);
   }
 
@@ -159,7 +159,7 @@ public:
    */
   const FEBase * const & getFEFaceNeighbor(FEType type, unsigned int dim) const
   {
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, {});
     return constify_ref(_fe_face_neighbor[dim][type]);
   }
 
@@ -171,7 +171,7 @@ public:
    */
   const FEVectorBase * const & getVectorFE(FEType type, unsigned int dim) const
   {
-    buildVectorFE(type);
+    buildVectorFE(type, {});
     return constify_ref(_vector_fe[dim][type]);
   }
 
@@ -183,7 +183,7 @@ public:
    */
   const FEVectorBase * const & getVectorFENeighbor(FEType type, unsigned int dim) const
   {
-    buildVectorNeighborFE(type);
+    buildVectorNeighborFE(type, {});
     return constify_ref(_vector_fe_neighbor[dim][type]);
   }
 
@@ -195,7 +195,7 @@ public:
    */
   const FEVectorBase * const & getVectorFEFace(FEType type, unsigned int dim) const
   {
-    buildVectorFaceFE(type);
+    buildVectorFaceFE(type, {});
     return constify_ref(_vector_fe_face[dim][type]);
   }
 
@@ -207,7 +207,7 @@ public:
    */
   const FEVectorBase * const & getVectorFEFaceNeighbor(FEType type, unsigned int dim) const
   {
-    buildVectorFaceNeighborFE(type);
+    buildVectorFaceNeighborFE(type, {});
     return constify_ref(_vector_fe_face_neighbor[dim][type]);
   }
 
@@ -1613,17 +1613,25 @@ public:
     return _second_phi_face_neighbor;
   }
 
+  /*
+   * The fe* methods below return the shape function data of an FE type. The optional
+   * \p subdomains are the subdomains on which the caller reads that data, empty for all
+   * subdomains. Reinitialization skips an FE type on elements of subdomains that no caller
+   * reads it on, and empties its shape function data there.
+   */
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & fePhi(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  fePhi(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFE(type);
+    buildFE(type, subdomains);
     return _fe_shape_data[type]->_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiGradient & feGradPhi(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiGradient &
+  feGradPhi(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFE(type);
+    buildFE(type, subdomains);
     return _fe_shape_data[type]->_grad_phi;
   }
 
@@ -1634,37 +1642,43 @@ public:
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiSecond & feSecondPhi(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiSecond &
+  feSecondPhi(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_second_derivative.insert(type);
-    buildFE(type);
+    buildFE(type, subdomains);
     return _fe_shape_data[type]->_second_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & fePhiLower(FEType type) const;
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  fePhiLower(FEType type, const std::set<SubdomainID> & subdomains = {}) const;
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & feDualPhiLower(FEType type) const;
-
-  template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiGradient & feGradPhiLower(FEType type) const;
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  feDualPhiLower(FEType type, const std::set<SubdomainID> & subdomains = {}) const;
 
   template <typename OutputType>
   const typename OutputTools<OutputType>::VariablePhiGradient &
-  feGradDualPhiLower(FEType type) const;
+  feGradPhiLower(FEType type, const std::set<SubdomainID> & subdomains = {}) const;
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & fePhiFace(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiGradient &
+  feGradDualPhiLower(FEType type, const std::set<SubdomainID> & subdomains = {}) const;
+
+  template <typename OutputType>
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  fePhiFace(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceFE(type);
+    buildFaceFE(type, subdomains);
     return _fe_shape_data_face[type]->_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiGradient & feGradPhiFace(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiGradient &
+  feGradPhiFace(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceFE(type);
+    buildFaceFE(type, subdomains);
     return _fe_shape_data_face[type]->_grad_phi;
   }
 
@@ -1687,118 +1701,129 @@ public:
   void needADGradPhi() const { _need_ad_grad_phi = true; }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiSecond & feSecondPhiFace(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiSecond &
+  feSecondPhiFace(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_second_derivative.insert(type);
-    buildFaceFE(type);
+    buildFaceFE(type, subdomains);
     return _fe_shape_data_face[type]->_second_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & fePhiNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  fePhiNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildNeighborFE(type);
+    buildNeighborFE(type, subdomains);
     return _fe_shape_data_neighbor[type]->_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiGradient & feGradPhiNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiGradient &
+  feGradPhiNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildNeighborFE(type);
+    buildNeighborFE(type, subdomains);
     return _fe_shape_data_neighbor[type]->_grad_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiSecond & feSecondPhiNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiSecond &
+  feSecondPhiNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_second_derivative_neighbor.insert(type);
-    buildNeighborFE(type);
+    buildNeighborFE(type, subdomains);
     return _fe_shape_data_neighbor[type]->_second_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiValue & fePhiFaceNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiValue &
+  fePhiFaceNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, subdomains);
     return _fe_shape_data_face_neighbor[type]->_phi;
   }
 
   template <typename OutputType>
   const typename OutputTools<OutputType>::VariablePhiGradient &
-  feGradPhiFaceNeighbor(FEType type) const
+  feGradPhiFaceNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, subdomains);
     return _fe_shape_data_face_neighbor[type]->_grad_phi;
   }
 
   template <typename OutputType>
   const typename OutputTools<OutputType>::VariablePhiSecond &
-  feSecondPhiFaceNeighbor(FEType type) const
+  feSecondPhiFaceNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_second_derivative_neighbor.insert(type);
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, subdomains);
     return _fe_shape_data_face_neighbor[type]->_second_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiCurl & feCurlPhi(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiCurl &
+  feCurlPhi(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_curl.insert(type);
-    buildFE(type);
+    buildFE(type, subdomains);
     return _fe_shape_data[type]->_curl_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiCurl & feCurlPhiFace(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiCurl &
+  feCurlPhiFace(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_curl.insert(type);
-    buildFaceFE(type);
+    buildFaceFE(type, subdomains);
     return _fe_shape_data_face[type]->_curl_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiCurl & feCurlPhiNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiCurl &
+  feCurlPhiNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_curl.insert(type);
-    buildNeighborFE(type);
+    buildNeighborFE(type, subdomains);
     return _fe_shape_data_neighbor[type]->_curl_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiCurl & feCurlPhiFaceNeighbor(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiCurl &
+  feCurlPhiFaceNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
     _need_curl.insert(type);
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, subdomains);
     return _fe_shape_data_face_neighbor[type]->_curl_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiDivergence & feDivPhi(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiDivergence &
+  feDivPhi(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFE(type);
+    buildFE(type, subdomains);
     return _fe_shape_data[type]->_div_phi;
   }
 
   template <typename OutputType>
-  const typename OutputTools<OutputType>::VariablePhiDivergence & feDivPhiFace(FEType type) const
+  const typename OutputTools<OutputType>::VariablePhiDivergence &
+  feDivPhiFace(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceFE(type);
+    buildFaceFE(type, subdomains);
     return _fe_shape_data_face[type]->_div_phi;
   }
 
   template <typename OutputType>
   const typename OutputTools<OutputType>::VariablePhiDivergence &
-  feDivPhiNeighbor(FEType type) const
+  feDivPhiNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildNeighborFE(type);
+    buildNeighborFE(type, subdomains);
     return _fe_shape_data_neighbor[type]->_div_phi;
   }
 
   template <typename OutputType>
   const typename OutputTools<OutputType>::VariablePhiDivergence &
-  feDivPhiFaceNeighbor(FEType type) const
+  feDivPhiFaceNeighbor(FEType type, const std::set<SubdomainID> & subdomains = {}) const
   {
-    buildFaceNeighborFE(type);
+    buildFaceNeighborFE(type, subdomains);
     return _fe_shape_data_face_neighbor[type]->_div_phi;
   }
 
@@ -2224,65 +2249,87 @@ private:
   /**
    * Build FEs with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildFE(FEType type) const;
+  void buildFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build FEs for a face with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildFaceFE(FEType type) const;
+  void buildFaceFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build FEs for a neighbor with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildNeighborFE(FEType type) const;
+  void buildNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build FEs for a neighbor face with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildFaceNeighborFE(FEType type) const;
+  void buildFaceNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build FEs for a lower dimensional element with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildLowerDFE(FEType type) const;
+  void buildLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
-  void buildLowerDDualFE(FEType type) const;
+  void buildLowerDDualFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build Vector FEs with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildVectorFE(FEType type) const;
+  void buildVectorFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build Vector FEs for a face with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildVectorFaceFE(FEType type) const;
+  void buildVectorFaceFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build Vector FEs for a neighbor with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildVectorNeighborFE(FEType type) const;
+  void buildVectorNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build Vector FEs for a neighbor face with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildVectorFaceNeighborFE(FEType type) const;
+  void buildVectorFaceNeighborFE(FEType type, const std::set<SubdomainID> & subdomains) const;
 
   /**
    * Build Vector FEs for a lower dimensional element with a type
    * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
    */
-  void buildVectorLowerDFE(FEType type) const;
-  void buildVectorDualLowerDFE(FEType type) const;
+  void buildVectorLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const;
+  void buildVectorDualLowerDFE(FEType type, const std::set<SubdomainID> & subdomains) const;
+
+  /**
+   * Record that callers read the FE data of \p type on \p subdomains
+   * @param type The type of FE
+   * @param subdomains The subdomains on which the caller reads the FE data, empty for all
+   */
+  void addFESubdomains(const FEType & type, const std::set<SubdomainID> & subdomains) const;
+
+  /**
+   * @return Whether a caller reads the FE data of \p type on \p subdomain
+   */
+  bool feNeededOn(const FEType & type, SubdomainID subdomain) const;
 
   /**
    * Sets whether or not Jacobian coupling between \p ivar and \p jvar is used
@@ -2814,6 +2861,10 @@ protected:
   };
 
   /// Shape function values, gradients, second derivatives for each FE type
+  /// The subdomains on which callers read the FE data of each type. An empty set means all
+  /// subdomains, as in libMesh::Variable::active_subdomains().
+  mutable std::map<FEType, std::set<SubdomainID>> _fe_subdomains;
+
   mutable std::map<FEType, std::unique_ptr<FEShapeData>> _fe_shape_data;
   mutable std::map<FEType, std::unique_ptr<FEShapeData>> _fe_shape_data_face;
   mutable std::map<FEType, std::unique_ptr<FEShapeData>> _fe_shape_data_neighbor;
@@ -2982,33 +3033,33 @@ Assembly::adCoordTransformation() const
 
 template <typename OutputType>
 const typename OutputTools<OutputType>::VariablePhiValue &
-Assembly::fePhiLower(FEType type) const
+Assembly::fePhiLower(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildLowerDFE(type);
+  buildLowerDFE(type, subdomains);
   return _fe_shape_data_lower[type]->_phi;
 }
 
 template <typename OutputType>
 const typename OutputTools<OutputType>::VariablePhiValue &
-Assembly::feDualPhiLower(FEType type) const
+Assembly::feDualPhiLower(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildLowerDDualFE(type);
+  buildLowerDDualFE(type, subdomains);
   return _fe_shape_data_dual_lower[type]->_phi;
 }
 
 template <typename OutputType>
 const typename OutputTools<OutputType>::VariablePhiGradient &
-Assembly::feGradPhiLower(FEType type) const
+Assembly::feGradPhiLower(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildLowerDFE(type);
+  buildLowerDFE(type, subdomains);
   return _fe_shape_data_lower[type]->_grad_phi;
 }
 
 template <typename OutputType>
 const typename OutputTools<OutputType>::VariablePhiGradient &
-Assembly::feGradDualPhiLower(FEType type) const
+Assembly::feGradDualPhiLower(FEType type, const std::set<SubdomainID> & subdomains) const
 {
-  buildLowerDDualFE(type);
+  buildLowerDDualFE(type, subdomains);
   return _fe_shape_data_dual_lower[type]->_grad_phi;
 }
 
@@ -3028,99 +3079,118 @@ Assembly::feADGradPhiFace<RealVectorValue>(FEType type) const
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhi<VectorValue<Real>>(FEType type) const;
+Assembly::fePhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhi<VectorValue<Real>>(FEType type) const;
+Assembly::feGradPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhi<VectorValue<Real>>(FEType type) const;
+Assembly::feSecondPhi<VectorValue<Real>>(FEType type,
+                                         const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiLower<VectorValue<Real>>(FEType type) const;
+Assembly::fePhiLower<VectorValue<Real>>(FEType type,
+                                        const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::feDualPhiLower<VectorValue<Real>>(FEType type) const;
+Assembly::feDualPhiLower<VectorValue<Real>>(FEType type,
+                                            const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiLower<VectorValue<Real>>(FEType type) const;
+Assembly::feGradPhiLower<VectorValue<Real>>(FEType type,
+                                            const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradDualPhiLower<VectorValue<Real>>(FEType type) const;
+Assembly::feGradDualPhiLower<VectorValue<Real>>(FEType type,
+                                                const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiFace<VectorValue<Real>>(FEType type) const;
+Assembly::fePhiFace<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiFace<VectorValue<Real>>(FEType type) const;
+Assembly::feGradPhiFace<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiFace<VectorValue<Real>>(FEType type) const;
+Assembly::feSecondPhiFace<VectorValue<Real>>(FEType type,
+                                             const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::fePhiNeighbor<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feGradPhiNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feSecondPhiNeighbor<VectorValue<Real>>(FEType type,
+                                                 const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiValue &
-Assembly::fePhiFaceNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::fePhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiGradient &
-Assembly::feGradPhiFaceNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feGradPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                   const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiSecond &
-Assembly::feSecondPhiFaceNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feSecondPhiFaceNeighbor<VectorValue<Real>>(
+    FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhi<VectorValue<Real>>(FEType type) const;
+Assembly::feCurlPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiFace<VectorValue<Real>>(FEType type) const;
+Assembly::feCurlPhiFace<VectorValue<Real>>(FEType type,
+                                           const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feCurlPhiNeighbor<VectorValue<Real>>(FEType type,
+                                               const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiCurl &
-Assembly::feCurlPhiFaceNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feCurlPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                   const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhi<VectorValue<Real>>(FEType type) const;
+Assembly::feDivPhi<VectorValue<Real>>(FEType type, const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiFace<VectorValue<Real>>(FEType type) const;
+Assembly::feDivPhiFace<VectorValue<Real>>(FEType type,
+                                          const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feDivPhiNeighbor<VectorValue<Real>>(FEType type,
+                                              const std::set<SubdomainID> & subdomains) const;
 
 template <>
 const typename OutputTools<VectorValue<Real>>::VariablePhiDivergence &
-Assembly::feDivPhiFaceNeighbor<VectorValue<Real>>(FEType type) const;
+Assembly::feDivPhiFaceNeighbor<VectorValue<Real>>(FEType type,
+                                                  const std::set<SubdomainID> & subdomains) const;
 
 template <>
 inline const ADTemplateVariablePhiGradient<RealVectorValue> &

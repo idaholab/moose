@@ -698,40 +698,40 @@ private:
   // dual mortar
   const bool _use_dual;
 
-  std::function<const typename OutputTools<OutputType>::VariablePhiValue &(const Assembly &,
-                                                                           libMesh::FEType)>
+  std::function<const typename OutputTools<OutputType>::VariablePhiValue &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _phi_assembly_method;
-  std::function<const typename OutputTools<OutputShape>::VariablePhiValue &(const Assembly &,
-                                                                            libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiValue &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _phi_face_assembly_method;
 
-  std::function<const typename OutputTools<OutputShape>::VariablePhiGradient &(const Assembly &,
-                                                                               libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiGradient &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _grad_phi_assembly_method;
-  std::function<const typename OutputTools<OutputShape>::VariablePhiGradient &(const Assembly &,
-                                                                               libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiGradient &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _grad_phi_face_assembly_method;
 
-  std::function<const typename OutputTools<OutputShape>::VariablePhiSecond &(const Assembly &,
-                                                                             libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiSecond &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _second_phi_assembly_method;
-  std::function<const typename OutputTools<OutputShape>::VariablePhiSecond &(const Assembly &,
-                                                                             libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiSecond &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _second_phi_face_assembly_method;
 
-  std::function<const typename OutputTools<OutputShape>::VariablePhiCurl &(const Assembly &,
-                                                                           libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiCurl &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _curl_phi_assembly_method;
-  std::function<const typename OutputTools<OutputShape>::VariablePhiCurl &(const Assembly &,
-                                                                           libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiCurl &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _curl_phi_face_assembly_method;
 
-  std::function<const typename OutputTools<OutputShape>::VariablePhiDivergence &(const Assembly &,
-                                                                                 libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiDivergence &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _div_phi_assembly_method;
 
-  std::function<const typename OutputTools<OutputShape>::VariablePhiDivergence &(const Assembly &,
-                                                                                 libMesh::FEType)>
+  std::function<const typename OutputTools<OutputShape>::VariablePhiDivergence &(
+      const Assembly &, libMesh::FEType, const std::set<SubdomainID> &)>
       _div_phi_face_assembly_method;
 
   std::function<const ADTemplateVariablePhiGradient<OutputShape> &(const Assembly &,

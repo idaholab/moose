@@ -15,6 +15,11 @@ description: >-
   `moose/test/run_tests` (framework tests), `moose/modules/run_tests` (all modules),
   `moose/modules/<module>/run_tests` (one module), `moose/python/run_tests`, `moose/unit/run_tests`.
   They're all the same thin TestHarness wrapper, just rooted at different directories.
+- Each module's `testroot` names that module's own binary (e.g. `contact-opt`), so
+  `moose/modules/run_tests` needs every module binary. With only `modules/combined` built, run
+  `./run_tests --app-name combined -C ../<module> -j<N>` from `modules/combined`. TestHarness finds
+  `combined-<method>` in the working directory. `modules/combined/run_tests` alone runs only
+  combined's own tests.
 
 Run from the directory the script lives in (repo root for an app; `test/`, `modules/`,
 `modules/<module>/`, etc. for MOOSE itself). The app/module must already be compiled (opt/dbg

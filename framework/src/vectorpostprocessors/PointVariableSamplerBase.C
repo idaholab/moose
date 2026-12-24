@@ -11,8 +11,8 @@
 
 // MOOSE includes
 #include "MooseMesh.h"
-#include "Assembly.h"
 
+#include "libmesh/fe_interface.h"
 #include "libmesh/mesh_tools.h"
 
 InputParameters
@@ -68,7 +68,7 @@ PointVariableSamplerBase::initialize()
   // Check for elemental variables, which are ill-defined on faces for this object
   for (const auto * const var : _coupled_moose_vars)
   {
-    const auto continuity = _assembly.getFE(var->feType(), _mesh.dimension())->get_continuity();
+    const auto continuity = libMesh::FEInterface::get_continuity(var->feType());
     if (continuity != libMesh::C_ZERO && continuity != libMesh::C_ONE)
       _discontinuous_at_faces = true;
   }
