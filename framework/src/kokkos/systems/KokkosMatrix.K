@@ -23,8 +23,9 @@ Matrix::create(libMesh::SparseMatrix<PetscScalar> & matrix,
 
   mooseAssert(petsc_matrix, "Kokkos matrix error: provided matrix is not a PetscMatrix.");
 
+  const Mat mat = petsc_matrix->mat();
   PetscMemType mtype;
-  LibmeshPetscCallQ(MatGetCurrentMemType(petsc_matrix->mat(), &mtype));
+  LibmeshPetscCallQ(MatGetCurrentMemType(mat, &mtype));
   const bool is_host = PetscMemTypeHost(mtype);
 
 #ifndef MOOSE_ENABLE_KOKKOS_GPU
@@ -32,12 +33,23 @@ Matrix::create(libMesh::SparseMatrix<PetscScalar> & matrix,
     mooseError("PETSc matrices must be on host when Kokkos device capabilities are disabled.");
 #endif
 
+  // A libMesh PetscMatrix can swap its Mat, and a new Mat can reuse a destroyed Mat's address.
+  // PETSc object IDs are never reused.
+  PetscObjectId matrix_id;
+  LibmeshPetscCallQ(PetscObjectGetId(reinterpret_cast<PetscObject>(mat), &matrix_id));
+
   if (_is_alloc)
+  {
+    if (matrix_id != _matrix_id)
+      mooseError("Each matrix tag in a Kokkos system must use the same PETSc Mat after COO "
+                 "preallocation. Use a separate tag for a different Mat.");
     return;
+  }
 
   auto & sparsity = system.getSparsity();
 
-  _matrix = petsc_matrix->mat();
+  _matrix = mat;
+  _matrix_id = matrix_id;
   _nr = sparsity.row_ptr.size() - 1;
   _col_idx = sparsity.col_idx;
   _row_ptr = sparsity.row_ptr;
@@ -64,6 +76,7 @@ void
 Matrix::destroy()
 {
   _matrix = PETSC_NULLPTR;
+  _matrix_id = 0;
   _nr = 0;
 
   _col_idx.destroy();
