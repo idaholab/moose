@@ -1,0 +1,33 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVFrictionSource.md SWECFLTimeStepSize.md'
+
+  [friction_decay]
+    type = CSVDiff
+    input = friction_decay.i
+    csvdiff = friction_decay_out.csv
+    requirement = 'The system shall model the decay of a uniform shallow water flow by Manning bed friction in a finite volume discretization and compute the time step size that satisfies the CFL condition for the resulting state.'
+  []
+  [limit_to_time_step]
+    type = CSVDiff
+    input = friction_decay.i
+    csvdiff = limited.csv
+    # With the decay rate limited to 1 / dt, one implicit Euler step halves the momentum
+    cli_args = 'n=100 GlobalParams/limit_to_time_step=true Executioner/num_steps=1 Outputs/file_base=limited'
+    requirement = 'The system shall be able to limit the decay rate of the momentum by Manning bed friction to the inverse of the time step size.'
+  []
+  [cfl_thin_film]
+    type = CSVDiff
+    input = friction_decay.i
+    csvdiff = thin_film.csv
+    # Water at rest with a depth of half the default dry_depth: the time step limit is
+    # cfl * dx / sqrt(g h) = 0.5 * 0.25 / sqrt(9.81 * 5e-7) = 56.4405
+    cli_args = 'Variables/h/initial_condition=5e-7 Variables/hu/initial_condition=0 Variables/hv/initial_condition=0 Executioner/num_steps=1 Outputs/file_base=thin_film'
+    requirement = 'The system shall limit the time step size by the CFL condition in cells whose water depth is positive but below the depth at which the velocity is desingularized.'
+  []
+  [jacobian]
+    type = PetscJacobianTester
+    input = jacobian.i
+    requirement = 'The system shall compute the exact Jacobian of the Manning bed friction source of the finite volume shallow water equations, including the coupling to the water depth and to both momentum components.'
+  []
+[]

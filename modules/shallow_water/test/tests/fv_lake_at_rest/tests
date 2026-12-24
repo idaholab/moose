@@ -1,0 +1,30 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVFluxKernel.md SWEFVWallBC.md'
+  # momentum at round-off level compares equal to the zero in the gold files
+  abs_zero = 1e-10
+
+  [lake_at_rest]
+    requirement = 'The system shall preserve a lake at rest, with a constant free surface elevation over the wet cells and zero momentum, on an unstructured triangular mesh with a limited linear reconstruction over'
+    [submerged]
+      type = CSVDiff
+      input = lake_at_rest.i
+      cli_args = 'amplitude=0.1 Outputs/file_base=submerged'
+      csvdiff = submerged.csv
+      detail = 'a submerged bump of the bed, and'
+    []
+    [island]
+      type = CSVDiff
+      input = lake_at_rest.i
+      cli_args = 'amplitude=1.3 Outputs/file_base=island'
+      csvdiff = island.csv
+      detail = 'a bump of the bed that emerges from the water as a dry island.'
+    []
+  []
+  [block_restricted]
+    type = CSVDiff
+    input = block_restricted.i
+    csvdiff = block_restricted_out.csv
+    requirement = 'The system shall preserve a lake at rest with a limited linear reconstruction when the shallow water variables are restricted to a block that borders cells without them.'
+  []
+[]

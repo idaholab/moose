@@ -1,0 +1,19 @@
+[Tests]
+  issues = '#31408'
+  design = shallow_water/index.md
+
+  [still_water_fv_flat_on_flat]
+    type = CSVDiff
+    input = still_water_fv.i
+    csvdiff = still_water_fv_flat_on_flat.csv
+    cli_args = 'surface=flat bathymetry=flat'
+    requirement = 'The system shall preserve a lake at rest over a flat bed with zero momentum using the finite volume discretization.'
+  []
+  [still_water_fv_flat_on_bump]
+    type = CSVDiff
+    input = still_water_fv.i
+    csvdiff = still_water_fv_flat_on_bump.csv
+    cli_args = 'surface=flat bathymetry=bump'
+    requirement = 'The system shall preserve a lake at rest over a variable bathymetry with zero momentum using the well-balanced finite volume face flux and wall boundary condition.'
+  []
+[]

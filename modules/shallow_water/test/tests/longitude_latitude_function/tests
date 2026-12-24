@@ -1,0 +1,11 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWELongitudeLatitudeFunction.md'
+
+  [lon_lat]
+    type = CSVDiff
+    input = lon_lat.i
+    csvdiff = lon_lat_out.csv
+    requirement = 'The system shall evaluate a function of east longitude and latitude at points given in Earth-centered Earth-fixed Cartesian coordinates.'
+  []
+[]

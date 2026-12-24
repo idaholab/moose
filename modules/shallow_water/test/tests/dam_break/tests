@@ -1,0 +1,17 @@
+[Tests]
+  issues = '#31408'
+  design = shallow_water/index.md
+
+  [1d_dam_break_FV]
+    type = CSVDiff
+    input = 1d_dam_break_walled_FV.i
+    csvdiff = 1d_dam_break_walled_FV_out_h_profile_0051.csv
+    requirement = 'The system shall be able to model a 1D dam break between walls using the finite volume discretization with the HLL flux.'
+  []
+  [1d_dam_break_FV_HLLC]
+    type = CSVDiff
+    input = 1d_dam_break_walled_FV_HLLC.i
+    csvdiff = 1d_dam_break_walled_FV_HLLC_out_h_profile_0051.csv
+    requirement = 'The system shall be able to model a 1D dam break between walls using the finite volume discretization with the HLLC flux.'
+  []
+[]

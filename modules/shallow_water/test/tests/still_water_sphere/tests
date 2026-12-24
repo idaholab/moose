@@ -1,0 +1,24 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVFluxKernel.md'
+  # momentum at round-off level compares equal to the zero in the gold files
+  abs_zero = 1e-10
+
+  [lake_at_rest_sphere]
+    requirement = 'The system shall preserve a lake at rest on a spherical surface mesh, with a constant free surface elevation and zero momentum, over'
+    [bump]
+      type = CSVDiff
+      input = lake_at_rest_sphere.i
+      cli_args = 'bathymetry=bump Outputs/file_base=bump'
+      csvdiff = bump.csv
+      detail = 'a single bump of the bed, and'
+    []
+    [rough]
+      type = CSVDiff
+      input = lake_at_rest_sphere.i
+      cli_args = 'bathymetry=rough depth=4 Outputs/file_base=rough'
+      csvdiff = rough.csv
+      detail = 'a ridge with a local bump on a finer mesh.'
+    []
+  []
+[]
