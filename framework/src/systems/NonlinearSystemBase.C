@@ -35,6 +35,8 @@
 #include "TimeKernel.h"
 #include "BoundaryCondition.h"
 #include "DirichletBCBase.h"
+#include "LibmeshDirichletBCBase.h"
+#include "LibmeshDirichletValueFunction.h"
 #include "NodalBCBase.h"
 #include "IntegratedBCBase.h"
 #include "DGKernel.h"
@@ -102,6 +104,8 @@
 #include "libmesh/default_coupling.h"
 #include "libmesh/diagonal_matrix.h"
 #include "libmesh/fe_interface.h"
+#include "libmesh/dirichlet_boundaries.h"
+#include "libmesh/zero_function.h"
 #include "libmesh/petsc_solver_exception.h"
 
 #include <ios>
@@ -244,6 +248,79 @@ NonlinearSystemBase::preInit()
 }
 
 void
+NonlinearSystemBase::addLibmeshDirichletBC(const std::string & bc_name,
+                                           const std::string & name,
+                                           InputParameters & parameters)
+{
+  // libMesh evaluates the prescribed value on every thread of its constraint loop. So each thread
+  // gets its own copy, as it does for a residual object.
+  std::vector<std::shared_ptr<LibmeshDirichletBCBase>> thread_copies;
+  for (const auto tid : make_range(numThreads()))
+    thread_copies.push_back(
+        _factory.create<LibmeshDirichletBCBase>(bc_name, name, parameters, tid));
+  const auto & bc = *thread_copies.front();
+  _has_changing_libmesh_dirichlet_bcs |= !bc.isConstant();
+
+  // Add the boundary before the systems initialize, as for a periodic boundary. Then every
+  // structure that depends on the set of constrained degrees of freedom includes it, such as the
+  // operators of an eigen solve. The objects that prescribe the values, such as Functions, can
+  // evaluate only after their own initialSetup(). So the boundary holds a zero value until
+  // projectLibmeshDirichletValues().
+  //
+  // A residual object on the displaced mesh applies the constraints to its element contributions
+  // with the DofMap of the displaced system, so that DofMap needs the Dirichlet boundary too.
+  // (Displaced assembly only uses the constraint matrices, however, and not the constraint
+  // right-hand-sides. So the displaced DofMap copy will always retain the dummy ZeroFunction
+  // without any loss of correctness.)
+  const libMesh::DirichletBoundary boundary(
+      bc.boundaryIDs(), {bc.variable().number()}, libMesh::ZeroFunction<Number>());
+  _sys.get_dof_map().add_dirichlet_boundary(boundary);
+  if (auto displaced_problem = _fe_problem.getDisplacedProblem())
+    displaced_problem->solverSys(number()).dofMap().add_dirichlet_boundary(boundary);
+
+  _libmesh_dirichlet_bcs.push_back(std::move(thread_copies));
+}
+
+void
+NonlinearSystemBase::projectLibmeshDirichletValues()
+{
+  if (_libmesh_dirichlet_bcs.empty())
+    return;
+
+  // Replace the zero value of each boundary with the prescribed value. libMesh projects it on the
+  // undisplaced mesh. A homogeneous boundary keeps the zero value.
+  auto & dof_map = _sys.get_dof_map();
+  bool have_any_inhomogeneous_bcs = false;
+  for (const auto & thread_copies : _libmesh_dirichlet_bcs)
+  {
+    const auto & bc = *thread_copies.front();
+    if (bc.isHomogeneous())
+      continue;
+    have_any_inhomogeneous_bcs = true;
+    const libMesh::DirichletBoundary boundary(
+        bc.boundaryIDs(), {bc.variable().number()}, LibmeshDirichletValueFunction(thread_copies));
+    dof_map.remove_dirichlet_boundary(boundary);
+    dof_map.add_dirichlet_boundary(boundary);
+  }
+  if (!have_any_inhomogeneous_bcs)
+    return;
+  _sys.time = _fe_problem.time();
+  _sys.reinit_constraints();
+}
+
+void
+NonlinearSystemBase::reinitLibmeshDirichletValues()
+{
+  // A value can depend on postprocessors and scalar variables, which can change while time stays
+  // the same. So reproject on each call. libMesh evaluates a DirichletBoundary at
+  // libMesh::System::time, which nothing else in MOOSE maintains.
+  if (!_has_changing_libmesh_dirichlet_bcs)
+    return;
+  _sys.time = _fe_problem.time();
+  _sys.reinit_dirichlet_constraint_values();
+}
+
+void
 NonlinearSystemBase::reinitMortarFunctors()
 {
   // reinit is called on meshChanged() in FEProblemBase. We could implement meshChanged() instead.
@@ -284,6 +361,11 @@ NonlinearSystemBase::initialSetup()
   TIME_SECTION("nlInitialSetup", 2, "Setting Up Nonlinear System");
 
   SolverSystem::initialSetup();
+
+  // The prescribed values come from objects such as Functions, which can evaluate only after their
+  // own initialSetup(). So MOOSE registers its libMesh Dirichlet boundaries at object construction
+  // and computes their values here.
+  projectLibmeshDirichletValues();
 
   {
     TIME_SECTION("kernelsInitialSetup", 2, "Setting Up Kernels/BCs/Constraints");
@@ -996,6 +1078,12 @@ NonlinearSystemBase::setInitialSolution()
 #endif
 
   _sys.solution->close();
+
+  // Impose the libMesh Dirichlet values at the current time and the other DofMap constraints, as
+  // libMesh does on each Newton iterate
+  reinitLibmeshDirichletValues();
+  _sys.get_dof_map().enforce_constraints_exactly(_sys, _sys.solution.get());
+
   update();
 
   // Set constraint secondary values

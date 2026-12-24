@@ -1,6 +1,8 @@
 [Tests]
-  issues = '#31109'
+  issues = '#31109 #33726'
   design = "Adaptivity.md"
+  # Both cases use FunctionLibmeshDirichletBC. p elevation puts the variables on a HIERARCHIC basis
+  # above first order, where a nodal boundary condition prescribes wrong boundary values.
   [test]
     requirement = "The system shall support hp adaptivity"
     [libmesh]

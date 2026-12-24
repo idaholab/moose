@@ -51,14 +51,6 @@ ImplicitMidpoint::computeTimeDerivatives()
 }
 
 void
-ImplicitMidpoint::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                           const dof_id_type & dof,
-                                           ADReal & /*ad_u_dotdot*/) const
-{
-  computeTimeDerivativeHelper(ad_u_dot, _solution_old(dof));
-}
-
-void
 ImplicitMidpoint::solve()
 {
   Real time_new = _fe_problem.time();

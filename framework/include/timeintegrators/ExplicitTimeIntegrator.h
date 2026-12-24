@@ -65,6 +65,29 @@ protected:
   bool checkLinearConvergence();
 
   /**
+   * Compute the residual of a stage into _explicit_residual, as a Newton solve would at the
+   * initial guess, except that the explicit terms use the old solution:
+   * - The time and non-time residuals use the old solution at the old time. The time derivatives
+   *   differentiate the current solution, see currentSolutionUsedInTimeDerivatives().
+   * - The nodal boundary conditions use the initial guess at the new time. They replace their
+   *   rows of the sum.
+   * @param old_solution The solution at which the method evaluates its explicit terms
+   * @param old_time The time of old_solution
+   * @param new_time The time of the solution that the stage computes
+   */
+  void
+  computeExplicitResidual(const NumericVector<Number> & old_solution, Real old_time, Real new_time);
+
+  /**
+   * @returns The current solution of the libMesh system, which the time derivatives
+   * differentiate. This is what leads to the implicit system with the mass matrix operator. It
+   * holds the initial guess for the single Newton iteratue peformed within the explicit integrator.
+   * The guess is computed from \p NonlinearSystemBase::setInitialSolution() so it includes the
+   * effect of predictors and nodal boundary conditions evaluated at the \emph current time.
+   */
+  const NumericVector<Number> & currentSolutionUsedInTimeDerivatives() const;
+
+  /**
    * @returns the mass matrix tag ID
    */
   virtual TagID massMatrixTagID() const { return _Ke_time_tag; }

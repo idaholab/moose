@@ -42,18 +42,6 @@ CentralDifference::CentralDifference(const InputParameters & parameters)
 }
 
 void
-CentralDifference::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                            const dof_id_type & dof,
-                                            ADReal & ad_u_dotdot) const
-{
-  // Seeds ad_u_dotdot with _ad_dof_values and associated derivatives provided via ad_u_dot from
-  // MooseVariableData
-  ad_u_dotdot = ad_u_dot;
-
-  computeTimeDerivativeHelper(ad_u_dot, ad_u_dotdot, _solution_old(dof), _solution_older(dof));
-}
-
-void
 CentralDifference::initialSetup()
 {
   ActuallyExplicitEuler::initialSetup();
@@ -80,8 +68,8 @@ CentralDifference::computeTimeDerivatives()
   auto & u_dot = *_sys.solutionUDot();
   auto & u_dotdot = *_sys.solutionUDotDot();
 
-  u_dot = *_solution;
-  u_dotdot = *_solution;
+  u_dot = currentSolutionUsedInTimeDerivatives();
+  u_dotdot = currentSolutionUsedInTimeDerivatives();
 
   // Computing derivatives
   computeTimeDerivativeHelper(u_dot, u_dotdot, _solution_old, _solution_older);
