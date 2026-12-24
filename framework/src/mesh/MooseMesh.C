@@ -57,6 +57,7 @@
 #include "libmesh/mesh_refinement.h"
 #include "libmesh/quadrature.h"
 #include "libmesh/boundary_info.h"
+#include "libmesh/periodic_boundary.h"
 #include "libmesh/periodic_boundaries.h"
 #include "libmesh/quadrature_gauss.h"
 #include "libmesh/point_locator_base.h"
@@ -76,6 +77,70 @@ template <typename T, typename U>
 using ResultItem = std::pair<T, U>;
 }
 #endif
+
+namespace multiPeriodicBoundaries
+{
+
+/**
+ * Interpret a periodic boundary as a plain translation. Only translational periodic boundaries
+ * without a variable transformation matrix are suppoorted for Finite Volume elements.
+ *
+ * @param pb The periodic boundary to interpret
+ * @return A pointer to the boundary as a libMesh::PeriodicBoundary if it is a plain translation,
+ * or nullptr if it is another type of periodic boundary or has a variable transformation matrix
+ */
+const libMesh::PeriodicBoundary *
+asTranslation(const libMesh::PeriodicBoundaryBase & pb)
+{
+  const auto * const translation = dynamic_cast<const libMesh::PeriodicBoundary *>(&pb);
+  // A variable transformation matrix is not handled by the finite volume code
+  return (translation && !translation->has_transformation_matrix()) ? translation : nullptr;
+}
+
+/**
+ * Check whether two sets of periodic boundaries, e.g. those of two different systems, describe
+ * the same periodicity. They are considered the same if they hold the same number of boundaries,
+ * and if every boundary in \p a has a counterpart in \p b with the same boundary ID, the same
+ * paired boundary and the same transformation. The transformations are compared through the
+ * images of a few probe points (the origin and the three unit points), which is sufficient for
+ * affine transformations such as translations.
+ *
+ * @param a The first set of periodic boundaries
+ * @param b The second set of periodic boundaries, compared against \p a
+ * @return True if both sets describe the same periodic boundaries, false otherwise
+ */
+bool
+samePeriodicBoundaries(const libMesh::PeriodicBoundaries & a, const libMesh::PeriodicBoundaries & b)
+{
+
+  if (a.size() != b.size())
+    return false;
+
+  for (const auto & [id, pb_a] : a)
+  {
+    const auto * const pb_b = b.boundary(id);
+    if (!pb_b)
+      return false;
+
+    // 1. Supported type
+    const auto * const ta = asTranslation(*pb_a);
+    const auto * const tb = asTranslation(*pb_b);
+    if (!ta || !tb)
+      return false;
+
+    // 2. Same attributes
+    if (ta->myboundary != tb->myboundary || ta->pairedboundary != tb->pairedboundary)
+      return false;
+
+    // The translation vector is protected; the image of the origin is exactly that vector
+    const Point origin;
+    if (!ta->get_corresponding_pos(origin).relative_fuzzy_equals(tb->get_corresponding_pos(origin),
+                                                                 libMesh::TOLERANCE))
+      return false;
+  }
+  return true;
+}
+}
 
 const std::array<bool, 3> MooseMesh::periodic_dim_default{false, false, false};
 
@@ -3889,6 +3954,144 @@ MooseMesh::getPointLocator() const
   return getMesh().sub_point_locator();
 }
 
+bool
+MooseMesh::hasPeriodicBoundaries() const
+{
+  const libMesh::PeriodicBoundaries * pbs = nullptr;
+  {
+    auto & fep = _app.feProblem();
+    for (const auto i : make_range(fep.numSolverSystems()))
+    {
+      const auto * const p = fep.getSolverSystem(i).dofMap().get_periodic_boundaries();
+      if (!p || p->empty())
+        continue;
+      if (pbs && !multiPeriodicBoundaries::samePeriodicBoundaries(*pbs, *p))
+        mooseError("FV periodic boundaries must be identical across solver systems. ");
+      pbs = p;
+    }
+  }
+  if (pbs)
+  {
+    mooseInfo("Periodic BCs detected. ");
+    return true;
+  }
+  else
+  {
+    return false;
+  };
+}
+
+const libMesh::PeriodicBoundaries *
+MooseMesh::getPeriodicBoundaries() const
+{
+  const libMesh::PeriodicBoundaries * pbs = nullptr;
+  auto & fep = _app.feProblem();
+  for (const auto i : make_range(fep.numSolverSystems()))
+  {
+    const auto * const p = fep.getSolverSystem(i).dofMap().get_periodic_boundaries();
+    if (!p || p->empty())
+      continue;
+    if (pbs && !multiPeriodicBoundaries::samePeriodicBoundaries(*pbs, *p))
+      mooseError("FV periodic boundaries must be identical across solver systems. ");
+    pbs = p;
+  };
+  return pbs;
+}
+
+MooseMesh::PeriodicNeighborInfo
+MooseMesh::findPeriodicNeighbor(const Elem & elem,
+                                const unsigned int side,
+                                const libMesh::PeriodicBoundaries & pbs,
+                                libMesh::PointLocatorBase & point_locator) const
+{
+  PeriodicNeighborInfo out;
+
+  if (elem.neighbor_ptr(side))
+    return out;
+
+  std::vector<boundary_id_type> bids;
+  getMesh().get_boundary_info().boundary_ids(&elem, side, bids);
+
+  for (const auto bid : bids)
+  {
+    const auto * const pb = pbs.boundary(bid);
+    if (!pb)
+      continue;
+
+    const auto * const inv_pb = pbs.boundary(pb->pairedboundary);
+    if (!inv_pb)
+      mooseError("Periodic boundary ",
+                 bid,
+                 " has no inverse entry; register pairs through "
+                 "DofMap::add_periodic_boundary");
+
+    const Elem * const nb = elem.topological_neighbor(side, getMesh(), point_locator, &pbs);
+
+    if (!nb || nb == libMesh::remote_elem)
+    {
+      if (elem.processor_id() == processor_id())
+        mooseError("Could not find the periodic neighbor of element ",
+                   elem.id(),
+                   " across side ",
+                   side,
+                   " (boundary '",
+                   getBoundaryString(bid),
+                   "'). On a distributed mesh "
+                   "this means the element across the periodic boundary is not ghosted.");
+      return out;
+    }
+    if (!nb->active())
+      mooseError("Element ",
+                 elem.id(),
+                 " faces a refined element across periodic boundary '",
+                 getBoundaryString(bid),
+                 "'; refinement mismatch across periodic boundaries "
+                 "is not supported for finite volume.");
+
+    out.neighbor = nb;
+    out.my_id = bid;
+    out.paired_id = pb->pairedboundary;
+    out.translated_centroid = inv_pb->get_corresponding_pos(nb->vertex_average());
+
+    libMesh::ElemSideBuilder side_builder;
+    const Point xf_image = pb->get_corresponding_pos(side_builder(elem, side).vertex_average());
+    for (const auto ns : nb->side_index_range())
+    {
+      if (nb->neighbor_ptr(ns))
+        continue;
+      if (!getMesh().get_boundary_info().has_boundary_id(nb, ns, out.paired_id))
+        continue;
+      if (side_builder(*nb, ns).contains_point(xf_image, libMesh::TOLERANCE))
+      {
+        out.neighbor_side = ns;
+        break;
+      }
+    }
+    if (out.neighbor_side == libMesh::invalid_uint)
+      mooseError("Periodic neighbor ",
+                 nb->id(),
+                 " of element ",
+                 elem.id(),
+                 " side ",
+                 side,
+                 " has no side on boundary '",
+                 getBoundaryString(out.paired_id),
+                 "' containing the image of the face centroid; the periodic surfaces are not "
+                 "conforming under the given transformation.");
+    return out;
+  }
+  return out;
+}
+
+const Elem *
+MooseMesh::periodicNeighbor(const Elem & elem, const unsigned int side) const
+{
+  const FaceInfo * const fi = faceInfo(&elem, side);
+  if (!fi || !fi->isPeriodic())
+    return nullptr;
+  return (&fi->elem() == &elem) ? fi->neighborPtr() : &fi->elem();
+}
+
 void
 MooseMesh::buildFiniteVolumeInfo() const
 {
@@ -3925,6 +4128,28 @@ MooseMesh::buildFiniteVolumeInfo() const
   auto begin = getMesh().active_elements_begin();
   auto end = getMesh().active_elements_end();
 
+  // We extract the libMesh::PeriodicBoundaries instance
+  const libMesh::PeriodicBoundaries * pbs = nullptr;
+  {
+    auto & fep = _app.feProblem();
+    for (const auto i : make_range(fep.numSolverSystems()))
+    {
+      const auto * const p = fep.getSolverSystem(i).dofMap().get_periodic_boundaries();
+      if (!p || p->empty())
+        continue;
+      if (pbs && !multiPeriodicBoundaries::samePeriodicBoundaries(*pbs, *p))
+        mooseError("FV periodic boundaries must be identical across solver systems. ");
+      pbs = p;
+    }
+  }
+
+  std::unique_ptr<libMesh::PointLocatorBase> point_locator;
+  if (pbs)
+  {
+    point_locator = getPointLocator();
+    point_locator->enable_out_of_mesh_mode(); // return nullptr instead of erroring
+  }
+
   // We prepare a map connecting the Elem* and the corresponding ElemInfo
   // for the active elements.
   _elem_to_elem_info.reserve(nActiveLocalElem());
@@ -3947,6 +4172,15 @@ MooseMesh::buildFiniteVolumeInfo() const
     {
       // get the neighbor element
       const Elem * neighbor = elem->neighbor_ptr(side);
+      PeriodicNeighborInfo periodic;
+
+      // If pbs has some value, we extract the neighbor's periodic data as
+      // instance of PeriodicNeighborInfo
+      if (!neighbor && pbs)
+      {
+        periodic = findPeriodicNeighbor(*elem, side, *pbs, *point_locator);
+        neighbor = periodic.neighbor;
+      }
 
       // Check if the FaceInfo shall belong to the element. If yes,
       // create and initialize the FaceInfo. We need this to ensure that
@@ -3964,8 +4198,7 @@ MooseMesh::buildFiniteVolumeInfo() const
 
         auto & fi = _all_face_info.back();
 
-        // get all the sidesets that this face is contained in and cache them
-        // in the face info.
+        // get all the sidesets that this face is contained in and cache them in the face info.
         std::set<boundary_id_type> & boundary_ids = fi.boundaryIDs();
         boundary_ids.clear();
 
@@ -3974,19 +4207,30 @@ MooseMesh::buildFiniteVolumeInfo() const
         // cell and use it to compute the weights corresponding to the faceInfo.
         if (!neighbor || neighbor == libMesh::remote_elem)
           fi.computeBoundaryCoefficients();
+        else if (periodic)
+          fi.computePeriodicCoefficients(&_elem_to_elem_info[neighbor->id()],
+                                         periodic.translated_centroid,
+                                         periodic.neighbor_side);
         else
           fi.computeInternalCoefficients(&_elem_to_elem_info[neighbor->id()]);
 
-        auto lit = side_map.find(Keytype(&fi.elem(), fi.elemSideID()));
-        if (lit != side_map.end())
-          boundary_ids.insert(lit->second.begin(), lit->second.end());
+        // Cache the sidesets this face belongs to. The two sidesets of a periodic pair are kept
+        // apart from the regular boundary ids, so the face is not treated as a boundary
+        const auto is_periodic_id = [&periodic](const boundary_id_type id)
+        { return periodic && (id == periodic.my_id || id == periodic.paired_id); };
 
-        if (fi.neighborPtr())
+        const auto cache_side_ids = [&](const Elem * const side_elem, const unsigned int side_id)
         {
-          auto rit = side_map.find(Keytype(fi.neighborPtr(), fi.neighborSideID()));
-          if (rit != side_map.end())
-            boundary_ids.insert(rit->second.begin(), rit->second.end());
-        }
+          const auto it = side_map.find(Keytype(side_elem, side_id));
+          if (it == side_map.end())
+            return;
+          for (const auto id : it->second)
+            (is_periodic_id(id) ? fi.periodicBoundaryIDs() : boundary_ids).insert(id);
+        };
+
+        cache_side_ids(&fi.elem(), fi.elemSideID());
+        if (fi.neighborPtr())
+          cache_side_ids(fi.neighborPtr(), fi.neighborSideID());
       }
     }
   }
@@ -4007,6 +4251,10 @@ MooseMesh::buildFiniteVolumeInfo() const
 #endif
         _elem_side_to_face_info.emplace(std::make_pair(elem, side), &fi);
     mooseAssert(pair_it.second, "We should be adding unique FaceInfo objects.");
+
+    // We add the face info with periodic boundaries first
+    if (fi.isPeriodic())
+      _elem_side_to_face_info.emplace(std::make_pair(fi.neighborPtr(), fi.neighborSideID()), &fi);
 
     // We will add the faces on processor boundaries to the list of face infos on each
     // associated processor.
