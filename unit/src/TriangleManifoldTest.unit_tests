@@ -22,6 +22,12 @@
     unit_test = TriangleManifoldTest.sidenessOnEdge
     requirement = 'The system shall classify a point on an edge of a closed manifold composed of first-order triangular elements as on the surface.'
   []
+  [nested_shell_parity]
+    type = GoogleTest
+    unit_test = TriangleManifoldTest.nestedShellParity
+    issues = '#34654'
+    requirement = 'The system shall classify points in the cavity and material of nested closed triangular shells independently of the facet winding of either shell.'
+  []
   [multiple_crossings]
     type = GoogleTest
     unit_test = TriangleManifoldTest.multiCrossingTwoCubes
