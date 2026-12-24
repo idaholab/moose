@@ -191,7 +191,7 @@ ComputeUserObjectsThread::getBoundaryMaterialReinitCache(const BoundaryID bnd_id
   add_material_consumers(userobjs);
   add_material_consumers(_domain_objs);
   getRequiredBoundaryMaterials(
-      material_consumers, bnd_id, subdomain_id, cache.block, cache.boundary);
+      material_consumers, bnd_id, subdomain_id, cache.block_restricted, cache.boundary_restricted);
   return cache;
 }
 
@@ -276,14 +276,17 @@ ComputeUserObjectsThread::getInterfaceMaterialReinitCache(
     for (const auto & material : interface_materials.getActiveBoundaryObjects(bnd_id, _tid))
       add_material_consumer(material.get());
 
-  getRequiredBoundaryMaterials(
-      material_consumers, bnd_id, subdomain_id, cache.primary.block, cache.primary.boundary);
+  getRequiredBoundaryMaterials(material_consumers,
+                               bnd_id,
+                               subdomain_id,
+                               cache.primary.block_restricted,
+                               cache.primary.boundary_restricted);
 
   getRequiredBoundaryMaterials(material_consumers,
                                bnd_id,
                                neighbor_subdomain_id,
-                               cache.neighbor.block,
-                               cache.neighbor.boundary,
+                               cache.neighbor.block_restricted,
+                               cache.neighbor.boundary_restricted,
                                /*neighbor=*/true);
 
   return cache;
@@ -327,8 +330,8 @@ ComputeUserObjectsThread::onBoundary(const Elem * elem,
   // TODO: Explore whether stateful material property data needs to be swapped in user object
   // loops by changing swap_stateful=false in the following calls.
   _fe_problem.reinitMaterialsFaceOnBoundary(
-      bnd_id, elem->subdomain_id(), _tid, true, &required_mats.block);
-  _fe_problem.reinitMaterialsBoundary(bnd_id, _tid, true, &required_mats.boundary);
+      bnd_id, elem->subdomain_id(), _tid, true, &required_mats.block_restricted);
+  _fe_problem.reinitMaterialsBoundary(bnd_id, _tid, true, &required_mats.boundary_restricted);
 
   for (const auto & uo : userobjs)
     uo->execute();
@@ -443,16 +446,17 @@ ComputeUserObjectsThread::onInterface(const Elem * elem, unsigned int side, Boun
 
   SwapBackSentinel face_sentinel(_fe_problem, &FEProblem::swapBackMaterialsFace, _tid);
   _fe_problem.reinitMaterialsFaceOnBoundary(
-      bnd_id, elem->subdomain_id(), _tid, true, &required_mats.primary.block);
-  _fe_problem.reinitMaterialsBoundary(bnd_id, _tid, true, &required_mats.primary.boundary);
+      bnd_id, elem->subdomain_id(), _tid, true, &required_mats.primary.block_restricted);
+  _fe_problem.reinitMaterialsBoundary(
+      bnd_id, _tid, true, &required_mats.primary.boundary_restricted);
 
   SwapBackSentinel neighbor_sentinel(_fe_problem, &FEProblem::swapBackMaterialsNeighbor, _tid);
   _fe_problem.reinitMaterialsNeighborOnBoundary(bnd_id,
                                                 neighbor->subdomain_id(),
                                                 _tid,
                                                 true,
-                                                &required_mats.neighbor.block,
-                                                &required_mats.neighbor.boundary);
+                                                &required_mats.neighbor.block_restricted,
+                                                &required_mats.neighbor.boundary_restricted);
   // Has to happen after face and neighbor properties have been computed. Note that we don't use
   // a sentinel here because FEProblem::swapBackMaterialsFace is going to handle face materials,
   // boundary materials, and interface materials (e.g. it queries the boundary material data

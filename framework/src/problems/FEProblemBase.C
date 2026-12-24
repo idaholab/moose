@@ -4338,7 +4338,7 @@ FEProblemBase::getMaterial(std::string name,
   if (type == Moose::NEIGHBOR_MATERIAL_DATA)
   {
     // A neighbor-only material keeps its input name, even if it ends in "_neighbor".
-    // Only copies of block and two-sided boundary materials get the suffix.
+    // Only generated neighbor copies get the suffix.
     const auto copy_name = name + "_neighbor";
     for (const auto & material : _all_materials[type].getActiveObjects(tid))
     {
@@ -4525,8 +4525,8 @@ FEProblemBase::addMaterialHelper(std::vector<MaterialWarehouse *> warehouses,
     if (!neighbor_only)
       material = _factory.create<MaterialBase>(mat_name, name, parameters, tid);
 
-    // Block materials have face and neighbor copies. Boundary materials need only the selected
-    // sides.
+    // Block-restricted materials have face and neighbor copies. Create boundary-restricted
+    // materials only on the requested sides.
     // TODO: Only create the block copies when face materials are needed (e.g. FV or DG).
     const bool block = material && !material->boundaryRestricted() &&
                        !dynamic_cast<FunctorMaterial *>(material.get());
@@ -4734,7 +4734,7 @@ FEProblemBase::reinitMaterialsNeighborOnBoundary(
   {
     reinitMaterialsNeighbor(blk_id, tid, swap_stateful, reinit_block_mats);
 
-    // Use the same neighbor data and state swap as the block materials.
+    // Use the same neighbor data and state swap as the block-restricted materials.
     reinitBoundaryRestrictedMaterials(
         *this, Moose::NEIGHBOR_MATERIAL_DATA, boundary_id, tid, reinit_boundary_mats);
   }
@@ -10006,8 +10006,8 @@ FEProblemBase::checkInterfaceMaterials()
     }
   }
 
-  // Block materials register on ANY_BOUNDARY_ID. A property must be available on
-  // every connected block on the requested side, not just somewhere on the mesh.
+  // Block-restricted materials register on ANY_BOUNDARY_ID. The property must be available
+  // on every connected block on the requested side.
   for (const auto bid : interfaces)
   {
     const auto check_side = [&](const auto & blocks, const auto & requests, const bool neighbor)
@@ -10018,8 +10018,8 @@ FEProblemBase::checkInterfaceMaterials()
           _all_materials[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::FACE_MATERIAL_DATA];
       const auto boundary_name = _mesh.getBoundaryString(bid);
 
-      // A boundary material overrides a block material with the same property name, so only
-      // multiple boundary suppliers on the same side conflict.
+      // A boundary-restricted material takes precedence over a block-restricted material.
+      // Only multiple boundary-restricted suppliers on the same side conflict.
       std::map<std::string, const MaterialBase *> boundary_supplied;
       if (boundary.hasActiveBoundaryObjects(bid, 0))
         for (const auto & mat : boundary.getActiveBoundaryObjects(bid, 0))

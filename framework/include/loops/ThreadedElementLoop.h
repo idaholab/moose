@@ -59,13 +59,13 @@ public:
 protected:
   void prepareElement(const Elem * elem);
   void clearVarsAndMaterials();
-  /// Resolve block and boundary materials on the primary or neighbor side of a face.
+  /// Group the materials required on one side of a face by block and boundary restriction.
   void getRequiredBoundaryMaterials(
       const std::vector<const MaterialPropertyInterface *> & material_consumers,
       BoundaryID bnd_id,
       SubdomainID subdomain_id,
-      std::deque<MaterialBase *> & required_block_materials,
-      std::deque<MaterialBase *> & required_boundary_materials,
+      std::deque<MaterialBase *> & required_block_restricted_materials,
+      std::deque<MaterialBase *> & required_boundary_restricted_materials,
       bool neighbor = false) const;
   FEProblemBase & _fe_problem;
 
@@ -212,12 +212,12 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
     const std::vector<const MaterialPropertyInterface *> & material_consumers,
     const BoundaryID bnd_id,
     const SubdomainID subdomain_id,
-    std::deque<MaterialBase *> & required_block_materials,
-    std::deque<MaterialBase *> & required_boundary_materials,
+    std::deque<MaterialBase *> & required_block_restricted_materials,
+    std::deque<MaterialBase *> & required_boundary_restricted_materials,
     const bool neighbor) const
 {
-  required_block_materials.clear();
-  required_boundary_materials.clear();
+  required_block_restricted_materials.clear();
+  required_boundary_restricted_materials.clear();
 
   std::unordered_set<unsigned int> needed_face_props;
   for (const auto * const consumer : material_consumers)
@@ -227,23 +227,22 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
   }
 
   const auto & warehouse = _fe_problem.getRegularMaterialsWarehouse();
-  const auto & boundary_materials =
+  const auto & boundary_warehouse =
       warehouse[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::BOUNDARY_MATERIAL_DATA];
-  // Resolve boundary materials first. A boundary material can depend on a property supplied by a
-  // face material, while a property supplied by the boundary-material chain does not also need a
-  // face producer.
+  // Resolve boundary-restricted materials first. They can depend on properties supplied by
+  // block-restricted materials on this side.
   if (!material_consumers.empty() &&
-      boundary_materials.hasActiveBoundaryObjects(bnd_id, this->_tid))
-    required_boundary_materials = MaterialBase::buildRequiredMaterials(
-        material_consumers, boundary_materials.getActiveBoundaryObjects(bnd_id, this->_tid), true);
-  for (const auto * const material : required_boundary_materials)
+      boundary_warehouse.hasActiveBoundaryObjects(bnd_id, this->_tid))
+    required_boundary_restricted_materials = MaterialBase::buildRequiredMaterials(
+        material_consumers, boundary_warehouse.getActiveBoundaryObjects(bnd_id, this->_tid), true);
+  for (const auto * const material : required_boundary_restricted_materials)
   {
     const auto & dependencies = material->getMatPropDependencies();
     needed_face_props.insert(dependencies.begin(), dependencies.end());
   }
-  // The boundary-material chain has already satisfied these properties. Removing them prevents a
-  // face material that happens to declare the same property from being selected unnecessarily.
-  for (const auto * const material : required_boundary_materials)
+  // Only request properties from block-restricted materials if the boundary-restricted
+  // materials do not already supply them.
+  for (const auto * const material : required_boundary_restricted_materials)
     for (const auto supplied_prop : material->getSuppliedPropIDs())
       needed_face_props.erase(supplied_prop);
 
@@ -254,14 +253,14 @@ ThreadedElementLoop<RangeType>::getRequiredBoundaryMaterials(
   };
   if (!needed_face_props.empty())
   {
-    const auto & face_materials =
+    const auto & face_warehouse =
         warehouse[neighbor ? Moose::NEIGHBOR_MATERIAL_DATA : Moose::FACE_MATERIAL_DATA];
-    if (face_materials.hasActiveBlockObjects(subdomain_id, this->_tid))
+    if (face_warehouse.hasActiveBlockObjects(subdomain_id, this->_tid))
     {
       const MaterialDependencyConsumer face_consumer{needed_face_props};
       const std::vector<const MaterialDependencyConsumer *> face_consumers{&face_consumer};
-      required_block_materials = MaterialBase::buildRequiredMaterials(
-          face_consumers, face_materials.getActiveBlockObjects(subdomain_id, this->_tid), true);
+      required_block_restricted_materials = MaterialBase::buildRequiredMaterials(
+          face_consumers, face_warehouse.getActiveBlockObjects(subdomain_id, this->_tid), true);
     }
   }
 }
