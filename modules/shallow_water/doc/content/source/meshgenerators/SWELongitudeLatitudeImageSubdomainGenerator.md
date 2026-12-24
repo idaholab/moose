@@ -18,6 +18,13 @@ level has the pixel value 11000:
 
 !listing modules/shallow_water/examples/ocean_tide/ocean_tide_base.i block=Mesh
 
+On a refined mesh the image is sampled at the active elements, and each parent element takes the
+smallest subdomain ID among its active descendants. The graded ocean tide example uses the
+generator in this way, first to mark the elements to refine toward shallow water and the coast
+and then to separate the ocean from the land on the refined mesh:
+
+!listing modules/shallow_water/examples/ocean_tide/ocean_tide_graded.i block=Mesh
+
 !syntax parameters /Mesh/SWELongitudeLatitudeImageSubdomainGenerator
 
 !syntax inputs /Mesh/SWELongitudeLatitudeImageSubdomainGenerator

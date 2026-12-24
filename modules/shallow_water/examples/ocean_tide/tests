@@ -1,6 +1,6 @@
 [Tests]
   issues = '#31408'
-  design = 'SWEFVTidalForce.md SWELongitudeLatitudeFunction.md'
+  design = 'SWEFVTidalForce.md SWELongitudeLatitudeFunction.md SWELongitudeLatitudeImageSubdomainGenerator.md'
 
   [ocean_tide]
     requirement = 'The system shall provide an example of the tides of the global ocean over realistic bathymetry, driven by the tide-generating forces of the Sun and the Moon, with'
@@ -9,14 +9,21 @@
       input = ocean_tide.i
       check_input = true
       capabilities = 'vtk'
-      detail = 'explicit and'
+      detail = 'explicit time integration,'
     []
     [implicit]
       type = RunApp
       input = ocean_tide_implicit.i
       check_input = true
       capabilities = 'vtk'
-      detail = 'implicit time integration.'
+      detail = 'implicit time integration, and'
+    []
+    [graded]
+      type = RunApp
+      input = ocean_tide_graded.i
+      check_input = true
+      capabilities = 'vtk'
+      detail = 'a mesh refined toward shallow water and the coast.'
     []
   []
 []

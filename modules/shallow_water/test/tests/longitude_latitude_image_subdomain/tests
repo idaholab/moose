@@ -11,4 +11,13 @@
     recover = false
     requirement = 'The system shall assign subdomain IDs to the elements of a sphere surface mesh from an image in east longitude and latitude.'
   []
+  [refined]
+    type = Exodiff
+    input = refined.i
+    cli_args = '--mesh-only'
+    exodiff = refined_in.e
+    capabilities = 'vtk'
+    recover = false
+    requirement = 'The system shall assign subdomain IDs from an image to the active elements of a refined mesh and give their parent elements one of the IDs of their descendants, so that side sets between subdomains follow the active elements.'
+  []
 []

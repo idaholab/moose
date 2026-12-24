@@ -11,6 +11,7 @@
 
 #include "libmesh/elem.h"
 
+#include <algorithm>
 #include <cmath>
 
 registerMooseObject("ShallowWaterApp", SWELongitudeLatitudeImageSubdomainGenerator);
@@ -52,6 +53,22 @@ SWELongitudeLatitudeImageSubdomainGenerator::generate()
         std::atan2(p(1), p(0)) / degree, std::atan2(p(2), std::hypot(p(0), p(1))) / degree, 0);
     elem->subdomain_id() = static_cast<subdomain_id_type>(std::round(sample(lon_lat)));
   }
+
+  // On a refined mesh an inactive parent takes the smallest ID among its active descendants.
+  // Generators that compare an element with its neighbor of the same level, such as
+  // SideSetsBetweenSubdomainsGenerator, would otherwise see the ID the parent had before it was
+  // refined.
+  std::vector<const Elem *> family;
+  for (auto & elem : mesh->element_ptr_range())
+    if (!elem->active())
+    {
+      family.clear();
+      elem->active_family_tree(family);
+      auto id = family.front()->subdomain_id();
+      for (const auto * const descendant : family)
+        id = std::min(id, descendant->subdomain_id());
+      elem->subdomain_id() = id;
+    }
 
   // Subdomain IDs changed, so cached element data such as the set of mesh subdomains is stale
   mesh->unset_has_cached_elem_data();
