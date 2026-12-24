@@ -7,7 +7,9 @@
     input = test.py
     test_case = TestGeostrophicSphere.testUpwind
     required_python_packages = 'pandas numpy'
-    capabilities = 'installation_type=in_tree'
+    # the finest of the three meshes takes minutes in a debug build; the regression tests on
+    # the sphere cover that build
+    capabilities = 'installation_type=in_tree & method!=dbg'
     max_threads = 1
     requirement = 'The system shall converge in the L1 norm of the water depth and the momentum to a steady geostrophic flow on a rotating sphere under mesh refinement, using the finite volume discretization with a Cartesian momentum vector on a surface mesh.'
   []

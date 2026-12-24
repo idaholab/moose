@@ -1,0 +1,35 @@
+[Tests]
+  design = 'SWEFVTidalForce.md'
+  issues = '#31408'
+
+  [epoch]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.epoch
+    requirement = 'The system shall convert a date and time with a time zone offset to seconds since the Unix epoch and to a Julian date, and report an error for a malformed date.'
+  []
+  [sidereal_time]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.siderealTime
+    requirement = 'The system shall compute the Greenwich mean sidereal time of a Julian date.'
+  []
+  [sun]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.sun
+    requirement = 'The system shall compute the right ascension, declination and distance of the Sun for a Julian date.'
+  []
+  [moon]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.moon
+    requirement = 'The system shall compute the right ascension and declination of the Moon for a Julian date.'
+  []
+  [earth_fixed_direction]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.earthFixedDirection
+    requirement = 'The system shall compute the direction to the Sun in an Earth-fixed frame with the Greenwich meridian on the +x axis.'
+  []
+  [tidal_acceleration]
+    type = GoogleTest
+    unit_test = SWEAstronomyTest.tidalAcceleration
+    requirement = 'The system shall compute the tidal acceleration that a distant body exerts at a point on the surface of the Earth.'
+  []
+[]

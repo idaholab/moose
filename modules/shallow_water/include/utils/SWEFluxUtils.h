@@ -222,10 +222,14 @@ numericalFlux(const State<T> & left,
 
     if (type == FluxType::HLLC)
     {
-      // speed of the contact wave; the denominator is negative whenever one side is wet
-      const T s_star = (sl * right.h * (unr - sr) - sr * left.h * (unl - sl)) /
-                       (right.h * (unr - sr) - left.h * (unl - sl));
-      f[2] = f[0] * (MetaPhysicL::raw_value(s_star) >= 0 ? utl : utr);
+      // The speed of the contact wave,
+      //   (sl h_r (unr - sr) - sr h_l (unl - sl)) / (h_r (unr - sr) - h_l (unl - sl)),
+      // enters only through its sign. Its denominator is negative whenever one side is wet, so
+      // the sign of the numerator decides, without a division whose denominator underflows to
+      // zero for vanishing depths.
+      const Real s_star_numerator =
+          MetaPhysicL::raw_value(sl * right.h * (unr - sr) - sr * left.h * (unl - sl));
+      f[2] = f[0] * (s_star_numerator <= 0 ? utl : utr);
     }
   }
 
