@@ -13,29 +13,78 @@
 #include "MooseVariableFE.h"
 #include "SystemBase.h"
 
+#include "libmesh/dof_map.h"
+#include "libmesh/fe_interface.h"
+
 namespace Moose
 {
 namespace Mortar
 {
-ADPoint
-nodalCoordinate(const Node & node, const std::array<const MooseVariable *, 3> & disp_vars)
+void
+addNodalSolnDerivatives(const DofMap & dof_map,
+                        const Elem & elem,
+                        const unsigned int node_index,
+                        const unsigned int var_num,
+                        const unsigned int direction,
+                        ADPoint & point)
 {
+  const auto & fe_type = dof_map.variable_type(var_num);
+  mooseAssert(fe_type.family == LAGRANGE,
+              "Only LAGRANGE displacements displace nodes without degrees of freedom");
+  std::vector<dof_id_type> dof_indices;
+  dof_map.dof_indices(&elem, dof_indices, var_num);
+  // nodal_soln is linear in the element degrees of freedom, so its value for a unit degree of
+  // freedom is the derivative of the node position with respect to that degree of freedom
+  std::vector<Number> unit_soln(dof_indices.size(), 0), nodal_soln;
+  for (const auto j : index_range(dof_indices))
+  {
+    unit_soln[j] = 1;
+    FEInterface::nodal_soln(elem.dim(), fe_type, &elem, unit_soln, nodal_soln);
+    unit_soln[j] = 0;
+    if (nodal_soln[node_index] != 0)
+      Moose::derivInsert(point(direction).derivatives(), dof_indices[j], nodal_soln[node_index]);
+  }
+}
+
+ADPoint
+nodalCoordinate(
+    const Elem & face,
+    const unsigned int node_index,
+    const SystemBase & sys,
+    const std::vector<std::pair<unsigned int, unsigned short>> & disp_numbers_and_directions)
+{
+  const auto sys_num = sys.number();
+  const Node & node = face.node_ref(node_index);
+  // A lower-dimensional mortar face carries no displacement degrees of freedom, so the node is
+  // displaced as a node of the interior parent. A surface element without one carries them itself.
+  const Elem & dof_elem = face.interior_parent() ? *face.interior_parent() : face;
   ADPoint point = node;
-
-  for (const auto component : index_range(disp_vars))
-    if (const auto * const variable = disp_vars[component])
-    {
-      const auto sys_num = variable->sys().number();
-      const auto var_num = variable->number();
-      // Enriched elements can have mapping nodes without independent displacement degrees of
-      // freedom. Their positions enter the geometric map, but they contribute no independent
-      // displacement derivative.
-      if (node.n_dofs(sys_num, var_num))
-        Moose::derivInsert(
-            point(component).derivatives(), node.dof_number(sys_num, var_num, 0), 1.0);
-    }
-
+  for (const auto & [var_num, direction] : disp_numbers_and_directions)
+    if (node.n_dofs(sys_num, var_num))
+      Moose::derivInsert(point(direction).derivatives(), node.dof_number(sys_num, var_num, 0), 1.);
+    else if (sys.dofMap().variable(var_num).active_on_subdomain(dof_elem.subdomain_id()))
+      addNodalSolnDerivatives(
+          sys.dofMap(), dof_elem, dof_elem.get_node_index(&node), var_num, direction, point);
   return point;
+}
+
+ADPoint
+nodalCoordinate(const Elem & face,
+                const unsigned int node_index,
+                const std::array<const MooseVariable *, 3> & disp_vars)
+{
+  const SystemBase * sys = nullptr;
+  std::vector<std::pair<unsigned int, unsigned short>> disp_numbers_and_directions;
+  for (const auto direction : index_range(disp_vars))
+    if (const auto * const variable = disp_vars[direction])
+    {
+      mooseAssert(!sys || sys == &variable->sys(),
+                  "The displacement variables must belong to the same system");
+      sys = &variable->sys();
+      disp_numbers_and_directions.emplace_back(variable->number(), direction);
+    }
+  mooseAssert(sys, "There must be at least one displacement variable");
+  return nodalCoordinate(face, node_index, *sys, disp_numbers_and_directions);
 }
 
 bool
@@ -79,8 +128,8 @@ ADNodalFrames::normal(const AutomaticMortarGeneration & amg,
   if (!do_derivatives)
     return _normals.emplace(&node, stored_normal).first->second;
 
-  amg.computeADNodalNormals([this](const Node & coordinate_node)
-                            { return nodalCoordinate(coordinate_node, _disp_vars); },
+  amg.computeADNodalNormals([this](const Elem & face, const unsigned int node_index)
+                            { return nodalCoordinate(face, node_index, _disp_vars); },
                             _normals);
   return libmesh_map_find(_normals, &node);
 }

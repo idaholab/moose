@@ -6,12 +6,16 @@
                   'displacement variables, consistently with the displacement field, for'
     [tet14]
       type = CSVDiff
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs.i'
       csvdiff = 'nodes_without_dofs_out.csv'
       detail = 'TET14 elements with second order displacements,'
     []
     [pyramid18]
       type = CSVDiff
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs.i'
       csvdiff = 'nodes_without_dofs_pyramid18_out.csv'
       cli_args = 'Mesh/gmg/elem_type=PYRAMID5 Outputs/file_base=nodes_without_dofs_pyramid18_out'
@@ -19,6 +23,8 @@
     []
     [tri7]
       type = CSVDiff
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs.i'
       csvdiff = 'nodes_without_dofs_tri7_out.csv'
       cli_args = "Mesh/gmg/dim=2 Mesh/gmg/elem_type=TRI3 GlobalParams/displacements='disp_x disp_y' "
@@ -30,6 +36,8 @@
     []
     [hex27_first]
       type = CSVDiff
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs.i'
       csvdiff = 'nodes_without_dofs_hex27_first_out.csv'
       # A linear displacement is represented exactly, so the displaced volume is 1 + a
@@ -42,6 +50,8 @@
     []
     [prism21_first]
       type = CSVDiff
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs.i'
       # Same exact displaced volume and z^4 integral as hex27_first
       csvdiff = 'nodes_without_dofs_hex27_first_out.csv'
@@ -60,11 +70,15 @@
                   'degrees of freedom of the displacement variables, for'
     [tet14]
       type = PetscJacobianTester
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs_jacobian.i'
       detail = 'TET14 elements with second order displacements and'
     []
     [tri7]
       type = PetscJacobianTester
+      # The displacements are of a lower order than the mesh by design
+      allow_warnings = true
       input = 'nodes_without_dofs_jacobian.i'
       cli_args = "Mesh/gmg/dim=2 Mesh/gmg/elem_type=TRI3 GlobalParams/displacements='disp_x disp_y' "
                  "Variables/inactive=disp_z Kernels/inactive=diff_z "
