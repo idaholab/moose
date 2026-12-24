@@ -65,16 +65,17 @@ public:
   void setSolution(const NumericVector<Number> & soln);
 
   /**
-   * Apply solution under/over-relaxation for fixed point iterations.
+   * Apply solution under/over-relaxation against a previous solution.
    *
    * The relaxed update is:
-   *   u <- relaxation_factor * u_new + (1 - relaxation_factor) * u_old
+   *   u <- relaxation_factor * u_new + (1 - relaxation_factor) * u_prev
    *
    * @param[in] relaxation_factor  The factor applied to the new solution
-   * @param[in] iteration_type  Type of iteration; which "previous" value to use
+   * @param[in] previous_solution  The solution that the caller relaxes against, for example
+   * the solution before a solve. It must have the same parallel type as the system solution vector.
    */
-  void applyFixedPointRelaxation(const Real relaxation_factor,
-                                 const Moose::SolutionIterationType iteration_type);
+  void applyRelaxation(const Real relaxation_factor,
+                       const NumericVector<Number> & previous_solution);
 
   /**
    * Set the side on which the preconditioner is applied to.
@@ -85,7 +86,7 @@ public:
   /**
    * Get the current preconditioner side.
    */
-  Moose::PCSideType getPCSide() { return _pc_side; }
+  Moose::PCSideType getPCSide() const { return _pc_side; }
 
   /**
    * Set the norm in which the linear convergence will be measured.
@@ -96,7 +97,14 @@ public:
   /**
    * Get the norm in which the linear convergence is measured.
    */
-  Moose::MooseKSPNormType getMooseKSPNormType() { return _ksp_norm; }
+  Moose::MooseKSPNormType getMooseKSPNormType() const { return _ksp_norm; }
+
+  /**
+   * Whether the norm type was set with setMooseKSPNormType. Otherwise the norm type is the MOOSE
+   * default, which applies only where the user requests neither a norm type nor a
+   * preconditioning side.
+   */
+  bool kspNormSetByUser() const { return _ksp_norm_set_by_user; }
 
   virtual const NumericVector<Number> * const & currentSolution() const override final;
 
@@ -120,6 +128,8 @@ protected:
   Moose::PCSideType _pc_side;
   /// KSP norm type
   Moose::MooseKSPNormType _ksp_norm;
+  /// Whether the KSP norm type was set with setMooseKSPNormType
+  bool _ksp_norm_set_by_user;
 
   /// Boolean to see if solution is invalid
   bool _solution_is_invalid;
