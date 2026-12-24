@@ -839,8 +839,8 @@ ifeq (4.0,$(firstword $(sort $(MAKE_VERSION) 4.0)))
 ifeq ($(ENABLE_KOKKOS),true)
 # Kokkos sources
 	$(file >> .compile_commands.json,$(CURDIR))
-	$(file >> .compile_commands.json,$(KOKKOS_CXX))
-	$(file >> .compile_commands.json,$(KOKKOS_CXXFLAGS) $(KOKKOS_CPPFLAGS) $(KOKKOS_INCLUDE) $(app_INCLUDES))
+	$(file >> .compile_commands.json,$(KOKKOS_COMPDB_CXX))
+	$(file >> .compile_commands.json,$(KOKKOS_COMPDB_FLAGS) $(KOKKOS_CXXFLAGS) $(KOKKOS_CPPFLAGS) $(KOKKOS_INCLUDE) $(app_INCLUDES))
 	$(file >> .compile_commands.json,$(compile_commands_all_kokkos_srcfiles))
 endif
 else
@@ -852,8 +852,8 @@ else
 ifeq ($(ENABLE_KOKKOS),true)
 # Kokkos sources
 	@echo $(CURDIR) >> .compile_commands.json
-	@echo $(KOKKOS_CXX) >> .compile_commands.json
-	@echo $(KOKKOS_CXXFLAGS) $(KOKKOS_CPPFLAGS) $(KOKKOS_INCLUDE) $(app_INCLUDES) >> .compile_commands.json
+	@echo $(KOKKOS_COMPDB_CXX) >> .compile_commands.json
+	@echo $(KOKKOS_COMPDB_FLAGS) $(KOKKOS_CXXFLAGS) $(KOKKOS_CPPFLAGS) $(KOKKOS_INCLUDE) $(app_INCLUDES) >> .compile_commands.json
 	@echo $(compile_commands_all_kokkos_srcfiles) >> .compile_commands.json
 endif
 endif
