@@ -20,6 +20,7 @@
 #include <petscsys.h>
 #include <petscvec.h>
 #include <petscsnes.h>
+#include <array>
 #include <limits>
 
 class SinglePhaseFluidProperties;
@@ -47,6 +48,9 @@ public:
   virtual bool solverSystemConverged(const unsigned int) override;
   virtual void initialSetup() override;
   virtual void advanceState() override;
+  /// Also discards the kept factorizations of the lu monolithic preconditioner so that a rejected
+  /// time step is not re-solved with a factorization of the rejected solution
+  virtual void restoreSolutions() override;
 
   const SCMHTCClosureBase * getDuctHTCClosure() const { return _duct_HTC_closure; }
   const SCMHTCClosureBase * getPinHTCClosure() const { return _pin_HTC_closure; } // optional
@@ -178,6 +182,45 @@ protected:
 
   /// Computes implicit solve using PetSc
   PetscErrorCode implicitPetscSolve(int iblock);
+
+  /// Monolithic linear system of one axial block, kept across monolithic solves and time steps so
+  /// that each solve only refreshes its values and can reuse its preconditioner
+  struct MonolithicSystem
+  {
+    /// Number of fields: mass flow, pressure, and crossflow
+    static constexpr PetscInt n_fields = 3;
+    /// Blocks of the nested matrix, row-major by equation (mass conservation, axial momentum, cross
+    /// momentum) and field; NULL blocks are zero
+    std::array<Mat, n_fields * n_fields> blocks{};
+    /// Index sets of the fields, shared by the matrix rows and columns, the field split, and the
+    /// contiguous vectors
+    std::array<IS, n_fields> field_is{};
+    /// Nested matrix of the blocks
+    Mat A = NULL;
+    /// Contiguous right-hand side and solution
+    Vec b = NULL;
+    Vec x = NULL;
+    /// FGMRES solver with the monolithic preconditioner; NULL until the first solve
+    KSP ksp = NULL;
+  };
+
+  /**
+   * Create the blocks, index sets, nested matrix, and vectors of a monolithic system
+   * @param sys the system to set up
+   * @param sources the member matrices the blocks copy, row-major as the blocks
+   * @param rhs the right-hand side of each equation, whose sizes define the fields
+   */
+  PetscErrorCode createMonolithicMatrix(
+      MonolithicSystem & sys,
+      const std::array<Mat, MonolithicSystem::n_fields * MonolithicSystem::n_fields> & sources,
+      const std::array<Vec, MonolithicSystem::n_fields> & rhs);
+
+  /// Create and configure the solver and preconditioner of a monolithic system whose matrix holds
+  /// the values of the first solve
+  PetscErrorCode createMonolithicSolver(MonolithicSystem & sys);
+
+  /// Destroy the PETSc objects of a monolithic system, so that the next solve sets it up again
+  PetscErrorCode destroyMonolithicSystem(MonolithicSystem & sys);
 
   /**
    * Add the pseudo-time damping added_K_ij (Wij - Wij_iter) to the cross-momentum equation of the
@@ -348,6 +391,9 @@ protected:
   const bool _crossflow_pseudo_time_damping;
   /// Preconditioner of the monolithic flow system
   const MooseEnum _monolithic_preconditioner;
+  /// FGMRES iteration count of a monolithic solve above which the next solve of the block
+  /// rebuilds the preconditioner
+  const PetscInt _monolithic_refactor_iterations;
   /// The interpolation method used in constructing the systems
   const MooseEnum _interpolation_scheme;
   /// The interpolation method of the enthalpy equation, interpolation_scheme unless set
@@ -545,6 +591,8 @@ protected:
   /// Per-block factor, raised after monolithic linear-solve failures, that divides the crossflow
   /// pseudo-time step and so delays its growth
   std::vector<Real> _crossflow_pseudo_time_step_reduction;
+  /// Monolithic system of each axial block
+  std::vector<MonolithicSystem> _monolithic_systems;
   /// Number of monolithic linear-solve retries, each halving the crossflow pseudo-time step
   static constexpr unsigned int _max_crossflow_retries = 8;
   /// Cap on the pseudo-time step reduction: the reduction one fully retried monolithic solve provides
