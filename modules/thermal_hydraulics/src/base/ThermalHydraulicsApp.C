@@ -85,6 +85,8 @@ ThermalHydraulicsApp::registerAll(Factory & f, ActionFactory & af, Syntax & s)
 
   s.registerActionSyntax("FlowChannel1PhasePhysics",
                          "Physics/ThermalHydraulics/FlowChannel1Phase/*");
+  s.registerActionSyntax("IncompressiblePathPhysics",
+                         "Physics/ThermalHydraulics/IncompressiblePath/*");
 
   // Closures objects (see ClosuresBase/ClosuresRegistry) must exist before a Physics that
   // consumes them (e.g. FlowChannel1PhasePhysics) looks them up.
