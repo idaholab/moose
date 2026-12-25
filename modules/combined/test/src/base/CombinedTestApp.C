@@ -24,6 +24,7 @@
 #include "FunctionalExpansionToolsTestApp.h"
 #include "GeochemistryTestApp.h"
 #include "HeatTransferTestApp.h"
+#include "ImmersedBoundaryMethodTestApp.h"
 #include "LevelSetTestApp.h"
 #include "MiscTestApp.h"
 #include "NavierStokesTestApp.h"
@@ -83,6 +84,7 @@ CombinedTestApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax, b
     FunctionalExpansionToolsTestApp::registerAll(f, af, syntax, use_test_objs);
     GeochemistryTestApp::registerAll(f, af, syntax, use_test_objs);
     HeatTransferTestApp::registerAll(f, af, syntax, use_test_objs);
+    ImmersedBoundaryMethodTestApp::registerAll(f, af, syntax, use_test_objs);
     LevelSetTestApp::registerAll(f, af, syntax, use_test_objs);
     MiscTestApp::registerAll(f, af, syntax, use_test_objs);
     NavierStokesTestApp::registerAll(f, af, syntax, use_test_objs);
@@ -122,6 +124,7 @@ CombinedTestApp::registerApps()
   FunctionalExpansionToolsTestApp::registerApps();
   GeochemistryTestApp::registerApps();
   HeatTransferTestApp::registerApps();
+  ImmersedBoundaryMethodTestApp::registerApps();
   LevelSetTestApp::registerApps();
   MiscTestApp::registerApps();
   NavierStokesTestApp::registerApps();

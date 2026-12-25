@@ -57,8 +57,7 @@ public:
 TriangleManifold::TriangleManifold(MeshBase & mesh, const Real surface_tolerance)
   : _mesh(mesh),
     _surface_tolerance(surface_tolerance),
-    _bounding_box(MeshTools::create_bounding_box(_mesh)),
-    _point_locator(_mesh.sub_point_locator())
+    _bounding_box(MeshTools::create_bounding_box(_mesh))
 {
   mooseAssert(_surface_tolerance > 0.0, "surface_tolerance must be strictly positive.");
   mooseAssert(mesh.is_serial(), "Input manifold mesh must be serialized.");
@@ -66,8 +65,6 @@ TriangleManifold::TriangleManifold(MeshBase & mesh, const Real surface_tolerance
 
   // Finish topology validation and acceleration-structure setup before queries are allowed.
   finalize();
-
-  _point_locator->set_close_to_point_tol(_surface_tolerance);
 }
 
 bool
@@ -85,17 +82,23 @@ TriangleManifold::sideness(const Point & point) const
     return SurfaceGeometry::SurfaceSide::OUTSIDE;
 
   // Near-surface points are resolved before parity counting.
-  if (pointOnSurface(point))
-    return SurfaceGeometry::SurfaceSide::ON;
+  const auto candidates = rayCandidates(point);
+  const Real tolerance_sq = _surface_tolerance * _surface_tolerance;
+  for (const auto id : candidates)
+  {
+    const auto & tri = _mesh.elem_ref(id);
+    if (geom_utils::pointTriangleDistanceSq(point, tri.point(0), tri.point(1), tri.point(2)) <=
+        tolerance_sq)
+      return SurfaceGeometry::SurfaceSide::ON;
+  }
 
-  return classifyByParity(point);
+  return classifyByParity(point, candidates);
 }
 
 SurfaceGeometry::SurfaceSide
-TriangleManifold::classifyByParity(const Point & point) const
+TriangleManifold::classifyByParity(const Point & point,
+                                   const std::vector<dof_id_type> & candidates) const
 {
-  // Candidate filtering keeps the parity test from touching every triangle in large surfaces.
-  const auto candidates = rayCandidates(point);
   unsigned int num_hits = 0;
 
   for (const auto triangle_index : candidates)
@@ -172,14 +175,16 @@ TriangleManifold::buildCandidateGrid()
     const auto triangle_index = elem->id();
     const auto bbox = elem->loose_bounding_box();
 
-    const auto y_start =
-        TriangleManifoldUtils::cellIndex(bbox.min()(1), _y_min, _y_cell_size, _num_y_cells);
-    const auto y_stop =
-        TriangleManifoldUtils::cellIndex(bbox.max()(1), _y_min, _y_cell_size, _num_y_cells);
-    const auto z_start =
-        TriangleManifoldUtils::cellIndex(bbox.min()(2), _z_min, _z_cell_size, _num_z_cells);
-    const auto z_stop =
-        TriangleManifoldUtils::cellIndex(bbox.max()(2), _z_min, _z_cell_size, _num_z_cells);
+    // Include the proximity band in neighboring bins so points close to an edge still
+    // find that triangle. The ray and distance predicates use the original geometry.
+    const auto y_start = TriangleManifoldUtils::cellIndex(
+        bbox.min()(1) - _surface_tolerance, _y_min, _y_cell_size, _num_y_cells);
+    const auto y_stop = TriangleManifoldUtils::cellIndex(
+        bbox.max()(1) + _surface_tolerance, _y_min, _y_cell_size, _num_y_cells);
+    const auto z_start = TriangleManifoldUtils::cellIndex(
+        bbox.min()(2) - _surface_tolerance, _z_min, _z_cell_size, _num_z_cells);
+    const auto z_stop = TriangleManifoldUtils::cellIndex(
+        bbox.max()(2) + _surface_tolerance, _z_min, _z_cell_size, _num_z_cells);
 
     // Insert the triangle into every grid cell touched by its yz projection.
     for (const auto iy : make_range(y_start, y_stop + 1))
@@ -200,12 +205,6 @@ TriangleManifold::pointInsideBoundingBox(const Point & point) const
          point(2) <= boundingBox().max()(2) + _surface_tolerance;
 }
 
-bool
-TriangleManifold::pointOnSurface(const Point & point) const
-{
-  return (*_point_locator)(point) != nullptr;
-}
-
 TriangleManifold::RayIntersection
 TriangleManifold::rayIntersectsTriangle(const Point & point, const libMesh::Elem & tri) const
 {
@@ -223,14 +222,20 @@ TriangleManifold::rayIntersectsTriangle(const Point & point, const libMesh::Elem
     return RayIntersection::Miss;
 
   const Real inv_determinant = 1.0 / determinant;
+  // The in-plane gradients of u and v have magnitude at most max_edge / |determinant|.
+  // Keep the tolerance band for the physical edge-distance check, including points that
+  // round just outside both neighboring triangles at their shared edge.
+  const Real barycentric_tol =
+      _surface_tolerance * characteristic_length * std::abs(inv_determinant);
   const Point s = point - tri.node_ref(0);
   const Real u = inv_determinant * (s * h);
-  if (u < 0.0 || u > 1.0)
+  if (u < -barycentric_tol || u > 1.0 + barycentric_tol)
     return RayIntersection::Miss;
 
   const Point q = s.cross(edge1);
   const Real v = inv_determinant * (direction * q);
-  if (v < 0.0 || u + v > 1.0)
+  // The gradient of u + v is bounded by the sum of the two gradient bounds.
+  if (v < -barycentric_tol || u + v > 1.0 + 2.0 * barycentric_tol)
     return RayIntersection::Miss;
 
   const Real t = inv_determinant * (edge2 * q);
@@ -252,20 +257,20 @@ TriangleManifold::rayIntersectsTriangle(const Point & point, const libMesh::Elem
     // Edge and vertex hits are where odd/even parity counting is the least reliable.
     return RayIntersection::Ambiguous;
 
-  return RayIntersection::Hit;
+  return u >= 0.0 && v >= 0.0 && u + v <= 1.0 ? RayIntersection::Hit : RayIntersection::Miss;
 }
 
 bool
 TriangleManifold::containsBySolidAngle(const Point & point) const
 {
-  // For a closed oriented mesh, the total solid angle is approximately +-4\pi inside and 0
-  // outside. Taking parity over components handles nested shells cleanly.
+  // Each enclosing shell contributes +4*pi or -4*pi. Either sign counts as one crossing
+  // modulo two, including when nested shells have the same orientation.
   Real total_angle = 0.0;
   for (const auto elem : _mesh.active_element_ptr_range())
     total_angle +=
         geom_utils::solidAngle(point, elem->node_ref(0), elem->node_ref(1), elem->node_ref(2));
 
-  return std::abs(total_angle) > 2.0 * libMesh::pi;
+  return std::lround(total_angle / (4.0 * libMesh::pi)) % 2 != 0;
 }
 
 std::vector<dof_id_type>

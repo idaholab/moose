@@ -1,0 +1,178 @@
+[Tests]
+  issues = '#34654'
+  design = 'syntax/ImmersedIGA/index.md'
+  [flower]
+    requirement = 'The planar moment rule and grid partitioned wall shall yield high order quadratic spline field and boundary gradient convergence on a fixed nonconvex polygon.'
+    [grid8]
+      type = CheckFiles
+      capabilities = 'mumps'
+      mesh_mode = REPLICATED
+      input = flower.i
+      recover = false
+      cli_args = 'nx=8 Outputs/file_base=flower8'
+      check_files = 'flower8.e'
+      detail = 'Generate the solved field on an 8-span background.'
+    []
+    [grid16]
+      type = Exodiff
+      capabilities = 'mumps'
+      mesh_mode = REPLICATED
+      input = flower.i
+      recover = false
+      cli_args = 'nx=16 Outputs/file_base=flower16'
+      exodiff = 'flower16.e'
+      map = false
+      detail = 'Compare the solved field on a 16-span background with the reference solution.'
+    []
+    [grid16_first_jump_inactive]
+      type = Exodiff
+      capabilities = 'mumps'
+      mesh_mode = REPLICATED
+      input = flower.i
+      recover = false
+      cli_args = 'nx=16 DGKernels/extension/ghost_penalty=5 Outputs/file_base=flower16_second'
+      exodiff = 'flower16_second.e'
+      map = false
+      detail = 'Reproduce the 16-span reference with a fiftyfold first derivative coefficient, because a quadratic spline has no first derivative jumps inside the patch and only the second derivative coefficient acts.'
+    []
+    [grid32]
+      type = CheckFiles
+      capabilities = 'mumps'
+      mesh_mode = REPLICATED
+      input = flower.i
+      recover = false
+      cli_args = 'nx=32 Outputs/file_base=flower32'
+      check_files = 'flower32.e'
+      detail = 'Generate the solved field on a 32-span background.'
+    []
+    [orders]
+      type = RunCommand
+      command = 'python3 check_flower.py'
+      required_python_packages = 'numpy scipy'
+      prereq = 'flower/grid8 flower/grid16 flower/grid32'
+      detail = 'Integrate the saved solutions independently over the physical polygon and its boundary, and enforce each bound on both successive refinement intervals.'
+    []
+  []
+  [transient]
+    type = CSVDiff
+    input = flower.i
+    recover = false
+    cli_args = "nx=8 Functions/exact/expression='sin(t)*cos(2*x)*sin(3*y)' Functions/source/expression='(cos(t)+13*sin(t))*cos(2*x)*sin(3*y)' Kernels/time/type=ADTimeDerivative Kernels/time/variable=u Kernels/time/block='bezier 42' Executioner/type=Transient Executioner/scheme=bdf2 Executioner/dt=0.25 Executioner/end_time=1 Postprocessors/l2/type=ElementL2Error Postprocessors/l2/variable=u Postprocessors/l2/function=exact Postprocessors/l2/block='bezier 42' Outputs/exodus=false Outputs/csv=true Outputs/file_base=transient"
+    csvdiff = 'transient.csv'
+    abs_zero = 1e-9
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall integrate a time dependent problem with the cut cell weights in the time derivative and time dependent immersed Nitsche data.'
+  []
+  [fitted_tetrahedron]
+    type = CSVDiff
+    input = tetrahedron.i
+    recover = false
+    cli_args = 'Outputs/file_base=fitted_tetrahedron'
+    csvdiff = 'fitted_tetrahedron.csv'
+    requirement = 'The polyhedron moment rule shall recover the volume and a mixed fourth degree moment of a subcell tetrahedron.'
+  []
+  [spline_tetrahedron]
+    type = CSVDiff
+    input = tetrahedron.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'Mesh/box/type=BSplineBoxMeshGenerator Mesh/box/degree=2 Mesh/box/nx=3 Mesh/box/ny=3 Mesh/box/nz=3 Postprocessors/volume/block=bezier Postprocessors/moment/block=bezier Outputs/file_base=spline_tetrahedron'
+    csvdiff = 'spline_tetrahedron.csv'
+    requirement = 'The quadratic spline mesh shall preserve the tetrahedral moment across Cartesian span boundaries.'
+  []
+  [linear_spline_tetrahedron]
+    type = CSVDiff
+    input = tetrahedron.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'Mesh/box/type=BSplineBoxMeshGenerator Mesh/box/degree=1 Mesh/box/nx=3 Mesh/box/ny=3 Mesh/box/nz=3 Postprocessors/volume/block=bezier Postprocessors/moment/block=bezier Outputs/file_base=linear_spline_tetrahedron'
+    csvdiff = 'linear_spline_tetrahedron.csv'
+    requirement = 'The linear spline mesh shall preserve the tetrahedral moment across Cartesian span boundaries.'
+  []
+  [fitted_measures]
+    type = CSVDiff
+    allow_test_objects = true
+    input = measures.i
+    recover = false
+    cli_args = 'Outputs/file_base=fitted_measures'
+    csvdiff = 'fitted_measures.csv'
+    abs_zero = 1e-8
+    requirement = 'The fitted rule shall give matching ordinary and AD measures and consistent volumes on both sides of an internal face.'
+  []
+  [indicator_measures]
+    type = CSVDiff
+    allow_test_objects = true
+    input = measures.i
+    recover = false
+    cli_args = 'ImmersedIGA/volume_quadrature=indicator Outputs/file_base=indicator_measures'
+    csvdiff = 'indicator_measures.csv'
+    abs_zero = 1e-8
+    requirement = 'The indicator rule shall give matching ordinary and AD measures and consistent volumes on both sides of an internal face.'
+  []
+  [torus]
+    type = CSVDiff
+    input = torus.i
+    recover = false
+    csvdiff = 'torus_out.csv'
+    abs_zero = 1e-9
+    mesh_mode = REPLICATED
+    requirement = 'The moment rule and the immersed wall rule shall integrate a closed genus one surface, where a coordinate ray in its plane that passes through the hole meets the surface four times, and the immersed Nitsche condition shall reproduce a linear field on the cut cells of its interior.'
+    capabilities = 'mumps'
+  []
+  [too_few_gauss_points]
+    type = RunException
+    input = flower.i
+    recover = false
+    mesh_mode = REPLICATED
+    capabilities = 'mumps'
+    cli_args = 'Executioner/Quadrature/order=FOURTH'
+    expect_err = 'needs 5 Gauss points per direction on cut cells for variables of order 2'
+    requirement = 'The moment rule shall warn when a cut cell rule has fewer than 2p+1 Gauss points per direction for variables of degree p.'
+  []
+  [wall_contrast]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'Outputs/file_base=wall_contrast'
+    csvdiff = 'wall_contrast.csv'
+    abs_zero = 1e-8
+    requirement = 'The mass and pressure wall terms shall inherit the finite cell contrast and balance prescribed fluxes and upwind transport.'
+  []
+  [subdivided_wall]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'UserObjects/rule/partition_on_grid=false Outputs/file_base=subdivided_wall'
+    csvdiff = 'subdivided_wall.csv'
+    abs_zero = 1e-8
+    requirement = 'The uniformly subdivided wall rule shall integrate the perimeter and balance the prescribed fluxes and upwind transport at every surface point.'
+  []
+  [inconsistent_pressure]
+    type = RunException
+    input = wall.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'DiracKernels/pressure/outside_factor=0.2'
+    expect_err = 'The wall weight must match ImmersedIGA/outside_factor'
+    requirement = 'The pressure wall term shall reject an explicit contrast different from the volume mask.'
+  []
+  [inconsistent_mass]
+    type = RunException
+    input = wall.i
+    recover = false
+    mesh_mode = REPLICATED
+    cli_args = 'DiracKernels/mass/outside_factor=0.2'
+    expect_err = 'The wall weight must match ImmersedIGA/outside_factor'
+    requirement = 'The mass wall term shall reject an explicit contrast different from the volume mask.'
+  []
+  [explicit_contrast]
+    type = CSVDiff
+    input = wall.i
+    recover = false
+    cli_args = 'DiracKernels/pressure/outside_factor=0.1 DiracKernels/mass/outside_factor=0.1 Outputs/file_base=explicit_contrast'
+    csvdiff = 'explicit_contrast.csv'
+    abs_zero = 1e-8
+    requirement = 'Explicit wall weights consistent with the volume mask shall give the same balanced fields as inherited weights.'
+  []
+[]
