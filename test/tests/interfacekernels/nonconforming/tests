@@ -1,6 +1,6 @@
 [Tests]
   design = 'syntax/InterfaceKernels/index.md'
-  issues = '#33963'
+  issues = '#33963 #34802'
 
   [primary_side_refinement]
     requirement = 'The system shall correctly evaluate residual and Jacobian contributions across '
@@ -17,7 +17,27 @@
       type = CSVDiff
       input = 'fine_primary.i'
       csvdiff = 'fine_primary_out.csv'
-      detail = 'and when the finer side is primary.'
+      detail = 'and when the finer side is primary and the reaction rates are restricted to the interface.'
     []
+  []
+
+  [wrong_neighbor_block]
+    type = RunException
+    input = fine_primary.i
+    cli_args = 'Materials/inactive=solid_rate '
+               'Materials/rate/type=ADGenericConstantMaterial Materials/rate/block=gas '
+               'Materials/rate/prop_names=k_sol Materials/rate/prop_values=2'
+    expect_err = "Material property 'k_sol'.*is not defined on the neighbor side of boundary interface"
+    requirement = 'The system shall reject a neighbor property supplied only on the primary block of an internal interface.'
+  []
+
+  [nonconforming_stateful]
+    type = RunException
+    input = fine_primary.i
+    cli_args = 'Materials/history/type=Stateful Materials/history/property_name=history '
+               'Materials/history/boundary=interface Materials/history/boundary_side=neighbor'
+    expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
+    capabilities = 'amr'
+    requirement = 'The system shall reject stateful neighbor boundary materials on a non-conforming interface.'
   []
 []

@@ -606,6 +606,11 @@ protected:
    */
   virtual void checkMaterialProperty(const std::string & name, const unsigned int state);
 
+  /// Check requests against the side from which the property is read.
+  void checkBoundaryMaterialProperty(const std::string & name,
+                                     unsigned int state,
+                                     const MaterialData & data);
+
 #ifdef MOOSE_KOKKOS_ENABLED
   /**
    * A virtual method that can be overriden by Kokkos objects to insert additional operations in
@@ -956,7 +961,10 @@ MaterialPropertyInterface::getGenericMaterialPropertyByName(const MaterialProper
                         : MooseUtils::join(std::vector<std::string>({name_in, _get_suffix}), "_");
 
   checkExecutionStage();
-  checkMaterialProperty(name, state);
+  if (_mi_boundary_restricted)
+    checkBoundaryMaterialProperty(name, state, material_data);
+  else
+    checkMaterialProperty(name, state);
 
   // mark property as requested
   markMatPropRequested(name);

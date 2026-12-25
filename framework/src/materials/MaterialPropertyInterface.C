@@ -152,9 +152,21 @@ MaterialPropertyInterface::addConsumedPropertyName(const MooseObjectName & obj_n
 }
 
 void
+MaterialPropertyInterface::checkBoundaryMaterialProperty(const std::string & name,
+                                                         const unsigned int state,
+                                                         const MaterialData & data)
+{
+  if (&data == &_mi_feproblem.getMaterialData(Moose::NEIGHBOR_MATERIAL_DATA, _mi_tid))
+    for (const auto id : _mi_boundary_ids)
+      _mi_feproblem.storeNeighborDelayedCheckMatProp(_mi_name, id, name);
+  else
+    checkMaterialProperty(name, state);
+}
+
+void
 MaterialPropertyInterface::checkMaterialProperty(const std::string & name, const unsigned int state)
 {
-  if (state == 0)
+  if (state == 0 || _mi_boundary_restricted)
   {
     // If the material property is boundary restrictable, add to the list of materials to check
     if (_mi_boundary_restricted)

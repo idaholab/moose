@@ -26,9 +26,12 @@ MaterialWarehouse::addObjects(std::shared_ptr<MaterialBase> block,
                               std::shared_ptr<MaterialBase> face,
                               THREAD_ID tid /*=0*/)
 {
-  MooseObjectWarehouse<MaterialBase>::addObject(block, tid);
-  _neighbor_materials.addObject(neighbor, tid);
-  _face_materials.addObject(face, tid);
+  if (block)
+    MooseObjectWarehouse<MaterialBase>::addObject(block, tid);
+  if (neighbor)
+    _neighbor_materials.addObject(neighbor, tid);
+  if (face)
+    _face_materials.addObject(face, tid);
 }
 
 const MooseObjectWarehouse<MaterialBase> &
@@ -61,6 +64,14 @@ MaterialWarehouse::timestepSetup(THREAD_ID tid /*=0*/) const
   MooseObjectWarehouse<MaterialBase>::timestepSetup(tid);
   _neighbor_materials.timestepSetup(tid);
   _face_materials.timestepSetup(tid);
+}
+
+void
+MaterialWarehouse::customSetup(const ExecFlagType & exec_type, THREAD_ID tid /*=0*/) const
+{
+  MooseObjectWarehouse<MaterialBase>::customSetup(exec_type, tid);
+  _neighbor_materials.customSetup(exec_type, tid);
+  _face_materials.customSetup(exec_type, tid);
 }
 
 void

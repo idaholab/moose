@@ -79,10 +79,13 @@ private:
     _query_boundary.queryInto(results, _tid, std::make_tuple(bnd, false), iface);
   }
 
-  struct BoundaryMaterialReinitCache
+  /// Materials required at face quadrature points on one side, grouped by restriction.
+  struct SideMaterials
   {
-    std::deque<MaterialBase *> face_materials;
-    std::deque<MaterialBase *> boundary_materials;
+    /// Required block-restricted materials for the subdomain on this side.
+    std::deque<MaterialBase *> block_restricted;
+    /// Required boundary-restricted materials for the current sideset.
+    std::deque<MaterialBase *> boundary_restricted;
   };
 
   struct InternalSideMaterialReinitCache
@@ -91,21 +94,20 @@ private:
     std::deque<MaterialBase *> neighbor_materials;
   };
 
+  /// The primary element carries the sideset ID. The neighbor shares the face.
   struct InterfaceMaterialReinitCache
   {
-    std::deque<MaterialBase *> face_materials;
-    std::deque<MaterialBase *> boundary_materials;
-    std::deque<MaterialBase *> neighbor_materials;
+    SideMaterials primary;
+    SideMaterials neighbor;
   };
 
-  /// Return the exact face and boundary materials required while executing on this boundary.
-  const BoundaryMaterialReinitCache & getBoundaryMaterialReinitCache(BoundaryID bnd_id,
-                                                                     SubdomainID subdomain_id);
+  /// Return the materials required on this boundary, grouped by restriction.
+  const SideMaterials & getBoundaryMaterialReinitCache(BoundaryID bnd_id, SubdomainID subdomain_id);
 
   /// Return the face and neighbor materials required while executing on this internal side.
   const InternalSideMaterialReinitCache &
   getInternalSideMaterialReinitCache(SubdomainID subdomain_id, SubdomainID neighbor_subdomain_id);
-  /// Return the face, boundary, and neighbor materials required while executing on this interface.
+  /// Return the materials required on each side of this interface.
   const InterfaceMaterialReinitCache &
   getInterfaceMaterialReinitCache(BoundaryID bnd_id,
                                   SubdomainID subdomain_id,
@@ -128,8 +130,7 @@ private:
   // Exact material sets required for each boundary/subdomain pair. This cache is valid only for
   // this ComputeUserObjectsThread mesh traversal; a new ComputeUserObjectsThread, and therefore a
   // new cache, is created for each computeUserObjectsInternal() execution.
-  std::map<std::pair<BoundaryID, SubdomainID>, BoundaryMaterialReinitCache>
-      _boundary_material_reinit_cache;
+  std::map<std::pair<BoundaryID, SubdomainID>, SideMaterials> _boundary_material_reinit_cache;
   std::map<std::pair<SubdomainID, SubdomainID>, InternalSideMaterialReinitCache>
       _internal_side_material_reinit_cache;
   std::map<std::tuple<BoundaryID, SubdomainID, SubdomainID>, InterfaceMaterialReinitCache>
