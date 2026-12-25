@@ -1,0 +1,32 @@
+[Tests]
+  issues = '#29632'
+
+  [l2_error]
+    type = GoogleTest
+    unit_test = MFEMPostprocessorTest.MFEML2Error
+    design = 'MFEML2Error.md'
+    requirement = 'The system shall compute the L2 error of a scalar MFEM variable relative to a scalar function, returning zero to within round-off when the variable represents the function exactly.'
+  []
+
+  [l2_error_coefficient]
+    type = GoogleTest
+    unit_test = MFEMPostprocessorTest.MFEML2ErrorCoefficient
+    design = 'MFEMPostprocessor.md MFEML2Error.md'
+    requirement = 'The system shall provide the value of an MFEM postprocessor as a scalar coefficient with the same name as the postprocessor.'
+  []
+
+  [vector_l2_error]
+    type = GoogleTest
+    unit_test = MFEMPostprocessorTest.MFEMVectorL2Error
+    design = 'MFEMVectorL2Error.md'
+    requirement = 'The system shall compute the L2 error of a vector MFEM variable relative to a vector function, returning zero to within round-off when the variable represents the function exactly.'
+  []
+
+  [complex_vector_period_averaged_refinement]
+    type = GoogleTest
+    unit_test = MFEMPostprocessorTest.MFEMComplexVectorPeriodAveragedPostprocessorRefinement
+    design = 'MFEMComplexVectorPeriodAveragedPostprocessor.md'
+    issues = '#34742'
+    requirement = 'The system shall compute the integral of the period-averaged dot product of two complex MFEM vector variables correctly after mesh refinement changes the sizes of the variables.'
+  []
+[]

@@ -57,6 +57,11 @@ private:
   mfem::InnerProductCoefficient _imag_inner_product_coef;
   mfem::SumCoefficient _sum_coef;
   mfem::ParLinearForm _subdomain_integrator;
+
+  /// Primal variable, on whose mesh the L2 space is built
+  const mfem::ParComplexGridFunction & _primal_var;
+  /// FE space update counter of the primal variable when the L2 space objects were last updated
+  long _primal_var_sequence;
 };
 
 #endif

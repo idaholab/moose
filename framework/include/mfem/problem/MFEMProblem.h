@@ -375,7 +375,7 @@ public:
   void updateFESpaces();
 
   /**
-   * Calls Update() on all gridfunctions
+   * Calls Update() on all real and complex gridfunctions
    */
   void updateGridFunctions();
 

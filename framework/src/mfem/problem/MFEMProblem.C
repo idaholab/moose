@@ -822,6 +822,8 @@ MFEMProblem::updateGridFunctions()
 {
   for (const auto & gridfunction_pair : _problem_data.gridfunctions)
     gridfunction_pair.second->Update();
+  for (const auto & gridfunction_pair : _problem_data.cmplx_gridfunctions)
+    gridfunction_pair.second->Update();
 }
 
 std::vector<VariableName>

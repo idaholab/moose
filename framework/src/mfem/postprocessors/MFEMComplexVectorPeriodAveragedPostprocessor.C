@@ -56,7 +56,10 @@ MFEMComplexVectorPeriodAveragedPostprocessor::MFEMComplexVectorPeriodAveragedPos
     _real_inner_product_coef(_primal_var_real_coef, _dual_var_real_coef),
     _imag_inner_product_coef(_primal_var_imag_coef, _dual_var_imag_coef),
     _sum_coef(_real_inner_product_coef, _imag_inner_product_coef, 0.5, 0.5),
-    _subdomain_integrator(&_scalar_test_fespace)
+    _subdomain_integrator(&_scalar_test_fespace),
+    _primal_var(
+        *getMFEMProblem().getComplexGridFunction(getParam<VariableName>("primal_variable"))),
+    _primal_var_sequence(_primal_var.GetSequence())
 {
   if (isSubdomainRestricted())
     _subdomain_integrator.AddDomainIntegrator(new mfem::DomainLFIntegrator(_sum_coef),
@@ -68,6 +71,18 @@ MFEMComplexVectorPeriodAveragedPostprocessor::MFEMComplexVectorPeriodAveragedPos
 void
 MFEMComplexVectorPeriodAveragedPostprocessor::execute()
 {
+  // This postprocessor owns its L2 space on the primal variable's mesh, so update it and the
+  // objects built on it if the primal variable's FE space has been updated since the last call,
+  // e.g. after refinement. No interpolation operator is needed, as _scalar_var is projected again
+  // below.
+  if (const long sequence = _primal_var.GetSequence(); sequence != _primal_var_sequence)
+  {
+    _primal_var_sequence = sequence;
+    _scalar_test_fespace.Update(/*want_transform=*/false);
+    _scalar_var.Update();
+    _subdomain_integrator.Update();
+  }
+
   _scalar_var.ProjectCoefficient(_scalar_coef);
   _subdomain_integrator.Assemble();
   _integral = _subdomain_integrator(_scalar_var);

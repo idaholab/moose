@@ -277,8 +277,11 @@ EquationSystem::ApplyEssentialConstraints()
     const auto & trial_var_name = _trial_var_names.at(i);
     mfem::ParGridFunction & trial_gf = *_var_ess_constraints.at(i);
 
-    // Make sure we update the size, if this mesh has changed recently for instance
-    trial_gf.Update();
+    // Make sure we update the size, if this mesh has changed recently for instance. Update() would
+    // apply only the last of several FE space updates since the previous call (e.g. refinement
+    // followed by rebalancing), and the values are overwritten below anyway, so just resize.
+    if (trial_gf.GetSequence() != trial_gf.ParFESpace()->GetSequence())
+      trial_gf.SetSpace(trial_gf.ParFESpace());
 
     // Initial guess for iterative solvers (initial condition or the previous time step solution)
     trial_gf = _gfuncs->GetRef(trial_var_name);

@@ -76,6 +76,82 @@
       detail = 'and p-refinement.'
     []
   []
+  [MFEMPostprocessorsAMR]
+    design = 'MFEMElementAverageValue.md MFEMVectorFEInnerProductIntegralPostprocessor.md '
+             'MFEMVectorBoundaryFluxIntegralPostprocessor.md MFEMVariablePointValueSampler.md '
+             'MFEMScalarCoefficientPointValueSampler.md MFEMRefinementMarker.md'
+    issues = '#34742'
+    requirement = 'The system shall evaluate MFEM postprocessors and point samplers after the sizes of '
+                  'their finite element spaces, and the elements containing their points, have been '
+                  'changed by '
+    [hRefinement]
+      type = CSVDiff
+      input = diffusion_amr_postprocessors.i
+      csvdiff = 'OutputData/DiffusionAMRPostprocessors.csv '
+                'OutputData/DiffusionAMRPostprocessors_concentration_sample_0001.csv '
+                'OutputData/DiffusionAMRPostprocessors_D_sample_0001.csv'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      detail = 'repeated h-refinement, '
+    []
+    [rebalance]
+      type = CSVDiff
+      input = diffusion_amr_postprocessors.i
+      # Rebalancing does not change the solution, so the results are those without it
+      csvdiff = 'OutputData/DiffusionAMRPostprocessors.csv '
+                'OutputData/DiffusionAMRPostprocessors_concentration_sample_0001.csv '
+                'OutputData/DiffusionAMRPostprocessors_D_sample_0001.csv'
+      cli_args = 'Adaptivity/Markers/ref/rebalance=true'
+      prereq = 'MFEMPostprocessorsAMR/hRefinement'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      detail = 'repeated h-refinement with rebalancing, '
+    []
+    [pRefinement]
+      type = CSVDiff
+      input = diffusion_amr_postprocessors.i
+      csvdiff = 'OutputData/DiffusionAMRPostprocessorsPRefinement.csv '
+                'OutputData/DiffusionAMRPostprocessorsPRefinement_concentration_sample_0001.csv '
+                'OutputData/DiffusionAMRPostprocessorsPRefinement_D_sample_0001.csv'
+      cli_args = 'Adaptivity/Markers/ref/max_h_level=0 Adaptivity/Markers/ref/max_p_level=1 '
+                 'Outputs/file_base=OutputData/DiffusionAMRPostprocessorsPRefinement'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      detail = 'and p-refinement.'
+    []
+  []
+  [MFEMTransientDiffusionAMR]
+    design = 'MFEMRefinementMarker.md MFEMScalarTimeAverageAux.md'
+    issues = '#34742'
+    requirement = 'The system shall solve a transient diffusion problem using MFEM with h-refinement '
+    [refineFirstStep]
+      type = CSVDiff
+      input = transient_diffusion_amr.i
+      csvdiff = 'OutputData/TransientDiffusionAMR.csv'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      restep = false
+      detail = 'during a time step, solving the step again from its start on the refined mesh and '
+               'carrying a running time average through the refinement, '
+    []
+    [refineLaterStep]
+      type = CSVDiff
+      input = transient_diffusion_amr.i
+      csvdiff = 'OutputData/TransientDiffusionAMRLaterStep.csv'
+      cli_args = 'Executioner/start_time=-0.25 Executioner/end_time=0.75 '
+                 'ICs/inactive="u_ic average_u_ic" '
+                 'Outputs/file_base=OutputData/TransientDiffusionAMRLaterStep'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      restep = false
+      detail = 'and during a later time step, when the error estimate is zero in earlier steps.'
+    []
+  []
   [MFEML2ZZDefaultFluxSpaces]
     design = 'MFEML2ZienkiewiczZhuIndicator.md'
     issues = '#34195'

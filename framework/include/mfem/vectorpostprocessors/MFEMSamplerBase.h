@@ -27,7 +27,8 @@ public:
   /// Checks that all query points were found and prepares coordinate output.
   void initialSetup() override;
 
-  void initialize() override {}
+  /// Locates the query points again if the mesh has changed since they were last located.
+  void initialize() override;
 
   /// Copies interpolated values into the VPP vectors.
   void finalize() override = 0;
@@ -53,6 +54,8 @@ protected:
   mfem::FindPointsGSLIB _finder;
   /// MFEM vector containing the query-point coordinates.
   mfem::Vector _points;
+  /// Mesh update counter when the query points were last located.
+  long _mesh_sequence;
   /// Declared VPP output vectors for spatial coordinates ("x_0", "x_1", ...).
   std::vector<std::reference_wrapper<VectorPostprocessorValue>> _declared_points;
 };

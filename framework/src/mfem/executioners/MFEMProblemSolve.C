@@ -54,9 +54,9 @@ MFEMProblemSolve::solve()
         solver->ConstructSolver();
       }
 
-      // Reset gridfunctions
+      // Reset gridfunctions, and any state from the solve on the unrefined mesh
       for (const auto & problem_operator : _problem_operators)
-        problem_operator->SetGridFunctions();
+        problem_operator->UpdateAfterRefinement();
 
       // Solve again
       for (const auto & problem_operator : _problem_operators)

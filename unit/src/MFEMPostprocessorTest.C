@@ -12,6 +12,7 @@
 #include "MFEMObjectUnitTest.h"
 #include "MFEML2Error.h"
 #include "MFEMVectorL2Error.h"
+#include "MFEMComplexVectorPeriodAveragedPostprocessor.h"
 
 class MFEMPostprocessorTest : public MFEMObjectUnitTest
 {
@@ -119,6 +120,45 @@ TEST_F(MFEMPostprocessorTest, MFEMVectorL2Error)
   _vector_var->ProjectCoefficient(
       _mfem_problem->getCoefficients().getVectorCoefficient("vector_ones"));
   EXPECT_LT(l2_pp.getValue(), 1e-12);
+}
+
+/**
+ * Test MFEMComplexVectorPeriodAveragedPostprocessor returns the expected result after mesh
+ * refinement has changed the size of both the complex variable and the L2 space that the
+ * postprocessor builds for itself.
+ */
+TEST_F(MFEMPostprocessorTest, MFEMComplexVectorPeriodAveragedPostprocessorRefinement)
+{
+  InputParameters complex_params = _factory.getValidParams("MFEMComplexVariable");
+  complex_params.set<MFEMFESpaceName>("fespace") = "ND_vector";
+  _mfem_problem->addAuxVariable("MFEMComplexVariable", "complex_var", complex_params);
+  auto & complex_var = *_mfem_problem->getComplexGridFunction("complex_var");
+
+  InputParameters pp_params =
+      _factory.getValidParams("MFEMComplexVectorPeriodAveragedPostprocessor");
+  pp_params.set<VariableName>("primal_variable") = "complex_var";
+  pp_params.set<VariableName>("dual_variable") = "complex_var";
+  auto & pp = addObject<MFEMComplexVectorPeriodAveragedPostprocessor>(
+      "MFEMComplexVectorPeriodAveragedPostprocessor", "pp", pp_params);
+
+  // A constant field E is in the ND space on any mesh, so the integral of (|Re E|^2 + |Im E|^2) / 2
+  // over the beam, of volume 8, is (1 + 4) / 2 * 8 = 20 both before and after refinement
+  mfem::VectorConstantCoefficient real_part(mfem::Vector({1., 0., 0.}));
+  mfem::VectorConstantCoefficient imag_part(mfem::Vector({0., 2., 0.}));
+  complex_var.ProjectCoefficient(real_part, imag_part);
+  pp.execute();
+  EXPECT_NEAR(pp.getValue(), 20., 1e-10);
+
+  // Refine the mesh and update the FE spaces and variables, as MFEMRefinementMarker::hRefine does
+  const auto old_size = complex_var.ParFESpace()->GetVSize();
+  _mfem_mesh_ptr->getMFEMParMesh().UniformRefinement();
+  _mfem_problem->updateFESpaces();
+  _mfem_problem->updateGridFunctions();
+  ASSERT_GT(complex_var.ParFESpace()->GetVSize(), old_size);
+  ASSERT_EQ(complex_var.real().Size(), complex_var.ParFESpace()->GetVSize());
+
+  pp.execute();
+  EXPECT_NEAR(pp.getValue(), 20., 1e-10);
 }
 
 #endif

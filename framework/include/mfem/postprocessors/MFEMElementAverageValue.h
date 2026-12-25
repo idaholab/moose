@@ -37,6 +37,8 @@ private:
   mfem::ConstantCoefficient _one;
   /// Linear form used to accumulate the integral of the variable over elements
   mfem::ParLinearForm _lf;
+  /// FE space update counter of the variable when _lf was last resized
+  long _var_sequence;
   /// Cached computed average value returned by getValue()
   mfem::real_t _value{0};
 };

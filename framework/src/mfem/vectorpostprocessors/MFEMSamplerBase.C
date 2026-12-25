@@ -43,6 +43,7 @@ MFEMSamplerBase::MFEMSamplerBase(const InputParameters & parameters,
   _mesh.EnsureNodes();
   _finder.Setup(_mesh);
   _finder.FindPoints(_points, mfem::Ordering::byVDIM);
+  _mesh_sequence = _mesh.GetSequence();
 
   for (const auto i : make_range(_mesh.SpaceDimension()))
   {
@@ -63,6 +64,20 @@ MFEMSamplerBase::initialSetup()
   for (const auto i_dim : index_range(_declared_points))
     for (const auto i_point : make_range(_query_points.size()))
       _declared_points[i_dim].get()[i_point] = _query_points[i_point](i_dim);
+}
+
+void
+MFEMSamplerBase::initialize()
+{
+  // The elements and reference coordinates found for the query points are stale once the mesh has
+  // been changed, e.g. by refinement or rebalancing, so locate the points again. Setup() frees the
+  // data from the previous setup.
+  if (const long sequence = _mesh.GetSequence(); sequence != _mesh_sequence)
+  {
+    _mesh_sequence = sequence;
+    _finder.Setup(_mesh);
+    _finder.FindPoints(_points, mfem::Ordering::byVDIM);
+  }
 }
 
 #endif // MOOSE_MFEM_ENABLED

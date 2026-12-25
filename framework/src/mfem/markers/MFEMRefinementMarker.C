@@ -81,6 +81,10 @@ MFEMRefinementMarker::pRefine()
   if (_p_ref_counter >= _max_p_level)
     return false;
 
+  // The estimator caches its errors until the FE space of the solution changes, but the solution
+  // also changes between calls without refinement, e.g. in each new time step, so recompute them
+  _threshold_refiner->Reset();
+
   mfem::Array<mfem::Refinement> refinements;
   _threshold_refiner->MarkWithoutRefining(_estimator->getParMesh(), refinements);
 
@@ -108,6 +112,10 @@ MFEMRefinementMarker::hRefine()
   // Nothing to do if we've reached the max level of refinement
   if (_h_ref_counter >= _max_h_level)
     return false;
+
+  // The estimator caches its errors until the FE space of the solution changes, but the solution
+  // also changes between calls without refinement, e.g. in each new time step, so recompute them
+  _threshold_refiner->Reset();
 
   // Perform h-refinement
   _threshold_refiner->Apply(_estimator->getParMesh());
