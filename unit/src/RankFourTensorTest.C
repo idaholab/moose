@@ -50,6 +50,45 @@ TEST_F(RankFourTensorTest, rotate)
   EXPECT_NEAR((got - _r4).L2norm(), 0.0, 1e-9);
 }
 
+TEST_F(RankFourTensorTest, rotateADByReal)
+{
+  // An AD tensor rotated by a Real rotation takes a dedicated overload rather than converting
+  // the rotation to a derivative-free AD tensor. Values and derivatives must agree either way.
+  const auto R_real = RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1));
+  ADRankTwoTensor R_ad;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      R_ad(i, j) = R_real(i, j);
+
+  ADRankFourTensor a;
+  for (const auto n : make_range(RankFourTensor::N4))
+    a(n / 27, (n / 9) % 3, (n / 3) % 3, n % 3) = 1.0 + 0.1 * n;
+  // Seed a derivative so a dropped or mis-weighted term shows up beyond the values
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+          Moose::derivInsert(a(i, j, k, l).derivatives(), (i + j + k + l) % 5, 0.5 + i - j);
+
+  auto by_real = a;
+  by_real.rotate(R_real);
+  auto by_ad = a;
+  by_ad.rotate(R_ad);
+
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+        {
+          EXPECT_NEAR(MetaPhysicL::raw_value(by_real(i, j, k, l)),
+                      MetaPhysicL::raw_value(by_ad(i, j, k, l)),
+                      1e-9);
+          for (const auto d : make_range(5u))
+            EXPECT_NEAR(
+                by_real(i, j, k, l).derivatives()[d], by_ad(i, j, k, l).derivatives()[d], 1e-9);
+        }
+}
+
 TEST_F(RankFourTensorTest, invSymm1)
 {
   // inverse check for a standard symmetric-isotropic tensor

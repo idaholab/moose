@@ -417,6 +417,17 @@ RankFourTensorTempl<T>::rotate(const TypeTensor<T> & R)
 template <typename T>
 template <typename T2>
 void
+RankFourTensorTempl<T>::rotate(
+    const TypeTensor<T2> & R,
+    typename std::enable_if<!std::is_same<T, T2>::value && libMesh::ScalarTraits<T2>::value,
+                            int>::type)
+{
+  rotateImpl(R);
+}
+
+template <typename T>
+template <typename T2>
+void
 RankFourTensorTempl<T>::rotateImpl(const TypeTensor<T2> & R)
 {
   // C'(i,j,k,l) = R(i,m) R(j,n) R(k,o) R(l,p) C(m,n,o,p) separates into four successive
@@ -1197,3 +1208,11 @@ RankFourTensorTempl<T>::isIsotropic() const
 
   return true;
 }
+
+// Explicit instantiation for ADReal rotating by Real. This header is only included by
+// RankFourTensor.C, whose explicit class instantiations do not cover member templates, so
+// without this the symbol is never emitted and call sites bind it to a null address.
+template void RankFourTensorTempl<ADReal>::rotate<Real>(
+    const libMesh::TypeTensor<Real> &,
+    std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
+                   int>::type);
