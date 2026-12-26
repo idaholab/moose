@@ -411,32 +411,67 @@ template <typename T>
 void
 RankFourTensorTempl<T>::rotate(const TypeTensor<T> & R)
 {
-  RankFourTensorTempl<T> old = *this;
+  rotateImpl(R);
+}
 
-  unsigned int index = 0;
-  for (auto i : make_range(N))
-    for (auto j : make_range(N))
-      for (auto k : make_range(N))
-        for (auto l : make_range(N))
-        {
-          unsigned int index2 = 0;
-          T sum = 0.0;
-          for (auto m : make_range(N))
-          {
-            const T & a = R(i, m);
-            for (auto n : make_range(N))
-            {
-              const T & ab = a * R(j, n);
-              for (auto o : make_range(N))
-              {
-                const T & abc = ab * R(k, o);
-                for (auto p : make_range(N))
-                  sum += abc * R(l, p) * old._vals[index2++];
-              }
-            }
-          }
-          _vals[index++] = sum;
-        }
+template <typename T>
+template <typename T2>
+void
+RankFourTensorTempl<T>::rotateImpl(const TypeTensor<T2> & R)
+{
+  // C'(i,j,k,l) = R(i,m) R(j,n) R(k,o) R(l,p) C(m,n,o,p) separates into four successive
+  // contractions, one per index, because each rotation factor touches a single index. Carrying
+  // the partial results costs 4*N^5 = 972 multiplies and 4*N^4*(N-1) = 648 additions, against
+  // the N^4 * (N^4 * 2 + N^3 + N^2) = 16038 multiplies and N^8 = 6561 additions of evaluating
+  // the whole sum over (m,n,o,p) separately for each of the N^4 output entries, which rebuilds
+  // the R(i,m) R(j,n) R(k,o) product for every one of them. For an AD scalar type each of those
+  // operations carries a derivative-array traversal, so the operation count sets the cost.
+  RankFourTensorTempl<T> from = *this;
+  RankFourTensorTempl<T> to;
+
+  // Contract index m, leaving (i,n,o,p)
+  for (const auto i : make_range(N))
+    for (const auto np : make_range(N3))
+    {
+      auto & entry = to._vals[i * N3 + np];
+      entry = R(i, 0) * from._vals[0 * N3 + np];
+      for (const auto m : make_range(1u, N))
+        entry += R(i, m) * from._vals[m * N3 + np];
+    }
+
+  // Contract index n, leaving (i,j,o,p)
+  from = to;
+  for (const auto i : make_range(N))
+    for (const auto j : make_range(N))
+      for (const auto op : make_range(N2))
+      {
+        auto & entry = to._vals[(i * N + j) * N2 + op];
+        entry = R(j, 0) * from._vals[(i * N + 0) * N2 + op];
+        for (const auto n : make_range(1u, N))
+          entry += R(j, n) * from._vals[(i * N + n) * N2 + op];
+      }
+
+  // Contract index o, leaving (i,j,k,p)
+  from = to;
+  for (const auto ij : make_range(N2))
+    for (const auto k : make_range(N))
+      for (const auto p : make_range(N))
+      {
+        auto & entry = to._vals[(ij * N + k) * N + p];
+        entry = R(k, 0) * from._vals[(ij * N + 0) * N + p];
+        for (const auto o : make_range(1u, N))
+          entry += R(k, o) * from._vals[(ij * N + o) * N + p];
+      }
+
+  // Contract index p, writing the result back in place
+  for (const auto ijk : make_range(N3))
+    for (const auto l : make_range(N))
+    {
+      auto & entry = _vals[ijk * N + l];
+      entry = R(l, 0) * to._vals[ijk * N + 0];
+      for (const auto p : make_range(1u, N))
+        entry += R(l, p) * to._vals[ijk * N + p];
+    }
 }
 
 template <typename T>

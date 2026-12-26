@@ -12,11 +12,43 @@
 #include "RankThreeTensor.h"
 #include "MooseTypes.h"
 #include "ADReal.h"
+#include "RotationMatrix.h"
 
 #include "metaphysicl/raw_type.h"
 #include "metaphysicl/dualnumberarray.h"
 
 #include <sstream>
+
+TEST_F(RankFourTensorTest, rotate)
+{
+  // A rotation with no zero entries, so every term of R(i,m) R(j,n) R(k,o) R(l,p) contributes
+  const auto R = RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1));
+
+  // Reference is the definition evaluated directly, C'(i,j,k,l) = R(i,m) R(j,n) R(k,o) R(l,p)
+  // C(m,n,o,p), summed independently for each output entry
+  RankFourTensor expected;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+        {
+          Real sum = 0.0;
+          for (const auto m : make_range(3u))
+            for (const auto n : make_range(3u))
+              for (const auto o : make_range(3u))
+                for (const auto p : make_range(3u))
+                  sum += R(i, m) * R(j, n) * R(k, o) * R(l, p) * _r4(m, n, o, p);
+          expected(i, j, k, l) = sum;
+        }
+
+  auto got = _r4;
+  got.rotate(R);
+  EXPECT_NEAR((got - expected).L2norm(), 0.0, 1e-9);
+
+  // Rotating back by the transpose must recover the original
+  got.rotate(R.transpose());
+  EXPECT_NEAR((got - _r4).L2norm(), 0.0, 1e-9);
+}
 
 TEST_F(RankFourTensorTest, invSymm1)
 {

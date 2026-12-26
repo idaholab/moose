@@ -430,6 +430,15 @@ public:
   bool isIsotropic() const;
 
 protected:
+  /**
+   * @brief Shared body of the rotate() overloads, templated on the rotation tensor's scalar type.
+   *
+   * Contracts the four indices in succession rather than evaluating the whole sum over (m,n,o,p)
+   * once per output entry. See the implementation for the operation counts.
+   */
+  template <typename T2>
+  void rotateImpl(const TypeTensor<T2> & R);
+
   /// The values of the rank-four tensor stored by
   /// index=(((i * LIBMESH_DIM + j) * LIBMESH_DIM + k) * LIBMESH_DIM + l)
   T _vals[N4];
