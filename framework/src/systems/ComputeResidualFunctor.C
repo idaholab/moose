@@ -10,8 +10,16 @@
 #include "ComputeResidualFunctor.h"
 #include "FEProblemBase.h"
 
-ComputeResidualFunctor::ComputeResidualFunctor(FEProblemBase & fe_problem) : _fe_problem(fe_problem)
+ComputeResidualFunctor::ComputeResidualFunctor(FEProblemBase & fe_problem)
+  : _fe_problem(fe_problem), _jacobian_checks(false), _checking_jacobian(false)
 {
+}
+
+void
+ComputeResidualFunctor::setJacobianChecks(const bool requested)
+{
+  _jacobian_checks = requested;
+  _checking_jacobian = false;
 }
 
 void
@@ -23,7 +31,7 @@ ComputeResidualFunctor::residual(const NumericVector<Number> & soln,
 
   if (!_fe_problem.getFailNextNonlinearConvergenceCheck())
   {
-    _fe_problem.computingNonlinearResid(true);
+    _fe_problem.computingNonlinearResid(!_checking_jacobian);
     _fe_problem.computeResidualSys(sys, soln, residual);
     _fe_problem.computingNonlinearResid(false);
   }

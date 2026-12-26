@@ -529,8 +529,11 @@ MechanicalContactConstraint::computeContactForce(const Node & node,
     pinfo->capture();
 
     // Increment the lock count every time the node comes back into contact from not being in
-    // contact.
+    // contact. A locked node stays in contact even in tension, so frictional penalty contact does
+    // not count captures: its first nonlinear iterations in a time step can capture a node twice
+    // that is out of contact at the solution.
     if (_formulation == ContactFormulation::KINEMATIC ||
+        (_formulation == ContactFormulation::PENALTY && _model == ContactModel::FRICTIONLESS) ||
         _formulation == ContactFormulation::TANGENTIAL_PENALTY)
       ++pinfo->_locked_this_step;
   }
