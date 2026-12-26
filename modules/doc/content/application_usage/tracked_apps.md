@@ -35,6 +35,7 @@ The purpose of these lists is two fold:
 
 - [Blackbear](https://github.com/idaholab/blackbear) - Degradation processes in concrete and other structural materials
 - [Deer](https://github.com/Argonne-National-Laboratory/deer) - Various mechanics modules for MOOSE
+- [Felino](https://github.com/DanielChou0916/felino) - Phase-field fracture for fatigue analysis and for geomaterials with tension-compression asymmetry
 - [MASTODON](https://github.com/idaholab/mastodon) - Structural dynamics, seismic analysis, and risk assessment
 - [RACCOON](https://github.com/hugary1995/raccoon) - Massively parallel FEM code for phase-field for fracture
 
@@ -43,7 +44,9 @@ The purpose of these lists is two fold:
 - [DiscoFluxM](https://github.com/lanl/DiscoFluxM) - Dislocation Transport-based Crystal Plasticity Material Model
 - [GRIME](https://github.com/shortlab/grime) - The Grand Radiation Informed Microstructural Evolver: Coupled, spatially dependent radiation damage and microstructural evolution
 - [Magpie](https://github.com/idaholab/magpie) - Mesoscale Atomistic Glue Program for Integrated Execution
+- [Panther](https://github.com/baskargroup/panther) - Phase-separation ANalysis Tool for Heterogeneous polymERs (PANTHER) is a MOOSE-based application for studying phase separation behavior in block copolymers and crosslinked polymers
 - [Pika](https://github.com/idaholab/pika) - Phase-field model for micro-structure evolution of ice
+- [PUMA](https://github.com/applied-material-modeling/puma) - High performance modeling framework to simulate powder processing
 - [Tardigrade](https://github.com/lanl/tardigrade) - Implementation of the micromorphic continuum theory of Eringen
 
 
@@ -66,7 +69,9 @@ The purpose of these lists is two fold:
 ### Geomechanics, Ground Flow, and Earth Sciences
 
 - [FalCon](https://github.com/idaholab/falcon) - Fracturing and liquid conservation; geothermal reservoir simulation and analysis code for coupled and fully implicit Thermo-Hydro-Mechanical-Chemical (THMC) geosystems
+- [FARMS](https://github.com/chunhuizhao478/farms) - Fault And Rupture Mechanics Simulations: dynamic rupture and earthquake modeling with rate-and-state friction, nonplanar faults and damage-breakage rheology
 - [GOLEM](https://github.com/ajacquey/golem) - Numerical simulator for modelling coupled Thermo-Hydro-Mechanical processes in faulted geothermal reservoirs, developed at GFZ Postdam
+- [Numbat](https://github.com/cpgr/numbat) - High-resolution solutal convective mixing in porous media
 - [Redback](https://github.com/pou036/redback) - Rock Mechanics with Dissipative (Thermo-Hydro-Mechanical-Chemical) Feedbacks: joint development between CSIRO and UNSW Australia
 - [TIGER](https://github.com/MGK-Lab/tiger) - Thermo-Hydro-Mechanical-Chemical sImulator for GEoscience Research, developed by Karlsruhe Institute of Technology
 
@@ -119,7 +124,7 @@ Combined applications
 
 ## Legacy software
 
-We list here older, unmaintained, projects for consideration when naming a new project.
+We list here older or unmaintained projects for consideration when naming a new project.
 
 ### Open source
 
@@ -132,9 +137,12 @@ Materials, solid mechanics and fuel performance
 
 - [Crow](https://github.com/SudiptaBiswas/Crow) - MOOSE-based mesoscale simulations for solid-state sintering
 - [DGOSPREY](https://github.com/aladshaw3/dgosprey) - Discontinuous Galerkin Off-gas SeParation and REcoverY model: joint development between INL and GIT
+- [Electrodep](https://github.com/BattModels/electrodep) - Phase-field simulation of electrodeposition in lithium-ion batteries
 - [HOGNOSE](https://github.com/shortlab/hognose) - CASL's mesoscale corrosion/oxidation code
 - [Hyrax](https://github.com/UMThorntonGroup/Hyrax) - Zirconium hydride precipitation and growth in LWR nuclear fuel cladding
+- [Lynx](https://github.com/ajacquey/lynx) - Lithosphere dYnamics Numerical toolboX, for geodynamic modelling of lithospheric deformation
 - [Slug](https://github.com/adamLange/slug) - Hyperloop air bearing simulation tool
+- [WhALE](https://github.com/casperversteeg/WhALE) - Fluid-structure interaction, developed at the Dolbow Computational Mechanics Lab, Duke University
 
 Plasma and fusion sciences
 
@@ -144,10 +152,12 @@ Plasma and fusion sciences
 Fluid dynamics and Thermal hydraulics
 
 - [MAMBA](https://github.com/shortlab/mamba) - MOOSE port of the still maintained non-MOOSE MAMBA CASL code for boiling, heat transfer, and chemistry in porous media
+- [Moskito](https://github.com/MGK-Lab/moskito) - Wellbore flow simulator for geothermal systems, developed by Karlsruhe Institute of Technology
 
 Miscellaneous
 
 - [Dendragapus](https://github.com/jarons/dendragapus) - Application to explore modifications to Picard Iteration
+- [EWE](https://github.com/apc-llc/ewe) - Multiphysics simulations of cardiac activity
 
 
 ### Closed source
