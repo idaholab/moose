@@ -52,14 +52,14 @@ offset = 1e-2
     primary = '20'
     secondary = '10 '
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e+06
   []
   [second_pair]
     primary = '20'
     secondary = '101'
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e+06
   []
 []

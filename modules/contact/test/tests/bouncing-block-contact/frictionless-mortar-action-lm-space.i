@@ -58,7 +58,7 @@ offset = 1e-2
 
 [Contact]
   [contact_action]
-    formulation = mortar
+    discretization = mortar
     model = frictionless
     primary = 20
     secondary = 10

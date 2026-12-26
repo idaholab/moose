@@ -53,7 +53,7 @@
     primary = pillar1_right
     secondary = pillar2_left
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     correct_edge_dropping = true
   []
 []

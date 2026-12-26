@@ -52,7 +52,7 @@ offset = 1e-2
     secondary = 10
     primary = 20
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e-1
   []
 []

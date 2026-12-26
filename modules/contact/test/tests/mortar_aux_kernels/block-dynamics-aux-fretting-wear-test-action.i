@@ -133,7 +133,7 @@ offset = -0.045
 
 [Contact]
   [normal]
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     primary = 20
     secondary = 10

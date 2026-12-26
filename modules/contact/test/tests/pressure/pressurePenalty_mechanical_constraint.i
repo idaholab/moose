@@ -21,7 +21,7 @@
     primary = 20
     secondary = 10
     penalty = 1e8
-    formulation = penalty
+    enforcement = penalty
     tangential_tolerance = 1e-3
     tension_release = -1
   []

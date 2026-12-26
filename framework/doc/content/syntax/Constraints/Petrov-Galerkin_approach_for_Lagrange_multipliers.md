@@ -28,7 +28,7 @@ To successfully use this approach in the contact action, one just needs to set `
   [mortar]
     primary = 'bottom_top'
     secondary = 'top_bottom'
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     friction_coefficient = 0.4
     c_normal = 1e4

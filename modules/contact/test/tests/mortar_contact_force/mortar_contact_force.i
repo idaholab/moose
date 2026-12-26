@@ -80,7 +80,7 @@
     primary = 'base_top base_top right_left'
     secondary = 'left_bottom right_bottom left_right'
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     correct_edge_dropping = true
     extra_vector_tags = 'contact_force'
   []
@@ -88,7 +88,8 @@
     primary = 'base_top base_top right_left'
     secondary = 'left_bottom right_bottom left_right'
     model = frictionless
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = penalty
     penalty = 1e7
     extra_vector_tags = 'contact_force'
   []

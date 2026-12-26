@@ -182,7 +182,7 @@
     model = coulomb
     penalty = 1e+6
     friction_coefficient = 0.4
-    formulation = penalty
+    enforcement = penalty
     normal_smoothing_distance = 0.1
   []
 []

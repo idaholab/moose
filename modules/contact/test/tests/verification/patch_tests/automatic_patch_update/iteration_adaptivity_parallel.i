@@ -131,7 +131,8 @@
     secondary = cube1_top
     primary = cube2_bottom
     model = frictionless
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = penalty
     penalty = 1.0e12
   []
 []

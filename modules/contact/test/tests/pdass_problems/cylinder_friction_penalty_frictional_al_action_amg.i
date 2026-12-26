@@ -265,7 +265,8 @@
 
 [Contact]
   [al_friction]
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = augmented_lagrange
     model = coulomb
     primary = '2'
     secondary = '3'

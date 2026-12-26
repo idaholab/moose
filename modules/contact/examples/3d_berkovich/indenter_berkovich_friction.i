@@ -245,7 +245,8 @@
     model = coulomb
     friction_coefficient = 0.4
     normalize_penalty = true
-    formulation = tangential_penalty
+    enforcement = kinematic
+    tangential_enforcement = penalty
     penalty = 1e7
     capture_tolerance = 0.0001
   []

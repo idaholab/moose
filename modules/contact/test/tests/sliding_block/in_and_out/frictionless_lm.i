@@ -119,7 +119,7 @@
     secondary = 3
     primary = 2
     model = frictionless
-    formulation = mortar
+    discretization = mortar
   []
 []
 

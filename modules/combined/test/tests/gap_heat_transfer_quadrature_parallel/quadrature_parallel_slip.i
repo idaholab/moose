@@ -81,7 +81,7 @@
   [mechanical]
     primary = right_left
     secondary = left_right
-    formulation = kinematic
+    enforcement = kinematic
     model = frictionless
     penalty = 1e6
   []

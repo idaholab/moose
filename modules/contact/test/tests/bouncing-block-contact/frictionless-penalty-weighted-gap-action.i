@@ -51,7 +51,8 @@ offset = 1e-2
 
 [Contact]
   [weighted_gap]
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = penalty
     model = frictionless
     secondary = 10
     primary = 20

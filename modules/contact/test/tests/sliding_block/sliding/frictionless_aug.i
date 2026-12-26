@@ -205,7 +205,7 @@
     model = frictionless
     penalty = 1e+7
     normalize_penalty = true
-    formulation = augmented_lagrange
+    enforcement = augmented_lagrange
     tangential_tolerance = 1e-3
     normal_smoothing_distance = 0.1
     al_penetration_tolerance = 1e-9

@@ -87,7 +87,7 @@ name = 'finite'
   [frictional]
     primary = plank_right
     secondary = block_left
-    formulation = mortar
+    discretization = mortar
     model = coulomb
     c_normal = 1e0
     c_tangential = 1e-6

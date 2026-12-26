@@ -44,7 +44,7 @@
     secondary = 3
     penalty = 1e6
     model = glued
-    formulation = kinematic
+    enforcement = kinematic
   []
 []
 

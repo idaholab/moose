@@ -49,7 +49,8 @@ protected:
 
   std::shared_ptr<ContactAction> buildContactAction(
       const GhostWholeInterfaceInput ghost_whole_interface = GhostWholeInterfaceInput::Default,
-      const std::string & formulation = "kinematic")
+      const std::string & discretization = "node_to_segment",
+      const std::string & enforcement = "kinematic")
   {
     auto params = _app->getActionFactory().getValidParams("ContactAction");
     params.set<std::string>("task") = "add_constraint";
@@ -58,8 +59,10 @@ protected:
     params.set<std::vector<BoundaryName>>("secondary") = {"secondary"};
     // Mark this programmatic assignment as user-set so the action sees the
     // same parameter metadata it would get from parsed input.
-    params.set_attributes("formulation", false);
-    params.set<MooseEnum>("formulation") = formulation;
+    params.set_attributes("discretization", false);
+    params.set<MooseEnum>("discretization") = discretization;
+    params.set_attributes("enforcement", false);
+    params.set<MooseEnum>("enforcement") = enforcement;
     // The mortar validation specifically checks isParamSetByUser(), so only
     // explicit test inputs should be marked as user-set.
     switch (ghost_whole_interface)
@@ -99,15 +102,18 @@ protected:
     EXPECT_EQ(rm.getInfo(), enabled ? "GhostPrimaryFace" : "GhostPrimaryFace (disabled)");
   }
 
-  void testMortarContactActionRejectsGhostWholeInterface(const std::string & formulation)
+  void testMortarContactActionRejectsGhostWholeInterface(const std::string & enforcement)
   {
     const std::string error =
         "Mortar contact always geometrically and algebraically ghosts the interface.";
     EXPECT_THROW_MSG_CONTAINS(
-        buildContactAction(GhostWholeInterfaceInput::True, formulation), std::runtime_error, error);
-    EXPECT_THROW_MSG_CONTAINS(buildContactAction(GhostWholeInterfaceInput::False, formulation),
-                              std::runtime_error,
-                              error);
+        buildContactAction(GhostWholeInterfaceInput::True, "mortar", enforcement),
+        std::runtime_error,
+        error);
+    EXPECT_THROW_MSG_CONTAINS(
+        buildContactAction(GhostWholeInterfaceInput::False, "mortar", enforcement),
+        std::runtime_error,
+        error);
   }
 
   std::shared_ptr<MooseApp> _app;
@@ -126,10 +132,10 @@ TEST_F(ContactRelationshipManagerTest, contactActionCanEnableWholeInterfaceRM)
 
 TEST_F(ContactRelationshipManagerTest, mortarContactActionRejectsGhostWholeInterface)
 {
-  testMortarContactActionRejectsGhostWholeInterface("mortar");
+  testMortarContactActionRejectsGhostWholeInterface("lagrange_multiplier");
 }
 
 TEST_F(ContactRelationshipManagerTest, mortarPenaltyContactActionRejectsGhostWholeInterface)
 {
-  testMortarContactActionRejectsGhostWholeInterface("mortar_penalty");
+  testMortarContactActionRejectsGhostWholeInterface("penalty");
 }

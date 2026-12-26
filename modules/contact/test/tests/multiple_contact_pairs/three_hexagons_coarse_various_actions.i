@@ -66,7 +66,7 @@
 
 [Contact]
   [contact_pressure_a]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = '201'
     secondary = '102'
@@ -74,7 +74,7 @@
     normalize_penalty = true
   []
   [contact_pressure_b]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = '301'
     secondary = '102'
@@ -82,7 +82,7 @@
     normalize_penalty = true
   []
   [contact_pressure_c]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = '201'
     secondary = '301'

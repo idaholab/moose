@@ -76,7 +76,7 @@ offset = 1e-2
 [Contact]
   [contact_action]
     model = coulomb
-    formulation = mortar
+    discretization = mortar
     c_normal = 1.0e-2
     c_tangential = 1.0e-1
     friction_coefficient = 0.1

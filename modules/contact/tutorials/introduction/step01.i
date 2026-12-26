@@ -52,7 +52,7 @@
     primary = pillar1_right
     secondary = pillar2_left
     model = frictionless
-    formulation = penalty
+    enforcement = penalty
     penalty = 1e9
     normalize_penalty = true
   []

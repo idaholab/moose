@@ -15,16 +15,43 @@ models for the physical behavior of the interaction:
 - glued
 - coulomb (frictional)
 
-Contact enforcement using node/face primary/secondary algorithms is available using the following mathematical
-formulations:
+Two parameters select the contact method. `discretization` sets where the contact constraint is
+evaluated: at the secondary nodes (`node_to_segment`, the default) or as integrals over a mortar
+segment mesh (`mortar`). `enforcement` sets how the constraint is enforced.
+[contact_action_supported_table] lists the supported combinations. If
+`enforcement` is not given, the default for the chosen discretization is used.
 
-- kinematic
-- penalty
-- tangential penalty (kinematic normal constraint with penalty tangential constraint)
-- augmented lagrange
-- reduced active nonlinear function set (RANFS)
+!table id=contact_action_supported_table caption=Supported `discretization` and `enforcement` combinations
+| `discretization` | `enforcement` |
+|--------------------|--------------------|
+| `node_to_segment` | `kinematic` (default), `penalty`, `augmented_lagrange`, `ranfs` (reduced active nonlinear function set) |
+| `mortar` | `lagrange_multiplier` (default), `penalty`, `augmented_lagrange` |
 
-In addition, face/face contact using a mortar method can also be specified using this block.
+For the `coulomb` model, `tangential_enforcement` sets how the tangential constraint is enforced.
+It defaults to `enforcement`.
+`node_to_segment` with `kinematic` enforcement also supports `tangential_enforcement = penalty`.
+
+Augmented Lagrange enforcement requires an [AugmentedLagrangianContactProblem.md]. Penalty
+enforcement of mortar contact cannot be used with that problem.
+
+Mortar contact with `penalty` or `augmented_lagrange` enforcement is a penalty regularization of
+the mortar method [!citep](yang2005two).
+The contact pressure at each secondary node follows from its weighted gap,
+so no Lagrange multiplier unknowns are added.
+
+The `formulation` parameter is deprecated. [contact_action_formulation_table] gives the replacement
+for each of its values.
+
+!table id=contact_action_formulation_table caption=Replacement of the deprecated `formulation` parameter
+| `formulation` | `discretization` | `enforcement` |
+|--------------------|--------------------|--------------------|
+| `kinematic` | `node_to_segment` | `kinematic` |
+| `penalty` | `node_to_segment` | `penalty` |
+| `augmented_lagrange` | `node_to_segment` | `augmented_lagrange` |
+| `ranfs` | `node_to_segment` | `ranfs` |
+| `mortar` | `mortar` | `lagrange_multiplier` |
+| `mortar_penalty` | `mortar` | `penalty`, or `augmented_lagrange` with an [AugmentedLagrangianContactProblem.md] |
+| `tangential_penalty` | `node_to_segment` | `kinematic`, with `tangential_enforcement = penalty` |
 
 For 3D mortar contact, the triangulation of clipped overlap polygons can be selected with the
 `triangulation` parameter. The `triangulate_triangles` parameter controls whether polygons that
@@ -37,20 +64,22 @@ transformed dual basis of [!cite](popp2012dual) (see
 ## Constructed Objects
 
 The primary task performed by this action is creating the Constraint classes that perform the contact enforcement.
-The type of Constraint class(es) constructed depend on the formulation and physical interaction model specified
-using the `formulation` and `model` parameters. [contact_action_constraint_table] shows the Constraint classes
+The type of Constraint class(es) constructed depend on the contact method and physical interaction model specified
+using the `discretization`, `enforcement` and `model` parameters. [contact_action_constraint_table] shows the Constraint classes
 that can be created for various types of contact enforcement.
 
 !table id=contact_action_constraint_table caption=Constraint objects constructed by ContactAction
-| Formulation        | Model   |  Constraint Object   |
-|--------------------|--------------------|--------------------|
-| kinematic          | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
-| penalty            | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
-| tangential_penalty | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
-| ranfs              | frictionless | [RANFSNormalMechanicalContact](/constraints/RANFSNormalMechanicalContact.md) |
-| mortar             | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
-| mortar             | all          | [NormalMortarMechanicalContact](/constraints/NormalMortarMechanicalContact.md) [ComputeWeightedGapLMMechanicalContact.md] |
-| mortar             | coulomb      | [TangentialMortarMechanicalContact](/constraints/TangentialMortarMechanicalContact.md) [ComputeFrictionalForceLMMechanicalContact.md] |
+| Discretization     | Enforcement        | Model   |  Constraint Object   |
+|--------------------|--------------------|--------------------|--------------------|
+| node_to_segment    | kinematic          | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
+| node_to_segment    | penalty            | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
+| node_to_segment    | augmented_lagrange | all          | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
+| node_to_segment    | ranfs              | frictionless | [RANFSNormalMechanicalContact](/constraints/RANFSNormalMechanicalContact.md) |
+| node_to_segment    | kinematic, with `tangential_enforcement = penalty` | coulomb | [MechanicalContactConstraint](/constraints/MechanicalContactConstraint.md) |
+| mortar             | lagrange_multiplier | all          | [NormalMortarMechanicalContact](/constraints/NormalMortarMechanicalContact.md) [ComputeWeightedGapLMMechanicalContact.md] |
+| mortar             | lagrange_multiplier | coulomb      | [TangentialMortarMechanicalContact](/constraints/TangentialMortarMechanicalContact.md) [ComputeFrictionalForceLMMechanicalContact.md] |
+| mortar             | penalty, augmented_lagrange | frictionless | [NormalMortarMechanicalContact](/constraints/NormalMortarMechanicalContact.md) [PenaltyWeightedGapUserObject.md] |
+| mortar             | penalty, augmented_lagrange | coulomb | [NormalMortarMechanicalContact](/constraints/NormalMortarMechanicalContact.md) [TangentialMortarMechanicalContact](/constraints/TangentialMortarMechanicalContact.md) [PenaltyFrictionUserObject.md] |
 
 In addition to the Constraint class, several other objects are created, as shown in
 
@@ -76,8 +105,8 @@ parameter and the `patch_update_strategy` options in the
 accommodate the sliding that occurs during a time step. It is generally
 recommended that the `patch_update_strategy=auto` be used.
 
-The formulation parameter specifies the technique used to enforce contact. The
-DEFAULT option uses a kinematic enforcement algorithm that transfers the
+The `enforcement` parameter specifies the technique used to enforce contact. The
+default option uses a kinematic enforcement algorithm that transfers the
 internal forces at secondary nodes to the corresponding primary face, and forces the
 secondary node to be at a specific location on the primary face using a penalty
 parameter. The converged solution with this approach results no penetration

@@ -132,7 +132,7 @@ offset = 0.01
     primary = rb_left
 
     model = frictionless
-    formulation = mortar
+    discretization = mortar
   []
 []
 
