@@ -11,7 +11,9 @@ For a barycentric dual, dual nodes are placed at the centroids of the primal ele
 For a Voronoi dual, the primal mesh is first enclosed in a mesh-scaled square and then Delaunay triangulated. The circumcenters of the Delaunay triangles are used as dual nodes, and the dual mesh is clipped back to the primal mesh boundary.
 
 !alert note
-This mesh generator currently only supports 2D input.
+This mesh generator does not support taking Voronoi duals of 3D meshes.
+
+In 3D, barycentric dual polyhedra may be non-convex near boundaries, reentrant corners, or preserved interfaces. The [!param](/Mesh/DualMeshGenerator/concave_treatment) parameter controls the ordered treatments used for these cells. The available treatments can split the polyhedron, cut it into convex child polyhedra, or tetrahedralize it with Netgen.
 
 The [!param](/Mesh/DualMeshGenerator/preserve_subdomain_interfaces) parameter treats interfaces between primal subdomains like preserved external boundaries. This creates separate dual cells on each side of an interface instead of merging the cells across subdomain boundaries. This option is only supported for barycentric duals.
 
