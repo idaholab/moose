@@ -49,12 +49,14 @@ Vector::DeviceAssembly::destroy()
 KOKKOS_FUNCTION void
 Vector::operator()(PackBuffer, const PetscCount tid) const
 {
+  KOKKOS_ENTER_DEVICE_REGION();
   _send.buffer[_send.offset[_current_proc] + tid] = _ghost(_send.list[_current_proc][tid]);
 }
 
 KOKKOS_FUNCTION void
 Vector::operator()(UnpackBuffer, const PetscCount tid) const
 {
+  KOKKOS_ENTER_DEVICE_REGION();
   _local[_recv.list[_current_proc][tid]] += _recv.buffer[_recv.offset[_current_proc] + tid];
 }
 
