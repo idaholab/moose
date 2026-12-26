@@ -43,6 +43,20 @@ bool pointInPolygon2D(const libMesh::Point & point, const std::vector<libMesh::P
 std::size_t fanApexOffset(const std::vector<libMesh::Point> & points, const Real area_tol);
 
 /**
+ * Whether a point comes before another in the counter-clockwise sweep about a center, using only
+ * the first two coordinates. This is the comparison sortPointsCounterClockwise() sorts with, and
+ * is exposed for callers that have to carry something alongside each point, such as a construction
+ * in 3D that sorts the projections of its points into the plane of a face.
+ * @param[in] a first point to compare
+ * @param[in] b second point to compare
+ * @param[in] center the point the sweep is about
+ * @return whether a comes before b
+ */
+bool lessCounterClockwise2D(const libMesh::Point & a,
+                            const libMesh::Point & b,
+                            const libMesh::Point & center);
+
+/**
  * Order points counter-clockwise about a center, in place.
  *
  * Sorting by std::atan2() of the offset from the center is not reproducible across platforms: a

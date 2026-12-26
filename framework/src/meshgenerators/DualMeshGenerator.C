@@ -445,14 +445,21 @@ sortPointsAroundAxis3D(const std::vector<Point> & unsorted_points,
 
   center /= points.size();
 
+  // Sorting by std::atan2() of the in-plane offset is not reproducible across platforms, so the
+  // points are compared by their projections onto the face plane with the same exact predicate the
+  // 2D construction uses. Either ordering renumbers the sides of the element built from the face.
+  const auto projectIntoPlane = [&center, &e1, &e2](const Point & p)
+  {
+    const Point offset = p - center;
+    return Point(offset * e1, offset * e2);
+  };
+
   std::sort(points.begin(),
             points.end(),
-            [&center, &e1, &e2](const Point & a, const Point & b)
+            [&projectIntoPlane](const Point & a, const Point & b)
             {
-              const Point da = a - center;
-              const Point db = b - center;
-
-              return std::atan2(da * e2, da * e1) < std::atan2(db * e2, db * e1);
+              return polygon_utils::lessCounterClockwise2D(
+                  projectIntoPlane(a), projectIntoPlane(b), Point());
             });
 
   if (axis * faceNormal3D(points) < 0.0)
@@ -3011,6 +3018,22 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
   dual_boundary_info.set_sideset_name_map() = input_boundary_info.get_sideset_name_map();
   dual_boundary_info.set_nodeset_name_map() = input_boundary_info.get_nodeset_name_map();
 
+  // Declare the input's extra element integers on the output mesh so the preserved primal elements
+  // can carry their values over. Dual elements have no primal element to inherit from, so they keep
+  // the default value.
+  std::vector<unsigned int> input_elem_integer_indices;
+  std::vector<unsigned int> output_elem_integer_indices;
+
+  for (const auto i : make_range(input_mesh->n_elem_integers()))
+  {
+    const auto & name = input_mesh->get_elem_integer_name(i);
+
+    input_elem_integer_indices.push_back(i);
+    output_elem_integer_indices.push_back(dualMesh->has_elem_integer(name)
+                                              ? dualMesh->get_elem_integer_index(name)
+                                              : dualMesh->add_elem_integer(name));
+  }
+
   // Subdomain & interface preservation helpers, 3D-specific
   using NodeSubdomainKey = std::pair<dof_id_type, SubdomainID>;
   using EdgeSubdomainKey = std::pair<std::pair<dof_id_type, dof_id_type>, SubdomainID>;
@@ -3333,6 +3356,15 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
 
     std::map<dof_id_type, Node *> copied_nodes;
 
+    const auto copyNodeBoundaryIDs = [&](Node * const target_node, const dof_id_type source_node_id)
+    {
+      std::vector<boundary_id_type> ids_to_copy;
+      input_boundary_info.boundary_ids(input_mesh->node_ptr(source_node_id), ids_to_copy);
+
+      if (!ids_to_copy.empty())
+        dual_boundary_info.add_node(target_node, ids_to_copy);
+    };
+
     const auto copySideBoundaryIDs = [&](const Elem * const source_elem,
                                          const unsigned int source_side,
                                          Elem * const target_elem,
@@ -3348,6 +3380,13 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
         dual_boundary_info.add_side(target_elem, target_side, ids_to_copy);
     };
 
+    const auto copyElemIntegers = [&](const Elem & source_elem, Elem & target_elem)
+    {
+      for (const auto i : index_range(input_elem_integer_indices))
+        target_elem.set_extra_integer(output_elem_integer_indices[i],
+                                      source_elem.get_extra_integer(input_elem_integer_indices[i]));
+    };
+
     const auto getPreservedPrimalNode = [&](const dof_id_type source_node_id, const Point & point)
     {
       const auto copied_node_it = copied_nodes.find(source_node_id);
@@ -3357,6 +3396,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
 
       Node * const node = getDualNode(point).first;
       copied_nodes[source_node_id] = node;
+      copyNodeBoundaryIDs(node, source_node_id);
       return node;
     };
 
@@ -3372,6 +3412,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
 
       primal_elem->subdomain_id() = elem->subdomain_id();
       Elem * const added_elem = dualMesh->add_elem(std::move(primal_elem));
+      copyElemIntegers(*elem, *added_elem);
 
       for (const auto side : elem->side_index_range())
         copySideBoundaryIDs(elem, side, added_elem, {cast_int<unsigned short>(side)});
