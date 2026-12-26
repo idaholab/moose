@@ -1,0 +1,3 @@
+time,area_back,area_bottom,area_front,area_interface,area_left,area_right,area_top,nodes_interface,nodes_left
+0,0,0,0,0,0,0,0,0,0
+1,48,60,48,70,80,80,60,23,20

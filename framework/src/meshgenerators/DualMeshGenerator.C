@@ -3515,7 +3515,9 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       // Still the preserved primal element, not a dual cell: only its representation changes, from
       // its original type to a polyhedron whose interface sides are split
       std::vector<std::shared_ptr<libMesh::Polygon>> polyhedron_sides;
-      std::map<std::set<const Node *>, unsigned int> face_to_source_side;
+      // Keyed by the node ids of the face, not its node pointers, so the lookup does not depend
+      // on where the nodes happen to sit in memory
+      std::map<std::set<dof_id_type>, unsigned int> face_to_source_side;
 
       for (const auto side : elem->side_index_range())
       {
@@ -3530,7 +3532,12 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
 
         const auto addPolyhedronSide = [&](std::vector<Node *> face_nodes)
         {
-          face_to_source_side[std::set<const Node *>(face_nodes.begin(), face_nodes.end())] = side;
+          std::set<dof_id_type> face_node_ids;
+
+          for (const auto * const node : face_nodes)
+            face_node_ids.insert(node->id());
+
+          face_to_source_side[face_node_ids] = side;
           polyhedron_sides.push_back(
               buildC0Polygon3D(std::move(face_nodes), primal_boundary_length_tol));
         };
@@ -3594,12 +3601,12 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
 
       for (const auto side : added_elem->side_index_range())
       {
-        std::set<const Node *> face_nodes;
+        std::set<dof_id_type> face_node_ids;
 
         for (const auto n : added_elem->nodes_on_side(side))
-          face_nodes.insert(added_elem->node_ptr(n));
+          face_node_ids.insert(added_elem->node_id(n));
 
-        const auto source_side_it = face_to_source_side.find(face_nodes);
+        const auto source_side_it = face_to_source_side.find(face_node_ids);
 
         if (source_side_it != face_to_source_side.end())
           source_side_to_target_sides[source_side_it->second].push_back(

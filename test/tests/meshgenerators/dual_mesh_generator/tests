@@ -130,6 +130,16 @@
       detail = 'while preserving requested primal subdomains.'
     []
 
+    [preserve_boundaries]
+      type = 'CSVDiff'
+      input = 'dual_mesh_generator_3d_boundary_preserve.i'
+      csvdiff = 'dual_mesh_generator_3d_boundary_preserve_out.csv'
+      mesh_mode = 'REPLICATED'
+      recover = false
+      detail = 'while transferring the external and subdomain-interface sidesets and nodesets of '
+               'the primal mesh onto the dual mesh, covering the same area as the primal sides,'
+    []
+
     [preserve_subdomain_interfaces]
       type = 'Exodiff'
       input = 'dual_mesh_generator_3d_interface_preserve.i'
