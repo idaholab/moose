@@ -17,9 +17,10 @@
 []
 
 [UserObjects]
-  [jacobian]
+  # The Jacobian based metrics are not implemented for C0POLYHEDRON, so they would check nothing
+  [edge_length_ratio]
     type = ElementQualityChecker
-    metric_type = JACOBIAN
+    metric_type = EDGE_LENGTH_RATIO
     lower_bound = 1e-12
     upper_bound = 1e6
     failure_type = WARNING

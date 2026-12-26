@@ -113,8 +113,6 @@
       type = 'RunApp'
       input = 'dual_mesh_generator_3d_quality.i'
       expect_out = 'Edge Length Ratio Metric values:.*'
-                   'Jacobian Metric values:.*'
-                   'Scaled Jacobian Metric values:.*'
                    'Minimum Angle Metric values:.*'
                    'Maximum Angle Metric values:'
       mesh_mode = 'REPLICATED'
