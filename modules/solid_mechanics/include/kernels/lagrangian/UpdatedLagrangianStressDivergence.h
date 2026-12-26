@@ -44,6 +44,8 @@ public:
 protected:
   virtual RankTwoTensor gradTest(unsigned int component) override;
   virtual RankTwoTensor gradTrial(unsigned int component) override;
+  virtual void precalculateJacobian() override;
+  virtual void precalculateOffDiagJacobian(unsigned int jvar) override;
   virtual void precalculateJacobianDisplacement(unsigned int component) override;
   virtual Real computeQpResidual() override;
   virtual Real computeQpJacobianDisplacement(unsigned int alpha, unsigned int beta) override;
@@ -71,6 +73,29 @@ private:
   /// computeQpJacobianDisplacement via the strain-calculator F-bar partials, so the UL kernel
   /// does not need a separate gradTrialStabilized helper.
   virtual RankTwoTensor gradTrialUnstabilized(unsigned int component);
+
+  /**
+   * @brief Build the per-element factors of the material Jacobian for trial component beta.
+   *
+   * The material term is grad_test : (C D S A) : delta_grad_u, in which every rank-four factor is
+   * a quadrature point property and so is constant over the (_i, _j) shape function pairs that
+   * Kernel::computeJacobian iterates. Because _qp is the innermost of those loops there is no
+   * enclosing per-quadrature-point scope to hoist the chain into, so it is composed here, once
+   * per element, and contracted against the test gradient to leave a rank-two factor per
+   * (_i, _qp) and per (_j, _qp). computeQpJacobianDisplacement is then a double contraction
+   * instead of six rank-four by rank-two products.
+   */
+  void precalculateJacobianCaches(unsigned int beta);
+
+  /// @{
+  /// Per-element material Jacobian factors, indexed [_i][_qp] on the test side and [_j][_qp] on
+  /// the trial side. The `_avg` pair carries the non-local F-bar contribution and is populated
+  /// only when _stabilize_strain. See precalculateJacobianCaches.
+  std::vector<std::vector<RankTwoTensor>> _jac_test_local;
+  std::vector<std::vector<RankTwoTensor>> _jac_test_avg;
+  std::vector<std::vector<RankTwoTensor>> _jac_trial_local;
+  std::vector<std::vector<RankTwoTensor>> _jac_trial_avg;
+  /// @}
 };
 
 template <>
