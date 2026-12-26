@@ -34,7 +34,8 @@ LeadBismuthFluidProperties::fluidName() const
 Real
 LeadBismuthFluidProperties::molarMass() const
 {
-  return 2.3399e-1;
+  // Eutectic, mass fractions 0.445 Pb and 0.555 Bi: 1 / (0.445 / 207.2 + 0.555 / 208.98) g/mol
+  return 2.0818e-1;
 }
 
 Real
