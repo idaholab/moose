@@ -114,24 +114,68 @@ UpdatedLagrangianStressDivergenceBase<G>::precalculateOffDiagJacobian(unsigned i
 
 template <class G>
 void
+UpdatedLagrangianStressDivergenceBase<G>::jacobianSetup()
+{
+  LagrangianStressDivergenceBase::jacobianSetup();
+
+  // Element pointers only identify an element uniquely within a single Jacobian evaluation, so
+  // the test side cache must be invalidated at the start of each one.
+  _jac_cache_elem = nullptr;
+}
+
+template <class G>
+void
 UpdatedLagrangianStressDivergenceBase<G>::precalculateJacobianCaches(unsigned int beta)
+{
+  // The rank-four chain and the test gradients depend on neither the trial component nor the
+  // test component, so they are rebuilt only when the element changes rather than on each of
+  // the per-beta calls that precede the displacement blocks of one element.
+  if (_jac_cache_elem != _current_elem)
+  {
+    precalculateJacobianTestFactors();
+    _jac_cache_elem = _current_elem;
+  }
+
+  const auto n_qp = _qrule->n_points();
+  _jac_trial_local.resize(_phi.size());
+  if (_stabilize_strain)
+    _jac_trial_avg.resize(_phi.size());
+
+  for (const auto j : index_range(_jac_trial_local))
+  {
+    _jac_trial_local[j].resize(n_qp);
+    if (_stabilize_strain)
+      _jac_trial_avg[j].resize(n_qp);
+
+    for (const auto qp : make_range(n_qp))
+    {
+      // Pull the spatial trial gradient back through the literal n+1 deformation gradient
+      const auto grad_trial = G::gradOp(beta, _grad_phi[j][qp], _phi[j][qp], _q_point[qp]);
+      _jac_trial_local[j][qp] = _large_kinematics ? grad_trial * _F_actual[qp] : grad_trial;
+
+      // _avg_grad_trial holds avg(gradTrial_reference) * F_avg^{-1}; multiply by F_avg to
+      // recover the reference frame averaged gradient
+      if (_stabilize_strain)
+        _jac_trial_avg[j][qp] =
+            _large_kinematics ? _avg_grad_trial[beta][j] * _F_avg[qp] : _avg_grad_trial[beta][j];
+    }
+  }
+}
+
+template <class G>
+void
+UpdatedLagrangianStressDivergenceBase<G>::precalculateJacobianTestFactors()
 {
   const auto n_qp = _qrule->n_points();
 
   _jac_test_local.resize(_test.size());
-  _jac_trial_local.resize(_phi.size());
-  for (const auto i : index_range(_jac_test_local))
-    _jac_test_local[i].assign(n_qp, RankTwoTensor());
-  for (const auto j : index_range(_jac_trial_local))
-    _jac_trial_local[j].assign(n_qp, RankTwoTensor());
   if (_stabilize_strain)
-  {
     _jac_test_avg.resize(_test.size());
-    _jac_trial_avg.resize(_phi.size());
-    for (const auto i : index_range(_jac_test_avg))
-      _jac_test_avg[i].assign(n_qp, RankTwoTensor());
-    for (const auto j : index_range(_jac_trial_avg))
-      _jac_trial_avg[j].assign(n_qp, RankTwoTensor());
+  for (const auto i : index_range(_jac_test_local))
+  {
+    _jac_test_local[i].resize(n_qp);
+    if (_stabilize_strain)
+      _jac_test_avg[i].resize(n_qp);
   }
 
   for (const auto qp : make_range(n_qp))
@@ -142,32 +186,16 @@ UpdatedLagrangianStressDivergenceBase<G>::precalculateJacobianCaches(unsigned in
     const RankFourTensor cd = _material_jacobian[qp] * _d_deformation_gradient_increment_d_F[qp];
     const RankFourTensor kt_local =
         (cd * _d_F_stab_d_F_ust[qp] * _d_F_d_grad_u[qp]).transposeMajor();
+    const RankFourTensor kt_avg =
+        _stabilize_strain ? (cd * _d_F_stab_d_F_avg[qp] * _d_F_d_grad_u[qp]).transposeMajor()
+                          : RankFourTensor();
 
     for (const auto i : index_range(_jac_test_local))
-      _jac_test_local[i][qp] =
-          kt_local * G::gradOp(_alpha, _grad_test[i][qp], _test[i][qp], _q_point[qp]);
-
-    for (const auto j : index_range(_jac_trial_local))
     {
-      // Pull the spatial trial gradient back through the literal n+1 deformation gradient
-      const auto grad_trial = G::gradOp(beta, _grad_phi[j][qp], _phi[j][qp], _q_point[qp]);
-      _jac_trial_local[j][qp] = _large_kinematics ? grad_trial * _F_actual[qp] : grad_trial;
-    }
-
-    if (_stabilize_strain)
-    {
-      const RankFourTensor kt_avg =
-          (cd * _d_F_stab_d_F_avg[qp] * _d_F_d_grad_u[qp]).transposeMajor();
-
-      for (const auto i : index_range(_jac_test_avg))
-        _jac_test_avg[i][qp] =
-            kt_avg * G::gradOp(_alpha, _grad_test[i][qp], _test[i][qp], _q_point[qp]);
-
-      // _avg_grad_trial holds avg(gradTrial_reference) * F_avg^{-1}; multiply by F_avg to
-      // recover the reference frame averaged gradient
-      for (const auto j : index_range(_jac_trial_avg))
-        _jac_trial_avg[j][qp] =
-            _large_kinematics ? _avg_grad_trial[beta][j] * _F_avg[qp] : _avg_grad_trial[beta][j];
+      const auto grad_test = G::gradOp(_alpha, _grad_test[i][qp], _test[i][qp], _q_point[qp]);
+      _jac_test_local[i][qp] = kt_local * grad_test;
+      if (_stabilize_strain)
+        _jac_test_avg[i][qp] = kt_avg * grad_test;
     }
   }
 }

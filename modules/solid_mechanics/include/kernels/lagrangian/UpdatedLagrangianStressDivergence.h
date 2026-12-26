@@ -44,6 +44,7 @@ public:
 protected:
   virtual RankTwoTensor gradTest(unsigned int component) override;
   virtual RankTwoTensor gradTrial(unsigned int component) override;
+  virtual void jacobianSetup() override;
   virtual void precalculateJacobian() override;
   virtual void precalculateOffDiagJacobian(unsigned int jvar) override;
   virtual void precalculateJacobianDisplacement(unsigned int component) override;
@@ -87,6 +88,15 @@ private:
    */
   void precalculateJacobianCaches(unsigned int beta);
 
+  /**
+   * @brief Build the test side factors, which depend only on the element.
+   *
+   * Split out of precalculateJacobianCaches because neither the rank-four chain nor the test
+   * gradients depend on the trial component, so they survive across the per-beta calls that
+   * precede the displacement blocks of a single element.
+   */
+  void precalculateJacobianTestFactors();
+
   /// @{
   /// Per-element material Jacobian factors, indexed [_i][_qp] on the test side and [_j][_qp] on
   /// the trial side. The `_avg` pair carries the non-local F-bar contribution and is populated
@@ -96,6 +106,10 @@ private:
   std::vector<std::vector<RankTwoTensor>> _jac_trial_local;
   std::vector<std::vector<RankTwoTensor>> _jac_trial_avg;
   /// @}
+
+  /// Element the test side factors were built for, reset by jacobianSetup because element
+  /// pointers are only unique within one Jacobian evaluation
+  const libMesh::Elem * _jac_cache_elem = nullptr;
 };
 
 template <>
