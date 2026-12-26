@@ -64,6 +64,18 @@ protected:
   virtual void addInitialConditions() override;
   virtual void addMaterials() override;
 
+  /**
+   * Adds the auxiliary kernel computing the turbulent viscosity. Overridden by derived Physics
+   * relying on a different turbulent viscosity object
+   */
+  virtual void addTurbulentViscosityAuxKernel();
+
+  /// Execution schedule of the auxiliary kernels computing turbulent quantities
+  std::vector<std::string> turbulenceAuxExecuteOn() const;
+
+  /// Whether this Physics discretizes the turbulence equations with the linear finite volume system
+  bool isLinearPhysics() const;
+
   /// Turbulence model to create the equation(s) for
   const MooseEnum _turbulence_model;
 

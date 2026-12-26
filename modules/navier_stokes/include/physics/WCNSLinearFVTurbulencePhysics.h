@@ -16,7 +16,7 @@
  * Creates all the objects needed to add a turbulence model to an incompressible /
  * weakly-compressible Navier Stokes finite volume flow simulation
  */
-class WCNSLinearFVTurbulencePhysics final : public WCNSFVTurbulencePhysicsBase
+class WCNSLinearFVTurbulencePhysics : public WCNSFVTurbulencePhysicsBase
 {
 public:
   static InputParameters validParams();
@@ -28,7 +28,6 @@ protected:
   unsigned short getNumberAlgebraicGhostingLayersNeeded() const override;
   virtual void checkIntegrity() const override;
 
-private:
   virtual void addSolverVariables() override;
   virtual void addFVInterpolationMethods() override;
   virtual void addFVKernels() override;
@@ -38,8 +37,21 @@ private:
   /**
    * Functions adding kernels for the k-epsilon to the k-epsilon equations
    */
-  void addKEpsilonTimeDerivatives();
-  void addKEpsilonAdvection();
-  void addKEpsilonDiffusion();
-  void addKEpsilonSink();
+  virtual void addKEpsilonTimeDerivatives();
+  virtual void addKEpsilonAdvection();
+  virtual void addKEpsilonDiffusion();
+  virtual void addKEpsilonSink();
+
+  /**
+   * Type of the object discretizing a transport term of the epsilon equation. Lets a derived
+   * Physics substitute a specialization of the time derivative, advection and diffusion kernels
+   * @param base_type the kernel type this Physics would use by default
+   */
+  virtual std::string tkedTransportKernelType(const std::string & base_type) const;
+
+  /**
+   * Sets the parameters a derived Physics needs on every transport kernel of the epsilon equation
+   * @param params parameters of the transport kernel being created
+   */
+  virtual void setTKEDTransportKernelParams(InputParameters & params) const;
 };
