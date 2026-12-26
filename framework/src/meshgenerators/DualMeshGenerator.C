@@ -2886,8 +2886,54 @@ c0PolyhedronSidePoints3D(const std::vector<std::vector<Point>> & side_points,
   return surfaceTriangles3D(side_points, c0_side_points, validSegment, tol, dual_point_sources);
 }
 
+// Projects the points of a planar face into its own plane, so that the 2D polygon routines apply
+// to it. Returns false when no plane can be fit, which means the face is degenerate.
+static bool
+projectFacePoints3D(const std::vector<Point> & points,
+                    std::vector<Point> & projected_points,
+                    const Real tol)
+{
+  Point normal = faceNormal3D(points, tol);
+
+  if (normal.norm() <= tol)
+    return false;
+
+  normal /= normal.norm();
+
+  Point e1;
+
+  for (const auto i : index_range(points))
+  {
+    e1 = points[(i + 1) % points.size()] - points[i];
+    e1 -= (e1 * normal) * normal;
+
+    if (e1.norm() > tol)
+    {
+      e1 /= e1.norm();
+      break;
+    }
+  }
+
+  if (e1.norm() <= tol)
+    return false;
+
+  const Point e2 = normal.cross(e1);
+  const Point center = centroid3D(points);
+
+  projected_points.clear();
+  projected_points.reserve(points.size());
+
+  for (const auto & point : points)
+  {
+    const Point delta = point - center;
+    projected_points.push_back(Point(delta * e1, delta * e2, 0.0));
+  }
+
+  return true;
+}
+
 static std::shared_ptr<libMesh::Polygon>
-buildC0Polygon3D(std::vector<Node *> nodes)
+buildC0Polygon3D(std::vector<Node *> nodes, const Real length_tol)
 {
   // Polyhedron face keys retain polygon node order. Canonicalize cyclic rotations and reversals
   // so independently constructed neighbors share a key without changing geometric adjacency.
@@ -2901,6 +2947,31 @@ buildC0Polygon3D(std::vector<Node *> nodes)
 
     if (nodes.back()->id() < nodes[1]->id())
       std::reverse(nodes.begin() + 1, nodes.end());
+  }
+
+  // A C0Polygon is triangulated by fanning from its first vertex, so that vertex must not be
+  // collinear with any edge the fan spans, or the triangle on that edge is degenerate. The
+  // canonicalization above picks that vertex by node id, which says nothing about the geometry,
+  // and a dual face carries a collinear run wherever a primal edge midpoint sits between two of
+  // its corners. Rotate onto an apex whose fan is sound, which both polyhedra sharing the face
+  // reach alike because they start from the same canonical order, so the face key still matches.
+  if (nodes.size() > 3)
+  {
+    std::vector<Point> points;
+    points.reserve(nodes.size());
+
+    for (const auto * const node : nodes)
+      points.push_back(*node);
+
+    std::vector<Point> projected_points;
+
+    if (projectFacePoints3D(points, projected_points, length_tol))
+    {
+      const auto fan_apex = polygon_utils::fanApexOffset(projected_points, length_tol * length_tol);
+
+      if (fan_apex != 0)
+        std::rotate(nodes.begin(), nodes.begin() + fan_apex, nodes.end());
+    }
   }
 
   auto polygon = std::make_shared<libMesh::C0Polygon>(nodes.size());
@@ -3405,17 +3476,138 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       if (dualizeElem(*elem))
         continue;
 
-      auto primal_elem = elem->build(elem->type());
+      // Sides shared with a dualized element need the nodes the dual cells beyond them stop at:
+      // the midpoints of the side's edges and the side's own centroid. The 2D construction only
+      // has to insert edge midpoints, which lie on the boundary of the element, but a side
+      // centroid is interior to its side, so the side has to be split into one quadrilateral per
+      // corner rather than just gaining vertices.
+      std::vector<bool> side_is_dualized(elem->n_sides(), false);
+      bool any_side_dualized = false;
 
-      for (const auto n : elem->node_index_range())
-        primal_elem->set_node(n, getPreservedPrimalNode(elem->node_id(n), elem->point(n)));
+      for (const auto side : elem->side_index_range())
+      {
+        const auto * const neighbor = elem->neighbor_ptr(side);
+
+        if (neighbor != nullptr && dualizeElem(*neighbor))
+        {
+          side_is_dualized[side] = true;
+          any_side_dualized = true;
+        }
+      }
+
+      if (!any_side_dualized)
+      {
+        auto primal_elem = elem->build(elem->type());
+
+        for (const auto n : elem->node_index_range())
+          primal_elem->set_node(n, getPreservedPrimalNode(elem->node_id(n), elem->point(n)));
+
+        primal_elem->subdomain_id() = elem->subdomain_id();
+        Elem * const added_elem = dualMesh->add_elem(std::move(primal_elem));
+        copyElemIntegers(*elem, *added_elem);
+
+        for (const auto side : elem->side_index_range())
+          copySideBoundaryIDs(elem, side, added_elem, {cast_int<unsigned short>(side)});
+
+        continue;
+      }
+
+      // Still the preserved primal element, not a dual cell: only its representation changes, from
+      // its original type to a polyhedron whose interface sides are split
+      std::vector<std::shared_ptr<libMesh::Polygon>> polyhedron_sides;
+      std::map<std::set<const Node *>, unsigned int> face_to_source_side;
+
+      for (const auto side : elem->side_index_range())
+      {
+        auto side_elem = elem->build_side_ptr(side);
+        const auto n_corners = side_elem->n_vertices();
+        std::vector<Node *> corner_nodes;
+        corner_nodes.reserve(n_corners);
+
+        for (const auto n : make_range(n_corners))
+          corner_nodes.push_back(
+              getPreservedPrimalNode(side_elem->node_id(n), side_elem->point(n)));
+
+        const auto addPolyhedronSide = [&](std::vector<Node *> face_nodes)
+        {
+          face_to_source_side[std::set<const Node *>(face_nodes.begin(), face_nodes.end())] = side;
+          polyhedron_sides.push_back(
+              buildC0Polygon3D(std::move(face_nodes), primal_boundary_length_tol));
+        };
+
+        if (!side_is_dualized[side])
+        {
+          addPolyhedronSide(corner_nodes);
+          continue;
+        }
+
+        Point side_centroid;
+
+        for (const auto n : make_range(n_corners))
+          side_centroid += side_elem->point(n);
+
+        side_centroid /= n_corners;
+
+        Node * const centroid_node = getDualNode(side_centroid).first;
+        std::vector<Node *> edge_midpoint_nodes;
+        edge_midpoint_nodes.reserve(n_corners);
+
+        for (const auto n : make_range(n_corners))
+          edge_midpoint_nodes.push_back(
+              getDualNode(0.5 * (side_elem->point(n) + side_elem->point((n + 1) % n_corners)))
+                  .first);
+
+        for (const auto n : make_range(n_corners))
+          addPolyhedronSide({edge_midpoint_nodes[(n + n_corners - 1) % n_corners],
+                             corner_nodes[n],
+                             edge_midpoint_nodes[n],
+                             centroid_node});
+      }
+
+      std::unique_ptr<libMesh::Node> mid_elem_node;
+      std::unique_ptr<libMesh::C0Polyhedron> primal_elem;
+
+      libmesh_try
+      {
+        primal_elem = std::make_unique<libMesh::C0Polyhedron>(polyhedron_sides, mid_elem_node);
+      }
+      libmesh_catch(const libMesh::NotImplemented &) {}
+      libmesh_catch(const libMesh::LogicError &) {}
+
+      if (!primal_elem)
+        mooseError("Could not rebuild the preserved primal element of subdomain ",
+                   elem->subdomain_id(),
+                   " at ",
+                   elem->true_centroid(),
+                   " as a polyhedron conforming to the dual cells beside it.");
+
+      if (mid_elem_node)
+        dualMesh->add_node(std::move(mid_elem_node));
 
       primal_elem->subdomain_id() = elem->subdomain_id();
       Elem * const added_elem = dualMesh->add_elem(std::move(primal_elem));
       copyElemIntegers(*elem, *added_elem);
 
-      for (const auto side : elem->side_index_range())
-        copySideBoundaryIDs(elem, side, added_elem, {cast_int<unsigned short>(side)});
+      // The polyhedron orders its sides itself, so each one is matched back to the side of the
+      // original element it was built from by its nodes
+      std::map<unsigned int, std::vector<unsigned short>> source_side_to_target_sides;
+
+      for (const auto side : added_elem->side_index_range())
+      {
+        std::set<const Node *> face_nodes;
+
+        for (const auto n : added_elem->nodes_on_side(side))
+          face_nodes.insert(added_elem->node_ptr(n));
+
+        const auto source_side_it = face_to_source_side.find(face_nodes);
+
+        if (source_side_it != face_to_source_side.end())
+          source_side_to_target_sides[source_side_it->second].push_back(
+              cast_int<unsigned short>(side));
+      }
+
+      for (const auto & [source_side, target_sides] : source_side_to_target_sides)
+        copySideBoundaryIDs(elem, source_side, added_elem, target_sides);
     }
   };
 
@@ -3809,7 +4001,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       for (const auto & point : side)
         polygon_nodes.push_back(getLocalNode(point));
 
-      sides.push_back(buildC0Polygon3D(std::move(polygon_nodes)));
+      sides.push_back(buildC0Polygon3D(std::move(polygon_nodes), length_tol));
     }
 
     std::unique_ptr<libMesh::Node> mid_elem_node;
@@ -3868,7 +4060,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       for (const auto & point : side)
         polygon_nodes.push_back(getOrCreateDualNode(point));
 
-      sides.push_back(buildC0Polygon3D(std::move(polygon_nodes)));
+      sides.push_back(buildC0Polygon3D(std::move(polygon_nodes), length_tol));
     }
 
     std::unique_ptr<libMesh::Node> mid_elem_node;
@@ -4083,7 +4275,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
           for (const auto node_i : make_range(Tet4::nodes_per_side))
             side_nodes.push_back(tet->node_ptr(Tet4::side_nodes_map[side_i][node_i]));
 
-          tet_sides.push_back(buildC0Polygon3D(std::move(side_nodes)));
+          tet_sides.push_back(buildC0Polygon3D(std::move(side_nodes), netgen_length_tol));
         }
 
         std::unique_ptr<libMesh::Node> mid_elem_node;
