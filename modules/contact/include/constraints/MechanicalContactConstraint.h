@@ -93,6 +93,14 @@ protected:
   Real getPenalty(const Node & node);
   Real getTangentialPenalty(const Node & node);
 
+  /**
+   * Add the Jacobian of the kinematic and tangential_penalty formulations in the columns of the
+   * nonlinear variables that are not coupled to this constraint, such as temperature or a scalar
+   * out-of-plane strain: the secondary row moves to the primary rows, only its normal component
+   * unless a node of the kinematic formulation sticks
+   */
+  void addUncoupledKinematicJacobian();
+
   const unsigned int _component;
   const ContactModel _model;
   const ContactFormulation _formulation;

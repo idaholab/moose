@@ -48,6 +48,8 @@
     formulation = kinematic
     tangential_tolerance = 1e-1
     penalty = 1e10
+    # Tests GapHeatTransfer; the contact temperature columns make plain Newton alternate contact states at this nearly closed gap
+    non_displacement_variables_jacobian = false
   []
 []
 

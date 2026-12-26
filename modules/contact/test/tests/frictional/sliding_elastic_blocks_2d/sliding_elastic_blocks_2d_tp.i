@@ -211,7 +211,8 @@
   end_time = 0.05
   num_steps = 1000
   nl_rel_tol = 1e-16
-  nl_abs_tol = 1e-09
+  # Above the round-off floor of the penalty residual, 1e-9 to 4e-9
+  nl_abs_tol = 1e-08
   dtmin = 0.01
   l_tol = 1e-3
 
