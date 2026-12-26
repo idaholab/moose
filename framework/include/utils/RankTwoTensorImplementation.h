@@ -382,22 +382,18 @@ RankTwoTensorTempl<T>::rotate(
     }
   }
 
-  // R has a different scalar type and so cannot alias *this, but the result is still formed
-  // in a temporary because the second product reads M while *this is overwritten.
-  RankTwoTensorTempl<T> temp;
+  // The second product reads only M, which is already complete, and R, whose different scalar
+  // type means it cannot alias *this. So the result is written in place with no temporary.
   for (const auto i : make_range(N))
   {
     const auto i1 = i * N;
     for (const auto j : make_range(N))
     {
-      temp._coords[i1 + j] = M._coords[i1 + 0] * R(j, 0);
-      temp._coords[i1 + j] += M._coords[i1 + 1] * R(j, 1);
-      temp._coords[i1 + j] += M._coords[i1 + 2] * R(j, 2);
+      _coords[i1 + j] = M._coords[i1 + 0] * R(j, 0);
+      _coords[i1 + j] += M._coords[i1 + 1] * R(j, 1);
+      _coords[i1 + j] += M._coords[i1 + 2] * R(j, 2);
     }
   }
-
-  for (const auto i : make_range(N2))
-    _coords[i] = temp._coords[i];
 }
 
 template <typename T>
