@@ -28,6 +28,12 @@ DiffusionCG::validParams()
       "Whether to use automatic differentiation for all the terms in the equation");
   params.transferParam<MooseEnum>(MooseVariableBase::validParams(), "order", "variable_order");
   params.addParam<MaterialPropertyName>("source_matprop", "Source term in the diffusion problem");
+  params.addParam<bool>(
+      "lump_time_derivative",
+      false,
+      "Whether to lump the time derivative term (mass lumping). If true, the "
+      "MassLumpedTimeDerivative kernel is used instead of the (AD)TimeDerivative kernel. It lumps "
+      "both the residual and the Jacobian, and requires a first-order Lagrange variable.");
 
   return params;
 }
@@ -169,7 +175,15 @@ DiffusionCG::addFEKernels()
   // Time derivative term
   if (shouldCreateTimeDerivative(_var_name, _blocks, false))
   {
-    const std::string kernel_type = _use_ad ? "ADTimeDerivative" : "TimeDerivative";
+    if (getParam<bool>("lump_time_derivative") && getParam<MooseEnum>("variable_order") != "FIRST")
+      paramError("lump_time_derivative",
+                 "Mass lumping of the time derivative requires a first-order variable. Set "
+                 "'variable_order' to FIRST or do not lump the time derivative.");
+
+    // The lumped kernel has no AD version, but its Jacobian is exact
+    const std::string kernel_type = getParam<bool>("lump_time_derivative")
+                                        ? "MassLumpedTimeDerivative"
+                                        : (_use_ad ? "ADTimeDerivative" : "TimeDerivative");
     InputParameters params = getFactory().getValidParams(kernel_type);
     params.set<NonlinearVariableName>("variable") = _var_name;
     assignBlocks(params, _blocks);
