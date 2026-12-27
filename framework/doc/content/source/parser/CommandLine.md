@@ -62,3 +62,52 @@ ways in which SubApp syntax can be overridden or supplied on the command line.
 ./MyApp-opt -i input.i sub_app_left0:Section/object/some_parameter=new_value
                        sub_app_left1:Section/object/some_parameter=different_value
 ```
+
+## Removing Input File Syntax
+
+Command line overrides can change or add a parameter, but sometimes an input
+file needs a parameter (or an entire block) taken out entirely, e.g. when reusing
+a shared input file across several tests. Each `--remove-param` option takes exactly
+one fully-qualified path, given in HIT syntax, and deletes the parameter or block
+found at that path from the input file(s). The option may be repeated to remove
+several paths.
+
+```
+[Section]
+  [object]
+     some_parameter = foo
+     another_parameter = bar
+  []
+[]
+
+# Removes 'some_parameter', which will fall back to its default value (or
+# cause a "missing required parameter" error if the parameter is required
+# and not supplied some other way)
+./MyApp-opt -i input.i --remove-param Section/object/some_parameter
+
+# Removes the entire 'object' block
+./MyApp-opt -i input.i --remove-param Section/object
+
+# Remove multiple paths by repeating the option
+./MyApp-opt -i input.i --remove-param Section/object/some_parameter --remove-param Section/object/another_parameter
+```
+
+It is an error to attempt to remove a path that does not exist in the parsed
+input. It is also an error to remove a path that is set on the command line,
+including removing a block that contains a parameter set on the command line.
+
+`--remove-param` given on the command line applies to the main application only.
+To remove syntax from a sub-application, put it in that MultiApp's `cli_args`:
+
+```
+[MultiApps]
+  [sub]
+    type = TransientMultiApp
+    input_files = 'sub.i'
+    cli_args = '--remove-param;Section/object/some_parameter'
+  []
+[]
+```
+
+Note the `;`, which separates the option from its value within a single
+`cli_args` entry.

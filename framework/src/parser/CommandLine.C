@@ -307,6 +307,24 @@ CommandLine::buildHitParams()
   return params;
 }
 
+std::vector<std::string>
+CommandLine::buildRemoveParams()
+{
+  std::vector<std::string> paths;
+
+  for (auto & entry : getEntries())
+    if (!entry.subapp_name && entry.name == "--remove-param")
+    {
+      if (!entry.value)
+        mooseError("The command line option '--remove-param' requires a parameter path and one "
+                   "was not provided.");
+      paths.push_back(*entry.value);
+      entry.used = true;
+    }
+
+  return paths;
+}
+
 void
 CommandLine::populateCommandLineParams(InputParameters & params)
 {
