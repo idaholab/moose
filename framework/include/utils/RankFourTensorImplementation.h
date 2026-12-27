@@ -437,41 +437,43 @@ RankFourTensorTempl<T>::rotateImpl(const TypeTensor<T2> & R)
   // the whole sum over (m,n,o,p) separately for each of the N^4 output entries, which rebuilds
   // the R(i,m) R(j,n) R(k,o) product for every one of them. For an AD scalar type each of those
   // operations carries a derivative-array traversal, so the operation count sets the cost.
-  RankFourTensorTempl<T> from = *this;
-  RankFourTensorTempl<T> to;
+  //
+  // The two scratch tensors alternate so that no contraction reads and writes the same object.
+  // The first reads *this and the last writes it, which needs no defensive copy: R is a
+  // TypeTensor and RankFourTensorTempl derives from nothing, so the two can never be the same
+  // object and R cannot be aliased with *this.
+  RankFourTensorTempl<T> a, b;
 
   // Contract index m, leaving (i,n,o,p)
   for (const auto i : make_range(N))
     for (const auto np : make_range(N3))
     {
-      auto & entry = to._vals[i * N3 + np];
-      entry = R(i, 0) * from._vals[0 * N3 + np];
+      auto & entry = a._vals[i * N3 + np];
+      entry = R(i, 0) * _vals[0 * N3 + np];
       for (const auto m : make_range(1u, N))
-        entry += R(i, m) * from._vals[m * N3 + np];
+        entry += R(i, m) * _vals[m * N3 + np];
     }
 
   // Contract index n, leaving (i,j,o,p)
-  from = to;
   for (const auto i : make_range(N))
     for (const auto j : make_range(N))
       for (const auto op : make_range(N2))
       {
-        auto & entry = to._vals[(i * N + j) * N2 + op];
-        entry = R(j, 0) * from._vals[(i * N + 0) * N2 + op];
+        auto & entry = b._vals[(i * N + j) * N2 + op];
+        entry = R(j, 0) * a._vals[(i * N + 0) * N2 + op];
         for (const auto n : make_range(1u, N))
-          entry += R(j, n) * from._vals[(i * N + n) * N2 + op];
+          entry += R(j, n) * a._vals[(i * N + n) * N2 + op];
       }
 
   // Contract index o, leaving (i,j,k,p)
-  from = to;
   for (const auto ij : make_range(N2))
     for (const auto k : make_range(N))
       for (const auto p : make_range(N))
       {
-        auto & entry = to._vals[(ij * N + k) * N + p];
-        entry = R(k, 0) * from._vals[(ij * N + 0) * N + p];
+        auto & entry = a._vals[(ij * N + k) * N + p];
+        entry = R(k, 0) * b._vals[(ij * N + 0) * N + p];
         for (const auto o : make_range(1u, N))
-          entry += R(k, o) * from._vals[(ij * N + o) * N + p];
+          entry += R(k, o) * b._vals[(ij * N + o) * N + p];
       }
 
   // Contract index p, writing the result back in place
@@ -479,9 +481,9 @@ RankFourTensorTempl<T>::rotateImpl(const TypeTensor<T2> & R)
     for (const auto l : make_range(N))
     {
       auto & entry = _vals[ijk * N + l];
-      entry = R(l, 0) * to._vals[ijk * N + 0];
+      entry = R(l, 0) * a._vals[ijk * N + 0];
       for (const auto p : make_range(1u, N))
-        entry += R(l, p) * to._vals[ijk * N + p];
+        entry += R(l, p) * a._vals[ijk * N + p];
     }
 }
 
