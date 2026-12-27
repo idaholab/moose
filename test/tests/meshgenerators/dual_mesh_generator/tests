@@ -80,13 +80,12 @@
     requirement = 'The system shall have the capability to generate a 3D barycentric dual mesh '
 
     [split]
-      type = 'Exodiff'
+      type = 'CSVDiff'
       input = 'dual_mesh_generator_3d_split.i'
-      cli_args = '--mesh-only'
-      exodiff = 'dual_mesh_generator_3d_split_in.e'
+      csvdiff = 'dual_mesh_generator_3d_split_out.csv'
       mesh_mode = 'REPLICATED'
       recover = false
-      detail = 'using the split concave-cell treatment.'
+      detail = 'using the split concave-cell treatment,'
     []
 
     [polycut]
@@ -96,17 +95,16 @@
       exodiff = 'dual_mesh_generator_3d_polycut_in.e'
       mesh_mode = 'REPLICATED'
       recover = false
-      detail = 'using the polycut concave-cell treatment.'
+      detail = 'using the polycut concave-cell treatment,'
     []
 
     [netgen]
-      type = 'Exodiff'
+      type = 'CSVDiff'
       input = 'dual_mesh_generator_3d_netgen.i'
-      cli_args = '--mesh-only'
-      exodiff = 'dual_mesh_generator_3d_netgen_in.e'
+      csvdiff = 'dual_mesh_generator_3d_netgen_out.csv'
       mesh_mode = 'REPLICATED'
       recover = false
-      detail = 'using the NetGen concave-cell treatment.'
+      detail = 'using the NetGen concave-cell treatment,'
     []
 
     [quality]
@@ -117,17 +115,26 @@
                    'Maximum Angle Metric values:'
       mesh_mode = 'REPLICATED'
       recover = false
-      detail = 'while checking its polyhedral element quality metrics.'
+      detail = 'while checking its polyhedral element quality metrics,'
     []
 
     [preserve_primal_subdomains]
-      type = 'Exodiff'
+      type = 'CSVDiff'
       input = 'dual_mesh_generator_3d_subdomain_preserve.i'
-      cli_args = '--mesh-only'
-      exodiff = 'dual_mesh_generator_3d_subdomain_preserve_in.e'
+      csvdiff = 'dual_mesh_generator_3d_subdomain_preserve_out.csv'
       mesh_mode = 'REPLICATED'
       recover = false
-      detail = 'while preserving requested primal subdomains.'
+      detail = 'while preserving requested primal subdomains,'
+    []
+
+    [preserve_subdomain_interfaces]
+      type = 'Exodiff'
+      input = 'dual_mesh_generator_3d_interface_preserve.i'
+      cli_args = '--mesh-only'
+      exodiff = 'dual_mesh_generator_3d_interface_preserve_in.e'
+      mesh_mode = 'REPLICATED'
+      recover = false
+      detail = 'while treating primal subdomain interfaces as preserved surfaces,'
     []
 
     [preserve_boundaries]
@@ -140,15 +147,6 @@
                'the primal mesh onto the dual mesh, covering the same area as the primal sides,'
     []
 
-    [preserve_subdomain_interfaces]
-      type = 'Exodiff'
-      input = 'dual_mesh_generator_3d_interface_preserve.i'
-      cli_args = '--mesh-only'
-      exodiff = 'dual_mesh_generator_3d_interface_preserve_in.e'
-      mesh_mode = 'REPLICATED'
-      recover = false
-      detail = 'while treating primal subdomain interfaces as preserved surfaces.'
-    []
   []
 
   [error_paths]

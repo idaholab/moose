@@ -32,6 +32,13 @@ mesh.
 Sidesets and nodesets interior to a subdomain are not preserved, because the dual elements do not
 in general have sides along them.
 
+!alert warning
+A dual cell is integrated over its own tetrahedralization, and on a curved mesh one of those cells
+can hold a flat tet, which gives a zero Jacobian and stops an integral over that cell. It comes
+from the coplanar faces that two cells are left with where they agree on the subdivision of a face
+they share, so it accompanies the conformality that agreement buys. The cell's volume and the
+conformality of the mesh are unaffected.
+
 ## Example Syntax
 
 !listing test/tests/meshgenerators/dual_mesh_generator/dual_mesh_generator_barycentric.i block=Mesh
