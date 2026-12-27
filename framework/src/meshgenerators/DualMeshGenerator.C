@@ -37,6 +37,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -2932,6 +2933,67 @@ projectFacePoints3D(const std::vector<Point> & points,
   return true;
 }
 
+// Fans a face into triangles about one of its own vertices, for a face that two dual cells have to
+// present alike. The apex is picked by the point keys of the face alone, so fanning the same face
+// from a reversed ring gives the same triangles and the two cells agree without consulting each
+// other. Only an apex that sees the whole face is accepted, since a fan from a vertex behind a
+// reflex corner leaves the face and crosses its edges, and returns nothing when the face has no
+// such apex or does not lie in a plane, which leaves the caller to keep the face whole.
+static std::vector<std::vector<Point>>
+canonicalFanTriangles3D(const std::vector<Point> & side, const Real length_tol)
+{
+  if (side.size() < 3)
+    return {};
+
+  std::vector<Point> projected_points;
+
+  if (!projectFacePoints3D(side, projected_points, length_tol))
+    return {};
+
+  const Real area_tol = length_tol * length_tol;
+  const Real signed_area = polygonSignedArea2D(projected_points);
+
+  if (std::abs(signed_area) <= area_tol)
+    return {};
+
+  const Real orientation = signed_area > 0.0 ? 1.0 : -1.0;
+  const auto n_points = side.size();
+  std::vector<std::size_t> apex_order(n_points);
+  std::iota(apex_order.begin(), apex_order.end(), std::size_t(0));
+  std::sort(apex_order.begin(),
+            apex_order.end(),
+            [&side](const std::size_t i, const std::size_t j)
+            { return pointKey3D(side[i]) < pointKey3D(side[j]); });
+
+  for (const auto apex : apex_order)
+  {
+    bool apex_sees_face = true;
+
+    for (const auto i : make_range(std::size_t(1), n_points - 1))
+      if (orientation * cross2D(projected_points[apex],
+                                projected_points[(apex + i) % n_points],
+                                projected_points[(apex + i + 1) % n_points]) <=
+          area_tol)
+      {
+        apex_sees_face = false;
+        break;
+      }
+
+    if (!apex_sees_face)
+      continue;
+
+    std::vector<std::vector<Point>> triangles;
+
+    for (const auto i : make_range(std::size_t(1), n_points - 1))
+      triangles.push_back(
+          {side[apex], side[(apex + i) % n_points], side[(apex + i + 1) % n_points]});
+
+    return triangles;
+  }
+
+  return {};
+}
+
 static std::shared_ptr<libMesh::Polygon>
 buildC0Polygon3D(std::vector<Node *> nodes, const Real length_tol)
 {
@@ -5124,6 +5186,121 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       side_points.swap(replaced_side_points);
       return true;
     };
+
+    /*
+     * Agree on the subdivision of every face shared by two dual cells before any treatment runs.
+     *
+     * The cells are built one per primal node and two of them agree on the face they share only
+     * because each computes it from the same geometry. The split treatment keeps that true, since
+     * the points it inserts travel through the split point index above and so reach both cells.
+     * Polycut and NetGen do not: polycut cuts the cell along a diagonal taken from its own concave
+     * edge, and NetGen tetrahedralizes it outright, and both subdivide the faces bounding the cell.
+     * The cell across such a face is treated on its own and usually keeps the face whole, so the
+     * two sides present a polygon against several triangles. libMesh matches faces by their nodes,
+     * finds no partner for either, and leaves the face without a neighbor.
+     *
+     * So every face of a cell that a treatment is going to subdivide is fanned into triangles in
+     * each of the cells carrying it, which leaves both sides with the same triangles. The fan is
+     * canonical in the face's own points, so the two cells agree without consulting each other.
+     */
+    {
+      // A cell whose faces survive its treatment intact: one that builds directly, or that the
+      // split treatment resolves, since the points split inserts travel through the shared split
+      // point index. The plans themselves are looked for again below, on whatever faces the cells
+      // are left with here, so this asks the geometry rather than the recorded plan.
+      const auto treatmentKeepsFacesWhole = [&](const SplitDualCellSidePoints3D & dual_cell)
+      {
+        if (dual_cell.has_boundary_chord_split_plan)
+          return true;
+
+        if (!dual_cell.force_tetrahedralize && !dual_cell.has_concave_edge)
+        {
+          // Matches the direct attempt addPolyhedronOrTetrahedralize() makes before any treatment
+          auto validation_mesh = buildReplicatedMesh(3);
+
+          if (canBuildPolyhedron(
+                  *validation_mesh, dual_cell.polycut_side_points, true, false, false))
+            return true;
+        }
+
+        if (use_split && dual_cell.has_concave_edge)
+        {
+          SplitCutFaceCandidate3D split_plan;
+
+          if (findValidSplitPlan(dual_cell.polycut_side_points, dual_cell.concave_edge, split_plan))
+            return true;
+        }
+
+        return false;
+      };
+
+      // Fanning a cell's faces can cost it the split plan it would have used, which sends it to a
+      // treatment that subdivides its remaining faces, so the marking is repeated until it
+      // settles. Fanning a face already reduced to triangles does nothing, so this terminates.
+      std::set<EdgeSubdomainKey> faces_to_triangulate;
+      bool marked_more_faces = true;
+
+      while (marked_more_faces)
+      {
+        marked_more_faces = false;
+
+        for (const auto & dual_cell : split_dual_cell_side_points)
+          if (!treatmentKeepsFacesWhole(dual_cell))
+            for (const auto & primal_edge_side : dual_cell.primal_edge_sides)
+              if (faces_to_triangulate.insert(primal_edge_side.edge_key).second)
+                marked_more_faces = true;
+
+        if (!marked_more_faces)
+          break;
+
+        for (auto & dual_cell : split_dual_cell_side_points)
+        {
+          std::set<std::size_t> sides_to_triangulate;
+
+          for (const auto & primal_edge_side : dual_cell.primal_edge_sides)
+            if (faces_to_triangulate.count(primal_edge_side.edge_key) &&
+                primal_edge_side.side_index < dual_cell.polycut_side_points.size())
+              sides_to_triangulate.insert(primal_edge_side.side_index);
+
+          if (sides_to_triangulate.empty())
+            continue;
+
+          const Real tol = std::max(_geometry_relative_tol, Real(1e-12));
+          const Real length_tol = tol * polyhedronScale3D(dual_cell.polycut_side_points);
+          std::vector<std::vector<Point>> agreed_side_points;
+          // Replacing a face with its fan moves the faces after it, so the primal edge sides have
+          // to be pointed at where their face ended up
+          std::vector<std::size_t> agreed_index_of_side(dual_cell.polycut_side_points.size());
+
+          for (const auto side_index : index_range(dual_cell.polycut_side_points))
+          {
+            const auto & side = dual_cell.polycut_side_points[side_index];
+            agreed_index_of_side[side_index] = agreed_side_points.size();
+
+            auto fan = side.size() > 3 && sides_to_triangulate.count(side_index)
+                           ? canonicalFanTriangles3D(side, length_tol)
+                           : std::vector<std::vector<Point>>();
+
+            // A face with no apex that sees all of it cannot be fanned without leaving the face,
+            // so it is kept whole and the cells sharing it stay unmatched across it
+            if (fan.empty())
+            {
+              agreed_side_points.push_back(side);
+              continue;
+            }
+
+            for (auto & triangle : fan)
+              agreed_side_points.push_back(std::move(triangle));
+          }
+
+          dual_cell.polycut_side_points = std::move(agreed_side_points);
+
+          for (auto & primal_edge_side : dual_cell.primal_edge_sides)
+            if (primal_edge_side.side_index < agreed_index_of_side.size())
+              primal_edge_side.side_index = agreed_index_of_side[primal_edge_side.side_index];
+        }
+      }
+    }
 
     /*
      * NetGen requires a conforming triangular surface. First try the exact boundary-chord repair.
