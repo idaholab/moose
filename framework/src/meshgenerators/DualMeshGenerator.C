@@ -3533,6 +3533,31 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       return node;
     };
 
+    // The edges of a side shared with a dualized element gain a midpoint, where the dual cells
+    // across that side stop. Collected over all the preserved elements first, because an edge is
+    // shared by several of them and by several of their sides, and they all have to agree on it.
+    std::set<std::pair<dof_id_type, dof_id_type>> edges_with_midpoints;
+
+    for (const auto & elem : input_mesh->element_ptr_range())
+    {
+      if (dualizeElem(*elem))
+        continue;
+
+      for (const auto side : elem->side_index_range())
+      {
+        const auto * const neighbor = elem->neighbor_ptr(side);
+
+        if (neighbor == nullptr || !dualizeElem(*neighbor))
+          continue;
+
+        auto side_elem = elem->build_side_ptr(side);
+
+        for (const auto n : make_range(side_elem->n_vertices()))
+          edges_with_midpoints.insert(dualEdgeKey(
+              side_elem->node_id(n), side_elem->node_id((n + 1) % side_elem->n_vertices())));
+      }
+    }
+
     for (const auto & elem : input_mesh->element_ptr_range())
     {
       if (dualizeElem(*elem))
@@ -3544,7 +3569,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
       // centroid is interior to its side, so the side has to be split into one quadrilateral per
       // corner rather than just gaining vertices.
       std::vector<bool> side_is_dualized(elem->n_sides(), false);
-      bool any_side_dualized = false;
+      bool needs_rebuild = false;
 
       for (const auto side : elem->side_index_range())
       {
@@ -3553,11 +3578,32 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
         if (neighbor != nullptr && dualizeElem(*neighbor))
         {
           side_is_dualized[side] = true;
-          any_side_dualized = true;
+          needs_rebuild = true;
         }
       }
 
-      if (!any_side_dualized)
+      // An edge that gained a midpoint also bounds other sides of this element, and sides of other
+      // preserved elements, every one of which has to carry that midpoint too. Leaving it out
+      // puts a T junction on the surface of the polyhedron, which C0Polyhedron only notices in a
+      // build that defines DEBUG and otherwise walks a null neighbor of its surface triangulation.
+      if (!needs_rebuild)
+        for (const auto side : elem->side_index_range())
+        {
+          auto side_elem = elem->build_side_ptr(side);
+
+          for (const auto n : make_range(side_elem->n_vertices()))
+            if (edges_with_midpoints.count(dualEdgeKey(
+                    side_elem->node_id(n), side_elem->node_id((n + 1) % side_elem->n_vertices()))))
+            {
+              needs_rebuild = true;
+              break;
+            }
+
+          if (needs_rebuild)
+            break;
+        }
+
+      if (!needs_rebuild)
       {
         auto primal_elem = elem->build(elem->type());
 
@@ -3604,9 +3650,33 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
               buildC0Polygon3D(std::move(face_nodes), primal_boundary_length_tol));
         };
 
+        const auto edgeMidpointNode = [&](const unsigned int n)
+        {
+          const auto next = (n + 1) % n_corners;
+          return getDualNode(0.5 * (side_elem->point(n) + side_elem->point(next))).first;
+        };
+
+        const auto edgeHasMidpoint = [&](const unsigned int n)
+        {
+          return edges_with_midpoints.count(dualEdgeKey(
+                     side_elem->node_id(n), side_elem->node_id((n + 1) % n_corners))) > 0;
+        };
+
         if (!side_is_dualized[side])
         {
-          addPolyhedronSide(corner_nodes);
+          // Carries the midpoints of this side's edges that the dual cells beyond another side
+          // stop at, so that this side meets those split sides without a T junction
+          std::vector<Node *> side_nodes;
+
+          for (const auto n : make_range(n_corners))
+          {
+            side_nodes.push_back(corner_nodes[n]);
+
+            if (edgeHasMidpoint(n))
+              side_nodes.push_back(edgeMidpointNode(n));
+          }
+
+          addPolyhedronSide(std::move(side_nodes));
           continue;
         }
 
@@ -3622,9 +3692,7 @@ DualMeshGenerator::generate3D(std::unique_ptr<MeshBase> input_mesh)
         edge_midpoint_nodes.reserve(n_corners);
 
         for (const auto n : make_range(n_corners))
-          edge_midpoint_nodes.push_back(
-              getDualNode(0.5 * (side_elem->point(n) + side_elem->point((n + 1) % n_corners)))
-                  .first);
+          edge_midpoint_nodes.push_back(edgeMidpointNode(n));
 
         for (const auto n : make_range(n_corners))
           addPolyhedronSide({edge_midpoint_nodes[(n + n_corners - 1) % n_corners],
