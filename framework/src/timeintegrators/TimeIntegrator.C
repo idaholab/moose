@@ -62,6 +62,12 @@ TimeIntegrator::TimeIntegrator(const InputParameters & parameters)
 void
 TimeIntegrator::init()
 {
+  initVarRestriction();
+}
+
+void
+TimeIntegrator::initVarRestriction()
+{
   if (!_var_restriction)
     return;
 

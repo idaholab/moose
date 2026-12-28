@@ -65,6 +65,13 @@ public:
    * Never called again (not even during recover/restart)
    */
   virtual void init();
+
+  /**
+   * Resolve the 'variables' restriction into the variable numbers and dofs of the system this copy
+   * of the integrator was handed to, and allocate the sub-vectors it works on. This is the only
+   * part of init() that an auxiliary system's copy needs: the rest concerns the solve
+   */
+  void initVarRestriction();
   virtual void preSolve() {}
   virtual void preStep() {}
 
