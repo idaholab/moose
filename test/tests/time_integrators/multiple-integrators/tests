@@ -24,6 +24,7 @@
   [test_multisys]
     issues = '#29158'
     requirement = 'The system shall be able to solve transient problems using multiple nonlinear systems and multiple time integrators.'
+    type = CSVDiff
     input = test_ti_split.i
     csvdiff = 'test_ti_split_out.csv'
   []

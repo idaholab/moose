@@ -184,6 +184,14 @@ protected:
   unsigned int getNumLinearIterationsLastSolve() const;
 
   /**
+   * @returns Whether this copy of the time integrator integrates any variable of the system it was
+   * handed to. Every system is handed a copy of every [TimeIntegrators] entry, so a copy whose
+   * 'variables' all belong to another system integrates nothing here: it has no time derivative to
+   * compute, and init() leaves its sub-vectors unallocated. Only meaningful once init() has run
+   */
+  bool integratesAnyVar() const { return !_var_restriction || !_vars.empty(); }
+
+  /**
    * Copy from one vector into another. If the time integrator has been restricted to a subset of
    * variables, then this will selectively copy their dofs
    */
