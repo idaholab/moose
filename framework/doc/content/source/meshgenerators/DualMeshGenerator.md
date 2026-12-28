@@ -33,11 +33,14 @@ Sidesets and nodesets interior to a subdomain are not preserved, because the dua
 in general have sides along them.
 
 !alert warning
-A dual cell is integrated over its own tetrahedralization, and on a curved mesh one of those cells
-can hold a flat tet, which gives a zero Jacobian and stops an integral over that cell. It comes
-from the coplanar faces that two cells are left with where they agree on the subdivision of a face
-they share, so it accompanies the conformality that agreement buys. The cell's volume and the
-conformality of the mesh are unaffected.
+A dual cell is integrated over its own tetrahedralization, and that tetrahedralization can hold a
+flat tet even when the cell itself is sound: of the 5002 tets the NetGen test's mesh is built from,
+47 are flat to within a billionth of their own size. A flat tet gives a zero Jacobian and stops an
+integral over its cell. ElementsToSimplicesConverter keeps it, so converting the mesh does not help.
+Separately, a volume integral taken directly over the unconverted mesh of the split test reports a
+negative Jacobian on one cell, which is not explained by that cell's tetrahedralization as the
+generator leaves it, and is still to be tracked down. The cells' volumes, the volume of the mesh
+and its conformality are unaffected by either.
 
 ## Example Syntax
 
