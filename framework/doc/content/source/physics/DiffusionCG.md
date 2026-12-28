@@ -6,7 +6,9 @@ See the [DiffusionPhysicsBase.md] documentation for the diffusion equation solve
 
 ## Continuous Galerkin Discretization
 
-The volumetric discretization of the time derivative uses the [TimeDerivative.md] kernel.
+The volumetric discretization of the time derivative uses the [TimeDerivative.md] kernel by default.
+Set [!param](/Physics/Diffusion/ContinuousGalerkin/DiffusionCG/lump_time_derivative) to `true` to use the [MassLumpedTimeDerivative.md] kernel instead, which lumps the mass matrix.
+This option requires a first-order variable.
 The diffusion term $\nabla \cdot D \nabla u(\vec{x})$ is integrated by parts and represented using:
 
 - a [Diffusion.md] kernel if no diffusion coefficient is passed
