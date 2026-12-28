@@ -46,7 +46,7 @@ The above defines a [`GeneratedMeshGenerator`](GeneratedMeshGenerator.md) named 
 ## Run: Basic Mesh Input
 
 ```bash
-$ cd moose/step1_input_and_meshing
+$ cd ./moose/tutorials/user_short_workshop/inputs/step1_input_and_meshing
 $ moose-opt -i basic.i --mesh-only
 ```
 
