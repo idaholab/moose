@@ -1,0 +1,3 @@
+time,T_left_interface,T_left_max,T_right_interface,energy_balance_error,flux_coolant_total,flux_gap_imbalance,flux_gap_left_side,flux_gap_right_side,flux_gap_source_mismatch,total_source
+0,0,0,0,0,0,0,0,0,0,1008.3333333333
+1,565.10731940036,614.79640252047,360.32628224049,-2.7625901566353e-10,1008.3333333331,-1.1368683772162e-13,1008.3333333335,-1008.3333333335,2.108890839736e-10,1008.3333333333
