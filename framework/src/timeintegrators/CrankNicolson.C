@@ -29,6 +29,9 @@ CrankNicolson::CrankNicolson(const InputParameters & parameters)
 void
 CrankNicolson::computeTimeDerivatives()
 {
+  if (!integratesAnyVar())
+    return;
+
   if (!_sys.solutionUDot())
     mooseError("CrankNicolson: Time derivative of solution (`u_dot`) is not stored. Please set "
                "uDotRequested() to true in FEProblemBase befor requesting `u_dot`.");

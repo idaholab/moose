@@ -24,7 +24,31 @@
   [test_multisys]
     issues = '#29158'
     requirement = 'The system shall be able to solve transient problems using multiple nonlinear systems and multiple time integrators.'
+    type = CSVDiff
     input = test_ti_split.i
     csvdiff = 'test_ti_split_out.csv'
+  []
+
+  [ad]
+    requirement = 'The system shall apply a time integrator restricted to a subset of the variables '
+                  'to automatic differentiation kernels, which obtain the time derivative from the '
+                  'variable rather than from the system solution vector, '
+    [solution]
+      type = CSVDiff
+      input = test_ad.i
+      # Same gold file as 'test': the restricted integrators must give the same answer whether the
+      # time derivative is taken by hand or by automatic differentiation
+      cli_args = 'Outputs/file_base=test_out'
+      csvdiff = test_out.csv
+      prereq = test
+      detail = 'reaching the same solution as the hand-coded time derivative, and'
+    []
+    [jac]
+      type = PetscJacobianTester
+      input = test_ad.i
+      cli_args = 'Outputs/csv=false'
+      run_sim = True
+      detail = 'contributing the time derivative to the Jacobian.'
+    []
   []
 []
