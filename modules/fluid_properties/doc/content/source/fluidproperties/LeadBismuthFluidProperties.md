@@ -11,7 +11,7 @@ The fluid properties are summarized in [tab:leadbi], which reports the formulas 
 | Properties                     | Equations| Equation/Table # |
 | :----------------------------- | :------------- | :------------- |
 | Melting point, $T_{mo}$ (K)    | 398 | Equation 2.1  |
-| Density, $\rho$ (kg/m^3)       | $11065 - 1.2793T$ | Equation 2.30  |
+| Density, $\rho$ (kg/m^3)       | $11065 - 1.293T$ | Equation 2.30  |
 | Viscosity, $\mu$ (Pa-s)        | $4.94 \times 10^{-4} \times e^{\frac{754.1}{T}}$ | Equation 2.83  |
 | Specific enthalpy, $h$ (J)     | $164.8(T - T_{mo}) - 1.97 \times 10^{-2}(T^2 - T_{mo}^2) + 4.167 \times 10^{-6}(T^3 - T_{mo}^3) + 4.56 \times 10^5(\frac{1}{T} -\frac{1}{T_{mo}})$ | Equation 2.55  |
 | Thermal Conductivity, $k$ (W/m-K)        | $3.284 + 1.617 \times 10^{-2}T - 2.305 \times 10^{-6}T^2$ | Equation 2.91  |

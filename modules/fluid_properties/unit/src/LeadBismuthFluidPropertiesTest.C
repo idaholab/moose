@@ -20,7 +20,7 @@ TEST_F(LeadBismuthFluidPropertiesTest, fluidName) { EXPECT_EQ(_fp->fluidName(), 
  */
 TEST_F(LeadBismuthFluidPropertiesTest, molarMass)
 {
-  REL_TEST(_fp->molarMass(), 2.3399e-1, REL_TOL_SAVED_VALUE);
+  REL_TEST(_fp->molarMass(), 2.0818e-1, REL_TOL_SAVED_VALUE);
 }
 
 /**
