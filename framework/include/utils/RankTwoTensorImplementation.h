@@ -1070,8 +1070,15 @@ RankTwoTensorTempl<T>::setToIdentity()
     _coords[i] = identityCoords[i];
 }
 
-// Explicit instantiation for ADReal rotating by Real
+// Explicit instantiations for ADReal rotating by Real. This header is only included by
+// RankTwoTensor.C, whose explicit class instantiations do not cover member templates, so without
+// these the symbols are never emitted and call sites bind them to a null address.
 template void RankTwoTensorTempl<ADReal>::rotate<Real>(
     const RankTwoTensorTempl<Real> &,
     std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
                    int>::type);
+
+template RankTwoTensorTempl<ADReal> RankTwoTensorTempl<ADReal>::rotated<Real>(
+    const RankTwoTensorTempl<Real> &,
+    std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
+                   int>::type) const;
