@@ -17,24 +17,16 @@
       # AND two different face partitions of it - either one alone balances to ~1e-11. See the note
       # on 'flux_gap_imbalance' in the input.
       detail = "at the quadrature points of both surfaces, which does not conserve energy because "
-               "each surface integrates its own quadrature against its own projection of the other,"
+               "each surface integrates the flux with a different quadrature,"
     []
     [node_on_face]
       type = CSVDiff
       input = 'gap_flux_conservation.i'
       csvdiff = 'node_on_face_out.csv'
-      # The primary side of a node-on-face gap carries no boundary condition, so the heat it
-      # receives exists only in the point sources, and tagging them is the only way to measure it.
-      # Those point sources deliver the flux the secondary-side boundary condition computed, rather
-      # than a second independent integral, which is why this path conserves energy on the same
-      # mismatched geometry that the quadrature path does not.
-      #
-      # That one-sided construction is also why this case needs its own solver settings. The
-      # primary-side Dirac kernel returns a zero Jacobian and the neighbor temperature arrives
+      # The primary-side Dirac kernel returns a zero Jacobian and the neighbor temperature arrives
       # through a lagged auxiliary variable, so Newton degenerates to a fixed-point iteration whose
       # gain grows with the gap conductance. At the conductance of the quadrature case the iteration
-      # diverges, so the conductance is lowered here to keep it contracting. Neither conservation
-      # statement under test depends on its value.
+      # diverges, so the conductance is lowered here to keep it contracting.
       cli_args = "ThermalContact/gap/quadrature=false gap_conductance=5 "
                  "Executioner/line_search=none Executioner/nl_max_its=200 "
                  "Outputs/file_base=node_on_face_out"
