@@ -27,6 +27,9 @@ public:
 
   // Apply the essential BC, overwriting the values of gridfunc on the boundary as desired.
   virtual void ApplyBC(mfem::GridFunction & gridfunc) = 0;
+
+  /// Vector component constrained by this BC, or -1 for all components
+  virtual int getComponent() const { return -1; }
 };
 
 #endif
