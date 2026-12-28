@@ -1,0 +1,46 @@
+[Tests]
+  design = 'syntax/ThermalContact/index.md'
+  issues = '#34826'
+  [flux_tag]
+    requirement = "The system shall be able to measure the heat flux a thermal contact interface "
+                  "imposes on each of its two surfaces by collecting it in a tagged residual "
+                  "vector, on a non-planar interface whose two coincident surfaces are cut into "
+                  "different faces, when the gap heat transfer is enforced"
+    [quadrature]
+      type = CSVDiff
+      input = 'gap_flux_conservation.i'
+      csvdiff = 'gap_flux_conservation_out.csv'
+      abs_zero = 1e-7
+      rel_err = 1e-8
+      # The imbalance this golds is not a length or a coincidence effect: the two surfaces trace the
+      # same curve, with the same arc length, coincident to 6e-17. It takes a non-planar interface
+      # AND two different face partitions of it - either one alone balances to ~1e-11. See the note
+      # on 'flux_gap_imbalance' in the input.
+      detail = "at the quadrature points of both surfaces, which does not conserve energy because "
+               "each surface integrates its own quadrature against its own projection of the other,"
+    []
+    [node_on_face]
+      type = CSVDiff
+      input = 'gap_flux_conservation.i'
+      csvdiff = 'node_on_face_out.csv'
+      # The primary side of a node-on-face gap carries no boundary condition, so the heat it
+      # receives exists only in the point sources, and tagging them is the only way to measure it.
+      # Those point sources deliver the flux the secondary-side boundary condition computed, rather
+      # than a second independent integral, which is why this path conserves energy on the same
+      # mismatched geometry that the quadrature path does not.
+      #
+      # That one-sided construction is also why this case needs its own solver settings. The
+      # primary-side Dirac kernel returns a zero Jacobian and the neighbor temperature arrives
+      # through a lagged auxiliary variable, so Newton degenerates to a fixed-point iteration whose
+      # gain grows with the gap conductance. At the conductance of the quadrature case the iteration
+      # diverges, so the conductance is lowered here to keep it contracting. Neither conservation
+      # statement under test depends on its value.
+      cli_args = "ThermalContact/gap/quadrature=false gap_conductance=5 "
+                 "Executioner/line_search=none Executioner/nl_max_its=200 "
+                 "Outputs/file_base=node_on_face_out"
+      abs_zero = 1e-7
+      rel_err = 1e-7
+      detail = "or by point sources on a node-on-face projection, which does conserve energy."
+    []
+  []
+[]
