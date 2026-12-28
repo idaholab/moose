@@ -204,6 +204,7 @@ addActionTypes(Syntax & syntax)
   appendMooseObjectTask  ("add_materials_physics",            MaterialBase);
 
   registerMooseObjectTask("add_bc",                           BoundaryCondition,         false);
+  appendMooseObjectTask  ("add_bc",                           LibmeshDirichletBC);
 
   registerMooseObjectTask("add_function",                     Function,                  false);
 

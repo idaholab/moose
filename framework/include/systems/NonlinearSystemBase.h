@@ -35,6 +35,7 @@ class IntegratedBCBase;
 class NodalBCBase;
 class DirichletBCBase;
 class ADDirichletBCBase;
+class LibmeshDirichletBCBase;
 class DGKernelBase;
 class InterfaceKernelBase;
 class ScalarKernelBase;
@@ -304,6 +305,32 @@ public:
   void zeroVectorForResidual(const std::string & vector_name);
 
   void setInitialSolution();
+
+  /**
+   * Enforces nodal boundary conditions. The boundary condition will be implemented
+   * in the residual using all the tags in the system.
+   */
+  void computeNodalBCsResidual(NumericVector<Number> & residual);
+
+  /**
+   * Build an essential boundary condition imposed through libMesh's \p DofMap. We register the
+   * constraint, a \p DirichletBoundary, on the \p DofMap during this object's \p initialSetup().
+   * @param bc_name The type of the boundary condition
+   * @param name The name of the boundary condition
+   * @param parameters The parameters of the boundary condition
+   */
+  void addLibmeshDirichletBC(const std::string & bc_name,
+                             const std::string & name,
+                             InputParameters & parameters);
+
+  /**
+   * Reproject the values of the libMesh Dirichlet boundaries on this system at the current time, if
+   * any value can change
+   */
+  void reinitLibmeshDirichletValues();
+
+  /// Whether the value of any LibmeshDirichletBCBase on this system can change
+  bool hasChangingLibmeshDirichletBCs() const { return _has_changing_libmesh_dirichlet_bcs; }
 
 #ifdef MOOSE_KOKKOS_ENABLED
   void setKokkosInitialSolution();
@@ -785,6 +812,12 @@ public:
 
 protected:
   /**
+   * Give libMesh the prescribed values of the libMesh Dirichlet boundaries, once the objects they
+   * come from can evaluate, and project them
+   */
+  void projectLibmeshDirichletValues();
+
+  /**
    * Compute the residual for a given tag
    * @param tags The tags of kernels for which the residual is to be computed.
    */
@@ -800,12 +833,6 @@ protected:
    */
   void computeKokkosNodalBCsResidual(const std::set<TagID> & tags);
 #endif
-
-  /**
-   * Enforces nodal boundary conditions. The boundary condition will be implemented
-   * in the residual using all the tags in the system.
-   */
-  void computeNodalBCsResidual(NumericVector<Number> & residual);
 
   /**
    * Form a residual for BCs that at least has one of the given tags.
@@ -965,6 +992,15 @@ protected:
   MooseObjectWarehouse<DirichletBCBase> _preset_nodal_bcs;
   MooseObjectWarehouse<ADDirichletBCBase> _ad_preset_nodal_bcs;
   ///@}
+
+  /// Essential boundary conditions that libMesh imposes.
+  /// The outer index is the boundary condition, and the inner index is the thread.
+  /// LibmeshDirichletValueFunction refers to the inner vectors, so they must stay in place once
+  /// projectLibmeshDirichletValues() runs.
+  std::vector<std::vector<std::shared_ptr<LibmeshDirichletBCBase>>> _libmesh_dirichlet_bcs;
+
+  /// Whether the value of any of _libmesh_dirichlet_bcs can change
+  bool _has_changing_libmesh_dirichlet_bcs = false;
 
 #ifdef MOOSE_KOKKOS_ENABLED
   ///@{

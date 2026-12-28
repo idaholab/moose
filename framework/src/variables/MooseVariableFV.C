@@ -810,14 +810,10 @@ MooseVariableFV<Real>::evaluateDot(const ElemArg & elem_arg, const StateArg & st
   const dof_id_type dof_index = this->_dof_indices[0];
 
   if (_var_kind == Moose::VAR_SOLVER)
-  {
-    ADReal dot = (*_solution)(dof_index);
-    if (ADReal::do_derivatives && state.state == 0 &&
-        _sys.number() == _subproblem.currentNlSysNum())
-      Moose::derivInsert(dot.derivatives(), dof_index, 1.);
-    _time_integrator->computeADTimeDerivatives(dot, dof_index, _ad_real_dummy);
-    return dot;
-  }
+    return _sys.adSolutionUDot(dof_index,
+                               this->number(),
+                               ADReal::do_derivatives && state.state == 0 &&
+                                   _sys.number() == _subproblem.currentNlSysNum());
   else
     return (*_sys.solutionUDot())(dof_index);
 }

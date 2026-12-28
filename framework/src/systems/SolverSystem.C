@@ -154,16 +154,13 @@ SolverSystem::checkInvalidSolution()
 void
 SolverSystem::compute(const ExecFlagType type)
 {
-  // Let's try not to overcompute
-  bool compute_tds = false;
-  if (type == EXEC_LINEAR)
-    compute_tds = true;
-  else if (type == EXEC_NONLINEAR)
-  {
-    if (_fe_problem.computingScalingJacobian() || matrixFromColoring())
-      compute_tds = true;
-  }
-  else if ((type == EXEC_TIMESTEP_END) || (type == EXEC_FINAL))
+  // Residual and Jacobian evaluations read the time derivatives, the AD ones included, from the
+  // time derivative vectors. So compute the time derivatives for each evaluation. Elsewhere keep the
+  // values of the last evaluation. A change to the solution outside the solve, such as from a
+  // transfer, is not a time evolution. An integrator that carries the time derivatives into the
+  // next step, such as NewmarkBeta, would count that change as one.
+  bool compute_tds = (type == EXEC_LINEAR) || (type == EXEC_NONLINEAR);
+  if ((type == EXEC_TIMESTEP_END) || (type == EXEC_FINAL))
   {
     if (_fe_problem.solverParams(number())._type == Moose::ST_LINEAR)
       // We likely don't have a final residual evaluation upon which we compute the time derivatives
@@ -171,7 +168,7 @@ SolverSystem::compute(const ExecFlagType type)
       compute_tds = true;
   }
 
-  // avoid division by dt which might be zero.
+  // Avoid division by dt which might be zero.
   if (compute_tds && _fe_problem.dt() > 0.)
     for (auto & ti : _time_integrators)
     {

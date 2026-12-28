@@ -569,11 +569,9 @@ MooseVariableDataFV<OutputType>::computeAD(const unsigned int num_dofs, const un
 
     if (_need_ad_u_dot && safeToComputeADUDot() && _time_integrator->dt())
     {
-      _ad_dofs_dot[i] = _ad_dof_values[i];
-      _time_integrator->computeADTimeDerivatives(_ad_dofs_dot[i],
-                                                 _dof_indices[i],
-                                                 _need_ad_u_dotdot ? _ad_dofs_dotdot[i]
-                                                                   : _ad_real_dummy);
+      _ad_dofs_dot[i] = _sys.adSolutionUDot(_dof_indices[i], _var_num, do_derivatives);
+      if (_need_ad_u_dotdot)
+        _ad_dofs_dotdot[i] = _sys.adSolutionUDotDot(_dof_indices[i], do_derivatives);
     }
   }
 

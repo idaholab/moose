@@ -45,10 +45,6 @@ public:
 
   virtual bool performExplicitSolve(SparseMatrix<Number> & mass_matrix) override;
 
-  void computeADTimeDerivatives(ADReal &, const dof_id_type &, ADReal &) const override
-  {
-    mooseError("NOT SUPPORTED");
-  }
   virtual void init() override;
 
   virtual void meshChanged() override;

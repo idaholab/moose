@@ -1,0 +1,214 @@
+[Tests]
+  issues = '#33726 #8681'
+  design = 'bcs/LibmeshDirichletBC.md bcs/FunctionLibmeshDirichletBC.md'
+  [constant]
+    requirement = "The system shall impose an essential boundary condition by projecting a constant "
+                  "value onto the boundary trace space of the variable, and reproduce a constant "
+                  "exact solution"
+    [hierarchic_second]
+      type = 'CSVDiff'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Outputs/file_base=hierarchic_second'
+      csvdiff = 'hierarchic_second.csv'
+      detail = 'for a second-order hierarchic basis,'
+    []
+    [hierarchic_third]
+      type = 'CSVDiff'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Variables/u/order=THIRD Outputs/file_base=hierarchic_third'
+      csvdiff = 'hierarchic_third.csv'
+      detail = 'for a third-order hierarchic basis, which has more than one degree of freedom at '
+               'each mid-edge node, and'
+    []
+    [lagrange_second]
+      type = 'CSVDiff'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Variables/u/family=LAGRANGE Outputs/file_base=lagrange_second'
+      csvdiff = 'lagrange_second.csv'
+      detail = 'for a second-order Lagrange basis.'
+    []
+  []
+  [function]
+    requirement = "The system shall impose an essential boundary condition given by a function, "
+                  "projected onto the variable's boundary trace space, before each solve"
+    [time_dependent]
+      type = 'CSVDiff'
+      input = 'function_libmesh_dirichlet_bc.i'
+      csvdiff = 'function_libmesh_dirichlet_bc_out.csv'
+      detail = 'for a value that depends on time,'
+    []
+    [postprocessor]
+      type = 'CSVDiff'
+      input = 'postprocessor_value.i'
+      csvdiff = 'postprocessor_value_out.csv'
+      detail = 'for a value that depends on a postprocessor computed only at the start of the '
+               'simulation,'
+    []
+    [multistage]
+      type = 'CSVDiff'
+      input = 'function_libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/td/type=TimeDerivative Kernels/td/variable=u Kernels/src/type=BodyForce '
+                 'Kernels/src/variable=u Kernels/src/value=1 ICs/u/type=FunctionIC '
+                 'ICs/u/variable=u ICs/u/function=ramp '
+                 'Executioner/TimeIntegrator/type=LStableDirk2 Outputs/file_base=multistage'
+      csvdiff = 'multistage.csv'
+      detail = 'for each stage of a multi-stage time integrator, at the time of that stage,'
+    []
+    [displaced]
+      type = 'CSVDiff'
+      input = 'function_libmesh_dirichlet_bc.i'
+      cli_args = 'Mesh/displacements="dx dy" AuxVariables/dx/order=SECOND '
+                 'AuxVariables/dy/order=SECOND AuxVariables/dx/initial_condition=0.5 '
+                 'Kernels/diff/use_displaced_mesh=true Outputs/file_base=displaced'
+      csvdiff = 'displaced.csv'
+      detail = 'for residual objects that act on a displaced mesh,'
+    []
+    # The exact solution has zero L2 error, so each stage solve needs a tolerance near round-off.
+    # The default linear tolerance leaves errors above the CSVDiff zero cutoff in parallel, where the
+    # preconditioner is weaker.
+    [explicit_euler]
+      type = 'CSVDiff'
+      input = 'function_libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/td/type=TimeDerivative Kernels/td/variable=u Kernels/src/type=BodyForce '
+                 'Kernels/src/variable=u Kernels/src/value=1 ICs/u/type=FunctionIC '
+                 'ICs/u/variable=u ICs/u/function=ramp Variables/u/family=LAGRANGE '
+                 'Variables/u/order=FIRST Executioner/solve_type=LINEAR Executioner/dt=0.0025 '
+                 'Executioner/l_tol=1e-12 '
+                 'Executioner/num_steps=100 Outputs/csv=false Outputs/final/type=CSV '
+                 'Outputs/final/execute_on=final '
+                 'Executioner/TimeIntegrator/type=ActuallyExplicitEuler '
+                 'Outputs/file_base=explicit_euler'
+      csvdiff = 'explicit_euler.csv'
+      detail = 'for an explicit Euler time integrator, and'
+    []
+    [explicit_ssp_runge_kutta]
+      type = 'CSVDiff'
+      input = 'function_libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/td/type=TimeDerivative Kernels/td/variable=u Kernels/src/type=BodyForce '
+                 'Kernels/src/variable=u Kernels/src/value=1 ICs/u/type=FunctionIC '
+                 'ICs/u/variable=u ICs/u/function=ramp Variables/u/family=LAGRANGE '
+                 'Variables/u/order=FIRST Executioner/solve_type=LINEAR Executioner/dt=0.0025 '
+                 'Executioner/l_tol=1e-12 '
+                 'Executioner/num_steps=100 Outputs/csv=false Outputs/final/type=CSV '
+                 'Outputs/final/execute_on=final '
+                 'Executioner/TimeIntegrator/type=ExplicitSSPRungeKutta '
+                 'Executioner/TimeIntegrator/order=3 Outputs/file_base=explicit_ssp_runge_kutta'
+      csvdiff = 'explicit_ssp_runge_kutta.csv'
+      detail = 'for an explicit strong stability preserving Runge-Kutta time integrator.'
+    []
+  []
+  [explicit_nodal]
+    requirement = "The system shall impose a time-dependent nodal Dirichlet boundary condition in an "
+                  "explicit time integrator, and reproduce an exact solution that is linear in space "
+                  "and time"
+    design = 'ActuallyExplicitEuler.md ExplicitSSPRungeKutta.md'
+    [explicit_euler_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'Outputs/file_base=explicit_euler_preset'
+      csvdiff = 'explicit_euler_preset.csv'
+      detail = 'with a preset value and an explicit Euler time integrator,'
+    []
+    [explicit_euler_not_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'BCs/all/preset=false Outputs/file_base=explicit_euler_not_preset'
+      csvdiff = 'explicit_euler_not_preset.csv'
+      detail = 'without a preset value and an explicit Euler time integrator,'
+    []
+    [explicit_ssp_runge_kutta_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'Executioner/TimeIntegrator/type=ExplicitSSPRungeKutta '
+                 'Executioner/TimeIntegrator/order=3 Outputs/file_base=explicit_ssp_runge_kutta_preset'
+      csvdiff = 'explicit_ssp_runge_kutta_preset.csv'
+      detail = 'with a preset value and an explicit strong stability preserving Runge-Kutta time '
+               'integrator, and'
+    []
+    [explicit_ssp_runge_kutta_not_preset]
+      type = 'CSVDiff'
+      input = 'explicit_nodal_dirichlet_bc.i'
+      cli_args = 'BCs/all/preset=false Executioner/TimeIntegrator/type=ExplicitSSPRungeKutta '
+                 'Executioner/TimeIntegrator/order=3 '
+                 'Outputs/file_base=explicit_ssp_runge_kutta_not_preset'
+      csvdiff = 'explicit_ssp_runge_kutta_not_preset.csv'
+      detail = 'without a preset value and an explicit strong stability preserving Runge-Kutta '
+               'time integrator.'
+    []
+  []
+  [errors]
+    requirement = "The system shall report an error when an essential boundary condition imposed "
+                  "by projection is applied"
+    [discontinuous]
+      type = 'RunException'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Variables/u/family=MONOMIAL Variables/u/order=FIRST'
+      expect_err = 'supports only variables whose finite element family has C0 continuity'
+      detail = 'to a variable whose finite element family is discontinuous,'
+    []
+    [c1]
+      type = 'RunException'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Variables/u/family=HERMITE Variables/u/order=THIRD'
+      expect_err = 'supports only variables whose finite element family has C0 continuity'
+      detail = 'to a variable whose finite element family has C1 continuity,'
+    []
+    [nodeset]
+      type = 'RunException'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Mesh/pin/type=ExtraNodesetGenerator Mesh/pin/input=square '
+                 'Mesh/pin/new_boundary=pin Mesh/pin/coord="0 0" BCs/all/boundary=pin'
+      expect_err = 'The following boundary id exists as a node set but is being requested as a '
+                   'side set'
+      detail = 'on a boundary that is only a nodeset,'
+    []
+    [inhomogeneous_eigen]
+      type = 'RunException'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/rhs/type=Reaction Kernels/rhs/variable=u Kernels/rhs/rate=-1 '
+                 'Kernels/rhs/extra_vector_tags=eigen Executioner/type=Eigenvalue '
+                 'Executioner/solve_type=KRYLOVSCHUR'
+      expect_err = "Can't set an inhomogeneous Dirichlet boundary condition for eigenvalue problems."
+      capabilities = 'slepc'
+      detail = 'with a nonzero value in an eigenvalue problem, and'
+    []
+    [function_eigen]
+      type = 'RunException'
+      input = 'postprocessor_value.i'
+      cli_args = 'Kernels/rhs/type=Reaction Kernels/rhs/variable=u Kernels/rhs/rate=-1 '
+                 'Kernels/rhs/extra_vector_tags=eigen Executioner/type=Eigenvalue '
+                 'Executioner/solve_type=KRYLOVSCHUR'
+      expect_err = "Can't set an inhomogeneous Dirichlet boundary condition for eigenvalue problems."
+      capabilities = 'slepc'
+      detail = 'with a function in an eigenvalue problem.'
+    []
+  []
+  [eigen]
+    requirement = "The system shall impose a zero essential boundary condition by projection in an "
+                  "eigenvalue problem, and compute the smallest eigenvalue of the Laplacian"
+    [linear]
+      type = 'CSVDiff'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/rhs/type=Reaction Kernels/rhs/variable=u Kernels/rhs/rate=-1 '
+                 'Kernels/rhs/extra_vector_tags=eigen BCs/all/value=0 Executioner/type=Eigenvalue '
+                 'Executioner/which_eigen_pairs=SMALLEST_MAGNITUDE Executioner/eigen_tol=1e-10 '
+                 'VectorPostprocessors/eigenvalues/type=Eigenvalues Outputs/execute_on=timestep_end '
+                 'Executioner/solve_type=KRYLOVSCHUR Outputs/file_base=eigen_linear'
+      csvdiff = 'eigen_linear_eigenvalues_0001.csv'
+      capabilities = 'slepc'
+      detail = 'with a linear eigenvalue solver, and'
+    []
+    [nonlinear]
+      type = 'CSVDiff'
+      input = 'libmesh_dirichlet_bc.i'
+      cli_args = 'Kernels/rhs/type=Reaction Kernels/rhs/variable=u Kernels/rhs/rate=-1 '
+                 'Kernels/rhs/extra_vector_tags=eigen BCs/all/value=0 Executioner/type=Eigenvalue '
+                 'Executioner/which_eigen_pairs=SMALLEST_MAGNITUDE Executioner/eigen_tol=1e-10 '
+                 'VectorPostprocessors/eigenvalues/type=Eigenvalues Outputs/execute_on=timestep_end '
+                 'Executioner/solve_type=PJFNK Outputs/file_base=eigen_nonlinear'
+      csvdiff = 'eigen_nonlinear_eigenvalues_0001.csv'
+      capabilities = 'slepc'
+      detail = 'with a nonlinear eigenvalue solver.'
+    []
+  []
+[]

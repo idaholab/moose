@@ -295,6 +295,25 @@ public:
   virtual NumericVector<Number> * solutionUDotDotOld() { return _u_dotdot_old; }
   virtual const NumericVector<Number> * solutionUDot() const { return _u_dot; }
   virtual const NumericVector<Number> * solutionUDotDot() const { return _u_dotdot; }
+
+  /**
+   * The time derivative of the solution at a degree of freedom, with automatic differentiation.
+   * Every time integrator makes the time derivative affine in the solution. So the value comes from
+   * solutionUDot(), and the derivative with respect to the solution is duDotDu().
+   * @param dof The degree of freedom
+   * @param var_num The number of the variable of the degree of freedom
+   * @param do_derivatives Whether to add the derivative with respect to the solution
+   */
+  ADReal adSolutionUDot(dof_id_type dof, unsigned int var_num, bool do_derivatives) const;
+
+  /**
+   * The second time derivative of the solution at a degree of freedom, with automatic
+   * differentiation. The value comes from solutionUDotDot(), and the derivative with respect to the
+   * solution is duDotDotDu(). It is zero if no time integrator computes a second time derivative.
+   * @param dof The degree of freedom
+   * @param do_derivatives Whether to add the derivative with respect to the solution
+   */
+  ADReal adSolutionUDotDot(dof_id_type dof, bool do_derivatives) const;
   virtual const NumericVector<Number> * solutionUDotOld() const { return _u_dot_old; }
   virtual const NumericVector<Number> * solutionUDotDotOld() const { return _u_dotdot_old; }
 

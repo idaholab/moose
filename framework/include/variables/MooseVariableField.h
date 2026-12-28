@@ -419,9 +419,6 @@ public:
 protected:
   /// the time integrator used for computing time derivatives
   const TimeIntegrator * const _time_integrator;
-
-  /// A dummy ADReal variable
-  mutable ADReal _ad_real_dummy = 0;
 };
 
 template <>
@@ -445,7 +442,6 @@ MooseVariableField<OutputType>::genericDofValues() const
 #define usingMooseVariableFieldMembers                                                             \
   usingMooseVariableFieldBaseMembers;                                                              \
   using MooseVariableField<OutputType>::_time_integrator;                                          \
-  using MooseVariableField<OutputType>::_ad_real_dummy;                                            \
   using MooseVariableField<OutputType>::getSolution
 
 // Prevent implicit instantiation in other translation units where these classes are used

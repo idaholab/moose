@@ -47,14 +47,6 @@ ExplicitEuler::computeTimeDerivatives()
 }
 
 void
-ExplicitEuler::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                        const dof_id_type & dof,
-                                        ADReal & /*ad_u_dotdot*/) const
-{
-  computeTimeDerivativeHelper(ad_u_dot, _solution_old(dof));
-}
-
-void
 ExplicitEuler::postResidual(NumericVector<Number> & residual)
 {
   residual += *_Re_time;

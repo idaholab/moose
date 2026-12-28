@@ -72,14 +72,6 @@ LStableDirk3::computeTimeDerivatives()
 }
 
 void
-LStableDirk3::computeADTimeDerivatives(ADReal & ad_u_dot,
-                                       const dof_id_type & dof,
-                                       ADReal & /*ad_u_dotdot*/) const
-{
-  computeTimeDerivativeHelper(ad_u_dot, _solution_old(dof));
-}
-
-void
 LStableDirk3::solve()
 {
   // Time at end of step

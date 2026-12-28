@@ -129,6 +129,16 @@
     requirement = "Eigenvalue system should be able to handle DG kernels"
   []
 
+  [periodic_krylovschur]
+    type = 'CSVDiff'
+    input = 'periodic_krylovschur.i'
+    csvdiff = 'periodic_krylovschur_out_eigenvalues_0001.csv'
+    capabilities = 'slepc'
+    issues = '#33726'
+    requirement = "The system shall solve a linear eigenvalue problem that has degrees of freedom "
+                  "constrained by a periodic boundary."
+  []
+
   [eigen_as_parent]
     type = 'CSVDiff'
     input = 'ne_coupled_picard.i'

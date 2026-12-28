@@ -95,71 +95,37 @@ Now consider the case where one or more degrees of freedom are subject to strong
 \begin{equation}
   u_i(t) = g(\mathbf{x}_i, t) \,, \qquad i \in \mathcal{I}_\text{Dirichlet} \,.
 \end{equation}
-For a nonlinear solve with Newton's method, each iteration consists of the
-solution of a linear system:
-\begin{equation}\label{eq:ssprk_newton_update}
-  \mathbf{J}^{(\ell-1)}\mathbf{\delta u}^{(\ell)} = -\mathbf{r}^{(\ell-1)} \,,
+MOOSE computes each stage as one Newton step on the stage residual
+\begin{equation}\label{eq:ssprk_stage_residual}
+  \mathbf{r}\left(\mathbf{u}^{(s)}\right) = \mathbf{M}\left(\mathbf{u}^{(s)}
+    - \sum\limits_{k=0}^{s-1} a_{s,k} \mathbf{u}^{(k)}\right)
+    - \mathbf{f}\left(\mathbf{u}^{(s-1)}, t^n + c_s\Delta t\right) \,.
 \end{equation}
-and then updating the solution:
-\begin{equation}
-  \mathbf{u}^{(\ell)} = \mathbf{u}^{(\ell-1)} + \mathbf{\delta u}^{(\ell)} \,.
-\end{equation}
-In MOOSE, Dirichlet boundary conditions are implemented by modifying the residual
-vector $\mathbf{r}$ to replace entries for the affected degrees of freedom:
-\begin{equation}
-  \tilde{r}_i = \left\{\begin{array}{l l}
-    r_i \,,                      & i \notin \mathcal{I}_\text{Dirichlet}\\
-    u_i - g(\mathbf{x}_i, t) \,, & i \in \mathcal{I}_\text{Dirichlet}
-    \end{array}\right. \,.
-\end{equation}
-By modifying the Jacobian matrix as follows, one can guarantee that the
-boundary conditions are enforced, i.e., $u_i^{(\ell)} = g(\mathbf{x}_i, t)$ for
-$i \in \mathcal{I}_\text{Dirichlet}$:
-\begin{equation}
-  \tilde{J}_{i,j} = \left\{\begin{array}{l l}
-    J_{i,j} \,, & i \notin \mathcal{I}_\text{Dirichlet}\\
-    1 \,,       & i \in \mathcal{I}_\text{Dirichlet}, \quad j = i\\
-    0 \,,       & i \in \mathcal{I}_\text{Dirichlet}, \quad j \ne i
-    \end{array}\right. \,.
-\end{equation}
-To work with MOOSE's Dirichlet boundary condition implementation, [eq:ssprk_no_bc]
-must be put in an update form, similar to [eq:ssprk_newton_update]:
+This residual is linear in $\mathbf{u}^{(s)}$, so one Newton step from any initial
+guess $\mathbf{u}^{(s)}_0$ gives the stage solution of [eq:ssprk_no_bc]:
 \begin{equation}\label{eq:ssprk_stage_update}
-  \mathbf{M}\mathbf{\delta u}^{(s)} = \mathbf{b} \,,
+  \mathbf{M}\mathbf{\delta u}^{(s)} = -\mathbf{r}\left(\mathbf{u}^{(s)}_0\right) \,,
+  \qquad
+  \mathbf{u}^{(s)} = \mathbf{u}^{(s)}_0 + \mathbf{\delta u}^{(s)} \,.
 \end{equation}
-\begin{equation}\label{eq:ssprk_b}
-  \mathbf{b} = \mathbf{M}\left(\sum\limits_{k=0}^{s-1} a_{s,k} \mathbf{u}^{(k)}
-    - \mathbf{u}^{(s-1)} \right)
-    + \mathbf{f}\left(\mathbf{u}^{(s-1)}, t^n + c_s\Delta t\right) \,,
-\end{equation}
+The initial guess is $\mathbf{u}^{(s-1)}$ with the libMesh (example
+[FunctionLibmeshDirichletBC](FunctionLibmeshDirichletBC.md)) or MOOSE preset (example
+[FunctionDirichletBC](FunctionDirichletBC.md)) Dirichlet values of the current stage time imposed,
+equivalent to what is done for the initial guess for MOOSE/libMesh's traditional implicit nonlinear
+solver machinery. To be clear, the time of the solution that stage $s$ computes and that is used for
+the Dirichlet condition evaluation is:
 \begin{equation}
-  \mathbf{\delta u}^{(s)} \equiv \mathbf{u}^{(s)} - \mathbf{u}^{(s-1)} \,.
+  t^{(s)} = \left\{\begin{array}{l l}
+    t^n + c_{s+1}\Delta t \,, & \text{for an intermediate stage}\\
+    t^{n+1} \,,              & \text{for the last stage}
+    \end{array}\right. \,.
 \end{equation}
-To impose the Dirichlet boundary conditions, the mass matrix and right-hand
-side vector are modified as for the Newton case:
-\begin{equation}
-  \tilde{m}_{i,j} = \left\{\begin{array}{l l}
-    m_{i,j} \,, & i \notin \mathcal{I}_\text{Dirichlet}\\
-    1 \,,       & i \in \mathcal{I}_\text{Dirichlet}, \quad j = i\\
-    0 \,,       & i \in \mathcal{I}_\text{Dirichlet}, \quad j \ne i
-    \end{array}\right. \,,
-\end{equation}
-\begin{equation}\label{eq:ssprk_b_mod}
-  \tilde{b}_i = \left\{\begin{array}{l l}
-    b_i \,,                              & i \notin \mathcal{I}_\text{Dirichlet}\\
-    g_i^{(s)} - u_i^{(s-1)} \,, & i \in \mathcal{I}_\text{Dirichlet}
-    \end{array}\right. \,,
-\end{equation}
-where $g_i^{(s)}$ is an appropriate value to impose for degree of freedom $i$
-in stage $s$. For most cases, this is simply
-\begin{equation}
-  g_i^{(s)} = g(\mathbf{x}_i, t^{n+1}) \,.
-\end{equation}
-However, in general, certain conditions must be enforced on the imposed boundary
-values for intermediate stages to preserve the formal order of accuracy of the
-method. For methods up to order 2, it is safe to impose each stage as shown
-above. For the 3rd-order method, the boundary values imposed in each stage
-should be as follows, according to [!cite](zhao2019):
+The only place that the initial guess, $u_0^{(s)}$, is used is in evaluation of the time derivative
+of the current stage. Otherwise the residual and Jacobian are evaluated using $\mathbf{u}^{(s-1)}$.
+
+When $\Delta t$ is refined with the mesh at a fixed fraction of the stability limit, imposition of
+boundary values of the intermediate stages using the method described above can reduce the order
+of accuracy. For the 3rd-order method, [!cite](zhao2019) gives boundary values that avoid this:
 \begin{equation}
   u_i^{(1)} = g(\mathbf{x}_i, t^n) + \Delta t g'(\mathbf{x}_i, t^n) \,,
 \end{equation}
@@ -171,13 +137,13 @@ should be as follows, according to [!cite](zhao2019):
   u_i^{(3)} = g(\mathbf{x}_i, t^{n+1}) \,.
 \end{equation}
 
-The convergence rates for a MMS problem with time-dependent Dirichlet boundary
-conditions is shown in [ssprk_convergence_with_bc]. This illustrates the
-degradation of the 3rd-order method to 1st-order accuracy in the presence of
-time-dependent Dirichlet boundary conditions. Contrast this to
-[ssprk_convergence_no_bc], which shows the results for an MMS problem without
-time-dependent Dirichlet boundary conditions, demonstrating the expected orders
-of accuracy.
+[ssprk_convergence_with_bc] shows the convergence rates for an MMS problem with
+time-dependent Dirichlet boundary conditions, and [ssprk_convergence_no_bc]
+shows them for an MMS problem without time-dependent Dirichlet boundary
+conditions. Each method converges at its formal order in both problems. Both studies refine
+$\Delta t$ on a fixed mesh, so $\Delta t$ moves away from the stability limit, which is
+why the boundary condition modification proposed by [!cite](zhao2019) is unnecessary
+in this case.
 
 !media media/time_integrators/ssprk_convergence_with_bc.png
        id=ssprk_convergence_with_bc
@@ -197,32 +163,37 @@ of accuracy.
 
 ### `computeTimeDerivatives()`
 
-Only the Jacobian `_du_dot_du` is implemented, which is needed by the mass matrix.
-The time derivative itself is not needed because only part of it appears in the
-residual vector.
+The time derivative of stage $s$ uses the current solution $\mathbf{u}$ of the
+libMesh system:
+\begin{equation}
+  \dot{\mathbf{u}} = \frac{\mathbf{u}
+    - \sum\limits_{k=0}^{s-1} a_{s,k} \mathbf{u}^{(k)}}{b_s \Delta t} \,.
+\end{equation}
+Its Jacobian `_du_dot_du` is $1/(b_s \Delta t)$. The "current solution" is the
+initial guess, $u_0^{(0)}$ described above.
 
 ### `solveStage()`
 
-First the mass matrix is computed by calling `computeJacobianTag()` with the
-time tag. Because the mass matrix is computed before the call
-`computeResidual()`, the call to `computeTimeDerivatives()` must be made before
-`computeJacobianTag()`, even though it will be called again in
-`computeResidual()`. The Jacobian must be computed before the call to
-`computeResidual()` because the mass matrix will be used in `computeResidual()`
-via the call to `postResidual()`. In `computeResidual()`, the following steps
-occur:
-
-- The steady-state residual $\mathbf{f}\left(\mathbf{u}^{(s-1)}, t^n + c_s\Delta t\right)$
-  is computed.
-- `postResidual()` is called, which adds the mass matrix product shown in [eq:ssprk_b].
-- Dirichlet boundary condition modifications are made to the residual as shown
-  in [eq:ssprk_b_mod].
+- `NonlinearSystemBase::setInitialSolution()` makes the solution the initial guess
+  at $t^{(s)}$.
+- `computeJacobianTag()` computes the "time" Jacobian using the previous stage solution and time
+  $\mathbf{u}^{(s-1)}$ and $t^n + c_s\Delta t$ respectively. In practice the Jacobian is the
+  traditional finite element mass matrix, which is a constant, divided by $b_s\Delta t$ (the time
+  derivative coefficient, `_du_dot_du` shown immediately above), such that the result is a function
+  only of the time step *difference* and does not depend on the solution nor time step *value*. An
+  exception would be if the finite element mass matrix involves multiplication by a
+  solution-dependent density, in which case that density would be evaluated at the previous stage
+  solution state. Dirichlet constraint rows are zeroed except for a one on the diagonal.
+- `computeExplicitResidual()` computes the "time" residual and $\mathbf{f}$ in one
+  element loop, again at $\mathbf{u}^{(s-1)}$ and $t^n + c_s\Delta t$, and adds them.
+  The nodal boundary conditions then replace their rows; *these* objects use $u_0^{s}$ and
+  $t^{(s)}$.
+- The linear solve gives $\mathbf{\delta u}^{(s)}$. MOOSE adds it to the initial
+  guess and enforces the DofMap constraints, yielding the final solution $u^{(s)}$.
 
 ### `postResidual()`
 
-Here $\mathbf{b}$ is assembled as shown in [eq:ssprk_b]. The mass matrix product
-here is responsible for the need to call `computeJacobianTag()` before `computeResidual()`
-in `solveStage()`.
+Here the time residual is added to the non-time residual.
 
 !syntax parameters /Executioner/TimeIntegrator/ExplicitSSPRungeKutta
 

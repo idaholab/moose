@@ -83,7 +83,9 @@ def runConvergenceTest(input_file, additional_cli_args, dt, image_filename):
     fig.save(image_filename)
 
 
-additional_cli_args = "Kernels/diff/implicit=true Kernels/ffn/implicit=true"
+additional_cli_args = (
+    "Kernels/diff/implicit=true Kernels/ffn/implicit=true Outputs/csv=true"
+)
 runConvergenceTest(
     "explicit_convergence.i",
     additional_cli_args,

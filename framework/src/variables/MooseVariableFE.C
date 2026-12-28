@@ -938,11 +938,8 @@ MooseVariableFE<OutputType>::computeSolution(const Elem * const elem,
     if (computing_dot)
     {
       if (_var_kind == Moose::VAR_SOLVER)
-      {
-        dof_values_dot.push_back(dof_values.back());
-        _time_integrator->computeADTimeDerivatives(
-            dof_values_dot.back(), dof_index, _ad_real_dummy);
-      }
+        dof_values_dot.push_back(this->_sys.adSolutionUDot(
+            dof_index, this->number(), do_derivatives && state.state == 0));
       else
         dof_values_dot.push_back((*this->_sys.solutionUDot())(dof_index));
     }

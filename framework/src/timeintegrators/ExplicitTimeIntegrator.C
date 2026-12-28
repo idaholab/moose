@@ -296,3 +296,32 @@ ExplicitTimeIntegrator::checkLinearConvergence()
       mooseError("Unknown convergence reason in ExplicitTimeIntegrator.");
   }
 }
+
+void
+ExplicitTimeIntegrator::computeExplicitResidual(const NumericVector<Number> & old_solution,
+                                                const Real old_time,
+                                                const Real new_time)
+{
+  // One element loop computes the time and non-time residuals at the old solution and the old
+  // time. The time derivatives differentiate the current solution, which is what leads to the
+  // implicit system with the mass matrix operator.
+  _fe_problem.time() = old_time;
+  _nl->setSolution(old_solution);
+  _fe_problem.computeResidualTags({_nl->timeVectorTag(), _nl->nonTimeVectorTag()});
+
+  _fe_problem.time() = new_time;
+  _nl->setSolution(*_nonlinear_implicit_system->current_local_solution);
+  *_explicit_residual = *_Re_time;
+  *_explicit_residual += *_Re_non_time;
+  _explicit_residual->close();
+  _nl->computeNodalBCsResidual(*_explicit_residual);
+  _explicit_residual->close();
+}
+
+const NumericVector<Number> &
+ExplicitTimeIntegrator::currentSolutionUsedInTimeDerivatives() const
+{
+  // An integrator of the auxiliary system has no nonlinear system
+  return _nonlinear_implicit_system ? *_nonlinear_implicit_system->current_local_solution
+                                    : *_solution;
+}

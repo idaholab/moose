@@ -35,7 +35,7 @@ to compute $\mathbf{M}$:
 
 A residual computation is also completed to use as the RHS ($R$):
 
-!listing framework/src/timeintegrators/ActuallyExplicitEuler.C line=computeResidual
+!listing framework/src/timeintegrators/ActuallyExplicitEuler.C line=computeExplicitResidual
 
 Finally, the following linear system is solved to obtain the solution update
 $\delta u$ using the default linear solver from libMesh (usually PETSc, including
@@ -99,21 +99,22 @@ In the future this could be changed to use `MatGetRowSum` if a specialization fo
 
 ### Time
 
-Time in an explicit solve must be handled carefully. When evaluating the weak
-form (the integral parts) of the residual, time needs to be set to be the "old"
-time (the time we are solving "from"):
+Time in an explicit solve must be handled carefully. The update is one Newton
+step from an initial guess: the old solution with the Dirichlet values of the
+new time imposed, as a Newton solve imposes them on its iterate.
+`computeExplicitResidual()` evaluates the parts of the residual at different
+states:
 
-!listing framework/src/timeintegrators/ActuallyExplicitEuler.C line=timeOld
+- One element loop computes the time and non-time residuals at the old solution
+  and the "old" time (the time we are solving "from"). The time derivative
+  differentiates the current solution, which is the initial guess. This is what
+  leads to the implicit system with the mass matrix operator.
+- `NodalBC` derived boundary conditions use the initial guess at the +final+ time,
+  since the strong constraints they represent use the final time and are not
+  affected by the time integrator. They replace their rows of the sum of the time
+  and non-time residuals.
 
-However, `DirichletBC` derived boundary conditions need to use the +final+ time,
-since the strong constraints they represent use the final time and are not affected
-by the time integrator. To achieve this, time is reset to the `_current_time` after
-the weak form residual evaluation and before `NodalBC` boundary condition application,
-which makes `postResidual()` the correct place to reset time for this purpose:
-
-!listing framework/src/timeintegrators/ActuallyExplicitEuler.C line=_fe_problem.time() = _current_time;
-
-After `postResidual()` the `NodalBC` BCs are applied with the time at the final time for the step.
+MOOSE then adds the solution update to the initial guess.
 
 ### `meshChanged()`
 

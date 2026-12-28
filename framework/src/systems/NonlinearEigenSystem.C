@@ -14,6 +14,7 @@
 #include "EigenDirichletBC.h"
 #include "ArrayDirichletBC.h"
 #include "EigenArrayDirichletBC.h"
+#include "LibmeshDirichletBCBase.h"
 #include "EigenProblem.h"
 #include "IntegratedBC.h"
 #include "KernelBase.h"
@@ -34,6 +35,27 @@
 #include "libmesh/slepc_eigen_solver.h"
 
 #ifdef LIBMESH_HAVE_SLEPC
+
+namespace
+{
+/**
+ * Copy the assembled matrices onto the unconstrained degrees of freedom. With constraints in the
+ * DofMap, the eigen solver uses these condensed matrices. NonlinearEigenSystem tells libMesh not to
+ * create them in the solve.
+ */
+void
+condenseMatrices(libMesh::CondensedEigenSystem & eigen_system)
+{
+  if (!eigen_system.get_dof_map().n_constrained_dofs())
+    return;
+  if (eigen_system.has_condensed_matrix_A())
+    eigen_system.copy_super_to_sub(eigen_system.get_matrix_A(),
+                                   eigen_system.get_condensed_matrix_A());
+  if (eigen_system.generalized() && eigen_system.has_condensed_matrix_B())
+    eigen_system.copy_super_to_sub(eigen_system.get_matrix_B(),
+                                   eigen_system.get_condensed_matrix_B());
+}
+}
 
 namespace Moose
 {
@@ -89,6 +111,7 @@ assemble_matrix(EquationSystems & es, const std::string & system_name)
           p->comm().get(),
           MatScale(cast_ref<PetscMatrix<Number> &>(eigen_system.get_matrix_B()).mat(), -1.0));
 #endif
+    condenseMatrices(eigen_system);
     return;
   }
 
@@ -97,6 +120,7 @@ assemble_matrix(EquationSystems & es, const std::string & system_name)
     p->computeJacobianTag(*eigen_system.current_local_solution,
                           eigen_system.get_matrix_A(),
                           eigen_nl.nonEigenMatrixTag());
+    condenseMatrices(eigen_system);
 
     return;
   }
@@ -554,6 +578,13 @@ NonlinearEigenSystem::checkIntegrity()
             "Invalid NodalBC for eigenvalue problems, please use homogeneous (array) Dirichlet.");
     }
   }
+
+  // Any multiple of an eigenvector is an eigenvector. So an eigen variable can satisfy a Dirichlet
+  // condition only if the prescribed value is zero.
+  for (const auto & thread_copies : _libmesh_dirichlet_bcs)
+    if (const auto & bc = *thread_copies.front(); bc.variable().eigen() && !bc.isHomogeneous())
+      mooseError(
+          "Can't set an inhomogeneous Dirichlet boundary condition for eigenvalue problems.");
 }
 
 std::pair<Real, Real>

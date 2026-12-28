@@ -741,15 +741,12 @@ MooseVariableData<OutputType>::fetchADDofValues()
     if (_time_integrator)
     {
       if (_time_integrator->dt())
-      {
         for (const auto i : make_range(num_dofs))
-          _ad_dofs_dot[i] = _ad_dof_values[i];
-        for (const auto i : make_range(num_dofs))
-          _time_integrator->computeADTimeDerivatives(_ad_dofs_dot[i],
-                                                     _dof_indices[i],
-                                                     _need_ad_u_dotdot ? _ad_dofs_dotdot[i]
-                                                                       : _ad_real_dummy);
-      }
+        {
+          _ad_dofs_dot[i] = _sys.adSolutionUDot(_dof_indices[i], _var.number(), do_derivatives);
+          if (_need_ad_u_dotdot)
+            _ad_dofs_dotdot[i] = _sys.adSolutionUDotDot(_dof_indices[i], do_derivatives);
+        }
       else
         // Executing something with a time derivative at initial should not put a NaN
         for (const auto i : make_range(num_dofs))
@@ -818,8 +815,10 @@ MooseVariableData<RealEigenVector>::fetchADDofValues()
         {
           if (_time_integrator->dt())
           {
-            dot = _ad_dof_values[i](j);
-            _time_integrator->computeADTimeDerivatives(dot, _dof_indices[j * n_test + i], dotdot);
+            const auto global_dof_index = _dof_indices[j * n_test + i];
+            dot = _sys.adSolutionUDot(global_dof_index, _var.number(), do_derivatives);
+            if (_need_ad_u_dotdot)
+              dotdot = _sys.adSolutionUDotDot(global_dof_index, do_derivatives);
           }
           else
           {

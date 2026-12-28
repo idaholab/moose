@@ -1720,6 +1720,30 @@ SystemBase::duDotDu(const unsigned int var_num) const
   return _du_dot_du[var_num];
 }
 
+ADReal
+SystemBase::adSolutionUDot(const dof_id_type dof,
+                           const unsigned int var_num,
+                           const bool do_derivatives) const
+{
+  ADReal u_dot = (*solutionUDot())(dof);
+  if (do_derivatives)
+    Moose::derivInsert(u_dot.derivatives(), dof, duDotDu(var_num));
+  return u_dot;
+}
+
+ADReal
+SystemBase::adSolutionUDotDot(const dof_id_type dof, const bool do_derivatives) const
+{
+  // A time integrator that does not compute a second time derivative leaves it zero
+  if (!solutionUDotDot())
+    return 0;
+
+  ADReal u_dotdot = (*solutionUDotDot())(dof);
+  if (do_derivatives)
+    Moose::derivInsert(u_dotdot.derivatives(), dof, duDotDotDu());
+  return u_dotdot;
+}
+
 const std::set<SubdomainID> &
 SystemBase::getSubdomainsForVar(const std::string & var_name) const
 {

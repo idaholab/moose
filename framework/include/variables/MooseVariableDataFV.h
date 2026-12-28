@@ -406,9 +406,6 @@ private:
   /// The quadrature rule
   const libMesh::QBase * _qrule;
 
-  /// A dummy ADReal variable
-  ADReal _ad_real_dummy = 0;
-
   /// Cached warehouse query for FVElementalKernels
   TheWarehouse::QueryCache<> _fv_elemental_kernel_query_cache;
   /// Cached warehouse query for FVFluxKernels
@@ -473,7 +470,7 @@ inline bool
 MooseVariableDataFV<OutputType>::safeToComputeADUDot() const
 {
   // If we don't have a time integrator then we have no way to calculate _ad_u_dot because we rely
-  // on calls to TimeIntegrator::computeADTimeDerivatives. Another potential situation where
+  // on the time derivative that it computes. Another potential situation where
   // _ad_u_dot computation is potentially troublesome is if we are an auxiliary variable which uses
   // the auxiliary system copy of the time integrator. Some derived time integrator classes do setup
   // in their solve() method, and that solve() method only happens for the nonlinear system copy of

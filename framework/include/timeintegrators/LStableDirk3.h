@@ -46,9 +46,6 @@ public:
 
   virtual int order() override { return 3; }
   virtual void computeTimeDerivatives() override;
-  virtual void computeADTimeDerivatives(ADReal & ad_u_dot,
-                                        const dof_id_type & dof,
-                                        ADReal & ad_u_dotdot) const override;
   virtual void solve() override;
   virtual void postResidual(NumericVector<Number> & residual) override;
   virtual void postJacobian(libMesh::SparseMatrix<Number> & jacobian) override;
