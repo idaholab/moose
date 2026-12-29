@@ -470,6 +470,14 @@ KOKKOS_FUNCTION Real computeQpResidual(const unsigned int i,
 The function template argument `Derived` replaces the class template argument in the CRTP and corresponds to your derived object type.
 You can safely cast `this` pointer to the `Derived` type statically in your base class and directly call derived class methods, which are still required to be public methods.
 
+### One PETSc Matrix per Tag
+
+Within a Kokkos system, each matrix tag corresponds to one PETSc `Mat`.
+The first assembly binds the tag to the `Mat` during preallocation in coordinate (COO) format.
+Until `Moose::Kokkos::Matrix::destroy()` clears this binding, assembling into a different `Mat` with the same tag raises an error.
+This also applies when `swap()` changes the underlying `Mat` of a libMesh `PetscMatrix`.
+Use separate tags to assemble into distinct PETSc matrices in the same system.
+
 ### Separate Compilation
 
 Last but not the least, all Kokkos codes should only be included in the source files with a special `*.K` extension.

@@ -56,9 +56,11 @@ public:
   /**
    * Create the matrix from a libMesh PetscMatrix
    *
-   * The COO index arrays are supplied by the caller so that a single allocation can serve every
-   * matrix sharing the sparsity pattern.  Their contents on entry are irrelevant; this call
-   * overwrites them.
+   * Each matrix tag in a Kokkos system is bound to one PETSc Mat. The first call preallocates
+   * that Mat for COO assembly. Subsequent calls must supply the same Mat until destroy() is called.
+   *
+   * The caller supplies the COO index arrays so a single allocation can serve every matrix
+   * sharing the sparsity pattern. Only the first call overwrites their contents.
    *
    * @param matrix The libMesh PetscMatrix
    * @param system The Kokkos system
@@ -124,6 +126,10 @@ private:
    * PETSc matrix
    */
   Mat _matrix = PETSC_NULLPTR;
+  /**
+   * PETSc object ID of the Mat preallocated for COO assembly
+   */
+  PetscObjectId _matrix_id = 0;
   /**
    * Number of rows local to this process
    */
