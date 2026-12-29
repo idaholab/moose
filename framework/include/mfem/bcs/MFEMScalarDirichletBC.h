@@ -20,7 +20,7 @@ public:
 
   MFEMScalarDirichletBC(const InputParameters & parameters);
 
-  void ApplyBC(mfem::GridFunction & gridfunc) override;
+  void ApplyBC(mfem::GridFunction & gridfunc, mfem::Array<int> & ess_tdofs) override;
 
 protected:
   mfem::Coefficient & _coef;

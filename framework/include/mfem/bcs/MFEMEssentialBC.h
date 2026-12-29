@@ -25,8 +25,13 @@ public:
   /// Defaults to the name of the test variable labelling the weak form.
   virtual const std::string & getTrialVariableName() const { return _test_var_name; }
 
-  // Apply the essential BC, overwriting the values of gridfunc on the boundary as desired.
-  virtual void ApplyBC(mfem::GridFunction & gridfunc) = 0;
+  /// Apply the essential BC, overwriting the values of @p gridfunc on the boundary as desired and
+  /// appending the constrained true dofs to @p ess_tdofs.
+  virtual void ApplyBC(mfem::GridFunction & gridfunc, mfem::Array<int> & ess_tdofs) = 0;
+
+protected:
+  /// True dofs of @p fes on the selected boundaries for @p component, or all components if -1.
+  mfem::Array<int> getBoundaryTDofs(const mfem::FiniteElementSpace & fes, int component = -1);
 };
 
 #endif

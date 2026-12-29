@@ -235,18 +235,13 @@ EquationSystem::ApplyEssentialConstraint(const std::string & var_name,
   if (_essential_bc_map.Has(var_name))
     for (auto & bc : _essential_bc_map.GetRef(var_name))
     {
-      // Set constrained DoFs values on essential boundaries
-      bc->ApplyBC(trial_gf);
+      // Set constrained DoF values and append the constrained tdofs.
+      bc->ApplyBC(trial_gf, global_ess_tdofs);
       // Fetch marker array labelling essential boundaries of current BC
       mfem::Array<int> ess_bdrs(bc->getBoundaryMarkers());
       // Add these boundary markers to the set of markers labelling all essential boundaries
       for (const auto i : make_range(ess_bdrs.Size()))
         global_bdr_markers[i] |= ess_bdrs[i];
-
-      // Append to the global list so we can detect duplicate essential true DoFs below
-      mfem::Array<int> ess_tdofs;
-      trial_gf.ParFESpace()->GetEssentialTrueDofs(ess_bdrs, ess_tdofs);
-      global_ess_tdofs.Append(ess_tdofs);
     }
 
   // Set constrained DoF values and append the constrained tdofs. The constraints on a variable act

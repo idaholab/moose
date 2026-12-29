@@ -28,9 +28,11 @@ MFEMVectorTangentialDirichletBC::MFEMVectorTangentialDirichletBC(const InputPara
 }
 
 void
-MFEMVectorTangentialDirichletBC::ApplyBC(mfem::GridFunction & gridfunc)
+MFEMVectorTangentialDirichletBC::ApplyBC(mfem::GridFunction & gridfunc,
+                                         mfem::Array<int> & ess_tdofs)
 {
   gridfunc.ProjectBdrCoefficientTangent(_vec_coef, getBoundaryMarkers());
+  ess_tdofs.Append(getBoundaryTDofs(*gridfunc.FESpace()));
 }
 
 #endif

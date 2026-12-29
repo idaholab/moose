@@ -23,4 +23,12 @@ MFEMEssentialBC::MFEMEssentialBC(const InputParameters & parameters)
 {
 }
 
+mfem::Array<int>
+MFEMEssentialBC::getBoundaryTDofs(const mfem::FiniteElementSpace & fes, int component)
+{
+  mfem::Array<int> boundary_tdofs;
+  fes.GetEssentialTrueDofs(getBoundaryMarkers(), boundary_tdofs, component);
+  return boundary_tdofs;
+}
+
 #endif

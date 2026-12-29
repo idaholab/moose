@@ -19,7 +19,7 @@ public:
   static InputParameters validParams();
   MFEMComplexVectorTangentialDirichletBC(const InputParameters & parameters);
   ~MFEMComplexVectorTangentialDirichletBC() override = default;
-  void ApplyBC(mfem::ParComplexGridFunction & gridfunc) override;
+  void ApplyBC(mfem::ParComplexGridFunction & gridfunc, mfem::Array<int> & ess_tdofs) override;
 };
 
 #endif

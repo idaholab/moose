@@ -28,9 +28,10 @@ MFEMVectorNormalDirichletBC::MFEMVectorNormalDirichletBC(const InputParameters &
 }
 
 void
-MFEMVectorNormalDirichletBC::ApplyBC(mfem::GridFunction & gridfunc)
+MFEMVectorNormalDirichletBC::ApplyBC(mfem::GridFunction & gridfunc, mfem::Array<int> & ess_tdofs)
 {
   gridfunc.ProjectBdrCoefficientNormal(_vec_coef, getBoundaryMarkers());
+  ess_tdofs.Append(getBoundaryTDofs(*gridfunc.FESpace()));
 }
 
 #endif
