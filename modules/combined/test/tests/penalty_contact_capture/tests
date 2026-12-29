@@ -1,0 +1,13 @@
+[Tests]
+  [penalty_capture_cycle]
+    type = 'CSVDiff'
+    input = 'penalty_capture_cycle.i'
+    csvdiff = 'penalty_capture_cycle_out.csv'
+    requirement = "The system shall keep a node in contact for the rest of a time step after a
+                   frictionless node-face mechanical contact condition with penalty enforcement has
+                   captured it twice, so that a thermomechanical solve whose contact set would
+                   otherwise keep changing between nonlinear iterations converges."
+    design = 'MechanicalContactConstraint.md'
+    issues = '#34752'
+  []
+[]
