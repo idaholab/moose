@@ -32,4 +32,20 @@
     # same CSV file name
     prereq = 'cg'
   []
+  [cg_lumped]
+    type = CSVDiff
+    input = 'diffusion_cg.i'
+    cli_args = 'Physics/Diffusion/ContinuousGalerkin/diff/lump_time_derivative=true Executioner/dt=0.05 Outputs/file_base=diffusion_cg_lumped'
+    csvdiff = 'diffusion_cg_lumped_sample_0010.csv'
+    requirement = 'The system shall be able to lump the mass matrix of the time derivative term of a diffusion equation with a continuous Galerkin discretization with a shorthand syntax.'
+    design = 'DiffusionCG.md'
+  []
+  [cg_lumped_second_order_error]
+    type = RunException
+    input = 'diffusion_cg.i'
+    cli_args = 'Physics/Diffusion/ContinuousGalerkin/diff/lump_time_derivative=true Physics/Diffusion/ContinuousGalerkin/diff/variable_order=SECOND Mesh/second_order=true'
+    expect_err = "Mass lumping of the time derivative requires a first-order variable"
+    requirement = 'The system shall report an error if the mass matrix of the time derivative of a diffusion equation is lumped for a variable that is not first-order.'
+    design = 'DiffusionCG.md'
+  []
 []
