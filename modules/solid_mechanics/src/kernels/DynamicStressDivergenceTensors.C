@@ -124,3 +124,15 @@ DynamicStressDivergenceTensors::computeQpOffDiagJacobian(unsigned int jvar)
 
   return 0;
 }
+
+Real
+DynamicStressDivergenceTensors::computeQpStressDivergence(const RankTwoTensor & stress) const
+{
+  // The residual of this kernel does not scale with the out-of-plane thickness
+  Real divergence = stress.row(_component) * _grad_test[_i][_qp];
+  if (_volumetric_locking_correction)
+    divergence +=
+        stress.trace() / 3.0 * (_avg_grad_test[_i][_component] - _grad_test[_i][_qp](_component));
+
+  return divergence;
+}

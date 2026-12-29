@@ -55,6 +55,12 @@ of the scalar effective plastic strain increment; these values are passed to the
 [RadialReturnStressUpdate](/RadialReturnStressUpdate.md) to compute the radial
 return stress increment.  The plastic strain as a stateful material property.
 
+For the temperature off-diagonal Jacobian computed by
+[ComputeMultipleInelasticStress](/ComputeMultipleInelasticStress.md), this class provides the
+derivative of the flow stress $r + \sigma_y$ with respect to temperature,
+$\left( \mathit{f} \left( i_{upper}, \Delta p \right) - \mathit{f} \left( i_{low}, \Delta p \right) \right)
+/ \left( T(i_{upper}) - T(i_{low}) \right)$, which is zero outside the range of `temperatures`.
+
 
 ## Example Input File
 

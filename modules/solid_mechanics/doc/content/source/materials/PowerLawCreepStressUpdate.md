@@ -28,6 +28,11 @@ plastic strain as a stateful material property.
 This class is based on the implicit integration algorithm in
 [!cite](dunne2005introduction) pg. 146 - 149.
 
+If `temperature` is coupled, `PowerLawCreepStressUpdate` provides the derivative of the creep strain
+increment with respect to temperature to
+[ComputeMultipleInelasticStress](/ComputeMultipleInelasticStress.md) for the temperature
+off-diagonal Jacobian.
+
 `PowerLawCreepStressUpdate` must be run in conjunction with an inelastic
 strain return mapping stress calculator such as
 [ADComputeMultipleInelasticStress](ADComputeMultipleInelasticStress.md)

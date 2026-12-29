@@ -27,6 +27,16 @@ ScalarKernel, and off-diagonal Kernel objects listed below.
 | [GeneralizedPlaneStrain.md] | Assembles the scalar out-of-plane equilibrium residual. |
 | [GeneralizedPlaneStrainUserObject.md] | Computes the residual and diagonal Jacobian data used by the scalar kernel. |
 
+When
+[!param](/Physics/SolidMechanics/GeneralizedPlaneStrain/GeneralizedPlaneStrainAction/temperature)
+is a nonlinear variable, a [GeneralizedPlaneStrainOffDiag.md] object on the temperature adds the
+derivative of the out-of-plane equilibrium residual with respect to the temperature through the
+eigenstrains listed in
+[!param](/Physics/SolidMechanics/GeneralizedPlaneStrain/GeneralizedPlaneStrainAction/eigenstrain_names).
+An action created by the [QuasiStatic Physics](/Physics/SolidMechanics/QuasiStatic/index.md) uses
+the eigenstrain names of that physics block, including those found with
+[!param](/Physics/SolidMechanics/QuasiStatic/QuasiStaticSolidMechanicsPhysics/automatic_eigenstrain_names).
+
 With
 [!param](/Physics/SolidMechanics/GeneralizedPlaneStrain/GeneralizedPlaneStrainAction/use_automatic_differentiation),
 the action creates exactly one [ADGeneralizedPlaneStrain.md] object.

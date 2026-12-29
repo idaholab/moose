@@ -1287,7 +1287,63 @@ QuasiStaticSolidMechanicsPhysics::getKernelParameters(std::string type)
       params.set<MooseEnum>("F_bar_mode") = "incremental";
   }
   else
+  {
     params.set<bool>("use_displaced_mesh") = _use_displaced_mesh;
+    // The kernels take the eigenstrain derivatives for the off-diagonal Jacobian from the same
+    // eigenstrains as the strain calculator, including those collected automatically
+    if (params.have_parameter<std::vector<MaterialPropertyName>>("eigenstrain_names"))
+      params.set<std::vector<MaterialPropertyName>>("eigenstrain_names") = _eigenstrain_names;
+
+    // Couple the variables the eigenstrains depend on, so that the kernels assemble those
+    // off-diagonal Jacobian blocks
+    if (params.have_parameter<std::vector<VariableName>>("coupled_variables"))
+      params.set<std::vector<VariableName>>("coupled_variables") = eigenstrainDerivativeVariables();
+  }
 
   return params;
+}
+
+std::vector<VariableName>
+QuasiStaticSolidMechanicsPhysics::eigenstrainDerivativeVariables() const
+{
+  const auto & subdomains =
+      _subdomain_ids.empty() ? _problem->mesh().meshSubdomains() : _subdomain_ids;
+
+  // The displacements and the temperature are coupled through their own kernel parameters
+  std::set<VariableName> skip(_coupled_displacements.begin(), _coupled_displacements.end());
+  if (isParamValid("temperature"))
+    for (const auto & temperature : getParam<std::vector<VariableName>>("temperature"))
+      skip.insert(temperature);
+
+  // A kernel coupled to a variable takes the derivative of every eigenstrain with respect to it on
+  // the subdomains on which a material declares that derivative, so a variable is coupled if one of
+  // these derivatives is declared on a subdomain of the kernel
+  std::vector<VariableName> vars;
+
+  // The kernels act on the in-plane displacements, the out-of-plane one may be an auxiliary
+  // variable, and they only take off-diagonal Jacobian terms for variables of their own system
+  const auto in_plane =
+      std::find_if(_displacements.begin(),
+                   _displacements.end(),
+                   [&](const auto & disp) { return _problem->hasSolverVariable(disp); });
+  if (in_plane == _displacements.end())
+    return vars;
+  const auto & sys = _problem->getSystemBase(_problem->systemNumForVariable(*in_plane));
+
+  for (const auto & var : sys.getVariableNames())
+  {
+    if (skip.count(var) || !sys.hasVariable(var))
+      continue;
+
+    const auto declared = [&](const auto & eigenstrain)
+    {
+      const auto blocks = _problem->getMaterialPropertyBlocks("d" + eigenstrain + "/d" + var);
+      return std::any_of(
+          blocks.begin(), blocks.end(), [&](const auto block) { return subdomains.count(block); });
+    };
+    if (std::any_of(_eigenstrain_names.begin(), _eigenstrain_names.end(), declared))
+      vars.push_back(var);
+  }
+
+  return vars;
 }

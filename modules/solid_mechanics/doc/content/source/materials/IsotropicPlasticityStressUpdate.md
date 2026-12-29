@@ -23,6 +23,15 @@ property.
 This class is based on the implicit integration algorithm in [!cite](dunne2005introduction)
 pg. 146--149.  
 
+`IsotropicPlasticityStressUpdate` uses the Partial consistent tangent operator of
+[ComputeMultipleInelasticStress](/ComputeMultipleInelasticStress.md). If `temperature` is coupled
+and the yield stress is given by `yield_stress_function` with `hardening_constant`, it also provides
+the derivative of the plastic strain increment with respect to temperature for the temperature
+off-diagonal Jacobian, using a central difference of `yield_stress_function` in temperature. A
+derived class whose yield stress differs from `yield_stress_function` provides this derivative only
+if it implements it, as
+[TemperatureDependentHardeningStressUpdate](/TemperatureDependentHardeningStressUpdate.md) does.
+
 The `ADIsotropicPlasticityStressUpdate` version of this class uses forward mode automatic
 differentiation to provide all necessary material property derivatives to
 assemble a perfect Jacobian (this replaces the approximated tangent operator).

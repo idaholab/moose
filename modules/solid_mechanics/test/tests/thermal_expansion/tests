@@ -79,4 +79,31 @@
     design = 'ComputeThermalExpansionEigenstrain.md'
     requirement = 'The Jacobian for the AD eigenstrain tensor resulting from isotropic thermal expansion with an initial strain shall be perfect'
   []
+  [eigenstrain_derivative_one_block]
+    requirement = 'The system shall compute the Jacobian of the stress divergence with respect to a '
+                  'nonlinear temperature when an eigenstrain is declared on two blocks but its '
+                  'temperature derivative only on one of them:'
+    design = 'StressDivergenceTensors.md StressDivergenceRZTensors.md '
+             'GeneralizedPlaneStrainOffDiag.md'
+    issues = '#34690'
+    [cartesian]
+      type = 'PetscJacobianTester'
+      input = 'eigenstrain_derivative_one_block.i'
+      detail = 'in Cartesian coordinates.'
+    []
+    [rz]
+      type = 'PetscJacobianTester'
+      input = 'eigenstrain_derivative_one_block.i'
+      cli_args = 'Mesh/coord_type=RZ'
+      detail = 'in axisymmetric coordinates.'
+    []
+    [generalized_plane_strain]
+      type = 'PetscJacobianTester'
+      input = 'eigenstrain_derivative_one_block.i'
+      cli_args = 'Variables/scalar_strain_zz/family=SCALAR Variables/scalar_strain_zz/order=FIRST '
+                 'Physics/SolidMechanics/QuasiStatic/all/planar_formulation=GENERALIZED_PLANE_STRAIN '
+                 'Physics/SolidMechanics/QuasiStatic/all/scalar_out_of_plane_strain=scalar_strain_zz'
+      detail = 'with the generalized plane strain formulation.'
+    []
+  []
 []

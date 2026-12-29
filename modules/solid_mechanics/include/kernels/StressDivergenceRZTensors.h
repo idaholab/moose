@@ -34,7 +34,7 @@ public:
 protected:
   virtual void initialSetup() override;
 
-  virtual Real computeQpResidual() override;
+  virtual Real computeQpStressDivergence(const RankTwoTensor & stress) const override;
   virtual Real computeQpJacobian() override;
   virtual Real computeQpOffDiagJacobian(unsigned int jvar) override;
 

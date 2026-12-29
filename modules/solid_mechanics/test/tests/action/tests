@@ -232,4 +232,41 @@
     requirement = "The QuasiStatic SolidMechanics Physics shall permit scalar quantity output from "
                   "arbitrary tensors."
   []
+  [eigenstrain_coupled_variable_jacobian]
+    design = "syntax/Physics/SolidMechanics/QuasiStatic/index.md CompositeEigenstrain.md"
+    issues = "#34690"
+    requirement = "The QuasiStatic SolidMechanics Physics shall compute the Jacobian of the stress "
+                  "divergence with respect to a nonlinear variable, other than the temperature, "
+                  "that an eigenstrain depends on:"
+    [xy]
+      type = PetscJacobianTester
+      input = "eigenstrain_coupled_variable_jacobian.i"
+      detail = "in the x-y plane,"
+    []
+    [yz]
+      type = PetscJacobianTester
+      input = "eigenstrain_coupled_variable_jacobian.i"
+      cli_args = "GlobalParams/displacements='disp_x disp_y disp_z' Mesh/yz/type=FileMeshGenerator "
+                 "Mesh/yz/file=../2D_different_planes/square_yz_plane.e Mesh/final_generator=yz "
+                 "AuxVariables/disp_x/order=FIRST Variables/disp_y/order=FIRST "
+                 "Variables/disp_z/order=FIRST "
+                 "Physics/SolidMechanics/QuasiStatic/all/planar_formulation=PLANE_STRAIN "
+                 "Physics/SolidMechanics/QuasiStatic/all/out_of_plane_direction=x "
+                 "Physics/SolidMechanics/QuasiStatic/all/add_variables=false "
+                 "BCs/left_x/variable=disp_y BCs/left_x/boundary=4 BCs/bottom_y/variable=disp_z "
+                 "BCs/bottom_y/boundary=4 ICs/eta/function='0.2+0.3*y+0.4*z'"
+      detail = "in the y-z plane with an auxiliary out-of-plane displacement, and"
+    []
+    [one_block]
+      type = PetscJacobianTester
+      input = "eigenstrain_coupled_variable_jacobian.i"
+      cli_args = "Mesh/block1/type=SubdomainBoundingBoxGenerator Mesh/block1/input=gen "
+                 "Mesh/block1/bottom_left='0.5 0 0' Mesh/block1/top_right='1 1 0' "
+                 "Mesh/block1/block_id=1 Materials/eigenstrain/block=0 "
+                 "Materials/constant/type=GenericConstantRankTwoTensor "
+                 "Materials/constant/tensor_name=eigenstrain Materials/constant/block=1 "
+                 "Materials/constant/tensor_values='0.02 0 0 0 0.01 0 0 0 0'"
+      detail = "on two blocks of which only one declares the derivative of the eigenstrain."
+    []
+  []
 []
