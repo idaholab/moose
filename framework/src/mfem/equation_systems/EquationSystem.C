@@ -250,8 +250,8 @@ EquationSystem::ApplyEssentialConstraint(const std::string & var_name,
     }
 
   // Set constrained DoF values and append the constrained tdofs. The constraints on a variable act
-  // on disjoint sets of subdomains and we error below if any one DoF is constrained more than once,
-  // so they may be applied in any order.
+  // on disjoint sets of subdomains and we issue a warning below if any one DoF is constrained more
+  // than once, so we assume they may be applied in any order.
   if (_essential_constraint_map.Has(var_name))
     for (auto & constraint : _essential_constraint_map.GetRef(var_name))
       constraint->ApplyConstraint(trial_gf, global_ess_tdofs);
