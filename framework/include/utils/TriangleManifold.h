@@ -14,10 +14,8 @@
 
 #include "libmesh/bounding_box.h"
 #include "libmesh/mesh_base.h"
-#include "libmesh/point_locator_base.h"
 
 #include <iosfwd>
-#include <memory>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -34,8 +32,8 @@
  * Containment is resolved in three stages:
  *
  * 1. Cheap global bounding-box rejection.
- * 2. Near-surface detection via a pre-built point locator (points within `surface_tolerance` of
- *    the mesh surface are treated as inside).
+ * 2. Squared point-to-triangle distance on candidates from the grid (points within
+ *    `surface_tolerance` of the mesh surface are ON, which `contains()` counts as inside).
  * 3. Odd/even parity counting on a fixed +x ray, with automatic fallback to a solid-angle
  *    accumulation test when the ray grazes a triangle edge or vertex.
  *
@@ -106,9 +104,6 @@ private:
   /// Cheap global bounding-box rejection for containment queries.
   bool pointInsideBoundingBox(const Point & point) const;
 
-  /// Detect whether a query point lies on or extremely near the manifold surface.
-  bool pointOnSurface(const Point & point) const;
-
   /// Intersect a positive x-direction ray with a single triangle.
   RayIntersection rayIntersectsTriangle(const Point & point, const libMesh::Elem & tri) const;
 
@@ -118,9 +113,11 @@ private:
   /// Resolve INSIDE vs OUTSIDE via the fixed +x ray parity test (with solid-angle
   /// fallback for ambiguous grazing hits). Assumes the point is neither outside the
   /// bounding box nor on the surface; those cases are handled by sideness().
-  SurfaceGeometry::SurfaceSide classifyByParity(const Point & point) const;
+  SurfaceGeometry::SurfaceSide classifyByParity(const Point & point,
+                                                const std::vector<dof_id_type> & candidates) const;
 
-  /// Get the subset of triangles whose yz extents may intersect the query ray.
+  /// Get the triangles whose yz extents, padded by the surface tolerance, contain the yz
+  /// coordinates of the point: the candidates of the ray test and of the near-surface test.
   std::vector<dof_id_type> rayCandidates(const Point & point) const;
 
   /// Number of yz-grid bins in the y direction.
@@ -151,7 +148,4 @@ private:
 
   /// Global bounding box of the transformed manifold.
   const libMesh::BoundingBox _bounding_box;
-
-  /// Pre-built point locator for fast proximity-to-surface detection.
-  const std::unique_ptr<libMesh::PointLocatorBase> _point_locator;
 };
