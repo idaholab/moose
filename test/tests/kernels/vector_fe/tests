@@ -471,4 +471,115 @@
       detail = 'with an exact Jacobian.'
     []
   []
+
+  [ad_piola_displaced]
+    design = 'Assembly.md'
+    issues = '#34302'
+    requirement = 'The system shall compute exact Jacobians with respect to the mesh displacements for '
+                  'automatic differentiation objects on displaced meshes that use the values, curls '
+                  'and divergences of Nedelec and Raviart-Thomas variables and their test functions'
+    # libMesh reuses the mapped shape functions of Nedelec and Raviart-Thomas elements when the
+    # same element is reinitialized twice in a row with node positions that agree within a relative
+    # tolerance of 1e-6 (FE::matches_cache). A process that owns a single element reinitializes it
+    # in every residual evaluation, and the finite difference perturbation of -snes_test_jacobian
+    # is below that tolerance, so the finite difference Jacobian misses the displacement
+    # derivatives there. These meshes leave a process with one element on more than 2 processes,
+    # hence max_parallel = 2 (#34478). The displacements depend on position because the
+    # orientation of these shape functions flips when the perturbation crosses two equal vertex
+    # coordinates.
+    [2d]
+      type = PetscJacobianTester
+      input = ad_piola_displaced.i
+      # The finite difference error of the first iteration is 1.2e-7 in serial and 2.7e-7 with a
+      # distributed mesh on 2 processes, later ones stay below 1.2e-7; without the AD shape data
+      # the ratio is of order 1
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'on QUAD9 elements and boundary faces for both families,'
+    []
+    [h1_curl]
+      type = PetscJacobianTester
+      input = ad_piola_displaced.i
+      cli_args = "Variables/active='disp_x disp_y e' Variables/e/family=LAGRANGE_VEC "
+                 "Kernels/active='disp_x disp_y e_wave' "
+                 "BCs/active='e_robin disp_x_left disp_x_right disp_y_bottom disp_y_top' "
+                 "ICs/active='disp_x disp_y e'"
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for the curl of vector Lagrange variables, which follows from their gradients,'
+    []
+    [h1_no_ad_face_gradient]
+      type = PetscJacobianTester
+      input = ad_piola_displaced.i
+      # The AD values of the variable are requested on displaced faces, where the only face object
+      # is a non-AD condition with zero penalty that requests no AD face gradients
+      cli_args = "Variables/active='disp_x disp_y e' Variables/e/family=LAGRANGE_VEC "
+                 "Kernels/active='disp_x disp_y e_wave' Kernels/e_wave/type=ADVectorDiffusion "
+                 "BCs/active='e_penalty disp_x_left disp_x_right disp_y_bottom disp_y_top' "
+                 "BCs/e_penalty/type=VectorPenaltyDirichletBC BCs/e_penalty/variable=e "
+                 "BCs/e_penalty/boundary='left right top bottom' BCs/e_penalty/penalty=0 "
+                 "BCs/e_penalty/use_displaced_mesh=true ICs/active='disp_x disp_y e' --allow-unused"
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for vector Lagrange variables on faces without objects that need AD face '
+               'gradients,'
+    []
+    [h1_div]
+      type = PetscJacobianTester
+      input = ad_piola_displaced.i
+      cli_args = "Variables/active='disp_x disp_y e' Variables/e/family=LAGRANGE_VEC "
+                 "Kernels/active='disp_x disp_y e_wave' Kernels/e_wave/type=ADVectorDivDiv "
+                 "BCs/active='e_robin disp_x_left disp_x_right disp_y_bottom disp_y_top' "
+                 "ICs/active='disp_x disp_y e' --allow-unused"
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for the divergence of vector Lagrange variables,'
+    []
+    [material]
+      type = PetscJacobianTester
+      input = ad_piola_displaced_material.i
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for Nedelec variables that only a material reads on the displaced mesh, without '
+               'objects that need AD shape function gradients there,'
+    []
+    [time_derivative]
+      type = PetscJacobianTester
+      input = ad_piola_displaced_dot.i
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'for the time derivative of a coupled Nedelec variable,'
+    []
+    [3d]
+      type = PetscJacobianTester
+      input = ad_piola_displaced_3d.i
+      # The finite difference error of the first iteration is 2.4e-7, later ones stay below 1e-7;
+      # without the AD shape data the ratio is of order 1
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'on TET10 elements and boundary faces for Nedelec variables, and'
+    []
+    [3d_rt]
+      type = PetscJacobianTester
+      input = ad_piola_displaced_3d.i
+      # libMesh provides first order RAVIART_THOMAS in 3D on TET14 only, where second order
+      # displacements exceed the AD derivative storage, so the displacements are first order
+      cli_args = "Mesh/elem_type=TET14 Variables/disp_x/order=FIRST Variables/disp_y/order=FIRST "
+                 "Variables/disp_z/order=FIRST Variables/e/family=RAVIART_THOMAS "
+                 "Kernels/e_div/type=ADVectorDivDiv Kernels/e_div/variable=e "
+                 "Kernels/e_div/use_displaced_mesh=true "
+                 "Executioner/line_search=none"
+      ratio_tol = 5e-7
+      run_sim = true
+      max_parallel = 2
+      detail = 'on TET14 elements and boundary faces for Raviart-Thomas variables.'
+    []
+  []
 []
