@@ -84,6 +84,12 @@ ExplicitDynamicsContactConstraint::ExplicitDynamicsContactConstraint(
     _has_mapped_primary_gap_offset(isCoupled("mapped_primary_gap_offset")),
     _mapped_primary_gap_offset_var(
         _has_mapped_primary_gap_offset ? getVar("mapped_primary_gap_offset", 0) : nullptr),
+    _constant_gap_offset((isCoupledConstant("secondary_gap_offset")
+                              ? parameters.defaultCoupledValue("secondary_gap_offset")
+                              : 0) +
+                         (isCoupledConstant("mapped_primary_gap_offset")
+                              ? parameters.defaultCoupledValue("mapped_primary_gap_offset")
+                              : 0)),
     _penalty(getParam<Real>("penalty")),
     _print_contact_nodes(getParam<bool>("print_contact_nodes")),
     _residual_copy(_sys.residualGhosted()),
@@ -356,7 +362,7 @@ ExplicitDynamicsContactConstraint::computeQpResidual(Moose::ConstraintType type)
 Real
 ExplicitDynamicsContactConstraint::gapOffset(const Node & node)
 {
-  Real val = 0;
+  Real val = _constant_gap_offset;
 
   if (_has_secondary_gap_offset)
     val += _secondary_gap_offset_var->getNodalValue(node);
