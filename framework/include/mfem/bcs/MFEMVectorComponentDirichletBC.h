@@ -13,6 +13,9 @@
 
 #include "MFEMEssentialBC.h"
 
+/**
+ * Applies a Dirichlet condition to a single component of a vector variable.
+ */
 class MFEMVectorComponentDirichletBC : public MFEMEssentialBC
 {
 public:
@@ -25,7 +28,10 @@ public:
   int getComponent() const override { return static_cast<int>(_component); }
 
 protected:
+  /// Coefficient setting the values on the essential boundary
   mfem::Coefficient & _coef;
+
+  /// Vector component constrained by this BC
   const unsigned int _component;
 };
 
