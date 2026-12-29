@@ -82,6 +82,12 @@ PenetrationAux::PenetrationAux(const InputParameters & parameters)
     _mapped_primary_gap_offset_var(
         _has_mapped_primary_gap_offset ? getVar("mapped_primary_gap_offset", 0) : nullptr)
 {
+  // The offsets are read at nodes, which the quadrature points of an elemental variable are not
+  if (!_nodal)
+    for (const auto & offset : {"secondary_gap_offset", "mapped_primary_gap_offset"})
+      if (isCoupled(offset))
+        paramError(offset, "Gap offsets are only supported when 'variable' is a nodal variable.");
+
   if (parameters.isParamValid("tangential_tolerance"))
     _penetration_locator.setTangentialTolerance(getParam<Real>("tangential_tolerance"));
 

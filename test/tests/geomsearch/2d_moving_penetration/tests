@@ -274,4 +274,15 @@
       detail = "that are restarted from another."
     []
   []
+
+  [gap_offset_elemental_error]
+    type = RunException
+    input = 'pl_test1.i'
+    cli_args = 'AuxVariables/elem_distance/family=MONOMIAL AuxVariables/elem_distance/order=CONSTANT '
+               'AuxKernels/penetrate/variable=elem_distance AuxKernels/penetrate/secondary_gap_offset=side'
+    expect_err = "Gap offsets are only supported when 'variable' is a nodal variable"
+    requirement = "The system shall report an error when gap offsets are applied to a penetration "
+                  "quantity computed at quadrature points."
+    issues = '#34756'
+  []
 []
