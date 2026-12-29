@@ -17,4 +17,14 @@
       detail = 'error if the penalty is set for other heat transfer types.'
     []
   []
+  [newton_warning]
+    type = RunApp
+    input = perfect_transfer_gap.i
+    cli_args = 'Executioner/solve_type=NEWTON Executioner/num_steps=0 Outputs/csv=false'
+    expect_out = 'The Jacobian has no terms coupling the two sides of the gap'
+    allow_warnings = true
+    requirement = 'The system shall warn the user when perfect gap conductance, whose Jacobian '
+                  'omits the coupling across the gap, is solved with the Newton method.'
+    issues = '#34754'
+  []
 []

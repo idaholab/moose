@@ -13,6 +13,8 @@ This class enforces that temperatures match across the gap.  Specifically, the t
 \end{equation}
 where $k$ is the penalty value, $T_s$ is the temperature on the secondary surface, and $T_p$ is the temperature on the primary surface.
 
+$T_p$ is an auxiliary variable, so the Jacobian omits its derivative. Models should use the `PJFNK` solve type, because `NEWTON` can converge slowly or diverge and gives a warning.
+
 ## Example Input Syntax
 
 !listing test/tests/gap_perfect_transfer/perfect_transfer_gap.i block=ThermalContact

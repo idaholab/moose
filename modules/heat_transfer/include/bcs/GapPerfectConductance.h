@@ -23,6 +23,9 @@ public:
 
   virtual ~GapPerfectConductance() {}
 
+  /// Warns about the NEWTON solve type, as the Jacobian lacks the derivative of gap_temp
+  virtual void initialSetup() override;
+
 protected:
   virtual Real computeQpResidual() override;
   virtual Real computeQpJacobian() override;
