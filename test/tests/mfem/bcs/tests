@@ -1,0 +1,45 @@
+[Tests]
+  design = 'MFEMVectorComponentDirichletBC.md'
+  issues = '#34830'
+  [vector_component_dirichlet]
+    requirement = 'The system shall apply an essential Dirichlet boundary condition to a single '
+                  'component of an MFEM vector variable in a uniaxial tension test with'
+    [traction_pull]
+      type = CSVDiff
+      input = vector_component_dirichlet.i
+      csvdiff = 'OutputData/VectorComponentDirichlet.csv'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      detail = 'a traction pull on the opposite face,'
+    []
+    [displacement_pull]
+      type = CSVDiff
+      input = vector_component_dirichlet.i
+      cli_args = 'BCs/inactive=pull '
+                 'BCs/pull_disp/type=MFEMVectorComponentDirichletBC '
+                 'BCs/pull_disp/variable=displacement '
+                 'BCs/pull_disp/boundary=6 '
+                 'BCs/pull_disp/component=2 '
+                 'BCs/pull_disp/coefficient=0.1'
+      csvdiff = 'OutputData/VectorComponentDirichlet.csv'
+      # Both tests write the same output file.
+      prereq = vector_component_dirichlet/traction_pull
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      detail = 'and a nonzero component Dirichlet pull on the opposite face.'
+    []
+  []
+  [vector_component_dirichlet_invalid_component]
+    type = RunException
+    input = vector_component_dirichlet.i
+    cli_args = 'BCs/fix_x/component=3'
+    expect_err = 'must be smaller than the number of components of the variable.'
+    requirement = 'The system shall report an error if MFEMVectorComponentDirichletBC is given a '
+                  'component index greater than or equal to the number of components of the '
+                  'variable.'
+    capabilities = 'mfem'
+    compute_devices = 'cpu'
+  []
+[]

@@ -14,6 +14,7 @@
 #include "libmesh/restore_warnings.h"
 #include "MFEMObjectUnitTest.h"
 #include "MFEMScalarDirichletBC.h"
+#include "MFEMVectorComponentDirichletBC.h"
 #include "MFEMVectorDirichletBC.h"
 #include "MFEMVectorNormalDirichletBC.h"
 #include "MFEMVectorTangentialDirichletBC.h"
@@ -225,6 +226,80 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorDirichletBC)
         mfem::Vector actual(3), expected(3);
         variable.Eval(actual, *transform, point);
         function.Eval(expected, *transform, point);
+        actual -= expected;
+        return actual.Norml2();
+      },
+      1e-8);
+}
+
+/**
+ * Test MFEMVectorComponentDirichletBC can be constructed from a constant and applied only to the
+ * requested component
+ */
+TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletConstantBC)
+{
+  InputParameters bc_params = _factory.getValidParams("MFEMVectorComponentDirichletBC");
+  bc_params.set<VariableName>("variable") = "test_variable_name";
+  bc_params.set<MFEMScalarCoefficientName>("coefficient") = "2.";
+  bc_params.set<unsigned int>("component") = 1;
+  bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
+  auto & essential_bc = addObject<MFEMVectorComponentDirichletBC>(
+      "MFEMVectorComponentDirichletBC", "bc1", bc_params);
+
+  EXPECT_EQ(essential_bc.getTrialVariableName(), "test_variable_name");
+  EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
+  EXPECT_EQ(essential_bc.getComponent(), 1);
+
+  essential_bc.ApplyBC(_vector_h1_gridfunc);
+
+  mfem::VectorGridFunctionCoefficient variable(&_vector_h1_gridfunc);
+  mfem::Vector expected({0., 2., 0.});
+  check_boundary(
+      1,
+      _vector_h1_fes,
+      [&variable, &expected](mfem::ElementTransformation * transform,
+                             const mfem::IntegrationPoint & point)
+      {
+        mfem::Vector actual(3);
+        variable.Eval(actual, *transform, point);
+        actual -= expected;
+        return actual.Norml2();
+      },
+      1e-8);
+}
+
+/**
+ * Test MFEMVectorComponentDirichletBC can be constructed from a function and applied only to the
+ * requested component
+ */
+TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletBC)
+{
+  InputParameters bc_params = _factory.getValidParams("MFEMVectorComponentDirichletBC");
+  bc_params.set<VariableName>("variable") = "test_variable_name";
+  bc_params.set<MFEMScalarCoefficientName>("coefficient") = "func1";
+  bc_params.set<unsigned int>("component") = 2;
+  bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
+  auto & essential_bc = addObject<MFEMVectorComponentDirichletBC>(
+      "MFEMVectorComponentDirichletBC", "bc1", bc_params);
+
+  EXPECT_EQ(essential_bc.getTrialVariableName(), "test_variable_name");
+  EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
+  EXPECT_EQ(essential_bc.getComponent(), 2);
+
+  essential_bc.ApplyBC(_vector_h1_gridfunc);
+
+  mfem::VectorGridFunctionCoefficient variable(&_vector_h1_gridfunc);
+  mfem::Coefficient & function(_mfem_problem->getCoefficients().getScalarCoefficient("func1"));
+  check_boundary(
+      1,
+      _vector_h1_fes,
+      [&variable, &function](mfem::ElementTransformation * transform,
+                             const mfem::IntegrationPoint & point)
+      {
+        mfem::Vector actual(3), expected(3);
+        expected = 0.0;
+        expected[2] = function.Eval(*transform, point);
+        variable.Eval(actual, *transform, point);
         actual -= expected;
         return actual.Norml2();
       },
