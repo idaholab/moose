@@ -1,0 +1,111 @@
+\documentclass[border=10pt]{standalone}
+
+\usepackage{tikz}
+\usetikzlibrary {arrows.meta}
+
+\usepackage{amsmath}
+
+\begin{document}
+% Length is along x, width along y, and depth along z, which is drawn obliquely. Heavy lines
+% separate the length entries L_i and the width entries w_j; light lines are the mesh elements
+% within each of them.
+\begin{tikzpicture}[x={(1cm,0cm)}, y={(0cm,1cm)}, z={(0.55cm,0.4cm)}]
+
+% Length entries, as the end of each entry and its number of elements
+\newcommand{\lengthone}{3}
+\newcommand{\lengthtwo}{2}
+\newcommand{\lengthtotal}{5}
+\newcommand{\nelemsone}{3}
+\newcommand{\nelemstwo}{4}
+% Width entries, as the end of each entry and its number of elements
+\newcommand{\widthone}{1.5}
+\newcommand{\widthtwo}{1}
+\newcommand{\widthtotal}{2.5}
+\newcommand{\nelemswone}{3}
+\newcommand{\nelemswtwo}{2}
+\newcommand{\depth}{2.5}
+\newcommand{\dimoffset}{0.5}
+
+\tikzset{
+  region one/.style={fill=blue!20!white},
+  region two/.style={fill=orange!25!white},
+  mesh line/.style={black!45, line width=0.3pt},
+  entry line/.style={black, line width=1.2pt},
+  dimension/.style={{Latex[length=2mm, width=1.5mm]}-{Latex[length=2mm, width=1.5mm]}, line width=0.5pt},
+  extension/.style={black!70, line width=0.3pt}
+}
+
+% Faces: top (width entry 2 only), right (both entries), and front (both entries)
+\path[region two, draw=none] (0,\widthtotal,0) -- (\lengthtotal,\widthtotal,0) --
+  (\lengthtotal,\widthtotal,\depth) -- (0,\widthtotal,\depth) -- cycle;
+\path[region one, draw=none] (\lengthtotal,0,0) -- (\lengthtotal,\widthone,0) --
+  (\lengthtotal,\widthone,\depth) -- (\lengthtotal,0,\depth) -- cycle;
+\path[region two, draw=none] (\lengthtotal,\widthone,0) -- (\lengthtotal,\widthtotal,0) --
+  (\lengthtotal,\widthtotal,\depth) -- (\lengthtotal,\widthone,\depth) -- cycle;
+\path[region one, draw=none] (0,0,0) rectangle (\lengthtotal,\widthone,0);
+\path[region two, draw=none] (0,\widthone,0) rectangle (\lengthtotal,\widthtotal,0);
+
+% Mesh lines on the front face: within each length entry, then within each width entry
+\foreach \i in {1,...,\numexpr\nelemsone-1\relax}
+  \draw[mesh line] ({\i*\lengthone/\nelemsone},0,0) -- ({\i*\lengthone/\nelemsone},\widthtotal,0);
+\foreach \i in {1,...,\numexpr\nelemstwo-1\relax}
+  \draw[mesh line] ({\lengthone+\i*\lengthtwo/\nelemstwo},0,0) --
+    ({\lengthone+\i*\lengthtwo/\nelemstwo},\widthtotal,0);
+\foreach \j in {1,...,\numexpr\nelemswone-1\relax}
+  \draw[mesh line] (0,{\j*\widthone/\nelemswone},0) -- (\lengthtotal,{\j*\widthone/\nelemswone},0);
+\foreach \j in {1,...,\numexpr\nelemswtwo-1\relax}
+  \draw[mesh line] (0,{\widthone+\j*\widthtwo/\nelemswtwo},0) --
+    (\lengthtotal,{\widthone+\j*\widthtwo/\nelemswtwo},0);
+
+% Mesh lines on the right face (the mesh is the same through the depth)
+\foreach \j in {1,...,\numexpr\nelemswone-1\relax}
+  \draw[mesh line] (\lengthtotal,{\j*\widthone/\nelemswone},0) --
+    (\lengthtotal,{\j*\widthone/\nelemswone},\depth);
+\foreach \j in {1,...,\numexpr\nelemswtwo-1\relax}
+  \draw[mesh line] (\lengthtotal,{\widthone+\j*\widthtwo/\nelemswtwo},0) --
+    (\lengthtotal,{\widthone+\j*\widthtwo/\nelemswtwo},\depth);
+
+% Mesh lines on the top face
+\foreach \i in {1,...,\numexpr\nelemsone-1\relax}
+  \draw[mesh line] ({\i*\lengthone/\nelemsone},\widthtotal,0) --
+    ({\i*\lengthone/\nelemsone},\widthtotal,\depth);
+\foreach \i in {1,...,\numexpr\nelemstwo-1\relax}
+  \draw[mesh line] ({\lengthone+\i*\lengthtwo/\nelemstwo},\widthtotal,0) --
+    ({\lengthone+\i*\lengthtwo/\nelemstwo},\widthtotal,\depth);
+
+% Heavy lines between length entries and between width entries
+\draw[entry line] (\lengthone,0,0) -- (\lengthone,\widthtotal,0) -- (\lengthone,\widthtotal,\depth);
+\draw[entry line] (0,\widthone,0) -- (\lengthtotal,\widthone,0) -- (\lengthtotal,\widthone,\depth);
+
+% Outline of the plate
+\draw[entry line] (0,0,0) rectangle (\lengthtotal,\widthtotal,0);
+\draw[entry line] (0,\widthtotal,0) -- (0,\widthtotal,\depth) -- (\lengthtotal,\widthtotal,\depth) --
+  (\lengthtotal,0,\depth) -- (\lengthtotal,0,0);
+\draw[entry line] (\lengthtotal,\widthtotal,0) -- (\lengthtotal,\widthtotal,\depth);
+
+% Length dimensions below the front face
+\foreach \xa/\xb/\lab in {0/\lengthone/L_1, \lengthone/\lengthtotal/L_2}
+{
+  \draw[extension] (\xa,0,0) -- (\xa,{-\dimoffset-0.1},0);
+  \draw[extension] (\xb,0,0) -- (\xb,{-\dimoffset-0.1},0);
+  \draw[dimension] (\xa,-\dimoffset,0) -- node[fill=white, inner sep=1.5pt] {$\lab$}
+    (\xb,-\dimoffset,0);
+}
+
+% Width dimensions to the left of the front face
+\foreach \ya/\yb/\lab in {0/\widthone/w_1, \widthone/\widthtotal/w_2}
+{
+  \draw[extension] (0,\ya,0) -- ({-\dimoffset-0.1},\ya,0);
+  \draw[extension] (0,\yb,0) -- ({-\dimoffset-0.1},\yb,0);
+  \draw[dimension] (-\dimoffset,\ya,0) -- node[fill=white, inner sep=1.5pt] {$\lab$}
+    (-\dimoffset,\yb,0);
+}
+
+% Depth dimension to the right of the right face
+\draw[extension] (\lengthtotal,0,0) -- ({\lengthtotal+\dimoffset+0.1},0,0);
+\draw[extension] (\lengthtotal,0,\depth) -- ({\lengthtotal+\dimoffset+0.1},0,\depth);
+\draw[dimension] ({\lengthtotal+\dimoffset},0,0) -- node[fill=white, inner sep=1.5pt] {$d$}
+  ({\lengthtotal+\dimoffset},0,\depth);
+
+\end{tikzpicture}
+\end{document}

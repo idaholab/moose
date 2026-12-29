@@ -10,7 +10,7 @@
     custom_cmp = 'no_P_hf.exodiff'
     restep = false # Test is prescribed to abort on failed timestep
     requirement = 'The system shall be able to model a wall at the end of a single-phase flow '
-                  'channel ActionComponent, using the same input and reference results as the '
+                  'channel action component, using the same input and reference results as the '
                   'classic SolidWall1Phase Component.'
   []
   [jacobian]
@@ -21,7 +21,7 @@
     cli_args = 'Debug/check_jacobian=true'
     max_parallel = 1
     requirement = 'The system shall be able to compute a numerically accurate Jacobian for a wall '
-                  'at the end of a single-phase flow channel ActionComponent, using the same '
+                  'at the end of a single-phase flow channel action component, using the same '
                   'input as the classic SolidWall1Phase Component.'
   []
 []

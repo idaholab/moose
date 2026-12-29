@@ -35,6 +35,18 @@ registerMooseActionAliased("ThermalHydraulicsApp",
                            HeatStructureCylindricalAC,
                            "HeatStructureCylindrical",
                            "check_integrity");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructureCylindricalAC,
+                           "HeatStructureCylindrical",
+                           "add_functor_material");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructureCylindricalAC,
+                           "HeatStructureCylindrical",
+                           "add_postprocessor");
+registerMooseActionAliased("ThermalHydraulicsApp",
+                           HeatStructureCylindricalAC,
+                           "HeatStructureCylindrical",
+                           "add_convergence");
 registerActionComponentAliased("ThermalHydraulicsApp",
                                HeatStructureCylindricalAC,
                                "HeatStructureCylindrical");
@@ -71,6 +83,18 @@ HeatStructureCylindricalAC::getUnitPerimeter(ExteriorBoundaryType side) const
       return std::numeric_limits<Real>::quiet_NaN();
   }
   mooseError(name(), ": Unknown exterior boundary type.");
+}
+
+Real
+HeatStructureCylindricalAC::computeRadialBoundaryArea(Real length, Real y) const
+{
+  return length * 2 * libMesh::pi * (_inner_radius + y);
+}
+
+Real
+HeatStructureCylindricalAC::computeAxialBoundaryArea(Real y_min, Real y_max) const
+{
+  return libMesh::pi * (std::pow(_inner_radius + y_max, 2) - std::pow(_inner_radius + y_min, 2));
 }
 
 void

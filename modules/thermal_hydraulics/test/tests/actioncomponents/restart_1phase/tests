@@ -1,0 +1,98 @@
+[Tests]
+  issues = '#19830 #32558'
+  design = 'application_usage/restart_recover.md'
+
+  [part1]
+    type = CSVDiff
+    input = 'test.i'
+    csvdiff = 'part1_out.csv'
+    cli_args = '
+      GlobalParams/initial_T=507
+      GlobalParams/initial_p=6.e6
+      GlobalParams/initial_vel=0
+      GlobalParams/initial_vel_x=0
+      GlobalParams/initial_vel_y=0
+      GlobalParams/initial_vel_z=0
+      ActionComponents/hs/initial_T=Ts_init
+      Executioner/num_steps=5
+      Outputs/checkpoint=true
+      Outputs/file_base=part1_out'
+    recover = false
+    mesh_mode = REPLICATED # Coupled elements of different heat structures are not ghosted on distributed meshes
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to create a checkpoint for restarting a simulation with flow channel, volume junction, heat structure and heat transfer action components.'
+  []
+  [part2]
+    type = CSVDiff
+    input = 'test.i'
+    csvdiff = 'part2_out.csv'
+    cli_args = '
+      Problem/restart_file_base=part1_out_cp/LATEST
+      Executioner/num_steps=10
+      Outputs/file_base=part2_out'
+    prereq = 'part1'
+    recover = false
+    mesh_mode = REPLICATED # Same as part1
+    requirement = 'The system shall be able to restart a simulation with flow channel, volume junction, heat structure and heat transfer action components from a checkpoint, without initial conditions being given.'
+  []
+  [part2_ics]
+    type = CSVDiff
+    input = 'test.i'
+    csvdiff = 'part2_ics_out.csv'
+    cli_args = '
+      GlobalParams/initial_T=508
+      GlobalParams/initial_p=6.1e6
+      GlobalParams/initial_vel=0.1
+      GlobalParams/initial_vel_x=0.1
+      GlobalParams/initial_vel_y=0
+      GlobalParams/initial_vel_z=0
+      ActionComponents/hs/initial_T=509
+      Problem/restart_file_base=part1_out_cp/LATEST
+      Problem/allow_initial_conditions_with_restart=true
+      Executioner/num_steps=10
+      Outputs/file_base=part2_ics_out'
+    prereq = 'part1'
+    recover = false
+    mesh_mode = REPLICATED # Same as part1
+    requirement = 'The system shall be able to restart a simulation with flow channel, volume junction, heat structure and heat transfer action components from a checkpoint and override the restarted values with initial conditions, if the simulation allows initial conditions with a restart.'
+  []
+
+  [errors]
+    requirement = 'The system shall report an error for flow channel, volume junction, heat structure and heat transfer action components'
+    [missing_ics]
+      type = RunException
+      input = 'test.i'
+      cli_args = 'ActionComponents/hs/initial_T=Ts_init'
+      expect_err = 'The following initial condition parameters are missing'
+      detail = 'if initial conditions are not given when the simulation is not restarted,'
+    []
+    [ics_without_allow]
+      type = RunException
+      input = 'test.i'
+      cli_args = '
+        GlobalParams/initial_T=508
+        GlobalParams/initial_p=6.1e6
+        GlobalParams/initial_vel=0.1
+        GlobalParams/initial_vel_x=0.1
+        GlobalParams/initial_vel_y=0
+        GlobalParams/initial_vel_z=0
+        Problem/restart_file_base=part1_out_cp/LATEST'
+      expect_err = "set 'Problem/allow_initial_conditions_with_restart' to true"
+      prereq = 'part1'
+      recover = false
+      detail = 'if initial conditions are given when restarting, but the simulation does not allow initial conditions with a restart, and'
+    []
+    [partial_ics]
+      type = RunException
+      input = 'test.i'
+      cli_args = '
+        GlobalParams/initial_p=6.1e6
+        Problem/restart_file_base=part1_out_cp/LATEST
+        Problem/allow_initial_conditions_with_restart=true'
+      expect_err = 'either all or none of the initial condition parameters must be given'
+      prereq = 'part1'
+      recover = false
+      detail = 'if only some of the initial conditions are given when restarting.'
+    []
+  []
+[]

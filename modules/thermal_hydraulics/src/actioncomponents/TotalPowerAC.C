@@ -62,7 +62,8 @@ TotalPowerAC::actOnAdditionalTasks()
     params.set<MooseEnum>("order") = "FIRST";
     getProblem().addAuxVariable(class_name, _power_var_name, params);
   }
-  else if (_current_task == "add_ic")
+  // The power is given by a parameter, so it is not restarted
+  else if (_current_task == "add_ic" && !_app.isRestarting())
   {
     const std::string class_name = "ScalarConstantIC";
     InputParameters params = getFactory().getValidParams(class_name);

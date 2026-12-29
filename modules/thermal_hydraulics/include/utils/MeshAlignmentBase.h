@@ -47,18 +47,23 @@ protected:
   /**
    * Extracts mesh information from 1D elements
    *
-   * @param[in] elem_ids       Vector of element IDs
+   * With a distributed mesh, the information of all processes is gathered.
+   *
+   * @param[inout] elem_ids    Vector of element IDs (those of this process on input, those of all
+   *                           processes on output)
    * @param[out] elem_points   Vector of element centroids
    * @param[out] node_ids      Vector of node IDs
    * @param[out] node_points   Vector of node points
    */
-  void extractFrom1DElements(const std::vector<dof_id_type> & elem_ids,
+  void extractFrom1DElements(std::vector<dof_id_type> & elem_ids,
                              std::vector<Point> & elem_points,
                              std::vector<dof_id_type> & node_ids,
                              std::vector<Point> & node_points) const;
 
   /**
    * Extracts mesh information from boundary info
+   *
+   * With a distributed mesh, the information of all processes is gathered.
    *
    * @param[in] boundary_info  Vector of tuples of element ID and side ID on boundary
    * @param[out] elem_ids      Vector of element IDs

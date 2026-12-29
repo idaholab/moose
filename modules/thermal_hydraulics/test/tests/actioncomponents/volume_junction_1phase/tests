@@ -25,4 +25,181 @@
                   'outlet, all defined as action components, with the junction having its own '
                   'mesh, variables, and kernels.'
   []
+  [equal_area_x_direction]
+    type = 'CSVDiff'
+    input = 'equal_area_with_junction.i'
+    cli_args = "ActionComponents/junction/volume=1.0"
+    csvdiff = 'equal_area_with_junction_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a flow junction action component connecting 2 pipes of equal area in the x direction.'
+  []
+  [equal_area_not_x_direction]
+    type = 'CSVDiff'
+    input = 'equal_area_with_junction.i'
+    cli_args = "ActionComponents/junction/volume=1.0 Functions/T0/axis=y ActionComponents/pipe1/orientation='0 1 0' ActionComponents/junction/position='0 1.02 0' ActionComponents/junction/initial_vel_x=0 ActionComponents/junction/initial_vel_y=1 ActionComponents/pipe2/position='0 1.04 0' ActionComponents/pipe2/orientation='0 1 0' Postprocessors/junction_rhou/variable=rhovV"
+    csvdiff = 'equal_area_with_junction_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    prereq = 'equal_area_x_direction' # same output file
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a flow junction action component connecting 2 pipes of equal area not in the x direction.'
+  []
+  [phy:unequal_area]
+    type = 'CSVDiff'
+    input = 'phy.unequal_area.i'
+    csvdiff = 'phy.unequal_area_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    abs_zero = 5e-5
+    rel_err = 0
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a flow junction action component connecting 2 pipes of different area.'
+  []
+  [phy:deadend]
+    type = 'CSVDiff'
+    input = 'phy.deadend.i'
+    csvdiff = 'phy.deadend_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    abs_zero = 1e-5
+    rel_err = 0
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a flow junction action component with a dead end.'
+  []
+  [phy:shower_syntax]
+    type = 'RunApp'
+    input = 'phy.shower.i'
+    check_input = true
+    requirement = 'The system shall be able to check the syntax for 2 pipes with different temperatures mixing together into a third pipe through a flow junction action component.'
+  []
+  [phy:shower]
+    type = 'CSVDiff'
+    input = 'phy.shower.i'
+    csvdiff = 'phy.shower_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    abs_zero = 2e-9
+    rel_err = 0
+    heavy = true
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model 2 pipes with different temperatures mixing together into a third pipe through a flow junction action component.'
+  []
+  [calorically_imperfect_gas]
+    type = 'CSVDiff'
+    input = 'junction_with_calorifically_imperfect_gas.i'
+    csvdiff = 'junction_with_calorifically_imperfect_gas_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    abs_zero = 5e-5
+    rel_err = 1e-4
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a flow junction action component with a calorically imperfect gas.'
+  []
+  [phy.form_loss]
+    type = 'CSVDiff'
+    input = 'phy.form_loss.i'
+    cli_args = "ActionComponents/junction/K=1 Outputs/file_base=phy.form_loss"
+    csvdiff = 'phy.form_loss.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    rel_err = 2e-4
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a form loss in a flow junction action component.'
+  []
+  [phy.form_loss_Aref]
+    type = 'CSVDiff'
+    input = 'phy.form_loss.i'
+    cli_args = "ActionComponents/junction/K=1 ActionComponents/junction/A_ref=0.2 Outputs/file_base=phy.form_loss_Aref"
+    csvdiff = 'phy.form_loss_Aref.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    rel_err = 2e-4
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a form loss in a flow junction action component with a reference area.'
+  []
+  [phy.form_loss_crtl]
+    type = 'CSVDiff'
+    input = 'phy.form_loss.i'
+    cli_args = "ActionComponents/junction/K=1 ChainControls/active='K_crtl_fn K_crtl' Outputs/execute_on=TIMESTEP_END Outputs/file_base=phy.form_loss_crtl"
+    csvdiff = 'phy.form_loss_crtl.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    rel_err = 2e-4
+    recover = false
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall be able to model a form loss in a flow junction action component with the loss coefficient specified through the control system.'
+  []
+  [conservation_1phase]
+    type = 'CSVDiff'
+    input = 't_junction_1phase.i'
+    csvdiff = 't_junction_1phase_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    abs_zero = 1e-10
+    restep = false # Test is prescribed to abort on failed timestep
+    requirement = 'The system shall conserve mass and energy through a flow junction action component connecting 3 pipes.'
+  []
+  [err.missing_ics]
+    type = 'RunException'
+    input = 'err.missing_ics.i'
+    expect_err = "ActionComponents/junction/initial_p: The following initial condition parameters are missing: initial_p initial_T initial_vel_x initial_vel_y initial_vel_z"
+    requirement = 'The system shall throw an error if initial conditions for the VolumeJunction1Phase action component are missing.'
+  []
+  [err.missing_K]
+    type = 'RunException'
+    input = 'phy.form_loss.i'
+    cli_args = '--error ActionComponents/junction/A_ref=1'
+    expect_err = "Parameter 'A_ref' is specified, but 'K' is not specified, so the junction will behave as if there were no form loss."
+    requirement = 'The system shall throw an error if the parameter "A_ref" is specifed and the paramter "K" is not specified for a VolumeJunction1Phase action component.'
+  []
+
+  [variable_area_conservation]
+    type = 'CSVDiff'
+    input = 'variable_area_conservation.i'
+    csvdiff = 'variable_area_conservation_out.csv'
+    gold_dir = '../../components/volume_junction_1phase/gold'
+    # The differences are relative and limited by the nonlinear tolerance
+    abs_zero = 1e-7
+    restep = false # Test is prescribed to abort on failed timestep
+    issues = '#34097'
+    requirement = 'The system shall conserve mass across a volume junction action component when the area of a connected flow channel varies within the element at the connection.'
+  []
+
+  [hydrostatic]
+    issues = '#34298'
+    requirement = 'The system shall keep a fluid at rest under gravity when the hydrostatic correction of the volume junction action component is used and the junction connects:'
+    [column]
+      type = 'CSVDiff'
+      input = 'hydrostatic_column.i'
+      csvdiff = 'hydrostatic_column_out.csv'
+      gold_dir = '../../components/volume_junction_1phase/gold'
+      detail = '2 vertical pipes with the junction faces at the junction center,'
+    []
+    [column_offset]
+      type = 'CSVDiff'
+      input = 'hydrostatic_column.i'
+      cli_args = 'jh=0.4 Outputs/file_base=hydrostatic_column_offset_out'
+      csvdiff = 'hydrostatic_column_offset_out.csv'
+      gold_dir = '../../components/volume_junction_1phase/gold'
+      detail = '2 vertical pipes with the junction faces above and below the junction center,'
+    []
+    [tee]
+      type = 'CSVDiff'
+      input = 'hydrostatic_tee.i'
+      csvdiff = 'hydrostatic_tee_out.csv'
+      gold_dir = '../../components/volume_junction_1phase/gold'
+      detail = '2 vertical pipes and a horizontal pipe closed by a wall.'
+    []
+  []
+  [hydrostatic_gravity_error]
+    type = 'RunException'
+    issues = '#34298'
+    input = 'hydrostatic_column.i'
+    cli_args = "ActionComponents/lower/gravity_vector='0 0 -9.8'"
+    expect_err = "The hydrostatic correction requires the same 'gravity_vector' in all connected flow channels"
+    requirement = 'The system shall report an error if the hydrostatic correction of the volume junction action component is used and the connected flow channels do not have the same gravity vector.'
+  []
+  [hydrostatic_scheme_error]
+    type = 'RunException'
+    issues = '#34298'
+    input = 'hydrostatic_column.i'
+    cli_args = 'ActionComponents/lower/rdg_slope_reconstruction=none'
+    expect_err = "The hydrostatic correction requires the same 'rdg_slope_reconstruction' in all connected flow channels"
+    requirement = 'The system shall report an error if the hydrostatic correction of the volume junction action component is used and the connected flow channels do not have the same slope reconstruction scheme.'
+  []
 []

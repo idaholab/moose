@@ -26,9 +26,9 @@ FlowBoundary1PhaseAC::validParams()
 
 FlowBoundary1PhaseAC::FlowBoundary1PhaseAC(const InputParameters & params)
   : ActionComponent(params),
-    _input(getParam<BoundaryName>("input")),
-    _connected_component_name(THM::parseConnectedComponentName(_input)),
-    _normal(THM::parseConnectionNormal(_input)),
+    _flow_boundary(getParam<BoundaryName>("input")),
+    _connected_component_name(THM::parseConnectedComponentName(_flow_boundary)),
+    _normal(THM::parseConnectionNormal(_flow_boundary)),
     _boundary_uo_name(genName(name(), "boundary_uo"))
 {
   THM::informExperimental(*this);
@@ -39,7 +39,9 @@ FlowBoundary1PhaseAC::FlowBoundary1PhaseAC(const InputParameters & params)
 const FlowChannel1PhasePhysics &
 FlowBoundary1PhaseAC::connectedPhysics() const
 {
-  return _awh.getAction<FlowChannel1PhaseAC>(_connected_component_name).getPhysics();
+  return THM::getComponent<FlowChannel1PhaseAC>(
+             _awh, *this, "input", _connected_component_name, "FlowChannel1Phase")
+      .getPhysics();
 }
 
 void
@@ -47,17 +49,18 @@ FlowBoundary1PhaseAC::addWeakBCs()
 {
   const std::string class_name = "ADBoundaryFlux3EqnBC";
   InputParameters params = _factory.getValidParams(class_name);
-  params.set<std::vector<BoundaryName>>("boundary") = {_input};
+  params.set<std::vector<BoundaryName>>("boundary") = {_flow_boundary};
   params.set<Real>("normal") = _normal;
   params.set<UserObjectName>("boundary_flux") = _boundary_uo_name;
   params.set<std::vector<VariableName>>("A_linear") = {THM::AREA_LINEAR};
   params.set<std::vector<VariableName>>("rhoA") = {THM::RHOA};
   params.set<std::vector<VariableName>>("rhouA") = {THM::RHOUA};
   params.set<std::vector<VariableName>>("rhoEA") = {THM::RHOEA};
-  params.set<std::vector<VariableName>>("passives_times_area") = {};
+  params.set<std::vector<VariableName>>("passives_times_area") =
+      connectedPhysics().passiveTransportSolutionVariableNames();
   params.set<bool>("implicit") = THM::implicitTimeIntegrationFlag(_app);
 
-  for (const auto & var : {THM::RHOA, THM::RHOUA, THM::RHOEA})
+  for (const auto & var : connectedPhysics().solutionVariableNames())
   {
     params.set<NonlinearVariableName>("variable") = var;
     getProblem().addBoundaryCondition(class_name, genName(name(), var, "bnd_flux_3eqn_bc"), params);
@@ -68,5 +71,10 @@ void
 FlowBoundary1PhaseAC::actOnAdditionalTasks()
 {
   if (_current_task == "add_bc")
+  {
+    if (!connectedPhysics().passiveTransportSolutionVariableNames().empty() &&
+        !supportsPassiveTransport())
+      paramError("input", "Passive transport has not been implemented for this Component type.");
     addWeakBCs();
+  }
 }

@@ -9,6 +9,8 @@
 
 #include "HeatStructureInterfaceAC.h"
 #include "ActionFactory.h"
+#include "THMUtils.h"
+#include "FEProblemBase.h"
 
 #include <algorithm>
 
@@ -16,7 +18,7 @@ InputParameters
 HeatStructureInterfaceAC::validParams()
 {
   InputParameters params = ActionComponent::validParams();
-  params.addRequiredParam<FunctionName>("initial_T", "Initial temperature [K]");
+  params.addParam<FunctionName>("initial_T", "Initial temperature [K]");
   params.addParam<Real>(
       "scaling_factor_temperature", 1.0, "Scaling factor for solid temperature variable.");
   return params;
@@ -43,7 +45,10 @@ HeatStructureInterfaceAC::createPhysics(const InputParameters & params, bool sec
   physics_params.set<std::string>("registered_identifier") = "(AutoBuilt)";
 
   physics_params.set<VariableName>("temperature_name") = "T_solid";
-  physics_params.set<FunctionName>("initial_temperature") = getParam<FunctionName>("initial_T");
+  // Like classic THM, the initial temperature is only required if the simulation is not restarted.
+  // Whether it is restarted is not known yet, so this is checked in addPhysics().
+  if (isParamValid("initial_T"))
+    physics_params.set<FunctionName>("initial_temperature") = getParam<FunctionName>("initial_T");
   physics_params.set<bool>("second_order") = second_order;
   physics_params.set<Real>("scaling_factor_temperature") =
       getParam<Real>("scaling_factor_temperature");
@@ -64,5 +69,9 @@ HeatStructureInterfaceAC::createPhysics(const InputParameters & params, bool sec
 void
 HeatStructureInterfaceAC::addPhysics()
 {
+  // Errors if the initial condition is not given when it is required or not allowed when given. The
+  // physics adds the initial condition if it was given.
+  THM::shouldAddInitialConditions(*this, getProblem(), {"initial_T"});
+
   _physics->addComponent(*this);
 }

@@ -10,11 +10,14 @@
 #pragma once
 
 #include "MooseTypes.h"
+#include "Action.h"
+#include "ActionWarehouse.h"
+#include "MooseBase.h"
 
 #include "libmesh/parallel.h"
 
+class FEProblemBase;
 class MooseApp;
-class MooseBase;
 class MooseMesh;
 
 namespace THM
@@ -117,12 +120,15 @@ struct ConnectedElement
   dof_id_type _elem_id;
   /// ID of the processor that owns the element
   processor_id_type _processor_id;
+  /// ID of the neighbor of the element on the same block as the element (not the neighbor across
+  /// the connection), which is invalid if there is none
+  dof_id_type _neighbor_elem_id;
 };
 
 /**
- * Finds an element on each connection boundary of an ActionComponent, such as a junction, and the
- * processor that owns it. This must be called on all processors, since they agree on the results
- * with parallel communication. The mesh may be distributed.
+ * Finds an element on each connection boundary of an ActionComponent, such as a junction, the
+ * processor that owns it, and its neighbor. This must be called on all processors, since they agree
+ * on the results with parallel communication. The mesh may be distributed.
  *
  * @param[in] mesh  The mesh
  * @param[in] connections  The boundaries to find an element on
@@ -132,4 +138,57 @@ struct ConnectedElement
 std::vector<ConnectedElement> findConnectedElements(MooseMesh & mesh,
                                                     const std::vector<BoundaryName> & connections,
                                                     const MooseBase & component);
+
+/**
+ * Determines whether a component should add the initial conditions that are given by a set of its
+ * parameters.
+ *
+ * Without a restart, all of the parameters are required. With a restart, the parameters are
+ * optional: if none are given, the restarted values are used, and if all are given, they override
+ * the restarted values, which requires the problem parameter
+ * 'allow_initial_conditions_with_restart' to be true. Giving only some of the parameters is an
+ * error, since the initial conditions of a component are computed from all of them together.
+ *
+ * This must be called after the problem has been created.
+ *
+ * @param[in] component  The component, used to report errors
+ * @param[in] problem  The problem
+ * @param[in] ic_params  Names of the parameters of the component that give the initial conditions
+ * @return Whether the initial conditions should be added
+ */
+bool shouldAddInitialConditions(const MooseBase & component,
+                                const FEProblemBase & problem,
+                                const std::vector<std::string> & ic_params);
+
+/**
+ * Gets the ActionComponent with a given name, which must be of a given type
+ *
+ * A parameter error is reported if the component does not exist or is not of type \p T.
+ *
+ * @tparam T  Type that the component must have
+ * @param[in] awh  Action warehouse containing the components
+ * @param[in] caller  Object requesting the component, used to report errors
+ * @param[in] param  Name of the parameter of \p caller that provides the component name
+ * @param[in] comp_name  Name of the component
+ * @param[in] type_name  Name of the type to report in the error if the component is not of type \p
+ * T; this is the name of the classic component (e.g., 'HeatStructureBase'), which differs from the
+ * name of \p T
+ */
+template <typename T>
+const T &
+getComponent(const ActionWarehouse & awh,
+             const MooseBase & caller,
+             const std::string & param,
+             const std::string & comp_name,
+             const std::string & type_name)
+{
+  for (const auto & action : awh.getActionListByName("list_component"))
+    if (action->name() == comp_name)
+    {
+      if (const auto * comp = dynamic_cast<const T *>(action))
+        return *comp;
+      caller.paramError(param, "The component '", comp_name, "' is not of type '", type_name, "'");
+    }
+  caller.paramError(param, "The component '", comp_name, "' does not exist");
+}
 }

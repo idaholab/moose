@@ -5,7 +5,7 @@
   [phy]
     requirement = 'The system shall be able to specify an inlet boundary condition from the '
                   'stagnation pressure and temperature for a single-phase flow channel '
-                  'ActionComponent, using the same inputs and reference results as the classic '
+                  'action component, using the same inputs and reference results as the classic '
                   'InletStagnationPressureTemperature1Phase Component,'
 
     [stagnation_p_T_steady_3eqn]
@@ -40,7 +40,7 @@
   []
 
   [clg]
-    requirement = 'The system shall be able to control the stagnation pressure and temperature in a 1D single phase flow inlet specified using the stagnation pressure and temperature, for a flow channel ActionComponent, using the same inputs and reference results as the classic InletStagnationPressureTemperature1Phase Component,'
+    requirement = 'The system shall be able to control the stagnation pressure and temperature in a 1D single phase flow inlet specified using the stagnation pressure and temperature, for a flow channel action component, using the same inputs and reference results as the classic InletStagnationPressureTemperature1Phase Component,'
 
     [ctrl_p0_3eqn]
       type = 'CSVDiff'

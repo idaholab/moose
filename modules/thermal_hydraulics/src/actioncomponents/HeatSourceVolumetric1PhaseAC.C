@@ -49,24 +49,14 @@ HeatSourceVolumetric1PhaseAC::actOnAdditionalTasks()
 
   // Look the flow channel up by type among all components, so a wrong name or type is reported
   // as in the classic component
-  const auto & fch_name = getParam<std::string>("flow_channel");
-  const FlowChannel1PhaseAC * fch = nullptr;
-  for (const auto & action : _awh.getActionListByName("list_component"))
-    if (action->name() == fch_name)
-    {
-      fch = dynamic_cast<const FlowChannel1PhaseAC *>(action);
-      if (!fch)
-        paramError(
-            "flow_channel", "The component '", fch_name, "' is not of type 'FlowChannel1Phase'");
-    }
-  if (!fch)
-    paramError("flow_channel", "The component '", fch_name, "' does not exist");
+  const auto * fch = &THM::getComponent<FlowChannel1PhaseAC>(
+      _awh, *this, "flow_channel", getParam<std::string>("flow_channel"), "FlowChannel1Phase");
 
   const std::string class_name = "ADOneD3EqnEnergyHeatSource";
   InputParameters params = getFactory().getValidParams(class_name);
   params.set<NonlinearVariableName>("variable") = THM::RHOEA;
   params.set<std::vector<SubdomainName>>("block") = fch->blocks();
-  params.set<MooseFunctorName>("q") = getParam<MooseFunctorName>("q");
+  params.applySpecificParameters(parameters(), {"q"});
   params.set<std::vector<VariableName>>("A") = {THM::AREA};
   getProblem().addKernel(class_name, genName(name(), "rhoE_heat_source"), params);
 }

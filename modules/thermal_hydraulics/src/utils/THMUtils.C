@@ -11,6 +11,7 @@
 #include "MooseUtils.h"
 #include "MooseTypes.h"
 #include "MooseApp.h"
+#include "FEProblemBase.h"
 #include "InputParameterWarehouse.h"
 #include "MooseObjectParameterName.h"
 #include "MooseBase.h"
@@ -83,11 +84,15 @@ allGatherADVectorMapSum(const Parallel::Communicator & comm,
 std::string
 parseConnectedComponentName(const BoundaryName & connection)
 {
+  if (connection.find('(') != std::string::npos)
+    mooseError("You are using the old connection format 'comp_name(end)'. Please update your input "
+               "file to the new one 'comp_name:end'.");
+
   const auto colon_pos = connection.rfind(':');
   if (colon_pos == std::string::npos)
-    mooseError("Invalid connection '",
+    mooseError("Incorrect connection specified '",
                connection,
-               "'. Valid connection format is 'component_name:in' or 'component_name:out'.");
+               "'. Valid connection format is 'component_name:end_type'.");
   return connection.substr(0, colon_pos);
 }
 
@@ -176,12 +181,58 @@ findConnectedElements(MooseMesh & mesh,
     // Each rank reports its own id for an element it owns, else 0; the sum gives the owner
     const Elem * elem = mesh.queryElemPtr(elem_id);
     processor_ids.push_back(elem && elem->processor_id() == comm.rank() ? comm.rank() : 0);
-    connected_elems.push_back({elem_id, 0});
+
+    // The neighbor is found on the ranks that see the element, and all ranks agree on it
+    dof_id_type neighbor_id = libMesh::DofObject::invalid_id;
+    if (elem)
+      for (const auto side : make_range(elem->n_sides()))
+        if (const Elem * neighbor = elem->neighbor_ptr(side))
+          neighbor_id = neighbor->id();
+    comm.min(neighbor_id);
+
+    connected_elems.push_back({elem_id, 0, neighbor_id});
   }
   comm.sum(processor_ids);
   for (const auto i : index_range(connected_elems))
     connected_elems[i]._processor_id = processor_ids[i];
 
   return connected_elems;
+}
+
+bool
+shouldAddInitialConditions(const MooseBase & component,
+                           const FEProblemBase & problem,
+                           const std::vector<std::string> & ic_params)
+{
+  std::string given, missing;
+  for (const auto & param : ic_params)
+    (component.isParamValid(param) ? given : missing) += " " + param;
+
+  if (!component.getMooseApp().isRestarting())
+  {
+    if (!missing.empty())
+      component.paramError(
+          ic_params.front(), "The following initial condition parameters are missing:", missing);
+    return true;
+  }
+
+  // The restarted values are used
+  if (given.empty())
+    return false;
+
+  if (!missing.empty())
+    component.paramError(
+        ic_params.front(),
+        "When restarting, either all or none of the initial condition parameters must be given, "
+        "but these are missing:",
+        missing);
+
+  if (!problem.getParam<bool>("allow_initial_conditions_with_restart"))
+    component.paramError(
+        ic_params.front(),
+        "The initial condition parameters were given while restarting. To override the restarted "
+        "values with them, set 'Problem/allow_initial_conditions_with_restart' to true. "
+        "Otherwise, remove them.");
+  return true;
 }
 }

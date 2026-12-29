@@ -25,6 +25,7 @@
   []
   [err:no_T_ic]
     type = 'RunException'
+    mesh_mode = REPLICATED # StackGenerator does not support distributed mesh
     input = 'err.no_T_ic.i'
     expect_err = "ActionComponents/hs/initial_T"
     requirement = 'The system shall report an error if no initial temperature is provided for a heat structure action component.'
