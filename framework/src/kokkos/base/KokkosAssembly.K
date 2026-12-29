@@ -598,6 +598,8 @@ Assembly::cachePhysicalMap()
 KOKKOS_FUNCTION void
 Assembly::operator()(const ThreadID tid) const
 {
+  KOKKOS_ENTER_DEVICE_REGION();
+
   auto info = kokkosMesh().getElementInfo(tid);
   auto offset = getQpOffset(info);
 
