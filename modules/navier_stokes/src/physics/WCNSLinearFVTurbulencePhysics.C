@@ -185,21 +185,40 @@ WCNSLinearFVTurbulencePhysics::addFVKernels()
   }
 }
 
+std::string
+WCNSLinearFVTurbulencePhysics::tkedTransportKernelType(const std::string & base_type) const
+{
+  return base_type;
+}
+
+void
+WCNSLinearFVTurbulencePhysics::setTKEDTransportKernelParams(InputParameters &) const
+{
+}
+
 void
 WCNSLinearFVTurbulencePhysics::addKEpsilonTimeDerivatives()
 {
-  const std::string kernel_type = "LinearFVTurbulentTimeDerivative";
-  InputParameters params = getFactory().getValidParams(kernel_type);
-  assignBlocks(params, _blocks);
-
-  params.set<LinearVariableName>("variable") = _tke_name;
-  params.set<MooseFunctorName>("factor") = _flow_equations_physics->densityName();
-  if (shouldCreateTimeDerivative(_tke_name, _blocks, /*error if already defined*/ false))
-    getProblem().addLinearFVKernel(kernel_type, prefix() + "tke_time", params);
-  params.set<LinearVariableName>("variable") = _tked_name;
-  params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
-  if (shouldCreateTimeDerivative(_tked_name, _blocks, /*error if already defined*/ false))
-    getProblem().addLinearFVKernel(kernel_type, prefix() + "tked_time", params);
+  const std::string base_type = "LinearFVTurbulentTimeDerivative";
+  {
+    InputParameters params = getFactory().getValidParams(base_type);
+    assignBlocks(params, _blocks);
+    params.set<LinearVariableName>("variable") = _tke_name;
+    params.set<MooseFunctorName>("factor") = _flow_equations_physics->densityName();
+    if (shouldCreateTimeDerivative(_tke_name, _blocks, /*error if already defined*/ false))
+      getProblem().addLinearFVKernel(base_type, prefix() + "tke_time", params);
+  }
+  {
+    const auto kernel_type = tkedTransportKernelType(base_type);
+    InputParameters params = getFactory().getValidParams(kernel_type);
+    assignBlocks(params, _blocks);
+    params.set<LinearVariableName>("variable") = _tked_name;
+    params.set<MooseFunctorName>("factor") = _flow_equations_physics->densityName();
+    params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
+    setTKEDTransportKernelParams(params);
+    if (shouldCreateTimeDerivative(_tked_name, _blocks, /*error if already defined*/ false))
+      getProblem().addLinearFVKernel(kernel_type, prefix() + "tked_time", params);
+  }
 }
 
 void
@@ -216,40 +235,53 @@ WCNSLinearFVTurbulencePhysics::addKEpsilonAdvection()
           : InterpolationMethodName(
                 std::string(getParam<MooseEnum>("tked_advection_interpolation")));
 
-  const std::string kernel_type = "LinearFVTurbulentAdvection";
-  InputParameters params = getFactory().getValidParams(kernel_type);
-
-  assignBlocks(params, _blocks);
-
-  params.set<UserObjectName>("rhie_chow_user_object") = _flow_equations_physics->rhieChowUOName();
-  params.set<InterpolationMethodName>("advected_interp_method_name") = tke_method_name;
-  params.set<LinearVariableName>("variable") = _tke_name;
-  getProblem().addLinearFVKernel(kernel_type, prefix() + "tke_advection", params);
-  params.set<LinearVariableName>("variable") = _tked_name;
-  params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
-  params.set<InterpolationMethodName>("advected_interp_method_name") = tked_method_name;
-  getProblem().addLinearFVKernel(kernel_type, prefix() + "tked_advection", params);
+  const std::string base_type = "LinearFVTurbulentAdvection";
+  {
+    InputParameters params = getFactory().getValidParams(base_type);
+    assignBlocks(params, _blocks);
+    params.set<UserObjectName>("rhie_chow_user_object") = _flow_equations_physics->rhieChowUOName();
+    params.set<InterpolationMethodName>("advected_interp_method_name") = tke_method_name;
+    params.set<LinearVariableName>("variable") = _tke_name;
+    getProblem().addLinearFVKernel(base_type, prefix() + "tke_advection", params);
+  }
+  {
+    const auto kernel_type = tkedTransportKernelType(base_type);
+    InputParameters params = getFactory().getValidParams(kernel_type);
+    assignBlocks(params, _blocks);
+    params.set<UserObjectName>("rhie_chow_user_object") = _flow_equations_physics->rhieChowUOName();
+    params.set<InterpolationMethodName>("advected_interp_method_name") = tked_method_name;
+    params.set<LinearVariableName>("variable") = _tked_name;
+    params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
+    setTKEDTransportKernelParams(params);
+    getProblem().addLinearFVKernel(kernel_type, prefix() + "tked_advection", params);
+  }
 }
 
 void
 WCNSLinearFVTurbulencePhysics::addKEpsilonDiffusion()
 {
+  // Note: we have to use a single diffusion kernel in case we have a flux BC so it is not applied
+  // twice
+  const std::string base_type = "LinearFVTurbulentDiffusion";
   {
-    const std::string kernel_type = "LinearFVTurbulentDiffusion";
+    InputParameters params = getFactory().getValidParams(base_type);
+    assignBlocks(params, _blocks);
+    params.set<bool>("use_nonorthogonal_correction") =
+        getParam<bool>("use_nonorthogonal_correction");
+    params.set<LinearVariableName>("variable") = _tke_name;
+    params.set<MooseFunctorName>("diffusion_coeff") = "mu_eff_tke";
+    getProblem().addLinearFVKernel(base_type, prefix() + "tke_diffusion_mu", params);
+  }
+  {
+    const auto kernel_type = tkedTransportKernelType(base_type);
     InputParameters params = getFactory().getValidParams(kernel_type);
     assignBlocks(params, _blocks);
     params.set<bool>("use_nonorthogonal_correction") =
         getParam<bool>("use_nonorthogonal_correction");
-
-    // Note: we have to use a single diffusion kernel in case we have a flux BC so it is not applied
-    // twice
-    params.set<LinearVariableName>("variable") = _tke_name;
-    params.set<MooseFunctorName>("diffusion_coeff") = "mu_eff_tke";
-    getProblem().addLinearFVKernel(kernel_type, prefix() + "tke_diffusion_mu", params);
-
     params.set<std::vector<BoundaryName>>("walls") = _turbulence_walls;
     params.set<LinearVariableName>("variable") = _tked_name;
     params.set<MooseFunctorName>("diffusion_coeff") = "mu_eff_tked";
+    setTKEDTransportKernelParams(params);
     getProblem().addLinearFVKernel(kernel_type, prefix() + "tked_diffusion_mu", params);
   }
 }
