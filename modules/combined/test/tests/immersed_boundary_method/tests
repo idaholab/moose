@@ -1,0 +1,111 @@
+[Tests]
+  issues = '#34654'
+  design = 'syntax/ImmersedIGA/index.md'
+  [sphere_flow]
+    type = Exodiff
+    input = sphere.i
+    recover = false
+    exodiff = 'sphere_flow.e'
+    map = false
+    abs_zero = 1e-5
+    rel_err = 1e-4
+    capabilities = 'mumps & method!=dbg'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall solve steady incompressible flow at a diameter Reynolds number of one past a stationary no slip sphere immersed in a trimmed linear spline background, coupling the immersed wall, pressure traction and derivative jump terms with the incompressible Navier-Stokes kernels.'
+  []
+  [formulation_mismatch]
+    type = RunException
+    input = sphere.i
+    recover = false
+    cli_args = 'DiracKernels/no_slip_ux/formulation=nonsymmetric'
+    expect_err = "ImmersedNitscheBC 'no_slip_ux' imposes the wall condition on 'ux' with a different formulation"
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall report an error when the viscous and pressure adjoint terms of one immersed no slip wall use different Nitsche formulations.'
+  []
+  [wall_traction_component]
+    type = RunException
+    input = sphere.i
+    recover = false
+    cli_args = 'DiracKernels/pressure_ux/component=y'
+    expect_err = "ImmersedINSPressureTraction 'pressure_ux' acts on 'ux' with a different component"
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall report an error when the pressure traction of an immersed wall acts on a velocity variable with a different component than its mass row wall term.'
+  []
+  [wall_missing_traction]
+    type = RunException
+    input = sphere.i
+    recover = false
+    cli_args = 'DiracKernels/inactive=pressure_ux'
+    expect_err = "Expected one ImmersedINSPressureTraction on 'ux' and this surface, found 0"
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall report an error when an immersed no slip wall has no pressure traction for a velocity component.'
+  []
+  [wall_pressure_not_by_parts]
+    type = RunException
+    input = sphere.i
+    recover = false
+    cli_args = 'GlobalParams/integrate_p_by_parts=false'
+    expect_err = 'require integrate_p_by_parts = true'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall report an error when the momentum equations of an immersed wall do not integrate the pressure gradient by parts.'
+  []
+  [wall_velocity_count]
+    design = 'syntax/ImmersedFlowWall/index.md'
+    type = RunException
+    input = cylinder.i
+    recover = false
+    cli_args = "ImmersedFlowWall/cylinder/wall_velocity='0 0 0'"
+    expect_err = 'Give one wall velocity for each of the 2 components'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The immersed flow wall shall report an error when the number of prescribed wall velocities matches neither the number of velocity components nor one.'
+  []
+  [wall_velocity_components]
+    design = 'syntax/ImmersedFlowWall/index.md'
+    type = RunException
+    input = cylinder.i
+    recover = false
+    cli_args = "ImmersedFlowWall/cylinder/velocity='ux uy ux uy'"
+    expect_err = 'Give one velocity variable for each component'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The immersed flow wall shall report an error when the velocity list is not one variable per spatial component.'
+  []
+  [cylinder_steady]
+    design = 'syntax/ImmersedFlowWall/index.md'
+    type = CSVDiff
+    input = cylinder.i
+    recover = false
+    cli_args = 'Outputs/file_base=cylinder_steady'
+    csvdiff = 'cylinder_steady.csv'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall solve steady two dimensional incompressible flow past an immersed cylinder on a linear spline background with symmetric Nitsche wall terms, a velocity ghost penalty, PSPG and SUPG.'
+  []
+  [cylinder_pressure_ghost]
+    design = 'syntax/ImmersedFlowWall/index.md'
+    type = CSVDiff
+    input = cylinder.i
+    recover = false
+    cli_args = 'ImmersedFlowWall/cylinder/pressure_ghost_penalty=0.1 Outputs/file_base=cylinder_pressure_ghost'
+    csvdiff = 'cylinder_pressure_ghost.csv'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall add a pressure ghost penalty on the faces of the cut cells of an immersed flow wall when requested.'
+  []
+  [cylinder_transient]
+    design = 'syntax/ImmersedFlowWall/index.md'
+    type = CSVDiff
+    input = cylinder_transient.i
+    recover = false
+    cli_args = 'Outputs/file_base=cylinder_transient'
+    csvdiff = 'cylinder_transient.csv'
+    capabilities = 'mumps'
+    mesh_mode = REPLICATED
+    requirement = 'The system shall integrate the startup of incompressible flow past an immersed cylinder in time with the transient wall penalty on the momentum equations.'
+  []
+[]

@@ -124,6 +124,7 @@ modules/fsi/fsi.yaml
 modules/functional_expansion_tools/functional_expansion_tools.yaml
 modules/geochemistry/geochemistry.yaml
 modules/heat_transfer/heat_transfer.yaml
+modules/immersed_boundary_method/immersed_boundary_method.yaml
 modules/level_set/level_set.yaml
 modules/misc/misc.yaml
 modules/module_loader/module_loader.yaml
