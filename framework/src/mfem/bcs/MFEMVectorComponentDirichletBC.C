@@ -19,8 +19,8 @@ MFEMVectorComponentDirichletBC::validParams()
   InputParameters params = MFEMEssentialBC::validParams();
   params.addClassDescription(
       "Applies a Dirichlet condition to a single component of a vector variable.");
-  params.addParam<MFEMScalarCoefficientName>(
-      "coefficient", "0.", "The coefficient setting the values on the essential boundary");
+  params.addRequiredParam<MFEMScalarCoefficientName>(
+      "coefficient", "The coefficient setting the values on the essential boundary");
   params.addRequiredParam<unsigned int>(
       "component", "Vector component constrained by this BC (0-indexed).");
   return params;
