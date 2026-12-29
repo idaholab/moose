@@ -47,6 +47,8 @@ Content:
         root_dir: ${MOOSE_DIR}/modules/reactor/doc/content
     scalar_transport:
         root_dir: ${MOOSE_DIR}/modules/scalar_transport/doc/content
+    immersed_boundary_method:
+        root_dir: ${MOOSE_DIR}/modules/immersed_boundary_method/doc/content
     shifted_boundary_method:
         root_dir: ${MOOSE_DIR}/modules/shifted_boundary_method/doc/content
     solid_mechanics:
@@ -249,6 +251,7 @@ Extensions:
             fluid_properties: !include modules/fluid_properties/doc/sqa_fluid_properties.yml
             fsi: !include modules/fsi/doc/sqa_fsi.yml
             heat_transfer: !include modules/heat_transfer/doc/sqa_heat_transfer.yml
+            immersed_boundary_method: !include modules/immersed_boundary_method/doc/sqa_immersed_boundary_method.yml
             level_set: !include modules/level_set/doc/sqa_level_set.yml
             misc: !include modules/misc/doc/sqa_misc.yml
             navier_stokes: !include modules/navier_stokes/doc/sqa_navier_stokes.yml

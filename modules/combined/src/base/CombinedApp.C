@@ -23,6 +23,7 @@
 #include "GeochemistryApp.h"
 #include "HeatTransferApp.h"
 #include "HeatConductionApp.h"
+#include "ImmersedBoundaryMethodApp.h"
 #include "LevelSetApp.h"
 #include "MiscApp.h"
 #include "NavierStokesApp.h"
@@ -78,6 +79,7 @@ CombinedApp::registerApps()
   GeochemistryApp::registerApps();
   HeatTransferApp::registerApps();
   HeatConductionApp::registerApps();
+  ImmersedBoundaryMethodApp::registerApps();
   LevelSetApp::registerApps();
   MiscApp::registerApps();
   NavierStokesApp::registerApps();
@@ -113,6 +115,7 @@ CombinedApp::registerAll(Factory & f, ActionFactory & af, Syntax & s)
   FunctionalExpansionToolsApp::registerAll(f, af, s);
   GeochemistryApp::registerAll(f, af, s);
   HeatConductionApp::registerAll(f, af, s);
+  ImmersedBoundaryMethodApp::registerAll(f, af, s);
   LevelSetApp::registerAll(f, af, s);
   MiscApp::registerAll(f, af, s);
   NavierStokesApp::registerAll(f, af, s);

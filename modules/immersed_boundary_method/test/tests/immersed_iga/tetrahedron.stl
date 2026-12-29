@@ -1,0 +1,30 @@
+solid enclosed_tetrahedron
+  facet normal 0 0 1
+    outer loop
+      vertex 0.3125 0.40625 0.359375
+      vertex 0.375 0.40625 0.359375
+      vertex 0.3125 0.46875 0.359375
+    endloop
+  endfacet
+  facet normal 0 1 0
+    outer loop
+      vertex 0.3125 0.40625 0.359375
+      vertex 0.3125 0.40625 0.421875
+      vertex 0.375 0.40625 0.359375
+    endloop
+  endfacet
+  facet normal 1 0 0
+    outer loop
+      vertex 0.3125 0.40625 0.359375
+      vertex 0.3125 0.46875 0.359375
+      vertex 0.3125 0.40625 0.421875
+    endloop
+  endfacet
+  facet normal -0.577350269189626 -0.577350269189626 -0.577350269189626
+    outer loop
+      vertex 0.375 0.40625 0.359375
+      vertex 0.3125 0.40625 0.421875
+      vertex 0.3125 0.46875 0.359375
+    endloop
+  endfacet
+endsolid enclosed_tetrahedron

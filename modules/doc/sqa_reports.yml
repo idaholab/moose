@@ -101,6 +101,16 @@ Applications:
         remove:
             - framework/doc/remove.yml
 
+    immersed_boundary_method:
+        exe_directory: modules/combined
+        app_types:
+            - ImmersedBoundaryMethodApp
+        content_directory: modules/immersed_boundary_method/doc/content
+        unregister:
+            - framework/doc/unregister.yml
+        remove:
+            - framework/doc/remove.yml
+
     level_set:
         exe_directory: modules/combined
         app_types:
@@ -364,6 +374,10 @@ Requirements:
     heat_transfer:
         directories:
             - modules/heat_transfer
+
+    immersed_boundary_method:
+        directories:
+            - modules/immersed_boundary_method
 
     geochemistry:
         directories:

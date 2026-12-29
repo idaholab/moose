@@ -1,0 +1,15 @@
+[Tests]
+  design = 'syntax/ImmersedIGA/index.md'
+  issues = '#34654'
+
+  [cox_de_boor]
+    type = GoogleTest
+    unit_test = BSplineExtractionTest.matchesCoxDeBoor
+    requirement = 'The system shall extract linear and quadratic open-uniform B-spline basis functions from the Bernstein polynomials of each knot span, matching the Cox-de Boor recursion.'
+  []
+  [greville]
+    type = GoogleTest
+    unit_test = BSplineExtractionTest.grevilleReproducesIdentity
+    requirement = 'The system shall place spline control points at the Greville abscissae so that the spline basis forms a partition of unity and reproduces the coordinate.'
+  []
+[]

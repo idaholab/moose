@@ -1,0 +1,11 @@
+[Tests]
+  issues = '#34654'
+  design = 'Quadrature/index.md'
+  [measures]
+    type = CSVDiff
+    input = measures.i
+    cli_args = 'Outputs/file_base=weights'
+    csvdiff = 'weights.csv'
+    requirement = 'The system shall give consistent element, neighbor and face measures, with identical automatic differentiation and ordinary quadrature weights on an undisplaced mesh, when the quadrature interface scales the standard volume and face weights.'
+  []
+[]

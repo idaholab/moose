@@ -24,6 +24,7 @@ ifeq ($(ALL_MODULES),yes)
         FUNCTIONAL_EXPANSION_TOOLS  := yes
         GEOCHEMISTRY                := yes
         HEAT_TRANSFER               := yes
+        IMMERSED_BOUNDARY_METHOD    := yes
         LEVEL_SET                   := yes
         MISC                        := yes
         NAVIER_STOKES               := yes
@@ -136,7 +137,7 @@ ifeq ($(SHIFTED_BOUNDARY_METHOD),yes)
 endif
 
 # The complete list of all moose modules
-MODULE_NAMES := "chemical_reactions contact electromagnetics external_petsc_solver fluid_properties fsi functional_expansion_tools geochemistry heat_transfer level_set misc navier_stokes optimization peridynamics phase_field porous_flow ray_tracing rdg reactor scalar_transport shifted_boundary_method solid_properties stochastic_tools solid_mechanics thermal_hydraulics xfem"
+MODULE_NAMES := "chemical_reactions contact electromagnetics external_petsc_solver fluid_properties fsi functional_expansion_tools geochemistry heat_transfer immersed_boundary_method level_set misc navier_stokes optimization peridynamics phase_field porous_flow ray_tracing rdg reactor scalar_transport shifted_boundary_method solid_properties stochastic_tools solid_mechanics thermal_hydraulics xfem"
 
 ################################################################################
 ########################## MODULE REGISTRATION #################################
@@ -182,6 +183,13 @@ ifeq ($(GEOCHEMISTRY),yes)
   APPLICATION_NAME   := geochemistry
   APPLICATION_DIR    := $(MOOSE_DIR)/modules/$(APPLICATION_NAME)
   SUFFIX             := gc
+  include $(FRAMEWORK_DIR)/app.mk
+endif
+
+ifeq ($(IMMERSED_BOUNDARY_METHOD),yes)
+  APPLICATION_NAME   := immersed_boundary_method
+  APPLICATION_DIR    := $(MOOSE_DIR)/modules/$(APPLICATION_NAME)
+  SUFFIX             := ibm
   include $(FRAMEWORK_DIR)/app.mk
 endif
 

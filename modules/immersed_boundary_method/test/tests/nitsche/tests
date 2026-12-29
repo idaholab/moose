@@ -1,0 +1,73 @@
+[Tests]
+  issues = '#34654'
+  design = 'syntax/ImmersedIGA/index.md'
+  [linear]
+    requirement = 'The system shall reproduce a linear field on a cut bilinear background when the immersed Dirichlet data are imposed with'
+    [nonsymmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'DiracKernels/wall/formulation=nonsymmetric Outputs/file_base=nonsymmetric'
+      csvdiff = 'nonsymmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the nonsymmetric Nitsche form,'
+    []
+    [symmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'DiracKernels/wall/formulation=symmetric DiracKernels/wall/penalty=100 Outputs/file_base=symmetric'
+      csvdiff = 'symmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the symmetric Nitsche form,'
+    []
+    [tensor]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = 'Kernels/active=tensor_diffusion DiracKernels/active=tensor_wall Outputs/file_base=tensor'
+      csvdiff = 'tensor.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the symmetric Nitsche form of a tensor diffusivity, and'
+    []
+    [axisymmetric]
+      type = CSVDiff
+      input = linear.i
+      recover = false
+      cli_args = "exact='1-y' Mesh/coord_type=RZ DiracKernels/wall/formulation=nonsymmetric Outputs/file_base=axisymmetric"
+      csvdiff = 'axisymmetric.csv'
+      abs_zero = 1e-8
+      capabilities = 'mumps'
+      detail = 'the nonsymmetric Nitsche form for axial conduction in axisymmetric coordinates, where the surface measure equals the perimeter of the square multiplied by the circumference traced by its centroid.'
+    []
+  []
+  [subdivided]
+    type = CSVDiff
+    input = linear.i
+    recover = false
+    cli_args = 'UserObjects/rule/partition_on_grid=false Outputs/file_base=subdivided'
+    csvdiff = 'subdivided.csv'
+    abs_zero = 1e-8
+    capabilities = 'mumps'
+    requirement = 'The immersed Nitsche condition shall solve a linear field with a uniformly subdivided surface rule.'
+  []
+  [inconsistent_domain]
+    type = RunException
+    input = linear.i
+    recover = false
+    cli_args = 'UserObjects/rule/physical_domain=outside'
+    expect_err = 'Interface terms require matching volume and surface classifiers'
+    requirement = 'The immersed surface terms shall report an error when the volume and surface rules select opposite domains.'
+  []
+  [displaced_mesh]
+    type = RunException
+    input = linear.i
+    recover = false
+    cli_args = "Mesh/displacements='disp_x disp_y' AuxVariables/disp_x/order=FIRST AuxVariables/disp_y/order=FIRST"
+    expect_err = 'does not support a displaced mesh'
+    requirement = 'The finite cell weighting shall report an error on a displaced mesh, because the immersed surface does not move with the mesh.'
+  []
+[]
