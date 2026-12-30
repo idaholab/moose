@@ -130,6 +130,18 @@ among the sub-apps. If there are more sub-apps than processors, each processor w
 multiple sub-apps.  All sub-apps of a given `MultiApp` are run simultaneously in parallel. Multiple
 `MultiApps` will be executed one after another.
 
+The processors given to the sub-apps can be restricted with
+[!param](/MultiApps/TransientMultiApp/ranks_per_node): only the first (lowest) ranks on each compute
+node, up to that number, are split among the sub-apps, and the remaining ranks do not own any
+sub-app. For example, a GPU-accelerated sub-app can be limited to as many ranks per node as there
+are GPUs per node while the main application runs on every rank.
+
+By default, the sub-apps of different `MultiApps` share the same ranks. With
+[!param](/MultiApps/TransientMultiApp/non_overlapping_ranks), a `MultiApp` only uses the ranks that
+do not own any sub-app of the `MultiApps` declared before it. The preceding `MultiApps` must then
+leave ranks free, e.g. with [!param](/MultiApps/TransientMultiApp/max_procs_per_app) or
+[!param](/MultiApps/TransientMultiApp/ranks_per_node).
+
 ### Concurrent execution
 
 Concurrent execution of child apps of each `MultiApp` is the default behavior. If also specifying in the

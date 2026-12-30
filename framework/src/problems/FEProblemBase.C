@@ -6530,13 +6530,21 @@ FEProblemBase::partitionConcurrentMultiApps()
 
     // Assign each multiapp a contiguous, disjoint rank range and (re)initialize it on that range.
     // This is collective: every rank calls init() (hence buildComm's split) for every multiapp.
+    // Within its range, a multiapp only uses the first 'ranks_per_node' ranks of each node.
+    const auto & hardware_ids = _app.rankMap().rankHardwareIds();
     processor_id_type offset = 0;
     for (const auto m : index_range(group))
     {
       LocalRankConfig cfg{0, 0, 0, 0, false, 0};
       if (my_rank >= offset && my_rank < offset + count[m])
-        cfg = rankConfig(
-            my_rank - offset, count[m], group[m]->numGlobalApps(), mins[m], maxs[m], false);
+        cfg = rankConfig(my_rank - offset,
+                         std::vector<unsigned int>(hardware_ids.begin() + offset,
+                                                   hardware_ids.begin() + offset + count[m]),
+                         group[m]->getParam<processor_id_type>("ranks_per_node"),
+                         group[m]->numGlobalApps(),
+                         mins[m],
+                         maxs[m],
+                         false);
       group[m]->init(group[m]->numGlobalApps(), cfg);
       offset += count[m];
     }

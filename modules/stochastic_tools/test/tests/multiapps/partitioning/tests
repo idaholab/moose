@@ -100,6 +100,15 @@
       min_parallel = 2
       detail = 'error when partitionings do not match;'
     []
+    [error_ranks_per_node]
+      type = RunException
+      input = main.i
+      cli_args = 'MultiApps/sub/ranks_per_node=1'
+      allow_test_objects = true
+      expect_err = "Not supported for MultiApps whose ranks are assigned by a Sampler"
+      issues = '#34616'
+      detail = 'error when limiting the ranks per compute node, which is not supported;'
+    []
   []
 
   [transient]

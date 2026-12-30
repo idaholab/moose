@@ -40,6 +40,8 @@
 #include <fstream>
 #include <iomanip>
 #include <iterator>
+#include <optional>
+#include <unordered_map>
 #include <set>
 
 // Call to "uname"
@@ -146,6 +148,20 @@ MultiApp::validParams()
       "min_procs_per_app > 0",
       "Minimum number of processors to give to each App in this "
       "MultiApp.  Useful for larger, distributed mesh solves.");
+  params.addRangeCheckedParam<processor_id_type>(
+      "ranks_per_node",
+      std::numeric_limits<processor_id_type>::max(),
+      "ranks_per_node > 0",
+      "Only the first (lowest) 'ranks_per_node' ranks on each compute node are given Apps of this "
+      "MultiApp; the other ranks own none. 'min_procs_per_app' and 'max_procs_per_app' apply to "
+      "these ranks only. Useful for limiting the Apps to as many ranks per node as there are "
+      "GPUs.");
+  params.addParam<bool>(
+      "non_overlapping_ranks",
+      false,
+      "Only give Apps of this MultiApp to ranks that do not own any App of the MultiApps "
+      "declared before it. Combined with 'ranks_per_node', the first 'ranks_per_node' of the "
+      "remaining ranks on each compute node are used.");
   params.addParam<bool>(
       "wait_for_first_app_init",
       false,
@@ -268,7 +284,8 @@ MultiApp::validParams()
   params.addParamNamesToGroup("positions positions_file positions_objects run_in_position "
                               "output_in_position",
                               "Positions / transformations of the MultiApp frame of reference");
-  params.addParamNamesToGroup("min_procs_per_app max_procs_per_app", "Parallelism");
+  params.addParamNamesToGroup(
+      "min_procs_per_app max_procs_per_app ranks_per_node non_overlapping_ranks", "Parallelism");
   params.addParamNamesToGroup("reset_time reset_apps", "Reset MultiApp");
   params.addParamNamesToGroup("move_time move_apps move_positions", "Timed move of MultiApps");
   params.addParamNamesToGroup("relaxation_factor transformed_variables transformed_postprocessors "
@@ -305,6 +322,8 @@ MultiApp::MultiApp(const InputParameters & parameters)
     _bounding_box_padding(getParam<Point>("bounding_box_padding")),
     _max_procs_per_app(getParam<processor_id_type>("max_procs_per_app")),
     _min_procs_per_app(getParam<processor_id_type>("min_procs_per_app")),
+    _ranks_per_node(getParam<processor_id_type>("ranks_per_node")),
+    _non_overlapping_ranks(getParam<bool>("non_overlapping_ranks")),
     _output_in_position(getParam<bool>("output_in_position")),
     _global_time_offset(getParam<Real>("global_time_offset")),
     _reset_times(getParam<std::vector<Real>>("reset_time")),
@@ -338,6 +357,19 @@ MultiApp::MultiApp(const InputParameters & parameters)
                "This MultiApps has been set to not use positions, "
                "but a 'positions' parameter has been set.");
 
+  // The rank restrictions are applied in init(num_apps, batch_mode). Sampler-type MultiApps (the
+  // only ones not using positions) bypass it with a rank configuration computed by their Sampler,
+  // and concurrent MultiApps are re-partitioned together later, so the options would be ignored
+  if (isParamSetByUser("ranks_per_node") && !_use_positions)
+    paramError("ranks_per_node",
+               "Not supported for MultiApps whose ranks are assigned by a Sampler");
+  if (_non_overlapping_ranks && !_use_positions)
+    paramError("non_overlapping_ranks",
+               "Not supported for MultiApps whose ranks are assigned by a Sampler");
+  if (_non_overlapping_ranks && _fe_problem.numConcurrentMultiApps() > 1)
+    paramError("non_overlapping_ranks",
+               "Not supported with concurrent MultiApps ('num_concurrent_multiapps' > 1)");
+
   if ((_reset_apps.size() > 0 && _reset_times.size() == 0) ||
       (_reset_apps.size() == 0 && _reset_times.size() > 0))
     mooseError("reset_time and reset_apps may only be specified together");
@@ -352,8 +384,30 @@ MultiApp::MultiApp(const InputParameters & parameters)
 void
 MultiApp::init(unsigned int num_apps, bool batch_mode)
 {
-  auto config = rankConfig(
-      processor_id(), n_processors(), num_apps, _min_procs_per_app, _max_procs_per_app, batch_mode);
+  // Flag the ranks that own an app of any MultiApp added before this one
+  std::vector<bool> excluded_ranks;
+  if (_non_overlapping_ranks)
+  {
+    const auto & previous = _fe_problem.getMultiAppWarehouse().getObjects();
+    const unsigned int occupied = std::any_of(
+        previous.begin(), previous.end(), [](const auto & multi_app) { return multi_app->hasApp(); });
+    std::vector<unsigned int> occupied_ranks;
+    _communicator.allgather(occupied, occupied_ranks);
+    excluded_ranks.assign(occupied_ranks.begin(), occupied_ranks.end());
+    if (std::all_of(excluded_ranks.begin(), excluded_ranks.end(), [](bool b) { return b; }))
+      paramError("non_overlapping_ranks",
+                 "Every rank already owns an app of a preceding MultiApp. Limit the ranks of the "
+                 "preceding MultiApps with 'max_procs_per_app' or 'ranks_per_node'.");
+  }
+
+  auto config = rankConfig(processor_id(),
+                           _app.rankMap().rankHardwareIds(),
+                           _ranks_per_node,
+                           num_apps,
+                           _min_procs_per_app,
+                           _max_procs_per_app,
+                           batch_mode,
+                           excluded_ranks);
   init(num_apps, config);
 }
 
@@ -1441,6 +1495,43 @@ rankConfig(processor_id_type rank,
   if (batch_mode)
     return {n_local_apps, app_index, 1, slot_num, is_first_local_rank, my_first_rank};
   return {n_local_apps, app_index, n_local_apps, app_index, is_first_local_rank, my_first_rank};
+}
+
+LocalRankConfig
+rankConfig(processor_id_type rank,
+           const std::vector<unsigned int> & rank_hardware_ids,
+           processor_id_type ranks_per_node,
+           dof_id_type napps,
+           processor_id_type min_app_procs,
+           processor_id_type max_app_procs,
+           bool batch_mode,
+           const std::vector<bool> & excluded_ranks)
+{
+  mooseAssert(rank < rank_hardware_ids.size(), "rank must be smaller than the number of procs");
+  mooseAssert(excluded_ranks.empty() || excluded_ranks.size() == rank_hardware_ids.size(),
+              "excluded_ranks must be empty or have an entry for every rank");
+
+  // Count the ranks eligible for apps (the first ranks_per_node non-excluded ranks of each node)
+  // and find the index of this rank among them
+  processor_id_type n_eligible = 0;
+  std::optional<processor_id_type> my_eligible_index;
+  std::unordered_map<unsigned int, processor_id_type> node_rank_count;
+  for (const auto r : index_range(rank_hardware_ids))
+    if ((excluded_ranks.empty() || !excluded_ranks[r]) &&
+        node_rank_count[rank_hardware_ids[r]]++ < ranks_per_node)
+    {
+      if (r == rank)
+        my_eligible_index = n_eligible;
+      ++n_eligible;
+    }
+
+  // Ineligible ranks don't have any apps running on them
+  if (!my_eligible_index)
+    return {0, 0, 0, 0, false, 0};
+
+  // Partition the apps among the eligible ranks as if they were the only ones
+  return rankConfig(
+      *my_eligible_index, n_eligible, napps, min_app_procs, max_app_procs, batch_mode);
 }
 
 void
