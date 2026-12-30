@@ -9658,6 +9658,11 @@ FEProblemBase::checkProblemIntegrity()
         nl->checkKernelCoverage(blocks);
   }
 
+  // Check that nodal BCs on periodic boundaries are also applied at the periodic images
+  if (!_skip_nl_system_check && _solve)
+    for (auto & nl : _nl)
+      nl->checkPeriodicNodalBCs();
+
   // Check materials
   {
 #ifdef LIBMESH_ENABLE_AMR

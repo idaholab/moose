@@ -18,7 +18,8 @@
     type = ExtraNodesetGenerator
     input = 'gmg'
     new_boundary = 'pin'
-    coord = '0 0 0'
+    # both periodic images of the corner node
+    coord = '0 0 0; 1 0 0'
   []
 []
 

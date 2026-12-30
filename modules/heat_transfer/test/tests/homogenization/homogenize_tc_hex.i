@@ -3,6 +3,14 @@
     type = FileMeshGenerator
     file = homogenize_tc_hex.e
   []
+  [fix_chi_images]
+    type = ExtraNodesetGenerator
+    input = fmg
+    # add the periodic images of the fix_chi node at (-2.53109, -2.61603, 0)
+    new_boundary = fix_chi
+    coord = '-2.53109 -2.61603 2; 3.53109 0.88397 0; 3.53109 0.88397 2'
+    use_closest_node = true
+  []
 []
 
 [Variables]

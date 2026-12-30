@@ -8,7 +8,8 @@
   []
   [cnode]
     type = ExtraNodesetGenerator
-    coord = '0.0 0.0 0.0'
+    # every periodic image of the corner node
+    coord = '0 0 0; 1 0 0; 0 1 0; 1 1 0; 0 0 1; 1 0 1; 0 1 1; 1 1 1'
     new_boundary = 100
     input = generated_mesh
   []
