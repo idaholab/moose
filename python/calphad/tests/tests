@@ -1,0 +1,18 @@
+[Tests]
+  design = 'python/CALPHAD_free_energies.md'
+  issues = '#34833'
+  [free_energy_formatting]
+    type = PythonUnitTest
+    input = test_free_energy.py
+    test_case = TestFreeEnergyFormatting
+    requirement = "The system shall format CALPHAD free energy expressions and site-fraction variable names into valid MOOSE DerivativeParsedMaterial blocks."
+    required_python_packages = 'sympy'
+  []
+  [free_energy_pycalphad]
+    type = PythonUnitTest
+    input = test_free_energy.py
+    test_case = TestFreeEnergyPycalphad
+    requirement = "The system shall export thermodynamic phases from a TDB database with pycalphad into valid MOOSE DerivativeParsedMaterial blocks."
+    required_python_packages = 'pycalphad sympy'
+  []
+[]

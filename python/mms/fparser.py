@@ -61,6 +61,11 @@ class FParserPrinter(CodePrinter):
         "not": "!",
     }
 
+    # FParser compares equality with a single '='
+    _relationals = {
+        "==": "=",
+    }
+
     def __init__(self, **kwargs):
         """Register function mappings supplied by user"""
         CodePrinter.__init__(self, kwargs)
@@ -136,6 +141,15 @@ class FParserPrinter(CodePrinter):
 
     def _print_NegativeInfinity(self, expr):
         return "-1e200"
+
+    def _print_Relational(self, expr):
+        PREC = precedence(expr)
+        op = self._relationals.get(expr.rel_op, expr.rel_op)
+        return "%s %s %s" % (
+            self.parenthesize(expr.lhs, PREC),
+            op,
+            self.parenthesize(expr.rhs, PREC),
+        )
 
     def _print_Piecewise(self, expr):
         ecpairs = [
