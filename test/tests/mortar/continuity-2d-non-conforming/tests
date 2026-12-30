@@ -20,6 +20,16 @@
     cli_args = 'Mesh/second_order=true Variables/T/order=SECOND Variables/lambda/order=SECOND Outputs/file_base=dual-soln-continuity-2nd-order_out'
     requirement = 'The system shall be able to produce the expected result for a solution continuity test case using the second order dual basis.'
   []
+  [dual-soln-continuity-displaced-jac]
+    type = PetscJacobianTester
+    input = 'dual-soln-continuity-displaced.i'
+    run_sim = false
+    # The relative error is 5e-8, and 0.14 with 'segment_geometry_derivatives = false'
+    ratio_tol = 1e-6
+    requirement = 'The system shall compute a numerically accurate Jacobian for the solution continuity test case on the displaced second order mesh with a second order primal variable and the first order dual basis, including the dependence of the mortar segment geometry on the displacements.'
+    design = 'EqualValueConstraint.md'
+    issues = '#34177'
+  []
   [soln-continuity-fine]
     type = 'Exodiff'
     input = 'soln-continuity.i'

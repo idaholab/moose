@@ -300,4 +300,145 @@
     requirement = 'Quasistatic mortar contact shall execute with active HEX27 elements and QUAD9 '
                   'interface faces when sufficient AD storage is available.'
   []
+
+  [segment_geometry_derivatives]
+    requirement = 'Mortar contact shall compute a Jacobian that includes the displacement dependence '
+                  'of the mortar segment geometry and agrees with a finite-difference '
+                  'approximation'
+    design = 'AutomaticMortarGeneration.md ContactAction.md'
+    issues = '#34177'
+    [lm_3d]
+      type = PetscJacobianTester
+      input = curved_3d_action.i
+      cli_args = 'Mesh/top_block/nx=1 Mesh/top_block/ny=1 Mesh/top_block/nz=1 '
+                 'Mesh/bottom_block/nx=2 Mesh/bottom_block/ny=1 Mesh/bottom_block/nz=1 '
+                 'Contact/mortar/model=frictionless Contact/mortar/use_dual=true '
+                 'Contact/mortar/segment_geometry_derivatives=true -snes_test_err 1e-6'
+      run_sim = false
+      # Without the segment geometry derivatives the relative error is 3.2e-2
+      ratio_tol = 1e-6
+      detail = 'for three-dimensional frictionless dual Lagrange-multiplier contact,'
+    []
+    [lm_3d_reference_interpolation]
+      type = PetscJacobianTester
+      input = curved_3d_action.i
+      cli_args = 'Mesh/top_block/nx=1 Mesh/top_block/ny=1 Mesh/top_block/nz=1 '
+                 'Mesh/bottom_block/nx=2 Mesh/bottom_block/ny=1 Mesh/bottom_block/nz=1 '
+                 'Contact/mortar/model=frictionless Contact/mortar/use_dual=false '
+                 'Contact/mortar/segment_geometry_derivatives=true '
+                 'Contact/mortar/mortar_3d_qp_mapping=reference_interpolation '
+                 'Contact/mortar/triangulate_triangles=true -snes_test_err 1e-6'
+      run_sim = false
+      ratio_tol = 1e-6
+      detail = 'for three-dimensional frictionless Lagrange-multiplier contact with quadrature '
+               'points interpolated from the segment vertices and area-weighted segment centers,'
+    []
+    [lm_3d_first_order_displacements]
+      type = PetscJacobianTester
+      input = curved_3d_action.i
+      cli_args = 'Mesh/top_block/nx=1 Mesh/top_block/ny=1 Mesh/top_block/nz=1 '
+                 'Mesh/bottom_block/nx=2 Mesh/bottom_block/ny=1 Mesh/bottom_block/nz=1 '
+                 'Mesh/top_block/elem_type=HEX27 Mesh/bottom_block/elem_type=HEX27 '
+                 'Contact/mortar/model=frictionless Contact/mortar/use_dual=false '
+                 'Contact/mortar/segment_geometry_derivatives=true -snes_test_err 1e-6'
+      run_sim = false
+      # The FIRST order displacements leave the face nodes of the HEX27 elements without degrees of
+      # freedom, which the displaced mesh interpolates. Without the derivatives of their positions
+      # the relative error is 5.7.
+      allow_warnings = true
+      ratio_tol = 1e-6
+      detail = 'for three-dimensional frictionless Lagrange-multiplier contact with displacements of '
+               'a lower order than the mesh,'
+    []
+    [penalty_3d]
+      type = PetscJacobianTester
+      input = curved_3d_action.i
+      cli_args = 'Mesh/top_block/nx=1 Mesh/top_block/ny=1 Mesh/top_block/nz=1 '
+                 'Mesh/bottom_block/nx=2 Mesh/bottom_block/ny=1 Mesh/bottom_block/nz=1 '
+                 'Contact/mortar/formulation=mortar_penalty Contact/mortar/penalty=1e2 '
+                 'Contact/mortar/penalty_friction=1e2 Contact/mortar/use_dual=false '
+                 'ICs/inactive=normal_lm Contact/mortar/segment_geometry_derivatives=true '
+                 'Executioner/abort_on_solve_fail=true -snes_test_err 1e-6'
+      run_sim = false
+      # The checked Jacobian precedes a forced full Newton step that leaves the function domain, so
+      # the solve aborts once the Jacobian check is complete. Without the segment geometry
+      # derivatives the relative error is 8.5e-3.
+      ratio_tol = 4e-6
+      detail = 'for three-dimensional frictional penalty contact,'
+    []
+    [lm_2d_aligned_nodes]
+      type = PetscJacobianTester
+      input = ../sliding_block/edge_dropping/two_equal_blocks_slide_2d.i
+      cli_args = 'Mesh/right_block/nx=4 Mesh/right_block/ny=6 Mesh/right_block/ymin=-0.75 '
+                 'Mesh/right_block/ymax=0.75 ICs/normal_lm/type=ConstantIC '
+                 'ICs/normal_lm/variable=normal_lm ICs/normal_lm/value=1e4 '
+                 'ICs/normal_lm/block=secondary_lower Variables/normal_lm/use_dual=false '
+                 'Physics/SolidMechanics/QuasiStatic/all/strain=SMALL '
+                 'Physics/SolidMechanics/QuasiStatic/all/incremental=false '
+                 'Materials/stress_left/type=ComputeLinearElasticStress '
+                 'Materials/stress_right/type=ComputeLinearElasticStress '
+                 'GlobalParams/volumetric_locking_correction=false '
+                 'GlobalParams/segment_geometry_derivatives=true Executioner/num_steps=1 '
+                 'Outputs/csv=false'
+      run_sim = false
+      # Every secondary node, including both face ends, is aligned with an interior node of the
+      # longer primary face, so the mortar segments continue past every aligned node and the test
+      # checks that the segment end points follow the secondary nodes. The initial normal Lagrange
+      # multiplier keeps the contact active and sets the solution norm, which scales the
+      # finite-difference step to 2.2e-6. This is 3.6 times the distance of 6.25e-7 (the 5e-6
+      # reference coordinate tolerance on primary elements of length 0.25) within which projections
+      # snap to the aligned nodes. A multiplier of 1e5 increases this margin to 11 but also the
+      # relative error to 2.5e-7. A linear elastic bulk response with an exact Jacobian isolates the
+      # contact Jacobian. The relative error is 7.8e-9, and 1.3e-3 without the segment geometry
+      # derivatives.
+      ratio_tol = 1e-7
+      detail = 'for two-dimensional frictionless Lagrange-multiplier contact with secondary nodes '
+               'aligned with primary nodes, and'
+    []
+    [friction_2d_rz]
+      type = PetscJacobianTester
+      input = ../bouncing-block-contact/variational-frictional-action.i
+      cli_args = 'Mesh/coord_type=RZ Executioner/num_steps=4 Outputs/exodus/enable=false '
+                 'Contact/contact_action/segment_geometry_derivatives=true -snes_test_err 1e-8'
+      # The input names its Exodus output, which Outputs/exodus/enable disables
+      turn_off_exodus_output = false
+      run_sim = true
+      only_final_jacobian = true
+      # The final Jacobian is evaluated in sliding contact. Without the segment geometry
+      # derivatives the relative error is 2.6e-2.
+      ratio_tol = 1e-7
+      detail = 'for axisymmetric frictional Lagrange-multiplier contact.'
+    []
+  []
+
+  [segment_geometry_derivatives_face_end_sparsity]
+    type = RunApp
+    input = ../sliding_block/edge_dropping/two_equal_blocks_slide_2d.i
+    cli_args = 'ICs/normal_lm/type=ConstantIC ICs/normal_lm/variable=normal_lm '
+               'ICs/normal_lm/value=1e4 ICs/normal_lm/block=secondary_lower '
+               'GlobalParams/segment_geometry_derivatives=true Executioner/solve_type=NEWTON '
+               'Executioner/num_steps=1 Problem/error_on_jacobian_nonzero_reallocation=true '
+               'Outputs/csv=false'
+    # The secondary and primary faces end at aligned nodes, which separate as the blocks deform. The
+    # initial normal Lagrange multiplier keeps every secondary node in contact, so the active set
+    # does not change the sparsity, and the reallocation check fails on any Jacobian entry that the
+    # first Jacobian does not set.
+    design = 'AutomaticMortarGeneration.md'
+    issues = '#34177'
+    requirement = 'Two-dimensional mortar contact shall keep the Jacobian sparsity of the first '
+                  'evaluation when it includes the segment geometry derivatives and the aligned '
+                  'ends of the secondary and primary faces separate.'
+  []
+
+  [segment_geometry_derivatives_dual_penalty_error]
+    type = RunException
+    input = curved_3d_action.i
+    cli_args = 'Contact/mortar/formulation=mortar_penalty Contact/mortar/use_dual=true '
+               'Contact/mortar/segment_geometry_derivatives=true'
+    expect_err = 'Segment geometry derivatives are not available with dual penalty traction bases'
+    requirement = 'The system shall report an error when mortar segment geometry derivatives are '
+                  'requested with a dual penalty traction basis.'
+    design = 'AutomaticMortarGeneration.md ContactAction.md'
+    issues = '#34177'
+  []
 []

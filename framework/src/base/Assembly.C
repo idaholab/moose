@@ -20,6 +20,7 @@
 #include "XFEMInterface.h"
 #include "DisplacedSystem.h"
 #include "MooseMeshUtils.h"
+#include "MortarNodalFrames.h"
 
 // libMesh
 #include "libmesh/coupling_matrix.h"
@@ -252,6 +253,22 @@ Assembly::~Assembly()
   _curvatures.release();
   _ad_curvatures.release();
   _ad_coord.release();
+
+  _mortar_qp_shift_secondary.release();
+  _mortar_qp_shift_primary.release();
+  _ad_q_points_mortar_secondary.release();
+  _ad_q_points_mortar_primary.release();
+  _ad_JxW_msm.release();
+  _ad_coord_msm.release();
+  for (auto * ad_phi_data : {&_ad_mortar_phi_face,
+                             &_ad_mortar_phi_face_neighbor,
+                             &_ad_mortar_phi_lower,
+                             &_ad_mortar_phi_dual_lower})
+    for (auto & [fe_type, ad_phi] : *ad_phi_data)
+    {
+      libmesh_ignore(fe_type);
+      ad_phi.release();
+    }
 
   delete _qrule_msm;
 }
@@ -2171,6 +2188,14 @@ Assembly::reinitElemFaceRef(const Elem * elem,
 
   computeADFace(*elem, elem_side);
 
+  if (_mortar_segment_geometry_derivatives)
+  {
+    computeADMortarPhis(_fe_shape_data_face, _mortar_qp_shift_secondary, _ad_mortar_phi_face);
+    for (const auto qp : index_range(_ad_q_points_mortar_secondary))
+      for (const auto d : make_range(Moose::dim))
+        _ad_q_points_mortar_secondary[qp](d).value() = _current_q_points_face[qp](d);
+  }
+
   // Keep the current-side bookkeeping consistent with the other elem/side reinit overloads so
   // that consumers of _current_side, _current_side_elem, and _current_side_volume (e.g.
   // InterfaceKernelBase) see correct values rather than whatever was left over from a previous
@@ -2357,6 +2382,21 @@ Assembly::reinitNeighborFaceRef(const Elem * neighbor,
   // We need to dig out the q_points from it
   _current_q_points_face_neighbor.shallowCopy(
       const_cast<std::vector<Point> &>(_holder_fe_face_neighbor_helper[neighbor_dim]->get_xyz()));
+
+  reinitADMortarPrimary();
+}
+
+void
+Assembly::reinitADMortarPrimary()
+{
+  if (!_mortar_segment_geometry_derivatives)
+    return;
+
+  computeADMortarPhis(
+      _fe_shape_data_face_neighbor, _mortar_qp_shift_primary, _ad_mortar_phi_face_neighbor);
+  for (const auto qp : index_range(_ad_q_points_mortar_primary))
+    for (const auto d : make_range(Moose::dim))
+      _ad_q_points_mortar_primary[qp](d).value() = _current_q_points_face_neighbor[qp](d);
 }
 
 void
@@ -2374,17 +2414,29 @@ Assembly::reinitNeighborSurfaceElemRef(const Elem * neighbor, const std::vector<
 
   // The neighbor is the face, so the face neighbor FE objects are reinitialized on the element
   reinitFEFaceNeighbor(neighbor, pts);
+
+  reinitADMortarPrimary();
 }
 
+template <bool is_ad>
 void
-Assembly::reinitDual(const Elem * elem,
-                     const std::vector<Point> & pts,
-                     const std::vector<Real> & JxW,
-                     const bool lm_inactive)
+Assembly::reinitDualImpl(const Elem * elem,
+                         const std::vector<Moose::GenericType<Point, is_ad>> & pts,
+                         const std::vector<GenericReal<is_ad>> & JxW,
+                         const bool lm_inactive)
 {
   const unsigned int elem_dim = elem->dim();
   mooseAssert(elem_dim == _mesh_dimension - 1,
               "Dual shape functions should only be computed on lower dimensional face elements");
+  mooseAssert(pts.size() == JxW.size(), "Every quadrature point needs an integration weight");
+
+  std::vector<Point> real_pts(pts.size());
+  std::vector<Real> real_JxW(JxW.size());
+  for (const auto qp : index_range(pts))
+  {
+    real_pts[qp] = MetaPhysicL::raw_value(pts[qp]);
+    real_JxW[qp] = MetaPhysicL::raw_value(JxW[qp]);
+  }
 
   for (const auto & [fe_type, fe_lower] : _fe_lower[elem_dim])
   {
@@ -2403,6 +2455,8 @@ Assembly::reinitDual(const Elem * elem,
       if (lm_inactive)
       {
         fe_lower->reinit_default_dual_shape_coeffs(elem);
+        if constexpr (is_ad)
+          _ad_mortar_dual_coeff[fe_type] = fe_lower->get_dual_coeff();
         continue;
       }
 
@@ -2416,9 +2470,44 @@ Assembly::reinitDual(const Elem * elem,
     }
 
     // We use customized quadrature rule for integration along the mortar segment elements
-    fe_lower->reinit_dual_shape_coeffs(elem, pts, JxW);
+    fe_lower->reinit_dual_shape_coeffs(elem, real_pts, real_JxW);
+
+    if constexpr (is_ad)
+    {
+      // The libMesh dual coefficients, evaluated with the displacement derivatives of the points
+      // and weights
+      const auto n_shapes = FEInterface::n_shape_functions(fe_type, elem);
+      std::vector<std::vector<ADReal>> phi(n_shapes, std::vector<ADReal>(pts.size()));
+      for (const auto i : make_range(n_shapes))
+        for (const auto qp : index_range(pts))
+        {
+          phi[i][qp] = FEInterface::shape(fe_type, elem, i, real_pts[qp]);
+          for (const auto d : make_range(elem_dim))
+            phi[i][qp] += FEInterface::shape_deriv(fe_type, elem, i, d, real_pts[qp]) *
+                          (pts[qp](d) - real_pts[qp](d));
+        }
+
+      auto & ad_coeff = _ad_mortar_dual_coeff[fe_type];
+      libMesh::compute_dual_shape_coefficients(
+          JxW, phi, libMesh::dual_shape_transformed_vertices(elem, fe_type, n_shapes), ad_coeff);
+
+      // The libMesh coefficients are the reference values
+      const auto & coeff = fe_lower->get_dual_coeff();
+      for (const auto i : make_range(n_shapes))
+        for (const auto j : make_range(n_shapes))
+          ad_coeff(i, j).value() = coeff(i, j);
+    }
   }
 }
+
+template void Assembly::reinitDualImpl<false>(const Elem *,
+                                              const std::vector<Point> &,
+                                              const std::vector<Real> &,
+                                              bool);
+template void Assembly::reinitDualImpl<true>(const Elem *,
+                                             const std::vector<ADPoint> &,
+                                             const std::vector<ADReal> &,
+                                             bool);
 
 void
 Assembly::reinitLowerDElem(const Elem * elem,
@@ -2481,6 +2570,32 @@ Assembly::reinitLowerDElem(const Elem * elem,
     _unique_fe_lower_helper[elem_dim]->reinit(elem);
   }
 
+  if (_mortar_segment_geometry_derivatives)
+  {
+    computeADMortarPhis(_fe_shape_data_lower, _mortar_qp_shift_secondary, _ad_mortar_phi_lower);
+    for (auto & [fe_type, ad_dual_phi] : _ad_mortar_phi_dual_lower)
+    {
+      const auto shape_it = _fe_shape_data_lower.find(fe_type);
+      const auto coeff_it = _ad_mortar_dual_coeff.find(fe_type);
+      if (shape_it == _fe_shape_data_lower.end() || !shape_it->second ||
+          coeff_it == _ad_mortar_dual_coeff.end())
+        continue;
+
+      MooseArray<std::vector<ADReal>> ad_phi;
+      computeADMortarPhi(*shape_it->second, _mortar_qp_shift_secondary, ad_phi);
+      ad_dual_phi.resize(ad_phi.size());
+      for (const auto j : index_range(ad_phi))
+      {
+        ad_dual_phi[j].assign(ad_phi[j].size(), 0);
+        for (const auto i : index_range(ad_phi))
+          for (const auto qp : index_range(ad_phi[j]))
+            ad_dual_phi[j][qp] += coeff_it->second(i, j) * ad_phi[i][qp];
+        for (const auto qp : index_range(ad_phi[j]))
+          ad_dual_phi[j][qp].value() = _fe_shape_data_dual_lower[fe_type]->_phi[j][qp];
+      }
+    }
+  }
+
   if (!_need_lower_d_elem_volume)
     return;
 
@@ -2532,6 +2647,154 @@ Assembly::reinitNeighborLowerDElem(const Elem * elem)
     // We manually compute the volume taking the curvilinear coordinate transformations into
     // account
     _current_neighbor_lower_d_elem_volume = elementVolume(elem);
+}
+
+ADPoint
+Assembly::adNodalPoint(const Elem & face, const unsigned int node_index) const
+{
+  if (!ADReal::do_derivatives || _sys.number() != _subproblem.currentNlSysNum())
+    return face.point(node_index);
+  return Moose::Mortar::nodalCoordinate(face, node_index, _sys, _disp_numbers_and_directions);
+}
+
+void
+Assembly::setMortarSegmentGeometryDerivatives(const Elem & secondary_face,
+                                              const std::vector<ADPoint> & secondary_xi,
+                                              const Elem & primary_face,
+                                              const std::vector<ADPoint> & primary_xi,
+                                              const std::vector<ADPoint> & msm_nodes)
+{
+  mooseAssert(_msm_elem, "reinitMortarElem() must be called first");
+  const auto n_qp = _qrule_msm->n_points();
+  mooseAssert(secondary_xi.size() == n_qp && primary_xi.size() == n_qp,
+              "Every mortar segment quadrature point needs reference coordinates on both faces");
+  mooseAssert(msm_nodes.size() == _msm_elem->n_nodes(),
+              "Every mortar segment node needs a position");
+  _mortar_segment_geometry_derivatives = true;
+
+  // The physical quadrature point on a face is x(xi) = sum_a N_a(xi) X_a. Its derivative splits
+  // into the motion of the face nodes X_a at fixed xi and the motion dx/dxi dxi of the reference
+  // point along the face.
+  const auto face_points = [this, n_qp](const Elem & face,
+                                        const std::vector<ADPoint> & ad_xi,
+                                        MooseArray<ADRealVectorValue> & shift,
+                                        MooseArray<ADPoint> & ad_points)
+  {
+    // The geometric map ignores the element p-level
+    const FEType map_type(face.default_order(), FEMap::map_fe_type(face));
+    const auto face_dim = face.dim();
+    shift.resize(n_qp);
+    ad_points.resize(n_qp);
+    for (const auto qp : make_range(n_qp))
+    {
+      shift[qp].zero();
+      ad_points[qp].zero();
+    }
+    for (const auto a : make_range(face.n_nodes()))
+    {
+      const auto node_point = adNodalPoint(face, a);
+      for (const auto qp : make_range(n_qp))
+      {
+        const Point xi = MetaPhysicL::raw_value(ad_xi[qp]);
+        ad_points[qp].add_scaled(node_point, FEInterface::shape(map_type, 0, &face, a, xi));
+        for (const auto j : make_range(face_dim))
+          shift[qp].add_scaled(Point(face.point(a)) *
+                                   FEInterface::shape_deriv(map_type, 0, &face, a, j, xi),
+                               ad_xi[qp](j) - xi(j));
+      }
+    }
+    for (const auto qp : make_range(n_qp))
+      ad_points[qp] += shift[qp];
+  };
+  face_points(
+      secondary_face, secondary_xi, _mortar_qp_shift_secondary, _ad_q_points_mortar_secondary);
+  face_points(primary_face, primary_xi, _mortar_qp_shift_primary, _ad_q_points_mortar_primary);
+
+  // The mortar segment JxW and coordinate transformation follow its nodes. Their values are set to
+  // the Real values from reinitMortarElem() so that residuals do not depend on this method.
+  resizeADMappingObjects(n_qp, _msm_elem->dim(), true, _ad_msm_map);
+  for (const auto qp : make_range(n_qp))
+    computeSinglePointMapAD(*_msm_elem,
+                            msm_nodes,
+                            _fe_msm->get_fe_map(),
+                            _qrule_msm->get_weights(),
+                            qp,
+                            true,
+                            _ad_msm_map);
+  _ad_JxW_msm.resize(n_qp);
+  _ad_coord_msm.resize(n_qp);
+  for (const auto qp : make_range(n_qp))
+  {
+    _ad_JxW_msm[qp] = _ad_msm_map.JxW[qp];
+    _ad_JxW_msm[qp].value() = (*_JxW_msm)[qp];
+    coordTransformFactor(
+        _subproblem, _msm_elem->subdomain_id(), _ad_msm_map.q_points[qp], _ad_coord_msm[qp]);
+    _ad_coord_msm[qp].value() = _coord_msm[qp];
+  }
+}
+
+void
+Assembly::computeADMortarPhi(const FEShapeData & fesd,
+                             const MooseArray<ADRealVectorValue> & shift,
+                             MooseArray<std::vector<ADReal>> & ad_phi)
+{
+  // A shape function evaluated at a quadrature point that moves by dx changes by grad(phi) dx
+  const auto & phi = fesd._phi;
+  const auto & grad_phi = fesd._grad_phi;
+  ad_phi.resize(phi.size());
+  for (const auto i : index_range(phi))
+  {
+    mooseAssert(phi[i].size() == shift.size(),
+                "The shape functions and quadrature point shifts must use the same points");
+    ad_phi[i].resize(phi[i].size());
+    for (const auto qp : index_range(phi[i]))
+      ad_phi[i][qp] = phi[i][qp] + grad_phi[i][qp] * shift[qp];
+  }
+}
+
+void
+Assembly::computeADMortarPhis(const std::map<FEType, std::unique_ptr<FEShapeData>> & shape_data,
+                              const MooseArray<ADRealVectorValue> & shift,
+                              std::map<FEType, MooseArray<std::vector<ADReal>>> & ad_phi)
+{
+  for (auto & [fe_type, ad_phi_type] : ad_phi)
+    if (const auto it = shape_data.find(fe_type); it != shape_data.end() && it->second)
+      computeADMortarPhi(*it->second, shift, ad_phi_type);
+}
+
+void
+Assembly::needADMortarPhi(const Moose::ElementType element_type,
+                          const FEType type,
+                          const bool use_dual) const
+{
+  mooseAssert(!use_dual || element_type == Moose::ElementType::Lower,
+              "Dual mortar shape functions are only defined on lower-dimensional elements");
+  // The AD dual shape functions are combinations of the AD standard shape functions of the same
+  // type, see reinitLowerDElem()
+  if (use_dual)
+    buildLowerDFE(type);
+  auto & ad_phi = use_dual                                       ? _ad_mortar_phi_dual_lower
+                  : element_type == Moose::ElementType::Element  ? _ad_mortar_phi_face
+                  : element_type == Moose::ElementType::Neighbor ? _ad_mortar_phi_face_neighbor
+                                                                 : _ad_mortar_phi_lower;
+  ad_phi.try_emplace(type);
+}
+
+const MooseArray<std::vector<ADReal>> *
+Assembly::adMortarPhi(const Moose::ElementType element_type,
+                      const FEType type,
+                      const bool use_dual) const
+{
+  if (!_mortar_segment_geometry_derivatives)
+    return nullptr;
+
+  const auto & ad_phi = use_dual                                      ? _ad_mortar_phi_dual_lower
+                        : element_type == Moose::ElementType::Element ? _ad_mortar_phi_face
+                        : element_type == Moose::ElementType::Neighbor
+                            ? _ad_mortar_phi_face_neighbor
+                            : _ad_mortar_phi_lower;
+  const auto it = ad_phi.find(type);
+  return it == ad_phi.end() || it->second.size() == 0 ? nullptr : &it->second;
 }
 
 void
