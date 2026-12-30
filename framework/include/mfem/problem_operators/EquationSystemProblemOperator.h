@@ -40,6 +40,7 @@ public:
 
   virtual void SetGridFunctions() override;
   virtual void Solve() override;
+  virtual mfem::real_t computeResidualL2Norm() override;
 
   [[nodiscard]] virtual EquationSystem * GetEquationSystem() const override
   {

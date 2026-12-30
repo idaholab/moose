@@ -26,6 +26,13 @@ public:
 
   virtual void Solve() override;
 
+  /// The A x - b residual inherited from EquationSystemProblemOperator does not apply to an
+  /// eigenproblem, so this errors as the base ProblemOperatorBase does.
+  virtual mfem::real_t computeResidualL2Norm() override
+  {
+    return ProblemOperatorBase::computeResidualL2Norm();
+  }
+
   [[nodiscard]] EigenproblemEquationSystem * GetEquationSystem() const override
   {
     return cast_ptr<EigenproblemEquationSystem *>(

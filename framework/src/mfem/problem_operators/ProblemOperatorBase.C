@@ -76,6 +76,16 @@ ProblemOperatorBase::SetTrialVariablesFromTrueVectors()
   }
 }
 
+mfem::real_t
+ProblemOperatorBase::computeResidualL2Norm()
+{
+  mooseError(
+      "This MFEM problem cannot evaluate the residual norm used to check MultiApp fixed point "
+      "convergence. Set 'disable_fixed_point_residual_norm_check = true' in the Executioner "
+      "block and use another convergence criterion, such as "
+      "'custom_pp' or 'fixed_point_max_its'.");
+}
+
 void
 ProblemOperatorBase::SolveWithOperator(mfem::Operator & system_operator,
                                        mfem::Operator & linear_operator,

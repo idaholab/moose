@@ -30,11 +30,95 @@
       type = CSVDiff
       input = 'full_solve.i'
       csvdiff = 'full_solve_parent.csv full_solve_sub.csv'
-      detail = "with a transient problem running in the parent app."
+      detail = "with a transient problem running in the parent app,"
       capabilities = 'mfem'
       compute_devices = 'cpu cuda'
       recover = false
       restep = false
+    []
+    [MFEM_full_solve_fixed_point_steady]
+      type = CSVDiff
+      input = 'full_solve_fixed_point_steady.i'
+      csvdiff = 'full_solve_fixed_point_steady_out.csv'
+      detail = "and with the MFEM parent and sub-application both using MFEMSteady while iterating on a fixed-point coupling."
+      issues = '#33201'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      restep = false
+    []
+  []
+  [MFEMFixedPointIterations]
+    requirement = "The system shall support MultiApp fixed point iterations in MFEM problems:"
+    design = 'MFEMSteady.md MFEMTransient.md'
+    issues = '#33201'
+    [steady_residual_convergence]
+      type = CSVDiff
+      input = 'fixed_point_steady_residual.i'
+      csvdiff = 'fixed_point_steady_residual_out.csv'
+      detail = "converging on the residual of a steady problem assembled with the data transferred from a sub-application,"
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+      restep = false
+    []
+    [transient_residual_convergence]
+      type = CSVDiff
+      input = 'fixed_point_transient_residual.i'
+      csvdiff = 'fixed_point_transient_residual_out.csv'
+      detail = "converging on the residual of a transient problem, assembled for the current time step with the data transferred from a sub-application,"
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+    []
+    [transient]
+      type = CSVDiff
+      input = 'fixed_point_transient.i'
+      csvdiff = 'fixed_point_transient_out.csv'
+      detail = "solving every iteration of a transient problem from the start of the time step,"
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      restep = false
+    []
+    [unsupported_algorithm]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'Executioner/fixed_point_algorithm=secant'
+      expect_err = 'Only Picard fixed point iteration is supported for MFEM problems.'
+      detail = "and shall report an error if a fixed point algorithm other than Picard is requested,"
+      capabilities = 'mfem'
+    []
+    [unsupported_transformation]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'Executioner/transformed_postprocessors=from_sub'
+      expect_err = 'Transforming postprocessors in fixed point iterations is not supported for MFEM problems.'
+      detail = "if postprocessors are to be transformed in the iterations,"
+      capabilities = 'mfem'
+    []
+    [unsupported_variable_transformation]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'Executioner/transformed_variables=u'
+      expect_err = 'Transforming variables in fixed point iterations is not supported for MFEM problems.'
+      detail = "if variables are to be transformed in the iterations,"
+      capabilities = 'mfem'
+    []
+    [unsupported_sub_app_transformation]
+      type = RunException
+      input = 'fixed_point_steady_residual.i'
+      cli_args = 'MultiApps/sub/transformed_postprocessors=from_parent'
+      expect_err = 'Transforming variables or postprocessors in fixed point iterations is not supported for MFEM sub-applications.'
+      detail = "if quantities of an MFEM sub-application are to be transformed in the iterations of its parent,"
+      capabilities = 'mfem'
+    []
+    [unsupported_residual]
+      type = RunException
+      input = '../kernels/diffusion_eigenproblem.i'
+      cli_args = 'Executioner/fixed_point_max_its=2'
+      expect_err = 'This MFEM problem cannot evaluate the residual norm used to check MultiApp fixed point convergence.'
+      detail = "or if convergence is to be checked on the residual norm of an eigenproblem."
+      capabilities = 'mfem'
     []
   []
 []
