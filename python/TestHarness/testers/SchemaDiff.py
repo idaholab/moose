@@ -9,6 +9,7 @@
 
 from RunApp import RunApp
 from TestHarness import util
+import ast
 import os
 
 
@@ -30,7 +31,7 @@ class SchemaDiff(RunApp):
         params.addParam(
             "ignored_items",
             [],
-            'Items in the schema that the differ will ignore. These can be keys or values, i.e. for "foo": "bar", either foo or bar can be chosen to be selected. Note that entering a value located inside a list will skip the whole list.',
+            'Items in the schema that the differ will ignore. These can be keys, values, or DeepDiff paths (e.g. "root[\'a\'][\'b\']"). For "foo": "bar", either foo or bar can be chosen.',
         )
         params.addParam(
             "rel_err",
@@ -132,6 +133,122 @@ class SchemaDiff(RunApp):
                     break
         return output
 
+    @staticmethod
+    def _format_path_segment(key):
+        if isinstance(key, str):
+            if "'" in key:
+                return f'["{key}"]'
+            return f"['{key}']"
+        return f"[{key!r}]"
+
+    @classmethod
+    def _normalize_root_path(cls, item):
+        if not isinstance(item, str) or not item.startswith("root["):
+            return None
+        try:
+            tree = ast.parse(item, mode="eval")
+        except SyntaxError:
+            return None
+
+        segments = []
+        node = tree.body
+        while isinstance(node, ast.Subscript):
+            slc = node.slice
+            if (
+                isinstance(slc, ast.Constant)
+                and isinstance(slc.value, (str, int))
+                and not isinstance(slc.value, bool)
+            ):
+                segments.append(slc.value)
+            else:
+                return None
+            node = node.value
+
+        if not isinstance(node, ast.Name) or node.id != "root" or not segments:
+            return None
+
+        segments.reverse()
+        return "root" + "".join(cls._format_path_segment(seg) for seg in segments)
+
+    @classmethod
+    def _collect_exclude_paths(cls, orig, comp, exclude_values):
+        exclude_paths = []
+        seen = set()
+
+        def add_path(path):
+            if path not in seen:
+                seen.add(path)
+                exclude_paths.append(path)
+
+        bool_targets = set()
+        hashable_targets = set()
+        unhashable_targets = []
+        for item in exclude_values:
+            normalized = cls._normalize_root_path(item)
+            if normalized is not None:
+                add_path(normalized)
+                continue
+            if (
+                isinstance(item, str)
+                and item.startswith("root[")
+                and item.endswith("]")
+            ):
+                # Preserve literal DeepDiff paths that contain both quote types
+                # and therefore cannot be parsed by ast.parse.
+                add_path(item)
+            if isinstance(item, bool):
+                bool_targets.add(item)
+            else:
+                try:
+                    hashable_targets.add(item)
+                except TypeError:
+                    unhashable_targets.append(item)
+
+        if not (bool_targets or hashable_targets or unhashable_targets):
+            return exclude_paths
+
+        def is_match(obj):
+            if isinstance(obj, bool):
+                return obj in bool_targets
+            try:
+                if obj in hashable_targets:
+                    return True
+            except TypeError:
+                pass
+            return any(
+                not isinstance(target, bool) and obj == target
+                for target in unhashable_targets
+            )
+
+        for data in (orig, comp):
+            stack = [(data, "root")]
+            while stack:
+                obj, path = stack.pop()
+                if isinstance(obj, dict):
+                    if unhashable_targets and any(
+                        obj == target for target in unhashable_targets
+                    ):
+                        add_path(path)
+                        continue
+                    for key, val in obj.items():
+                        child_path = path + cls._format_path_segment(key)
+                        if is_match(key):
+                            add_path(child_path)
+                        else:
+                            stack.append((val, child_path))
+                elif isinstance(obj, (list, tuple)):
+                    if unhashable_targets and any(
+                        obj == target for target in unhashable_targets
+                    ):
+                        add_path(path)
+                        continue
+                    for idx, elem in enumerate(obj):
+                        stack.append((elem, f"{path}[{idx}]"))
+                elif is_match(obj):
+                    add_path(path)
+
+        return exclude_paths
+
     def do_deepdiff(self, orig, comp, rel_err, abs_zero, exclude_values: list = None):
         import deepdiff
         from deepdiff.operator import BaseOperator
@@ -197,15 +314,9 @@ class SchemaDiff(RunApp):
             "root['VTKFile']['@version']",
         ]
         if exclude_values:
-            for value in exclude_values:
-                search = orig | deepdiff.search.grep(value, case_sensitive=True)
-                search2 = comp | deepdiff.search.grep(value, case_sensitive=True)
-                if search:
-                    for path in search["matched_paths"]:
-                        exclude_paths.append(path)
-                if search2:
-                    for path in search2["matched_paths"]:
-                        exclude_paths.append(path)
+            exclude_paths.extend(
+                self._collect_exclude_paths(orig, comp, exclude_values)
+            )
 
         custom_operators = [
             testcompare(types=[str, float], rel_err=rel_err, abs_zero=abs_zero)
