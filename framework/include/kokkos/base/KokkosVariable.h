@@ -356,4 +356,13 @@ private:
   Array<Real3> _default_vector_value;
 };
 
+/**
+ * Check the variables an object operates on against the private parameter '_allow_multi_variable',
+ * and that an array variable is not specified together with other variables
+ * @param object The object operating on the variables
+ * @param variables The variables from the 'variable' or 'variables' parameter
+ */
+void checkVariableSpecification(const MooseBase & object,
+                                const std::vector<MooseVariableFieldBase *> & variables);
+
 } // namespace Moose::Kokkos

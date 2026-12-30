@@ -24,6 +24,11 @@ public:
 
   template <typename Derived>
   KOKKOS_FUNCTION Real precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const;
+  template <typename Derived>
+  KOKKOS_FUNCTION Real precomputeQpOffDiagJacobian(const unsigned int j,
+                                                   const unsigned int jvar,
+                                                   const unsigned int qp,
+                                                   AssemblyDatum & datum) const;
 
 private:
   /// Coupled variable number
@@ -39,4 +44,17 @@ KOKKOS_FUNCTION Real
 KokkosCoupledForce::precomputeQpResidual(const unsigned int qp, AssemblyDatum & datum) const
 {
   return -_coef * _v(datum, qp);
+}
+
+template <typename Derived>
+KOKKOS_FUNCTION Real
+KokkosCoupledForce::precomputeQpOffDiagJacobian(const unsigned int j,
+                                                const unsigned int jvar,
+                                                const unsigned int qp,
+                                                AssemblyDatum & datum) const
+{
+  if (jvar == _v_var)
+    return -_coef * _phi(datum, j, qp);
+
+  return 0;
 }

@@ -20,7 +20,7 @@ ADNodalBC::validParams()
 }
 
 ADNodalBC::ADNodalBC(const InputParameters & parameters)
-  : NodalBCBase(parameters, Moose::VarFieldType::VAR_FIELD_STANDARD), _u(_kokkos_var, true)
+  : NodalBCBase(parameters, Moose::VarFieldType::VAR_FIELD_ANY), _u(_kokkos_var, true)
 {
   addMooseVariableDependency(_vars);
 }
@@ -55,7 +55,7 @@ ADNodalBC::computeResidualAndJacobian()
 void
 ADNodalBC::dispatch()
 {
-  _thread.resize(_vars.size(), numKokkosBoundaryNodes());
+  _thread.resize(_kokkos_var.components(), numKokkosBoundaryNodes());
 
   Policy policy(0, _thread.size());
 
