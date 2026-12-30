@@ -8,6 +8,7 @@
 # Licensed under LGPL 2.1, please see LICENSE for details
 # https://www.gnu.org/licenses/lgpl-2.1.html
 import os
+import sys
 import shutil
 import unittest
 import mock
@@ -104,23 +105,234 @@ class Test(unittest.TestCase):
         with self.assertRaises(SystemError):
             ver = mooseutils.git_version()
 
-    @unittest.skip("Fails on CIVET and I can't reproduce it")
+    @staticmethod
+    def _create_temp_repo(root):
+        """Create a small deterministic git repository for shortlog tests."""
+        base_env = os.environ.copy()
+        base_env["GIT_CONFIG_NOSYSTEM"] = "1"
+
+        def run_git(args, author, committer, date):
+            env = base_env.copy()
+            env["GIT_AUTHOR_NAME"] = author
+            env["GIT_AUTHOR_EMAIL"] = "author@example.com"
+            env["GIT_COMMITTER_NAME"] = committer
+            env["GIT_COMMITTER_EMAIL"] = "committer@example.com"
+            env["GIT_AUTHOR_DATE"] = date
+            env["GIT_COMMITTER_DATE"] = date
+            subprocess.run(
+                ["git", "-c", "commit.gpgsign=false"] + args,
+                cwd=root,
+                env=env,
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        subprocess.run(
+            ["git", "init"],
+            cwd=root,
+            env=base_env,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        default_branch = subprocess.check_output(
+            ["git", "symbolic-ref", "--short", "HEAD"],
+            cwd=root,
+            env=base_env,
+            encoding="utf-8",
+        ).strip()
+
+        sub_dir = os.path.join(root, "sub")
+        os.makedirs(sub_dir)
+        alpha = os.path.join(root, "alpha.txt")
+        beta = os.path.join(sub_dir, "beta.txt")
+
+        with open(alpha, "w", encoding="utf-8") as fid:
+            fid.write("line 1\n")
+        with open(beta, "w", encoding="utf-8") as fid:
+            fid.write("beta 1\n")
+        run_git(
+            ["add", "alpha.txt", "sub/beta.txt"],
+            "Alice Author",
+            "Alice Committer",
+            "2024-01-01T00:00:00Z",
+        )
+        run_git(
+            ["commit", "-m", "Initial commit"],
+            "Alice Author",
+            "Alice Committer",
+            "2024-01-01T00:00:00Z",
+        )
+
+        # Create a feature branch before advancing the default branch so the
+        # merge below is a true non-fast-forward merge commit.
+        run_git(
+            ["checkout", "-b", "feature"],
+            "Alice Author",
+            "Alice Committer",
+            "2024-01-02T00:00:00Z",
+        )
+        with open(beta, "w", encoding="utf-8") as fid:
+            fid.write("beta 1\nbeta 2\n")
+        run_git(
+            ["commit", "-am", "Update beta on feature"],
+            "Alice Author",
+            "Alice Committer",
+            "2024-01-02T00:00:00Z",
+        )
+
+        run_git(
+            ["checkout", default_branch],
+            "Bob Author",
+            "Bob Committer",
+            "2024-01-03T00:00:00Z",
+        )
+        with open(alpha, "w", encoding="utf-8") as fid:
+            fid.write("line 1\nline 2\n")
+        run_git(
+            ["commit", "-am", "Update alpha on default branch"],
+            "Bob Author",
+            "Bob Committer",
+            "2024-01-03T00:00:00Z",
+        )
+
+        run_git(
+            ["merge", "--no-ff", "feature", "-m", "Merge feature branch"],
+            "Carol Merger",
+            "Carol Merger",
+            "2024-01-04T00:00:00Z",
+        )
+        return alpha, sub_dir
+
     def testGitAuthors(self):
-        names = mooseutils.git_authors(mooseutils.__file__)
-        self.assertIn("Andrew E. Slaughter", names)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            alpha, sub_dir = self._create_temp_repo(tmp_dir)
+
+            names = mooseutils.git_authors(tmp_dir)
+            self.assertEqual(names[0], "Alice Committer")
+            self.assertEqual(
+                set(names), {"Alice Committer", "Bob Committer", "Carol Merger"}
+            )
+
+            file_names = mooseutils.git_authors(alpha)
+            self.assertEqual(set(file_names), {"Alice Committer", "Bob Committer"})
+
+            sub_names = mooseutils.git_authors(sub_dir)
+            self.assertEqual(sub_names, ["Alice Committer"])
+
+            # Default loc=None uses the current working directory.
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_dir)
+                default_names = mooseutils.git_authors()
+                rel_names = mooseutils.git_authors(os.path.join("sub", "beta.txt"))
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual(default_names, names)
+            self.assertEqual(rel_names, ["Alice Committer"])
+
+            # Verify non-TTY stdin returns authors rather than reading stdin.
+            py_dir = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), "..", "..")
+            )
+            env = os.environ.copy()
+            env["PYTHONPATH"] = py_dir
+            out = subprocess.check_output(
+                [
+                    sys.executable,
+                    "-c",
+                    "import mooseutils; print('\\n'.join(mooseutils.git_authors()))",
+                ],
+                cwd=tmp_dir,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                encoding="utf-8",
+            ).splitlines()
+            self.assertEqual(out, names)
 
         with self.assertRaises(OSError) as e:
             mooseutils.git_authors("wrong")
+        self.assertEqual(
+            str(e.exception),
+            "The supplied location must be a file or directory: wrong",
+        )
 
-    @unittest.skip("Fails on CIVET and I can't reproduce it")
     def testCommitters(self):
-        names = mooseutils.git_committers(mooseutils.__file__)
-        self.assertIn("Andrew E. Slaughter", names)
-        with self.assertRaises(OSError) as e:
-            mooseutils.git_authors("wrong")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            alpha, sub_dir = self._create_temp_repo(tmp_dir)
 
-        names = mooseutils.git_committers(mooseutils.__file__, "--merges")
-        self.assertIn("Logan Harbour", names)
+            counts = mooseutils.git_committers(tmp_dir)
+            self.assertEqual(
+                dict(counts),
+                {"Alice Author": 2, "Bob Author": 1, "Carol Merger": 1},
+            )
+
+            # Default loc=None uses the current working directory.
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_dir)
+                default_counts = mooseutils.git_committers()
+                rel_counts = mooseutils.git_committers("alpha.txt", "--no-merges")
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual(dict(default_counts), dict(counts))
+            self.assertEqual(
+                dict(rel_counts),
+                {"Alice Author": 1, "Bob Author": 1},
+            )
+
+            self.assertEqual(
+                dict(mooseutils.git_committers(alpha)),
+                {"Alice Author": 1, "Bob Author": 1},
+            )
+            self.assertEqual(
+                dict(mooseutils.git_committers(sub_dir)),
+                {"Alice Author": 2},
+            )
+
+            # Single and multiple string arguments passed to git shortlog.
+            self.assertEqual(
+                dict(mooseutils.git_committers(tmp_dir, "--merges")),
+                {"Carol Merger": 1},
+            )
+            self.assertEqual(
+                dict(mooseutils.git_committers(tmp_dir, "--no-merges")),
+                {"Alice Author": 2, "Bob Author": 1},
+            )
+            self.assertEqual(
+                dict(
+                    mooseutils.git_committers(
+                        tmp_dir, "--no-merges", "--author=Alice Author"
+                    )
+                ),
+                {"Alice Author": 2},
+            )
+            self.assertEqual(
+                dict(mooseutils.git_committers(tmp_dir, "--author=Nobody")),
+                {},
+            )
+
+            # Sequence arguments remain supported for callers such as scripts/authors.py.
+            self.assertEqual(
+                dict(mooseutils.git_committers(tmp_dir, ["--no-merges"])),
+                {"Alice Author": 2, "Bob Author": 1},
+            )
+            self.assertEqual(
+                dict(
+                    mooseutils.git_committers(
+                        tmp_dir, ["--no-merges", "--author=Bob Author"]
+                    )
+                ),
+                {"Bob Author": 1},
+            )
+
+        with self.assertRaises(OSError) as e:
+            mooseutils.git_committers("wrong")
+        self.assertEqual(
+            str(e.exception),
+            "The supplied location must be a file or directory: wrong",
+        )
 
     def testGitLines(self):
         with open(__file__, "r") as fid:
