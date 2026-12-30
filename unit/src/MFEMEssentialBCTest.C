@@ -243,8 +243,8 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletConstantBC)
   bc_params.set<MFEMScalarCoefficientName>("coefficient") = "2.";
   bc_params.set<unsigned int>("component") = 1;
   bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
-  auto & essential_bc = addObject<MFEMVectorComponentDirichletBC>(
-      "MFEMVectorComponentDirichletBC", "bc1", bc_params);
+  auto & essential_bc =
+      addObject<MFEMVectorComponentDirichletBC>("MFEMVectorComponentDirichletBC", "bc1", bc_params);
 
   EXPECT_EQ(essential_bc.getTrialVariableName(), "test_variable_name");
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
@@ -279,8 +279,8 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletBC)
   bc_params.set<MFEMScalarCoefficientName>("coefficient") = "func1";
   bc_params.set<unsigned int>("component") = 2;
   bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
-  auto & essential_bc = addObject<MFEMVectorComponentDirichletBC>(
-      "MFEMVectorComponentDirichletBC", "bc1", bc_params);
+  auto & essential_bc =
+      addObject<MFEMVectorComponentDirichletBC>("MFEMVectorComponentDirichletBC", "bc1", bc_params);
 
   EXPECT_EQ(essential_bc.getTrialVariableName(), "test_variable_name");
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
