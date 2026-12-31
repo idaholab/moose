@@ -293,6 +293,21 @@ public:
   void rotate(const TypeTensor<T> & R);
 
   /**
+   * @brief Rotate by a rotation tensor of a different, non-AD scalar type.
+   *
+   * Without this overload a Real rotation tensor is implicitly converted to a tensor of the AD
+   * scalar type, giving N^2 derivative-free AD entries, and every product with them then runs
+   * through the general AD multiply. Taking the Real weights directly scales the derivative
+   * arrays instead. Rotating an AD elasticity tensor by an old, and therefore non-AD, rotation
+   * is the case this serves.
+   */
+  template <typename T2>
+  void
+  rotate(const TypeTensor<T2> & R,
+         typename std::enable_if<!std::is_same<T, T2>::value && libMesh::ScalarTraits<T2>::value,
+                                 int>::type = 0);
+
+  /**
    * Transpose the tensor by swapping the first pair with the second pair of indices
    * @return C_klji
    */
@@ -430,6 +445,15 @@ public:
   bool isIsotropic() const;
 
 protected:
+  /**
+   * @brief Shared body of the rotate() overloads, templated on the rotation tensor's scalar type.
+   *
+   * Contracts the four indices in succession rather than evaluating the whole sum over (m,n,o,p)
+   * once per output entry. See the implementation for the operation counts.
+   */
+  template <typename T2>
+  void rotateImpl(const TypeTensor<T2> & R);
+
   /// The values of the rank-four tensor stored by
   /// index=(((i * LIBMESH_DIM + j) * LIBMESH_DIM + k) * LIBMESH_DIM + l)
   T _vals[N4];

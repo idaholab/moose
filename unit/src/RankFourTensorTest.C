@@ -12,11 +12,82 @@
 #include "RankThreeTensor.h"
 #include "MooseTypes.h"
 #include "ADReal.h"
+#include "RotationMatrix.h"
 
 #include "metaphysicl/raw_type.h"
 #include "metaphysicl/dualnumberarray.h"
 
 #include <sstream>
+
+TEST_F(RankFourTensorTest, rotate)
+{
+  // A rotation with no zero entries, so every term of R(i,m) R(j,n) R(k,o) R(l,p) contributes
+  const auto R = RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1));
+
+  // Reference is the definition evaluated directly, C'(i,j,k,l) = R(i,m) R(j,n) R(k,o) R(l,p)
+  // C(m,n,o,p), summed independently for each output entry
+  RankFourTensor expected;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+        {
+          Real sum = 0.0;
+          for (const auto m : make_range(3u))
+            for (const auto n : make_range(3u))
+              for (const auto o : make_range(3u))
+                for (const auto p : make_range(3u))
+                  sum += R(i, m) * R(j, n) * R(k, o) * R(l, p) * _r4(m, n, o, p);
+          expected(i, j, k, l) = sum;
+        }
+
+  auto got = _r4;
+  got.rotate(R);
+  EXPECT_NEAR((got - expected).L2norm(), 0.0, 1e-9);
+
+  // Rotating back by the transpose must recover the original
+  got.rotate(R.transpose());
+  EXPECT_NEAR((got - _r4).L2norm(), 0.0, 1e-9);
+}
+
+TEST_F(RankFourTensorTest, rotateADByReal)
+{
+  // An AD tensor rotated by a Real rotation takes a dedicated overload rather than converting
+  // the rotation to a derivative-free AD tensor. Values and derivatives must agree either way.
+  const auto R_real = RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1));
+  ADRankTwoTensor R_ad;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      R_ad(i, j) = R_real(i, j);
+
+  ADRankFourTensor a;
+  for (const auto n : make_range(RankFourTensor::N4))
+    a(n / 27, (n / 9) % 3, (n / 3) % 3, n % 3) = 1.0 + 0.1 * n;
+  // Seed a derivative so a dropped or mis-weighted term shows up beyond the values
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+          Moose::derivInsert(a(i, j, k, l).derivatives(), (i + j + k + l) % 5, 0.5 + i - j);
+
+  auto by_real = a;
+  by_real.rotate(R_real);
+  auto by_ad = a;
+  by_ad.rotate(R_ad);
+
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      for (const auto k : make_range(3u))
+        for (const auto l : make_range(3u))
+        {
+          EXPECT_NEAR(MetaPhysicL::raw_value(by_real(i, j, k, l)),
+                      MetaPhysicL::raw_value(by_ad(i, j, k, l)),
+                      1e-9);
+          for (const auto d : make_range(5u))
+            EXPECT_NEAR(
+                by_real(i, j, k, l).derivatives()[d], by_ad(i, j, k, l).derivatives()[d], 1e-9);
+        }
+}
 
 TEST_F(RankFourTensorTest, invSymm1)
 {

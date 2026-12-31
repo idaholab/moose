@@ -68,6 +68,11 @@
     variable = disp_z
     boundary = front
     value = 0.1
+    # Presetting this displacement puts the boundary nodes a full 0.1 ahead of the interior at
+    # the first residual evaluation. On the displaced mesh that shears the boundary layer badly
+    # enough that the Rashid rotation approximation in the finite strain material fails once the
+    # elements are thinner than the imposed displacement.
+    preset = false
   []
 []
 
@@ -100,8 +105,8 @@
   dt = 0.05
   solve_type = 'NEWTON'
 
-  petsc_options_iname = -pc_hypre_type
-  petsc_options_value = boomeramg
+  petsc_options_iname = '-pc_type -pc_hypre_type'
+  petsc_options_value = 'hypre boomeramg'
 
   dtmin = 0.05
   num_steps = 1

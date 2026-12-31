@@ -283,6 +283,40 @@ TEST_F(SymmetricRankTwoTensorTest, rotate)
   EXPECT_NEAR((RankTwoTensor(A) - B).L2norm(), 0.0, 1e-9);
 }
 
+TEST_F(SymmetricRankTwoTensorTest, rotateAD)
+{
+  // Seed each independent entry with a distinct derivative so that a product formed against the
+  // wrong entry, or a missing Mandel factor on a shear term, shows up in the derivatives even
+  // where it happens to cancel in the values.
+  ADSymmetricRankTwoTensor A(_m3);
+  for (const auto n : make_range(SymmetricRankTwoTensor::N))
+    Moose::derivInsert(A(n).derivatives(), n, 1.0 + n);
+
+  ADRankTwoTensor B(A);
+
+  // A rotation with no zero entries, so every term of R(i,k)*R(j,l) contributes
+  const auto R_real = RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1));
+  ADRankTwoTensor R;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      R(i, j) = R_real(i, j);
+
+  A.rotate(R);
+  B.rotate(R);
+
+  const auto A_full = ADRankTwoTensor(A);
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+    {
+      EXPECT_NEAR(MetaPhysicL::raw_value(A_full(i, j)), MetaPhysicL::raw_value(B(i, j)), 1e-9);
+      for (const auto n : make_range(SymmetricRankTwoTensor::N))
+        EXPECT_NEAR(A_full(i, j).derivatives()[n], B(i, j).derivatives()[n], 1e-9);
+    }
+
+  // R A R^T must stay symmetric
+  EXPECT_NEAR(MetaPhysicL::raw_value((A_full - A_full.transpose()).L2norm()), 0.0, 1e-9);
+}
+
 TEST_F(SymmetricRankTwoTensorTest, fillFromInputVector)
 {
   SymmetricRankTwoTensor A;

@@ -11,6 +11,7 @@
 #include "RankFourTensor.h"
 #include "MooseTypes.h"
 #include "ADReal.h"
+#include "RotationMatrix.h"
 
 #include "libmesh/point.h"
 #include "libmesh/int_range.h"
@@ -47,6 +48,84 @@ TEST_F(RankTwoTensorTest, transpose)
 TEST_F(RankTwoTensorTest, doubleContraction)
 {
   EXPECT_NEAR(121, _m3.doubleContraction(_unsymmetric0), 0.0001);
+}
+
+namespace
+{
+/// Seed a distinct derivative on each entry so that a term formed against the wrong entry shows
+/// up in the derivatives even where it cancels in the values
+ADRankTwoTensor
+seededAD(const RankTwoTensor & values)
+{
+  ADRankTwoTensor result(values);
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      Moose::derivInsert(result(i, j).derivatives(), (i + 2 * j) % 4, 0.5 + i - 0.25 * j);
+  return result;
+}
+
+/// The same rotation as a Real tensor and as a derivative-free AD tensor
+std::pair<RankTwoTensor, ADRankTwoTensor>
+rotationPair()
+{
+  const RankTwoTensor real_R(RotationMatrix::rotVecToZ(RealVectorValue(2, -5, 1)));
+  ADRankTwoTensor ad_R;
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+      ad_R(i, j) = real_R(i, j);
+  return {real_R, ad_R};
+}
+}
+
+TEST_F(RankTwoTensorTest, rotateADByReal)
+{
+  // An AD tensor rotated by a Real rotation takes a dedicated overload rather than converting the
+  // rotation to a derivative-free AD tensor. The two must agree in values and derivatives.
+  const auto [real_R, ad_R] = rotationPair();
+
+  auto by_real = seededAD(_m3);
+  by_real.rotate(real_R);
+  auto by_ad = seededAD(_m3);
+  by_ad.rotate(ad_R);
+
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+    {
+      EXPECT_NEAR(MetaPhysicL::raw_value(by_real(i, j)), MetaPhysicL::raw_value(by_ad(i, j)), 1e-9);
+      for (const auto d : make_range(4u))
+        EXPECT_NEAR(by_real(i, j).derivatives()[d], by_ad(i, j).derivatives()[d], 1e-9);
+    }
+}
+
+TEST_F(RankTwoTensorTest, rotatedADByReal)
+{
+  // rotated() exists so that a const source can be rotated, so it must return the rotation while
+  // leaving the source untouched. Compared against the AD rotation rather than against rotate(),
+  // so that this catches an error in the shared Real-matrix path instead of cancelling it.
+  const auto [real_R, ad_R] = rotationPair();
+
+  const auto original = seededAD(_m3);
+  const auto returned = original.rotated(real_R);
+
+  auto expected = seededAD(_m3);
+  expected.rotate(ad_R);
+
+  const auto untouched = seededAD(_m3);
+
+  for (const auto i : make_range(3u))
+    for (const auto j : make_range(3u))
+    {
+      EXPECT_NEAR(
+          MetaPhysicL::raw_value(returned(i, j)), MetaPhysicL::raw_value(expected(i, j)), 1e-9);
+      for (const auto d : make_range(4u))
+        EXPECT_NEAR(returned(i, j).derivatives()[d], expected(i, j).derivatives()[d], 1e-9);
+
+      // The source must be unchanged
+      EXPECT_NEAR(
+          MetaPhysicL::raw_value(original(i, j)), MetaPhysicL::raw_value(untouched(i, j)), 1e-9);
+      for (const auto d : make_range(4u))
+        EXPECT_NEAR(original(i, j).derivatives()[d], untouched(i, j).derivatives()[d], 1e-9);
+    }
 }
 
 TEST_F(RankTwoTensorTest, rotate)

@@ -411,32 +411,80 @@ template <typename T>
 void
 RankFourTensorTempl<T>::rotate(const TypeTensor<T> & R)
 {
-  RankFourTensorTempl<T> old = *this;
+  rotateImpl(R);
+}
 
-  unsigned int index = 0;
-  for (auto i : make_range(N))
-    for (auto j : make_range(N))
-      for (auto k : make_range(N))
-        for (auto l : make_range(N))
-        {
-          unsigned int index2 = 0;
-          T sum = 0.0;
-          for (auto m : make_range(N))
-          {
-            const T & a = R(i, m);
-            for (auto n : make_range(N))
-            {
-              const T & ab = a * R(j, n);
-              for (auto o : make_range(N))
-              {
-                const T & abc = ab * R(k, o);
-                for (auto p : make_range(N))
-                  sum += abc * R(l, p) * old._vals[index2++];
-              }
-            }
-          }
-          _vals[index++] = sum;
-        }
+template <typename T>
+template <typename T2>
+void
+RankFourTensorTempl<T>::rotate(
+    const TypeTensor<T2> & R,
+    typename std::enable_if<!std::is_same<T, T2>::value && libMesh::ScalarTraits<T2>::value,
+                            int>::type)
+{
+  rotateImpl(R);
+}
+
+template <typename T>
+template <typename T2>
+void
+RankFourTensorTempl<T>::rotateImpl(const TypeTensor<T2> & R)
+{
+  // C'(i,j,k,l) = R(i,m) R(j,n) R(k,o) R(l,p) C(m,n,o,p) separates into four successive
+  // contractions, one per index, because each rotation factor touches a single index. Carrying
+  // the partial results costs 4*N^5 = 972 multiplies and 4*N^4*(N-1) = 648 additions, against
+  // the N^4 * (N^4 * 2 + N^3 + N^2) = 16038 multiplies and N^8 = 6561 additions of evaluating
+  // the whole sum over (m,n,o,p) separately for each of the N^4 output entries, which rebuilds
+  // the R(i,m) R(j,n) R(k,o) product for every one of them. For an AD scalar type each of those
+  // operations carries a derivative-array traversal, so the operation count sets the cost.
+  //
+  // The two scratch tensors alternate so that no contraction reads and writes the same object.
+  // The first reads *this and the last writes it, which needs no defensive copy: R is a
+  // TypeTensor and RankFourTensorTempl derives from nothing, so the two can never be the same
+  // object and R cannot be aliased with *this.
+  RankFourTensorTempl<T> a, b;
+
+  // Contract index m, leaving (i,n,o,p)
+  for (const auto i : make_range(N))
+    for (const auto np : make_range(N3))
+    {
+      auto & entry = a._vals[i * N3 + np];
+      entry = R(i, 0) * _vals[0 * N3 + np];
+      for (const auto m : make_range(1u, N))
+        entry += R(i, m) * _vals[m * N3 + np];
+    }
+
+  // Contract index n, leaving (i,j,o,p)
+  for (const auto i : make_range(N))
+    for (const auto j : make_range(N))
+      for (const auto op : make_range(N2))
+      {
+        auto & entry = b._vals[(i * N + j) * N2 + op];
+        entry = R(j, 0) * a._vals[(i * N + 0) * N2 + op];
+        for (const auto n : make_range(1u, N))
+          entry += R(j, n) * a._vals[(i * N + n) * N2 + op];
+      }
+
+  // Contract index o, leaving (i,j,k,p)
+  for (const auto ij : make_range(N2))
+    for (const auto k : make_range(N))
+      for (const auto p : make_range(N))
+      {
+        auto & entry = a._vals[(ij * N + k) * N + p];
+        entry = R(k, 0) * b._vals[(ij * N + 0) * N + p];
+        for (const auto o : make_range(1u, N))
+          entry += R(k, o) * b._vals[(ij * N + o) * N + p];
+      }
+
+  // Contract index p, writing the result back in place
+  for (const auto ijk : make_range(N3))
+    for (const auto l : make_range(N))
+    {
+      auto & entry = _vals[ijk * N + l];
+      entry = R(l, 0) * a._vals[ijk * N + 0];
+      for (const auto p : make_range(1u, N))
+        entry += R(l, p) * a._vals[ijk * N + p];
+    }
 }
 
 template <typename T>
@@ -1162,3 +1210,11 @@ RankFourTensorTempl<T>::isIsotropic() const
 
   return true;
 }
+
+// Explicit instantiation for ADReal rotating by Real. This header is only included by
+// RankFourTensor.C, whose explicit class instantiations do not cover member templates, so
+// without this the symbol is never emitted and call sites bind it to a null address.
+template void RankFourTensorTempl<ADReal>::rotate<Real>(
+    const libMesh::TypeTensor<Real> &,
+    std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
+                   int>::type);

@@ -256,8 +256,45 @@ template <typename T>
 void
 SymmetricRankTwoTensorTempl<T>::rotate(const TypeTensor<T> & R)
 {
-  auto M = SymmetricRankFourTensorTempl<T>::rotationMatrix(R);
-  *this = M * (*this);
+  // A'(i,j) = R(i,k) A(k,l) R(j,l) is evaluated as two successive matrix products, M = R A
+  // followed by A' = M R^T, and only the N = 6 independent entries of the symmetric result are
+  // formed: 27 + 18 = 45 multiplies and 18 + 12 = 30 additions. Building the 6x6 Mandel
+  // rotation operator instead costs 63 multiplies before the 36 of applying it, because it
+  // materializes the rank-four R(i,k)*R(j,l) object rather than reusing the intermediate M.
+  // For an AD scalar type every one of those operations carries a derivative-array traversal,
+  // so the operation count sets the cost.
+  constexpr Real inv_mandel = 1.0 / MathUtils::sqrt2;
+
+  // Expand to full storage, undoing the Mandel scaling of the shear entries once here rather
+  // than on every access inside the products. For n < Ndim the two indices coincide and the
+  // diagonal entry is simply written twice.
+  T A[Ndim][Ndim];
+  for (const auto n : make_range(N))
+  {
+    const auto i = full_index[n][0];
+    const auto j = full_index[n][1];
+    A[i][j] = n < Ndim ? _vals[n] : _vals[n] * inv_mandel;
+    A[j][i] = A[i][j];
+  }
+
+  T M[Ndim][Ndim];
+  for (const auto i : make_range(Ndim))
+    for (const auto l : make_range(Ndim))
+    {
+      M[i][l] = R(i, 0) * A[0][l];
+      M[i][l] += R(i, 1) * A[1][l];
+      M[i][l] += R(i, 2) * A[2][l];
+    }
+
+  for (const auto n : make_range(N))
+  {
+    const auto i = full_index[n][0];
+    const auto j = full_index[n][1];
+    T v = M[i][0] * R(j, 0);
+    v += M[i][1] * R(j, 1);
+    v += M[i][2] * R(j, 2);
+    _vals[n] = v * mandelFactor(n);
+  }
 }
 
 template <typename T>

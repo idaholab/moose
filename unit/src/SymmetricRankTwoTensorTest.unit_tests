@@ -1,0 +1,10 @@
+[Tests]
+  design = 'Tensors.md'
+  issues = '#33173'
+
+  [rotate_ad]
+    type = GoogleTest
+    unit_test = SymmetricRankTwoTensorTest.rotateAD
+    requirement = 'The system shall rotate a symmetric rank-two tensor of an automatic differentiation type by a rotation tensor, producing the same values and derivatives as rotating the equivalent full rank-two tensor and preserving the symmetry of the result.'
+  []
+[]

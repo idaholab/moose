@@ -1,0 +1,15 @@
+[Tests]
+  design = 'Tensors.md'
+  issues = '#33173'
+
+  [rotate]
+    type = GoogleTest
+    unit_test = RankFourTensorTest.rotate
+    requirement = 'The system shall rotate a rank-four tensor by a rotation tensor, reproducing a direct evaluation of R(i,m) R(j,n) R(k,o) R(l,p) C(m,n,o,p) and recovering the original tensor when the rotation is followed by its transpose.'
+  []
+  [rotate_ad_by_real]
+    type = GoogleTest
+    unit_test = RankFourTensorTest.rotateADByReal
+    requirement = 'The system shall rotate a rank-four tensor of an automatic differentiation type by a rotation tensor that carries no derivatives, producing the same values and derivatives as rotating by the equivalent automatic differentiation rotation tensor.'
+  []
+[]

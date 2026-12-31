@@ -1,0 +1,15 @@
+[Tests]
+  design = 'Tensors.md'
+  issues = '#33173'
+
+  [rotate_ad_by_real]
+    type = GoogleTest
+    unit_test = RankTwoTensorTest.rotateADByReal
+    requirement = 'The system shall rotate a rank-two tensor of an automatic differentiation type by a rotation tensor that carries no derivatives, producing the same values and derivatives as rotating by the equivalent automatic differentiation rotation tensor.'
+  []
+  [rotated_ad_by_real]
+    type = GoogleTest
+    unit_test = RankTwoTensorTest.rotatedADByReal
+    requirement = 'The system shall return the rotation of a rank-two tensor of an automatic differentiation type by a rotation tensor that carries no derivatives, leaving the tensor being rotated unchanged.'
+  []
+[]

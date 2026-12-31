@@ -317,30 +317,96 @@ template <typename T>
 void
 RankTwoTensorTempl<T>::rotate(const RankTwoTensorTempl<T> & R)
 {
+  // A'(i,j) = R(i,k) A(k,l) R(j,l) is evaluated as two successive matrix products,
+  // M = R A followed by A' = M R^T. The intermediate M(i,l) does not depend on j, so
+  // reusing it across all j costs 2*N^3 = 54 multiplies and 2*N^2*(N-1) = 36 additions,
+  // against 2*N^4 = 162 and N^2*(N^2-1) = 72 for the unfactored sum over (k,l), which
+  // rebuilds the R(i,k)*R(j,l) product for every one of the N^2 output entries.
+  RankTwoTensorTempl<T> M;
+  for (const auto i : make_range(N))
+  {
+    const auto i1 = i * N;
+    for (const auto l : make_range(N))
+    {
+      M._coords[i1 + l] = R._coords[i1 + 0] * _coords[0 * N + l];
+      M._coords[i1 + l] += R._coords[i1 + 1] * _coords[1 * N + l];
+      M._coords[i1 + l] += R._coords[i1 + 2] * _coords[2 * N + l];
+    }
+  }
+
+  // The second product still reads R, so it can only be formed in place when the caller has
+  // not aliased R with *this. When it has, the result is accumulated into a temporary and
+  // copied back, which costs N^2 extra assignments; a pointer comparison avoids paying that
+  // in the usual case of rotating by an unrelated rotation tensor.
+  const bool aliased = (&R == this);
   RankTwoTensorTempl<T> temp;
+  auto & out = aliased ? temp : *this;
   for (const auto i : make_range(N))
   {
     const auto i1 = i * N;
     for (const auto j : make_range(N))
     {
-      // tmp += R(i,k)*R(j,l)*(*this)(k,l);
-      // clang-format off
       const auto j1 = j * N;
-      T tmp = R._coords[i1 + 0] * R._coords[j1 + 0] * (*this)(0, 0) +
-                 R._coords[i1 + 0] * R._coords[j1 + 1] * (*this)(0, 1) +
-                 R._coords[i1 + 0] * R._coords[j1 + 2] * (*this)(0, 2) +
-                 R._coords[i1 + 1] * R._coords[j1 + 0] * (*this)(1, 0) +
-                 R._coords[i1 + 1] * R._coords[j1 + 1] * (*this)(1, 1) +
-                 R._coords[i1 + 1] * R._coords[j1 + 2] * (*this)(1, 2) +
-                 R._coords[i1 + 2] * R._coords[j1 + 0] * (*this)(2, 0) +
-                 R._coords[i1 + 2] * R._coords[j1 + 1] * (*this)(2, 1) +
-                 R._coords[i1 + 2] * R._coords[j1 + 2] * (*this)(2, 2);
-      // clang-format on
-      temp._coords[i1 + j] = tmp;
+      out._coords[i1 + j] = M._coords[i1 + 0] * R._coords[j1 + 0];
+      out._coords[i1 + j] += M._coords[i1 + 1] * R._coords[j1 + 1];
+      out._coords[i1 + j] += M._coords[i1 + 2] * R._coords[j1 + 2];
     }
   }
-  for (unsigned int i = 0; i < N2; i++)
-    _coords[i] = temp._coords[i];
+
+  if (aliased)
+    for (const auto i : make_range(N2))
+      _coords[i] = out._coords[i];
+}
+
+template <typename T>
+template <typename T2>
+void
+RankTwoTensorTempl<T>::rotate(
+    const RankTwoTensorTempl<T2> & R,
+    typename std::enable_if<!std::is_same<T, T2>::value && libMesh::ScalarTraits<T2>::value,
+                            int>::type)
+{
+  // Same factoring as the same-type overload: M = R A then A' = M R^T, for 2*N^3 = 54
+  // multiplies and 2*N^2*(N-1) = 36 additions against 2*N^4 = 162 and N^2*(N^2-1) = 72 for
+  // the unfactored sum over (k,l). With R carrying no derivatives, each product is a
+  // Real-weighted scaling of an AD entry and only the additions carry a sparsity_union.
+  RankTwoTensorTempl<T> M;
+  for (const auto i : make_range(N))
+  {
+    const auto i1 = i * N;
+    for (const auto l : make_range(N))
+    {
+      M._coords[i1 + l] = _coords[0 * N + l] * R(i, 0);
+      M._coords[i1 + l] += _coords[1 * N + l] * R(i, 1);
+      M._coords[i1 + l] += _coords[2 * N + l] * R(i, 2);
+    }
+  }
+
+  // The second product reads only M, which is already complete, and R, whose different scalar
+  // type means it cannot alias *this. So the result is written in place with no temporary.
+  for (const auto i : make_range(N))
+  {
+    const auto i1 = i * N;
+    for (const auto j : make_range(N))
+    {
+      _coords[i1 + j] = M._coords[i1 + 0] * R(j, 0);
+      _coords[i1 + j] += M._coords[i1 + 1] * R(j, 1);
+      _coords[i1 + j] += M._coords[i1 + 2] * R(j, 2);
+    }
+  }
+}
+
+template <typename T>
+template <typename T2>
+RankTwoTensorTempl<T>
+RankTwoTensorTempl<T>::rotated(
+    const RankTwoTensorTempl<T2> & R,
+    typename std::enable_if<!std::is_same<T, T2>::value && libMesh::ScalarTraits<T2>::value,
+                            int>::type) const
+{
+  RankTwoTensorTempl<T> result(*this);
+  result.rotate(R);
+  return result;
 }
 
 template <typename T>
@@ -1003,3 +1069,16 @@ RankTwoTensorTempl<T>::setToIdentity()
   for (const auto i : make_range(N2))
     _coords[i] = identityCoords[i];
 }
+
+// Explicit instantiations for ADReal rotating by Real. This header is only included by
+// RankTwoTensor.C, whose explicit class instantiations do not cover member templates, so without
+// these the symbols are never emitted and call sites bind them to a null address.
+template void RankTwoTensorTempl<ADReal>::rotate<Real>(
+    const RankTwoTensorTempl<Real> &,
+    std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
+                   int>::type);
+
+template RankTwoTensorTempl<ADReal> RankTwoTensorTempl<ADReal>::rotated<Real>(
+    const RankTwoTensorTempl<Real> &,
+    std::enable_if<!std::is_same<ADReal, Real>::value && libMesh::ScalarTraits<Real>::value,
+                   int>::type) const;

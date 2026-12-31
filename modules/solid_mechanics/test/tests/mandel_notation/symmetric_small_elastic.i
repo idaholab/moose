@@ -100,8 +100,8 @@
   dt = 0.05
   solve_type = 'NEWTON'
 
-  petsc_options_iname = -pc_hypre_type
-  petsc_options_value = boomeramg
+  petsc_options_iname = '-pc_type -pc_hypre_type'
+  petsc_options_value = 'hypre boomeramg'
 
   dtmin = 0.05
   num_steps = 1
