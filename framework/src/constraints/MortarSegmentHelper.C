@@ -251,7 +251,7 @@ triangulateConstrainedDelaunayPolygon(std::vector<Point> & poly_nodes,
   triangulation_mesh.set_mesh_dimension(2);
 
 #ifdef LIBMESH_HAVE_TRIANGLE
-  TriangleInterface triangulator(triangulation_mesh);
+  libMesh::TriangleInterface triangulator(triangulation_mesh);
 #else
   Poly2TriTriangulator triangulator(triangulation_mesh);
   triangulator.set_refine_boundary_allowed(false);
