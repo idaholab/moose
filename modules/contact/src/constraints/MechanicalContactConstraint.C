@@ -812,13 +812,14 @@ MechanicalContactConstraint::computeQpResidual(Moose::ConstraintType type)
           resid += pinfo->_normal(_component) * pinfo->_normal * pen_force;
         else if (_model == ContactModel::COULOMB)
         {
-          distance_vec = distance_vec - pinfo->_incremental_slip;
-          pen_force = penalty * distance_vec;
+          // A slipping node closes the normal gap only, as in the frictionless model. A sticking
+          // node is held at its contact point on the primary face at the start of the time step:
+          // distance_vec plus the incremental slip is the vector from that point to the node.
           if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
               pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)
             resid += pinfo->_normal(_component) * pinfo->_normal * pen_force;
           else
-            resid += pen_force(_component);
+            resid += penalty * (distance_vec(_component) + pinfo->_incremental_slip(_component));
         }
         else if (_model == ContactModel::GLUED)
           resid += pen_force(_component);
@@ -982,6 +983,11 @@ MechanicalContactConstraint::computeQpJacobian(Moose::ConstraintJacobianType typ
           mooseError("Invalid or unavailable contact model");
       }
 
+    // The Jacobian entries of the secondary row in the columns of the primary nodes that share an
+    // element with the secondary node belong to the connected columns of the SecondarySecondary
+    // and PrimarySecondary blocks, so only the penalty terms are added here. Without the connected
+    // columns (connected_secondary_nodes_jacobian = false), these entries are left out, as for
+    // every other node connected to the secondary node.
     case Moose::SecondaryPrimary:
       switch (_model)
       {
@@ -989,22 +995,6 @@ MechanicalContactConstraint::computeQpJacobian(Moose::ConstraintJacobianType typ
           switch (_formulation)
           {
             case ContactFormulation::KINEMATIC:
-            {
-              const Node * curr_primary_node = _current_primary->node_ptr(_j);
-
-              RealVectorValue jac_vec;
-              for (unsigned int i = 0; i < _mesh_dimension; ++i)
-              {
-                dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-                jac_vec(i) = (*_jacobian)(dof_number,
-                                          curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                             _var_objects[i]->scalingFactor();
-              }
-              return -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) -
-                     (_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                         pinfo->_normal(_component) * pinfo->_normal(_component);
-            }
-
             case ContactFormulation::PENALTY:
             case ContactFormulation::AUGMENTED_LAGRANGE:
               return -_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp] *
@@ -1018,36 +1008,6 @@ MechanicalContactConstraint::computeQpJacobian(Moose::ConstraintJacobianType typ
           switch (_formulation)
           {
             case ContactFormulation::KINEMATIC:
-            {
-              if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
-                  pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)
-              {
-                const Node * curr_primary_node = _current_primary->node_ptr(_j);
-
-                RealVectorValue jac_vec;
-                for (unsigned int i = 0; i < _mesh_dimension; ++i)
-                {
-                  dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-                  jac_vec(i) =
-                      (*_jacobian)(dof_number,
-                                   curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                      _var_objects[i]->scalingFactor();
-                }
-                return -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) -
-                       (_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                           pinfo->_normal(_component) * pinfo->_normal(_component);
-              }
-              else
-              {
-                const Node * curr_primary_node = _current_primary->node_ptr(_j);
-                const Real curr_jac =
-                    (*_jacobian)(_current_node->dof_number(0, _vars[_component], 0),
-                                 curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                    _var.scalingFactor();
-                return (-curr_jac - _phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]);
-              }
-            }
-
             case ContactFormulation::PENALTY:
             {
               if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
@@ -1071,19 +1031,8 @@ MechanicalContactConstraint::computeQpJacobian(Moose::ConstraintJacobianType typ
 
             case ContactFormulation::TANGENTIAL_PENALTY:
             {
-              const Node * curr_primary_node = _current_primary->node_ptr(_j);
-
-              RealVectorValue jac_vec;
-              for (unsigned int i = 0; i < _mesh_dimension; ++i)
-              {
-                dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-                jac_vec(i) = (*_jacobian)(dof_number,
-                                          curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                             _var_objects[i]->scalingFactor();
-              }
-              Real normal_comp = -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) -
-                                 (_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                                     pinfo->_normal(_component) * pinfo->_normal(_component);
+              Real normal_comp = -_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp] *
+                                 pinfo->_normal(_component) * pinfo->_normal(_component);
 
               Real tang_comp = 0.0;
               if (pinfo->_mech_status == PenetrationInfo::MS_STICKING)
@@ -1100,15 +1049,6 @@ MechanicalContactConstraint::computeQpJacobian(Moose::ConstraintJacobianType typ
           switch (_formulation)
           {
             case ContactFormulation::KINEMATIC:
-            {
-              const Node * curr_primary_node = _current_primary->node_ptr(_j);
-              const Real curr_jac =
-                  (*_jacobian)(_current_node->dof_number(0, _vars[_component], 0),
-                               curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                  _var.scalingFactor();
-              return (-curr_jac - _phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]);
-            }
-
             case ContactFormulation::PENALTY:
             case ContactFormulation::AUGMENTED_LAGRANGE:
               return -_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp];
@@ -1363,10 +1303,10 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
 
         case ContactModel::COULOMB:
         {
-          if ((_formulation == ContactFormulation::KINEMATIC ||
-               _formulation == ContactFormulation::TANGENTIAL_PENALTY) &&
-              (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
-               pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION))
+          if (_formulation == ContactFormulation::TANGENTIAL_PENALTY ||
+              (_formulation == ContactFormulation::KINEMATIC &&
+               (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
+                pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)))
           {
             RealVectorValue jac_vec;
             for (unsigned int i = 0; i < _mesh_dimension; ++i)
@@ -1376,9 +1316,16 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
                            _var_objects[i]->scalingFactor();
             }
 
-            return -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) +
-                   (_phi_secondary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                       pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
+            Real normal_comp = -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) +
+                               (_phi_secondary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
+                                   pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
+
+            Real tang_comp = 0.0;
+            if (_formulation == ContactFormulation::TANGENTIAL_PENALTY &&
+                pinfo->_mech_status == PenetrationInfo::MS_STICKING)
+              tang_comp = _phi_secondary[_j][_qp] * penalty * _test_secondary[_i][_qp] *
+                          (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
+            return normal_comp + tang_comp;
           }
           else if ((_formulation == ContactFormulation::PENALTY) &&
                    (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
@@ -1396,24 +1343,35 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
                           (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
             return normal_comp + tang_comp;
           }
+          // The penalty force of a sticking node couples each displacement component only to itself
+          else if (_formulation == ContactFormulation::PENALTY)
+            return 0.0;
           else
           {
             const Real curr_jac = (*_jacobian)(_current_node->dof_number(0, _vars[_component], 0),
-                                               _connected_dof_indices[_j]);
+                                               _connected_dof_indices[_j]) /
+                                  _var.scalingFactor();
             return -curr_jac;
           }
         }
 
         case ContactModel::GLUED:
         {
+          // As in computeQpJacobian, the penalty and augmented Lagrange forces of a glued node
+          // couple each displacement component only to itself
+          if (_formulation != ContactFormulation::KINEMATIC)
+            return 0.0;
+
           const Real curr_jac = (*_jacobian)(_current_node->dof_number(0, _vars[_component], 0),
-                                             _connected_dof_indices[_j]);
+                                             _connected_dof_indices[_j]) /
+                                _var.scalingFactor();
           return -curr_jac;
         }
         default:
           mooseError("Invalid or unavailable contact model");
       }
 
+    // As in computeQpJacobian, only the penalty terms are added in the primary columns
     case Moose::SecondaryPrimary:
       switch (_model)
       {
@@ -1421,22 +1379,6 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
           switch (_formulation)
           {
             case ContactFormulation::KINEMATIC:
-            {
-              const Node * curr_primary_node = _current_primary->node_ptr(_j);
-
-              RealVectorValue jac_vec;
-              for (unsigned int i = 0; i < _mesh_dimension; ++i)
-              {
-                dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-                jac_vec(i) = (*_jacobian)(dof_number,
-                                          curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                             _var_objects[i]->scalingFactor();
-              }
-              return -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) -
-                     (_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                         pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
-            }
-
             case ContactFormulation::PENALTY:
             case ContactFormulation::AUGMENTED_LAGRANGE:
               return -_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp] *
@@ -1447,29 +1389,9 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
           }
 
         case ContactModel::COULOMB:
-          if ((_formulation == ContactFormulation::KINEMATIC ||
-               _formulation == ContactFormulation::TANGENTIAL_PENALTY) &&
+          if (_formulation != ContactFormulation::AUGMENTED_LAGRANGE &&
               (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
                pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION))
-          {
-            const Node * curr_primary_node = _current_primary->node_ptr(_j);
-
-            RealVectorValue jac_vec;
-            for (unsigned int i = 0; i < _mesh_dimension; ++i)
-            {
-              dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-              jac_vec(i) =
-                  (*_jacobian)(dof_number, curr_primary_node->dof_number(0, _vars[_component], 0)) /
-                  _var_objects[i]->scalingFactor();
-            }
-
-            return -pinfo->_normal(_component) * (pinfo->_normal * jac_vec) -
-                   (_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp]) *
-                       pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
-          }
-          else if ((_formulation == ContactFormulation::PENALTY) &&
-                   (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
-                    pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION))
             return -_phi_primary[_j][_qp] * penalty * _test_secondary[_i][_qp] *
                    pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
           else if (_formulation == ContactFormulation::AUGMENTED_LAGRANGE)
@@ -1483,6 +1405,8 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
                           (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
             return normal_comp + tang_comp;
           }
+          // The normal and tangential penalty forces of a sticking node add up to a force that
+          // couples each displacement component only to itself
           else
             return 0.0;
 
@@ -1570,21 +1494,21 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
             }
             case ContactFormulation::TANGENTIAL_PENALTY:
             {
-              if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
-                  pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)
+              RealVectorValue jac_vec;
+              for (unsigned int i = 0; i < _mesh_dimension; ++i)
               {
-                RealVectorValue jac_vec;
-                for (unsigned int i = 0; i < _mesh_dimension; ++i)
-                {
-                  dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
-                  jac_vec(i) = (*_jacobian)(dof_number, _connected_dof_indices[_j]) /
-                               _var_objects[i]->scalingFactor();
-                }
-                return pinfo->_normal(_component) * (pinfo->_normal * jac_vec) *
-                       _test_primary[_i][_qp];
+                dof_id_type dof_number = _current_node->dof_number(0, _vars[i], 0);
+                jac_vec(i) = (*_jacobian)(dof_number, _connected_dof_indices[_j]) /
+                             _var_objects[i]->scalingFactor();
               }
-              else
-                return 0.0;
+              Real normal_comp =
+                  pinfo->_normal(_component) * (pinfo->_normal * jac_vec) * _test_primary[_i][_qp];
+
+              Real tang_comp = 0.0;
+              if (pinfo->_mech_status == PenetrationInfo::MS_STICKING)
+                tang_comp = -_test_primary[_i][_qp] * penalty * _phi_secondary[_j][_qp] *
+                            (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
+              return normal_comp + tang_comp;
             }
 
             default:
@@ -1640,17 +1564,21 @@ MechanicalContactConstraint::computeQpOffDiagJacobian(Moose::ConstraintJacobianT
             Real normal_comp = _phi_primary[_j][_qp] * penalty * _test_primary[_i][_qp] *
                                pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
 
-            if (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
-                pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION)
-              return normal_comp;
-            else
-              return 0.0;
+            Real tang_comp = 0.0;
+            if (pinfo->_mech_status == PenetrationInfo::MS_STICKING)
+              tang_comp = _phi_primary[_j][_qp] * penalty_slip * _test_primary[_i][_qp] *
+                          (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
+            return normal_comp + tang_comp;
           }
           else if (_formulation == ContactFormulation::PENALTY &&
                    (pinfo->_mech_status == PenetrationInfo::MS_SLIPPING ||
                     pinfo->_mech_status == PenetrationInfo::MS_SLIPPING_FRICTION))
             return _test_primary[_i][_qp] * penalty * _phi_primary[_j][_qp] *
                    pinfo->_normal(_component) * normal_component_in_coupled_var_dir;
+          else if (_formulation == ContactFormulation::TANGENTIAL_PENALTY &&
+                   pinfo->_mech_status == PenetrationInfo::MS_STICKING)
+            return _test_primary[_i][_qp] * penalty * _phi_primary[_j][_qp] *
+                   (-pinfo->_normal(_component) * normal_component_in_coupled_var_dir);
           else
             return 0.0;
         }
@@ -1775,6 +1703,101 @@ MechanicalContactConstraint::computeJacobian()
     accumulateTaggedLocalMatrix(
         _assembly, _primary_var.number(), _var.number(), Moose::NeighborNeighbor, _Knn);
   }
+
+  if ((_formulation == ContactFormulation::KINEMATIC ||
+       _formulation == ContactFormulation::TANGENTIAL_PENALTY) &&
+      _non_displacement_vars_jacobian)
+    addUncoupledKinematicJacobian();
+}
+
+void
+MechanicalContactConstraint::addUncoupledKinematicJacobian()
+{
+  // The secondary rows have Jacobian entries in the columns of every nonlinear variable on the
+  // elements connected to the secondary node, such as temperature, and of the scalar variables,
+  // such as an out-of-plane strain. computeOffDiagJacobian handles the coupled variables; collect
+  // the columns of the others that the preconditioner couples to this variable.
+  const unsigned int sys_num = _sys.number();
+  std::set<unsigned int> coupled_vars;
+  for (const auto var : getCoupledMooseVars())
+    if (var->kind() == Moose::VAR_SOLVER && var->sys().number() == sys_num)
+      coupled_vars.insert(var->number());
+
+  // As in getConnectedDofIndices, keep only the dofs of the secondary node itself unless the
+  // Jacobian couples the nodes connected to it. For a scalar variable the node dof indices are
+  // its scalar dofs.
+  const bool connected = _primary_secondary_jacobian && _connected_secondary_nodes_jacobian;
+  std::set<dof_id_type> unique_columns;
+  std::vector<dof_id_type> dof_indices;
+  const auto & elems = libmesh_map_find(_node_to_elem_map, _current_node->id());
+  for (const auto var_num : make_range(_sys.system().n_vars()))
+  {
+    if (coupled_vars.count(var_num) || !_fe_problem.areCoupled(_var.number(), var_num, sys_num))
+      continue;
+    if (!connected)
+    {
+      _sys.dofMap().dof_indices(_current_node, dof_indices, var_num);
+      unique_columns.insert(dof_indices.begin(), dof_indices.end());
+    }
+    else
+      for (const auto elem_id : elems)
+      {
+        _sys.dofMap().dof_indices(_mesh.elemPtr(elem_id), dof_indices, var_num);
+        unique_columns.insert(dof_indices.begin(), dof_indices.end());
+      }
+  }
+  if (unique_columns.empty())
+    return;
+  const std::vector<dof_id_type> columns(unique_columns.begin(), unique_columns.end());
+
+  // Read each displacement row of the secondary node once
+  std::vector<RealVectorValue> jac_vecs(columns.size());
+  std::vector<numeric_index_type> row_columns;
+  std::vector<Number> row_values;
+  for (const auto i : make_range(_mesh_dimension))
+  {
+    _jacobian->get_row(_current_node->dof_number(sys_num, _vars[i], 0), row_columns, row_values);
+    for (const auto entry : index_range(row_columns))
+    {
+      const auto it = std::lower_bound(columns.begin(), columns.end(), row_columns[entry]);
+      if (it != columns.end() && *it == row_columns[entry])
+        jac_vecs[std::distance(columns.begin(), it)](i) =
+            row_values[entry] / _var_objects[i]->scalingFactor();
+    }
+  }
+
+  // Move these entries from the secondary row to the primary rows, as computeQpOffDiagJacobian
+  // does for the coupled variables: the whole entry for a glued or sticking node of the kinematic
+  // formulation, and the normal component otherwise. The tangential_penalty formulation takes only
+  // the normal force from the secondary row. As for the coupled variables, the dependence of the
+  // friction capacity of a slipping node on the secondary row is not included.
+  const PenetrationInfo * const pinfo =
+      libmesh_map_find(_penetration_locator._penetration_info, _current_node->id());
+  const bool sticking =
+      _formulation == ContactFormulation::KINEMATIC &&
+      (_model == ContactModel::GLUED ||
+       (_model == ContactModel::COULOMB && pinfo->_mech_status != PenetrationInfo::MS_SLIPPING &&
+        pinfo->_mech_status != PenetrationInfo::MS_SLIPPING_FRICTION));
+  DenseMatrix<Number> secondary_jacobian(1, columns.size());
+  DenseMatrix<Number> primary_jacobian(_test_primary.size(), columns.size());
+  for (const auto j : index_range(columns))
+  {
+    const RealVectorValue & jac_vec = jac_vecs[j];
+    const Real moved_jac =
+        sticking ? jac_vec(_component) : pinfo->_normal(_component) * (pinfo->_normal * jac_vec);
+
+    secondary_jacobian(0, j) = -moved_jac;
+    for (const auto i : index_range(_test_primary))
+      primary_jacobian(i, j) = _test_primary[i][_qp] * moved_jac;
+  }
+
+  addJacobian(_assembly, secondary_jacobian, {_var.nodalDofIndex()}, columns, _var.scalingFactor());
+  if (_primary_secondary_jacobian)
+    addJacobian(_assembly,
+                primary_jacobian,
+                _primary_var.dofIndicesNeighbor(),
+                columns,
+                _primary_var.scalingFactor());
 }
 
 void
@@ -1830,6 +1853,9 @@ MechanicalContactConstraint::getConnectedDofIndices(unsigned int var_num)
       _connected_dof_indices.push_back(var.nodalDofIndex());
     }
   }
+  // No secondary columns for a coupled variable that is not a displacement variable
+  else
+    _connected_dof_indices.clear();
 
   _phi_secondary.resize(_connected_dof_indices.size());
 

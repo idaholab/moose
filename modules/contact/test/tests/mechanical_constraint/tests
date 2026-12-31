@@ -20,6 +20,102 @@
                    a kinematic enforcement with the DiracKernel system."
     issues = '#14089'
   []
+  [frictionless_kinematic_non_displacement_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    cli_args = 'Physics/SolidMechanics/QuasiStatic/all/scaling=10'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a frictionless mechanical
+                   contact condition with kinematic enforcement and scaled displacement variables
+                   with respect to temperature, a scalar out-of-plane strain and the displacements
+                   of a primary node that shares an element with the secondary node."
+    issues = '#34737'
+  []
+  [glued_kinematic_non_displacement_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    cli_args = 'Contact/contact/model=glued Physics/SolidMechanics/QuasiStatic/all/scaling=10'
+    requirement = "The contact system shall compute the Jacobian of a glued mechanical contact
+                   condition with kinematic enforcement and scaled displacement variables with
+                   respect to the displacements, including those of a primary node that shares an
+                   element with the secondary node, temperature and a scalar out-of-plane strain."
+    issues = '#34737'
+  []
+  [sticking_tangential_penalty_non_displacement_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    cli_args = 'Contact/contact/model=coulomb Contact/contact/formulation=tangential_penalty
+                Contact/contact/friction_coefficient=10'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a sticking Coulomb frictional
+                   mechanical contact condition with kinematic normal and penalty tangential
+                   enforcement with respect to the displacements, including those of a primary
+                   node that shares an element with the secondary node, temperature and a scalar
+                   out-of-plane strain."
+    issues = '#34737'
+  []
+  [sticking_kinematic_non_displacement_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    # friction_coefficient = 10 keeps the node sticking. scaling = 10 checks the division by the
+    # variable scaling of the kernel entries that the kinematic formulation moves from the
+    # secondary node.
+    cli_args = 'Contact/contact/model=coulomb Contact/contact/friction_coefficient=10
+                Physics/SolidMechanics/QuasiStatic/all/scaling=10'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a sticking Coulomb frictional
+                   mechanical contact condition with kinematic enforcement and scaled displacement
+                   variables with respect to the displacements, including those of a primary node
+                   that shares an element with the secondary node, temperature and a scalar
+                   out-of-plane strain."
+    issues = '#34737'
+  []
+  [glued_penalty_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    cli_args = 'Contact/contact/model=glued Contact/contact/formulation=penalty'
+    requirement = "The contact system shall compute the Jacobian of a glued mechanical contact
+                   condition with penalty enforcement with respect to the displacements."
+    issues = '#34737'
+  []
+  [sticking_penalty_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    # An overlap of 2e-6, about five times the finite-difference step of 1.5e-8 sqrt(1 + |u|), keeps
+    # the node in contact under the perturbation, and friction_coefficient = 10 keeps it sticking.
+    # The overlapping blocks are not joined.
+    cli_args = 'Contact/contact/model=coulomb Contact/contact/formulation=penalty
+                Contact/contact/friction_coefficient=10 Mesh/top/ymin=-2e-6'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a sticking Coulomb frictional
+                   mechanical contact condition with penalty enforcement with respect to the
+                   displacements."
+    issues = '#34737'
+  []
+  [coulomb_augmented_lagrange_jacobian]
+    type = 'PetscJacobianTester'
+    input = 'kinematic_non_displacement.i'
+    # The overlap keeps the node in contact under the perturbation, as for the penalty test. The
+    # augmented Lagrange tolerances and the reference vector are required but do not enter the
+    # first Jacobian.
+    cli_args = 'Problem/type=AugmentedLagrangianContactProblem Problem/extra_tag_vectors=ref
+                Problem/reference_vector=ref
+                Physics/SolidMechanics/QuasiStatic/all/extra_vector_tags=ref
+                Contact/contact/model=coulomb Contact/contact/formulation=augmented_lagrange
+                Contact/contact/al_penetration_tolerance=1e-6
+                Contact/contact/al_incremental_slip_tolerance=1e-2
+                Contact/contact/al_frictional_force_tolerance=1e-3 Mesh/top/ymin=-2e-6'
+    # The normal rotation and the motion of the contact point are not linearized
+    ratio_tol = 1e-5
+    requirement = "The contact system shall compute the Jacobian of a Coulomb frictional mechanical
+                   contact condition with augmented Lagrange enforcement for a node that comes into
+                   contact during the time step with respect to the displacements."
+    issues = '#34737'
+  []
   [frictionless_penalty]
     type = 'Exodiff'
     input = 'frictionless_penalty.i'

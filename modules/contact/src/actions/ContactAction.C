@@ -146,6 +146,11 @@ ContactAction::validParams()
       "primary_secondary_jacobian",
       true,
       "Whether to include Jacobian entries coupling primary and secondary nodes.");
+  params.addParam<bool>("non_displacement_variables_jacobian",
+                        true,
+                        "Whether to include jacobian entries coupling with variables that are not "
+                        "displacement variables. Only the kinematic, penalty, augmented_lagrange "
+                        "and tangential_penalty formulations use this parameter.");
   params.addParam<bool>(
       "ghost_whole_interface",
       false,
@@ -351,7 +356,9 @@ ContactAction::validParams()
       "tangential_tolerance normal_smoothing_distance normal_smoothing_method",
       "Gap and Tolerance");
   // Jacobian and solver options
-  params.addParamNamesToGroup("primary_secondary_jacobian ping_pong_protection", "Solver Options");
+  params.addParamNamesToGroup(
+      "primary_secondary_jacobian non_displacement_variables_jacobian ping_pong_protection",
+      "Solver Options");
   // Interface ghosting
   params.addParamNamesToGroup("ghost_whole_interface", "Interface Ghosting");
   // Residual vector tags
