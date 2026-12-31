@@ -106,6 +106,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     const auto & elemental_primary = _elemental_value.variable();
     const auto & nodal_primary = _nodal_value.variable();
     AssemblyDatum elem_datum(0,
@@ -199,6 +200,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     const auto & primary = _value.variable();
 
     // Evaluate each array component with a datum whose active component is that component, so the

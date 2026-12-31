@@ -328,6 +328,8 @@ FESystem::reinit()
 KOKKOS_FUNCTION void
 FESystem::operator()(const ThreadID tid) const
 {
+  KOKKOS_ENTER_DEVICE_REGION();
+
   auto qp = _thread(tid, 0);
   auto elem = _thread(tid, 1);
   auto var = _active_variables(_thread(tid, 2));

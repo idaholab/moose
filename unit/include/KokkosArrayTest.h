@@ -36,7 +36,11 @@ public:
   {
   }
 
-  KOKKOS_FUNCTION void operator()(const int i) const { this->_array(i) = i; }
+  KOKKOS_FUNCTION void operator()(const int i) const
+  {
+    KOKKOS_ENTER_DEVICE_REGION();
+    this->_array(i) = i;
+  }
 };
 
 template <typename index_type, Moose::Kokkos::LayoutType layout>
@@ -48,7 +52,11 @@ public:
   {
   }
 
-  KOKKOS_FUNCTION void operator()(const int i, const int j) const { this->_array(i, j) = i + j; }
+  KOKKOS_FUNCTION void operator()(const int i, const int j) const
+  {
+    KOKKOS_ENTER_DEVICE_REGION();
+    this->_array(i, j) = i + j;
+  }
 };
 
 template <typename index_type, Moose::Kokkos::LayoutType layout>
@@ -62,6 +70,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int i, const int j, const int k) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     this->_array(i, j, k) = i + j + k;
   }
 };
@@ -77,6 +86,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int i, const int j, const int k, const int l) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     this->_array(i, j, k, l) = i + j + k + l;
   }
 };
@@ -93,6 +103,7 @@ public:
   KOKKOS_FUNCTION void
   operator()(const int i, const int j, const int k, const int l, const int m) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     this->_array(i, j, k, l, m) = i + j + k + l + m;
   }
 };
@@ -144,7 +155,11 @@ public:
   {
   }
 
-  KOKKOS_FUNCTION void operator()(const int i) const { this->fillInner(this->_array(i)); }
+  KOKKOS_FUNCTION void operator()(const int i) const
+  {
+    KOKKOS_ENTER_DEVICE_REGION();
+    this->fillInner(this->_array(i));
+  }
 };
 
 template <unsigned int inner, typename index_type, Moose::Kokkos::LayoutType layout>
@@ -160,6 +175,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int i, const int j) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     this->fillInner(this->_array(i, j));
   }
 };
@@ -177,6 +193,7 @@ public:
 
   KOKKOS_FUNCTION void operator()(const int i, const int j, const int k) const
   {
+    KOKKOS_ENTER_DEVICE_REGION();
     this->fillInner(this->_array(i, j, k));
   }
 };
