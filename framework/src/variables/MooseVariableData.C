@@ -129,10 +129,10 @@ MooseVariableData<OutputType>::MooseVariableData(const MooseVariableFE<OutputTyp
       break;
     }
   }
-  _phi = &_phi_assembly_method(_assembly, _fe_type);
-  _phi_face = &_phi_face_assembly_method(_assembly, _fe_type);
-  _grad_phi = &_grad_phi_assembly_method(_assembly, _fe_type);
-  _grad_phi_face = &_grad_phi_face_assembly_method(_assembly, _fe_type);
+  _phi = &_phi_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
+  _phi_face = &_phi_face_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
+  _grad_phi = &_grad_phi_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
+  _grad_phi_face = &_grad_phi_face_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
 }
 
 template <typename OutputType>
@@ -373,7 +373,7 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiSecond &
 MooseVariableData<OutputType>::secondPhi() const
 {
-  _second_phi = &_second_phi_assembly_method(_assembly, _fe_type);
+  _second_phi = &_second_phi_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_second_phi;
 }
 
@@ -381,7 +381,8 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiSecond &
 MooseVariableData<OutputType>::secondPhiFace() const
 {
-  _second_phi_face = &_second_phi_face_assembly_method(_assembly, _fe_type);
+  _second_phi_face =
+      &_second_phi_face_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_second_phi_face;
 }
 
@@ -389,7 +390,7 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiCurl &
 MooseVariableData<OutputType>::curlPhi() const
 {
-  _curl_phi = &_curl_phi_assembly_method(_assembly, _fe_type);
+  _curl_phi = &_curl_phi_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_curl_phi;
 }
 
@@ -397,7 +398,7 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiCurl &
 MooseVariableData<OutputType>::curlPhiFace() const
 {
-  _curl_phi_face = &_curl_phi_face_assembly_method(_assembly, _fe_type);
+  _curl_phi_face = &_curl_phi_face_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_curl_phi_face;
 }
 
@@ -405,7 +406,7 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiDivergence &
 MooseVariableData<OutputType>::divPhi() const
 {
-  _div_phi = &_div_phi_assembly_method(_assembly, _fe_type);
+  _div_phi = &_div_phi_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_div_phi;
 }
 
@@ -413,7 +414,7 @@ template <typename OutputType>
 const typename MooseVariableData<OutputType>::FieldVariablePhiDivergence &
 MooseVariableData<OutputType>::divPhiFace() const
 {
-  _div_phi_face = &_div_phi_face_assembly_method(_assembly, _fe_type);
+  _div_phi_face = &_div_phi_face_assembly_method(_assembly, _fe_type, _var.activeSubdomains());
   return *_div_phi_face;
 }
 

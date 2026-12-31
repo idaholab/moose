@@ -62,6 +62,13 @@ DGLowerDKernel::DGLowerDKernel(const InputParameters & parameters)
 }
 
 void
+DGLowerDKernel::checkVariable(const MooseVariableBase & variable) const
+{
+  if (&variable != &_lowerd_var)
+    DGKernel::checkVariable(variable);
+}
+
+void
 DGLowerDKernel::computeResidual()
 {
   if (!excludeBoundary())

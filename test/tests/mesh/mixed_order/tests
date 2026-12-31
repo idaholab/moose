@@ -1,0 +1,20 @@
+[Tests]
+  issues = '#34711'
+  design = 'Assembly.md'
+  [mixed_order]
+    requirement = 'The system shall solve on a mesh with first-order and second-order element blocks '
+                  'with a variable restricted to each block using'
+    [lagrange]
+      type = Exodiff
+      input = mixed_order_lagrange.i
+      exodiff = mixed_order_lagrange_out.e
+      detail = 'a second-order Lagrange variable on the second-order block, and'
+    []
+    [raviart_thomas]
+      type = CSVDiff
+      input = rt_block_restricted.i
+      csvdiff = rt_block_restricted_out.csv
+      detail = 'a Raviart-Thomas variable on the second-order block.'
+    []
+  []
+[]

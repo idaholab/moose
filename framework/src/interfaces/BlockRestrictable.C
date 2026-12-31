@@ -357,12 +357,6 @@ BlockRestrictable::getBlockCoordSystem()
 void
 BlockRestrictable::checkVariable(const MooseVariableBase & variable) const
 {
-  // a variable defined on all internal sides does not need this check because
-  // it can be coupled with other variables in DG kernels
-  if (!_blk_mesh->interiorLowerDBlocks().empty() &&
-      variable.activeOnSubdomains(_blk_mesh->interiorLowerDBlocks()))
-    return;
-
   if (!isBlockSubset(variable.activeSubdomains()))
   {
     std::string var_ids = Moose::stringify(variable.activeSubdomains(), ", ");
