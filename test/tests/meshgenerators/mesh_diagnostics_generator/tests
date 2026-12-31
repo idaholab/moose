@@ -41,6 +41,14 @@
       expect_out = 'Number of intersecting element edges: 4'
       detail = 'edges intersecting'
     []
+    [flat_polygon]
+      type = RunApp
+      input = 'flat_polygon.i'
+      cli_args = '--mesh-only'
+      mesh_mode = replicated
+      expect_out = 'Number of non planar polygons: 0.*Number of colinear consecutive sides of polygons: 1'
+      detail = 'colinear consecutive sides of a polygon, without reporting the polygon as non-planar,'
+    []
     [inconsistent_sidesets]
       type = RunApp
       input = 'consistent_domains.i'
