@@ -19,7 +19,102 @@
 
 #include "libmesh/string_to_enum.h"
 
+#include "metaphysicl/numberarray.h"
+
 registerMooseObject("HeatTransferApp", GapConductance);
+
+namespace
+{
+typedef MetaPhysicL::DualNumber<Real, MetaPhysicL::NumberArray<5, Real>> GapDerivativeReal;
+typedef VectorValue<GapDerivativeReal> GapDerivativePoint;
+
+GapDerivativeReal
+gapLengthDerivative(const GapConductance::GAP_GEOMETRY gap_geometry_type,
+                    const GapDerivativeReal & radius,
+                    const GapDerivativeReal & r1,
+                    const GapDerivativeReal & r2,
+                    const Real max_gap)
+{
+  GapDerivativeReal length;
+  if (gap_geometry_type == GapConductance::CYLINDER)
+    length = radius * MetaPhysicL::log(r2 / r1);
+  else if (gap_geometry_type == GapConductance::SPHERE)
+    length = radius * radius * (1.0 / r1 - 1.0 / r2);
+  else
+    length = r2 - r1;
+
+  return MetaPhysicL::raw_value(length) < max_gap ? length : GapDerivativeReal(max_gap);
+}
+
+GapDerivativeReal
+gapAttenuationDerivative(const GapDerivativeReal & adjusted_length,
+                         const Real min_gap,
+                         const unsigned int min_gap_order)
+{
+  if (MetaPhysicL::raw_value(adjusted_length) > min_gap)
+    return 1.0 / adjusted_length;
+  else if (min_gap_order == 0)
+    return 1.0 / min_gap;
+  else
+    return 1.0 / min_gap - (adjusted_length - min_gap) / (min_gap * min_gap);
+}
+
+void
+computeGapRadiiDerivative(const GapConductance::GAP_GEOMETRY gap_geometry_type,
+                          const GapDerivativePoint & current_point,
+                          const Point & p1,
+                          const Point & p2,
+                          const GapDerivativeReal & gap_distance,
+                          const Point & current_normal,
+                          GapDerivativeReal & r1,
+                          GapDerivativeReal & r2,
+                          GapDerivativeReal & radius)
+{
+  if (gap_geometry_type == GapConductance::CYLINDER)
+  {
+    const Point axis = p2 - p1;
+    const auto t = ((current_point - p1) * axis) / axis.norm_sq();
+    const auto radial_vector = current_point - GapDerivativePoint(p1) - t * axis;
+    const auto radial_distance = radial_vector.norm();
+    const Point radial_direction =
+        MetaPhysicL::raw_value(radial_vector) / MetaPhysicL::raw_value(radial_distance);
+    if (radial_direction * current_normal > 0)
+    {
+      r1 = radial_distance;
+      r2 = radial_distance - gap_distance;
+      radius = r1;
+    }
+    else
+    {
+      r1 = radial_distance + gap_distance;
+      r2 = radial_distance;
+      radius = r2;
+    }
+  }
+  else if (gap_geometry_type == GapConductance::SPHERE)
+  {
+    const auto radial_distance = (current_point - GapDerivativePoint(p1)).norm();
+    if ((MetaPhysicL::raw_value(current_point) - p1) * current_normal > 0)
+    {
+      r1 = radial_distance;
+      r2 = radial_distance - gap_distance;
+      radius = r1;
+    }
+    else
+    {
+      r1 = radial_distance + gap_distance;
+      r2 = radial_distance;
+      radius = r2;
+    }
+  }
+  else
+  {
+    r1 = 0;
+    r2 = -gap_distance;
+    radius = 0;
+  }
+}
+}
 
 InputParameters
 GapConductance::validParams()
@@ -137,6 +232,12 @@ GapConductance::GapConductance(const InputParameters & parameters)
     _gap_temp_value(_quadrature ? _zero : coupledValue("gap_temp")),
     _gap_conductance(declareProperty<Real>("gap_conductance" + _appended_property_name)),
     _gap_conductance_dT(declareProperty<Real>("gap_conductance" + _appended_property_name + "_dT")),
+    _gap_conductance_dTgap(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_dTgap")),
+    _gap_conductance_ddistance(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_ddistance")),
+    _gap_conductance_dpoint(
+        declareProperty<RealGradient>("gap_conductance" + _appended_property_name + "_dpoint")),
     _gap_thermal_conductivity(declareProperty<Real>("gap_conductivity")),
     _gap_conductivity(getParam<Real>("gap_conductivity")),
     _gap_conductivity_function(isParamValid("gap_conductivity_function")
@@ -145,6 +246,8 @@ GapConductance::GapConductance(const InputParameters & parameters)
     _gap_conductivity_function_variable(isCoupled("gap_conductivity_function_variable")
                                             ? &coupledValue("gap_conductivity_function_variable")
                                             : nullptr),
+    _gap_conductance_dfunction_variable(
+        declareProperty<Real>("gap_conductance" + _appended_property_name + "_dfunction_variable")),
     _stefan_boltzmann(getParam<Real>("stefan_boltzmann")),
     _emissivity_primary(getParam<Real>("emissivity_primary")),
     _emissivity_secondary(getParam<Real>("emissivity_secondary")),
@@ -205,6 +308,29 @@ GapConductance::initialSetup()
   // Select proper coordinate system and geometry (plate, cylinder, spheres)
   setGapGeometryParameters(
       _pars, coord_system, _fe_problem.getAxisymmetricRadialCoord(), _gap_geometry_type, _p1, _p2);
+
+  // Functions need not provide derivatives. Check once whether the gap conductivity function can be
+  // differentiated, and leave its derivatives out of the Jacobian if it cannot.
+  _gap_conductivity_function_has_derivatives = false;
+  if (_gap_conductivity_function)
+  {
+    ADPoint point(Point(0, 0, 0));
+    for (const auto component : make_range(Moose::dim))
+      point(component).derivatives().insert(component) = 1.0;
+    ADReal function_argument(_t);
+    if (_gap_conductivity_function_variable)
+      function_argument.derivatives().insert(Moose::dim) = 1.0;
+
+    Moose::ScopedThrowOnError scoped_throw_on_error;
+    try
+    {
+      _gap_conductivity_function->value(function_argument, point);
+      _gap_conductivity_function_has_derivatives = true;
+    }
+    catch (const MooseRuntimeError &)
+    {
+    }
+  }
 }
 
 void
@@ -299,16 +425,92 @@ GapConductance::computeQpProperties()
 void
 GapConductance::computeQpConductance()
 {
-  if (_has_info)
-  {
-    _gap_conductance[_qp] = h_conduction() + h_radiation();
-    _gap_conductance_dT[_qp] = dh_conduction() + dh_radiation();
-  }
-  else
+  if (!_has_info)
   {
     _gap_conductance[_qp] = 0;
     _gap_conductance_dT[_qp] = 0;
+    _gap_conductance_dTgap[_qp] = 0;
+    _gap_conductance_ddistance[_qp] = 0;
+    _gap_conductance_dpoint[_qp] = 0;
+    _gap_conductance_dfunction_variable[_qp] = 0;
+    return;
   }
+
+  _gap_conductance[_qp] = h_conduction() + h_radiation();
+  _gap_conductance_dT[_qp] = dh_conduction() + dh_radiation();
+
+  // The remaining partial derivatives are only used by the Jacobian
+  if (!_fe_problem.currentlyComputingJacobian())
+    return;
+
+  GapDerivativeReal temperature(_temp[_qp]);
+  GapDerivativeReal gap_temperature(_gap_temp);
+  GapDerivativeReal gap_distance(_gap_distance);
+  GapDerivativePoint current_point(_q_point[_qp]);
+  gap_temperature.derivatives()[0] = 1;
+  gap_distance.derivatives()[1] = 1;
+  for (const auto component : make_range(Moose::dim))
+    current_point(component).derivatives()[component + 2] = 1;
+
+  GapDerivativeReal r1;
+  GapDerivativeReal r2;
+  GapDerivativeReal radius;
+  computeGapRadiiDerivative(
+      _gap_geometry_type, current_point, _p1, _p2, gap_distance, _normals[_qp], r1, r2, radius);
+
+  const auto adjusted_length = gapLengthDerivative(_gap_geometry_type, radius, r1, r2, _max_gap);
+  GapDerivativeReal gap_thermal_conductivity(_gap_thermal_conductivity[_qp]);
+  _gap_conductance_dfunction_variable[_qp] = 0.0;
+  if (_gap_conductivity_function_has_derivatives)
+  {
+    ADPoint point(_q_point[_qp]);
+    for (const auto component : make_range(Moose::dim))
+      point(component).derivatives().insert(component) = 1.0;
+    ADReal function_argument(
+        _gap_conductivity_function_variable ? (*_gap_conductivity_function_variable)[_qp] : _t);
+    if (_gap_conductivity_function_variable)
+      function_argument.derivatives().insert(Moose::dim) = 1.0;
+    const ADReal conductivity =
+        _gap_conductivity * _gap_conductivity_function->value(function_argument, point);
+    for (const auto component : make_range(Moose::dim))
+      gap_thermal_conductivity.derivatives()[component + 2] = conductivity.derivatives()[component];
+    if (_gap_conductivity_function_variable)
+      _gap_conductance_dfunction_variable[_qp] =
+          conductivity.derivatives()[Moose::dim] * MetaPhysicL::raw_value(gapAttenuationDerivative(
+                                                       adjusted_length, _min_gap, _min_gap_order));
+  }
+  GapDerivativeReal conductance =
+      gap_thermal_conductivity *
+      gapAttenuationDerivative(adjusted_length, _min_gap, _min_gap_order);
+
+  if (_emissivity != 0.0)
+  {
+    GapDerivativeReal emissivity = 1.0 / _emissivity_primary + 1.0 / _emissivity_secondary - 1.0;
+    GapDerivativeReal surface_integration_factor = 1.0;
+    if (_gap_geometry_type == GapConductance::CYLINDER)
+    {
+      emissivity = 1.0 / _emissivity_primary + (1.0 / _emissivity_secondary - 1.0) * r1 / r2;
+      if (_r2 == _radius)
+        surface_integration_factor = r1 / r2;
+    }
+    else if (_gap_geometry_type == GapConductance::SPHERE)
+    {
+      emissivity =
+          1.0 / _emissivity_primary + (1.0 / _emissivity_secondary - 1.0) * r1 * r1 / (r2 * r2);
+      if (_r2 == _radius)
+        surface_integration_factor = r1 * r1 / (r2 * r2);
+    }
+
+    const auto temperature_factor =
+        (temperature * temperature + gap_temperature * gap_temperature) *
+        (temperature + gap_temperature);
+    conductance += _stefan_boltzmann * temperature_factor / emissivity * surface_integration_factor;
+  }
+
+  _gap_conductance_dTgap[_qp] = conductance.derivatives()[0];
+  _gap_conductance_ddistance[_qp] = conductance.derivatives()[1];
+  for (const auto component : make_range(Moose::dim))
+    _gap_conductance_dpoint[_qp](component) = conductance.derivatives()[component + 2];
 }
 
 Real

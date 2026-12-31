@@ -4,8 +4,13 @@
 
 This material is automatically created by the [ThermalContactAction.md] when the gap conductance
 has not been specified by the user. It captures both conduction across the gap and radiation.
-This material takes care of computing both the conductance and the derivative of conductance with
-regards to temperature.
+The material computes the conductance and its partial derivatives with respect to the local
+temperature, paired temperature, signed gap distance, and quadrature-point position. These
+properties supply the temperature and displaced-mesh Jacobian terms used by
+[GapHeatTransfer.md]. When `gap_conductivity_function_variable` is supplied, the material also
+provides the derivative with respect to that function argument. The derivatives of
+`gap_conductivity_function` are included only if the function implements its spatial gradient
+and, when `gap_conductivity_function_variable` is supplied, its time derivative.
 
 See [GeometricSearchData.md] for more information on the treatment of
 geometric pairing between boundaries across a gap.
