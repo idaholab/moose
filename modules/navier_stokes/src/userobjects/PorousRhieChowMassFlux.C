@@ -104,6 +104,19 @@ PorousRhieChowMassFlux::PorousRhieChowMassFlux(const InputParameters & params)
                    getParam<MooseFunctorName>(rc_param),
                    "'.");
   }
+
+  // The velocity on each side of a baffle face is extrapolated from the adjacent cell with the
+  // velocity gradients. The jump-aware velocity and pressure gradients are computed from their own
+  // previous values, so a repeated time step must restart from the ones of the last accepted step,
+  // which the old gradient state keeps.
+  if (hasPressureBaffles())
+  {
+    for (auto * const velocity : _vel)
+      velocity->requestCellGradients(1);
+    auto & pressure =
+        dynamic_cast<MooseLinearVariableFVReal &>(_fe_problem.getVariable(_tid, _p->name()));
+    pressure.requestCellGradients(1);
+  }
 }
 
 void
@@ -229,6 +242,14 @@ PorousRhieChowMassFlux::computeHbyA(bool verbose)
     _pressure_system->updateFVGradient(basePressureGradientField());
 
   RhieChowMassFlux::computeHbyA(verbose);
+}
+
+void
+PorousRhieChowMassFlux::populateCouplingFunctors(
+    const std::vector<NumericVector<Number> *> & raw_hbya,
+    const std::vector<NumericVector<Number> *> & raw_Ainv)
+{
+  RhieChowMassFlux::populateCouplingFunctors(raw_hbya, raw_Ainv);
 
   // Each side of a baffle carries its own momentum relation rho_s U_s.n = -h_s + (pressure flux),
   // with h_s = rho_s (H/A)_s.n. Continuity of the mass flux weights the side H/A fluxes with the
@@ -248,7 +269,22 @@ PorousRhieChowMassFlux::meshChanged()
 {
   RhieChowMassFlux::meshChanged();
   _baffle_jump.clear();
+  _accepted_baffle_jump.clear();
   setupPorousMeshInformation();
+}
+
+void
+PorousRhieChowMassFlux::timestepSetup()
+{
+  if (repeatingRejectedTimeStep())
+    for (const auto & [face_id, jump] : _accepted_baffle_jump)
+      _baffle_jump[face_id] = jump;
+  else
+    for (const auto * const fi : _flow_face_info)
+      if (fi->neighborPtr() && faceIsBaffle(*fi))
+        _accepted_baffle_jump[fi->id()] = _baffle_jump[fi->id()];
+
+  RhieChowMassFlux::timestepSetup();
 }
 
 void
@@ -385,7 +421,7 @@ PorousRhieChowMassFlux::cellPressureDiffusionCoefficient(const ElemInfo & elem_i
 bool
 PorousRhieChowMassFlux::pressureDiffusionDataReady() const
 {
-  return _p_diffusion_kernel && _Ainv_raw.size() == dimension() && _HbyA_raw.size() == dimension();
+  return _p_diffusion_kernel && _coupling_data_ready;
 }
 
 bool

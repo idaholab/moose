@@ -13,6 +13,7 @@
 #include "FVUtils.h"
 #include "LinearFVGradientReader.h"
 #include "LinearSystem.h"
+#include "MooseLinearVariableFV.h"
 #include "MooseMesh.h"
 #include "PorousRhieChowMassFlux.h"
 #include "RhieChowMassFlux.h"
@@ -56,6 +57,14 @@ FVReconstructedPressureGradient::FVReconstructedPressureGradient(const InputPara
     _base_gradient_method_name(getParam<GradientMethodName>("base_gradient_method")),
     _gradient_relaxation(getParam<Real>("gradient_relaxation"))
 {
+}
+
+void
+FVReconstructedPressureGradient::requestInputGradients(MooseLinearVariableFV<Real> & pressure,
+                                                       MooseLinearVariableFV<Real> & velocity) const
+{
+  pressure.requestCellGradients(_base_gradient_method_name);
+  velocity.requestCellGradients();
 }
 
 void
