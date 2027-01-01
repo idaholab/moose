@@ -1639,9 +1639,20 @@ MooseMesh::addQuadratureNode(const Elem * elem,
   else
     qnode = _elem_to_side_to_qp_to_quadrature_nodes[elem->id()][side][qp];
 
+  // A quadrature node belongs to one element side and quadrature point, so it may be registered on
+  // a given boundary only once. Registering it twice appends a second BndNode. We can't have
+  // duplicates in boundary nodes.
+  const auto inserted = _bnd_node_ids[bid].insert(qnode->id()).second;
+  if (!inserted)
+    mooseError("Quadrature node ",
+               qnode->id(),
+               " is already registered on boundary ",
+               bid,
+               ". The quadrature nodes of this boundary were generated twice without being "
+               "cleared in between.");
+
   BndNode * bnode = new BndNode(qnode, bid);
   _bnd_nodes.push_back(bnode);
-  _bnd_node_ids[bid].insert(qnode->id());
 
   _extra_bnd_nodes.push_back(*bnode);
 

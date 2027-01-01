@@ -9430,6 +9430,11 @@ FEProblemBase::meshChanged(const bool intermediate_change,
   _ghosted_elems.clear();
   ghostGhostedBoundaries();
 
+  // The quadrature nodes were built from the old mesh. Clear them so that the boundary node lists
+  // rebuilt in MooseMesh::meshChanged do not pick up extra boundary nodes attached to elements that
+  // no longer exist. GeometricSearchData::reinit below regenerates them for the new mesh.
+  _mesh.clearQuadratureNodes();
+
   // The mesh changed.  We notify the MooseMesh first, because
   // callbacks (e.g. for sparsity calculations) triggered by the
   // EquationSystems reinit may require up-to-date MooseMesh caches.

@@ -1,0 +1,5 @@
+time,num_dofs,penetration_primary_avg,penetration_secondary_avg
+0,0,0,0
+0.1,153,-0.1,-0.1
+0.2,516,-0.1,-0.1
+0.3,516,-0.1,-0.1
