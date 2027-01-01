@@ -1740,12 +1740,16 @@ MeshDiagnosticsGenerator::checkPolygons(const std::unique_ptr<MeshBase> & mesh) 
           base_top_dir = top_dir.unit();
           continue;
         }
+        // Colinear consecutive sides give a degenerate normal, which says nothing about
+        // planarity or convexity. Only report the colinearity
+        if (top_dir.norm_sq() == 0)
+        {
+          num_flat_consecutive_sides++;
+          continue;
+        }
         if (base_top_dir * top_dir < 0)
           nonconvex = true;
-        if (top_dir.norm_sq() > 0)
-          top_dir = top_dir.unit();
-        else
-          num_flat_consecutive_sides++;
+        top_dir = top_dir.unit();
         if (!MooseUtils::absoluteFuzzyEqual((top_dir - base_top_dir).norm_sq(), 0, TOLERANCE) &&
             !MooseUtils::absoluteFuzzyEqual((top_dir + base_top_dir).norm_sq(), 0, TOLERANCE))
           nonplanar = true;
@@ -1762,9 +1766,9 @@ MeshDiagnosticsGenerator::checkPolygons(const std::unique_ptr<MeshBase> & mesh) 
       if (nonplanar)
       {
         num_nonplanar++;
-        if (num_nonconvex < _num_outputs)
+        if (num_nonplanar < _num_outputs)
           _console << "Non planar C0 polygon detected:" << elem->get_info() << std::endl;
-        else if (num_nonconvex == _num_outputs)
+        else if (num_nonplanar == _num_outputs)
           _console << "Ouptut limit reached for non-planar polygons" << std::endl;
       }
     }
