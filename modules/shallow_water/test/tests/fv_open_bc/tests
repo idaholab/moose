@@ -1,0 +1,37 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVOutflowBC.md SWEFVStageDischargeBC.md'
+
+  [outflow]
+    type = CSVDiff
+    input = outflow.i
+    csvdiff = outflow_out.csv
+    requirement = 'The system shall let the shock of a dam break leave the domain through a transmissive boundary of the finite volume shallow water discretization.'
+  []
+  [stage_discharge]
+    type = CSVDiff
+    input = stage_discharge.i
+    csvdiff = stage_discharge_out.csv
+    requirement = 'The system shall reach the steady flow through a channel that is set by a prescribed discharge at the upstream boundary and a prescribed free surface elevation at the downstream boundary of the finite volume shallow water discretization.'
+  []
+  [jacobian]
+    requirement = 'The system shall compute the exact Jacobian of the finite volume shallow water open boundary conditions for'
+    [stage_or_discharge]
+      type = PetscJacobianTester
+      input = jacobian.i
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-5
+      detail = 'a transmissive boundary, a prescribed free surface elevation and a prescribed discharge, and'
+    []
+    [stage_and_discharge]
+      type = PetscJacobianTester
+      input = jacobian.i
+      cli_args = 'FVBCs/discharge/stage=stage_fn'
+      run_sim = True
+      ratio_tol = 1e-7
+      difference_tol = 1e-5
+      detail = 'a boundary with both the free surface elevation and the discharge prescribed.'
+    []
+  []
+[]

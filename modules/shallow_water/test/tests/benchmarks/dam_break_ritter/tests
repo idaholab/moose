@@ -1,0 +1,26 @@
+[Tests]
+  issues = '#31408'
+  design = 'SWEFVFluxKernel.md SWEFVWallBC.md'
+
+  [ritter_fv]
+    requirement = 'The system shall converge in the L1 norm of the water depth and the momentum to the exact solution of a dry-bed dam break (Ritter) under mesh and time step refinement, using the finite volume discretization with a'
+    [upwind]
+      type = PythonUnitTest
+      input = test.py
+      test_case = TestRitterDamBreakFV.testUpwind
+      required_python_packages = 'pandas numpy'
+      capabilities = 'installation_type=in_tree'
+      max_threads = 1
+      detail = 'first-order upwind reconstruction, and'
+    []
+    [venkatakrishnan]
+      type = PythonUnitTest
+      input = test.py
+      test_case = TestRitterDamBreakFV.testVenkatakrishnan
+      required_python_packages = 'pandas numpy'
+      capabilities = 'installation_type=in_tree'
+      max_threads = 1
+      detail = 'Venkatakrishnan-limited linear reconstruction.'
+    []
+  []
+[]

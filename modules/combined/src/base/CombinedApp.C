@@ -34,6 +34,7 @@
 #include "RdgApp.h"
 #include "ReactorApp.h"
 #include "ScalarTransportApp.h"
+#include "ShallowWaterApp.h"
 #include "ShiftedBoundaryMethodApp.h"
 #include "SolidMechanicsApp.h"
 #include "SolidPropertiesApp.h"
@@ -89,6 +90,7 @@ CombinedApp::registerApps()
   RdgApp::registerApps();
   ReactorApp::registerApps();
   ScalarTransportApp::registerApps();
+  ShallowWaterApp::registerApps();
   ShiftedBoundaryMethodApp::registerApps();
   SolidMechanicsApp::registerApps();
   SolidPropertiesApp::registerApps();
@@ -124,6 +126,7 @@ CombinedApp::registerAll(Factory & f, ActionFactory & af, Syntax & s)
   RdgApp::registerAll(f, af, s);
   ReactorApp::registerAll(f, af, s);
   ScalarTransportApp::registerAll(f, af, s);
+  ShallowWaterApp::registerAll(f, af, s);
   ShiftedBoundaryMethodApp::registerAll(f, af, s);
   SolidMechanicsApp::registerAll(f, af, s);
   SolidPropertiesApp::registerAll(f, af, s);
