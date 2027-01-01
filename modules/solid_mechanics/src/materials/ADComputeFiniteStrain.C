@@ -19,6 +19,26 @@
 registerMooseObject("SolidMechanicsApp", ADComputeFiniteStrain);
 registerMooseObject("SolidMechanicsApp", ADSymmetricFiniteStrain);
 
+namespace
+{
+// Divided differences (f(a) - f(b)) / (a - b) of f = log and f = pow(., p), written with
+// d = (a - b) / b so that they keep full precision when a and b are close; f'(b) when a == b.
+Real
+logDividedDifference(const Real a, const Real b)
+{
+  const Real d = (a - b) / b;
+  return d == 0.0 ? 1.0 / b : std::log1p(d) / (b * d);
+}
+
+Real
+powDividedDifference(const Real a, const Real b, const Real p)
+{
+  const Real d = (a - b) / b;
+  return d == 0.0 ? p * std::pow(b, p - 1.0)
+                  : std::pow(b, p - 1.0) * std::expm1(p * std::log1p(d)) / d;
+}
+}
+
 template <typename R2, typename R4>
 MooseEnum
 ADComputeFiniteStrainTempl<R2, R4>::decompositionType()
@@ -214,18 +234,37 @@ ADComputeFiniteStrainTempl<R2, R4>::computeQpIncrements(ADR2 & total_strain_incr
 
     case DecompMethod::EigenSolution:
     {
-      // Add a small perturbation to F for the case when F=I, which occurs with no deformation,
-      // which commonly occurs in initialization. The perturbation to F does not affect the computed
-      // stress, but prevents a singularity in the AD-computed material Jacobian.
-      if (this->_fe_problem.currentlyComputingJacobian() &&
-          _Fhat[_qp] == ADRankTwoTensor::Identity())
-        _Fhat[_qp] +=
-            ADRankTwoTensor(0.0, 5.0e-13, 5.0e-13, 5.0e-13, 0.0, 5.0e-13, 5.0e-13, 5.0e-13, 0.0);
+      // Strain increment log(Uhat) = log(Chat) / 2 and rotation increment Fhat Chat^(-1/2), with
+      // Chat = Fhat^T Fhat = Q diag(lambda) Q^T. Values and eigenvectors come from the value of
+      // Chat. The derivative of an isotropic tensor function f(Chat) is
+      // (Q^T df Q)_ab = f[lambda_a, lambda_b] (Q^T dChat Q)_ab, with the divided differences
+      // f[a, b] above. This is the formula of MathUtils::dlog and MathUtils::dpow, with divided
+      // differences that stay accurate for close eigenvalues. It does not differentiate the
+      // eigenvectors, which have no derivative at repeated eigenvalues, e.g. at Fhat = I or under
+      // isotropic expansion.
+      const auto Chat = ADRankTwoTensor::transposeTimes(_Fhat[_qp]);
+      std::vector<Real> lambda;
+      RankTwoTensor Q;
+      MetaPhysicL::raw_value(Chat).symmetricEigenvaluesEigenvectors(lambda, Q);
 
-      FADR2 Chat = ADR2::transposeTimes(_Fhat[_qp]);
-      FADR2 Uhat = MathUtils::sqrt(Chat);
-      rotation_increment = _Fhat[_qp] * Uhat.inverse().template get<ADRankTwoTensor>();
-      total_strain_increment = MathUtils::log(Uhat).template get<ADR2>();
+      const ADRankTwoTensor Chat_Q = Q.transpose() * Chat * Q;
+      ADRankTwoTensor log_Chat_Q, inv_sqrt_Chat_Q;
+      for (const auto a : make_range(3))
+        for (const auto b : make_range(3))
+        {
+          // zero value, derivative of (Q^T Chat Q)_ab
+          const auto dChat_Q = Chat_Q(a, b) - MetaPhysicL::raw_value(Chat_Q(a, b));
+          log_Chat_Q(a, b) = logDividedDifference(lambda[a], lambda[b]) * dChat_Q;
+          inv_sqrt_Chat_Q(a, b) = powDividedDifference(lambda[a], lambda[b], -0.5) * dChat_Q;
+        }
+      for (const auto a : make_range(3))
+      {
+        log_Chat_Q(a, a) += std::log(lambda[a]);
+        inv_sqrt_Chat_Q(a, a) += 1.0 / std::sqrt(lambda[a]);
+      }
+
+      total_strain_increment = ADR2(0.5 * Q * log_Chat_Q * Q.transpose());
+      rotation_increment = _Fhat[_qp] * Q * inv_sqrt_Chat_Q * Q.transpose();
       break;
     }
 
