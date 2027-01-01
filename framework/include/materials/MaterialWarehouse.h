@@ -37,6 +37,9 @@ public:
    */
   virtual void initialSetup(THREAD_ID tid = 0) const override;
   virtual void timestepSetup(THREAD_ID tid = 0) const override;
+  /// For execution flags without a dedicated setup method, call customSetup on all active
+  /// materials, including face and neighbor copies.
+  virtual void customSetup(const ExecFlagType & exec_type, THREAD_ID tid = 0) const override;
   virtual void subdomainSetup(THREAD_ID tid = 0) const override;
   virtual void subdomainSetup(SubdomainID id, THREAD_ID tid = 0) const override;
   virtual void neighborSubdomainSetup(THREAD_ID tid = 0) const;
@@ -55,6 +58,7 @@ public:
 
   /**
    * A special method unique to this class for adding Block, Neighbor, and Face material objects.
+   * Null pointers are skipped, since a boundary material may have only a neighbor copy.
    */
   void addObjects(std::shared_ptr<MaterialBase> block,
                   std::shared_ptr<MaterialBase> neighbor,

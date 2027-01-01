@@ -122,7 +122,8 @@ ComputeElemAuxBcsThread<AuxKernelType>::operator()(const ConstBndElemRange & ran
           if (compute_interface)
           {
             _fe_problem.reinitNeighbor(elem, side, _tid);
-            _fe_problem.reinitMaterialsNeighbor(neighbor->subdomain_id(), _tid);
+            _fe_problem.reinitMaterialsNeighborOnBoundary(
+                boundary_id, neighbor->subdomain_id(), _tid);
             _fe_problem.reinitMaterialsInterface(boundary_id, _tid);
           }
         }

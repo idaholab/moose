@@ -1,0 +1,117 @@
+[Tests]
+  issues = '#34802'
+  design = 'syntax/Materials/index.md'
+
+  [coupled]
+    type = CSVDiff
+    input = coupled.i
+    csvdiff = coupled_out.csv
+    requirement = 'The system shall evaluate a boundary material using the coupled variable on each side of an interface and make both values available to an interface material.'
+  []
+  [block_override]
+    type = CSVDiff
+    input = coupled.i
+    csvdiff = coupled_out.csv
+    cli_args = 'Materials/volume/type=ADGenericConstantMaterial Materials/volume/prop_names=coefficient Materials/volume/prop_values=10'
+    requirement = 'The system shall allow a boundary material evaluated on both sides of an interface to override a block material supplying the same property.'
+  []
+  [block_dependency]
+    type = CSVDiff
+    input = block_dependency.i
+    csvdiff = block_dependency_out.csv
+    # InterfaceQpUserObjectBase does not join per-thread QP values.
+    max_threads = 1
+    requirement = 'The system shall evaluate a block material on the neighbor face when a neighbor boundary material needs its property for an interface user object.'
+  []
+  [stateful]
+    type = CSVDiff
+    input = stateful.i
+    csvdiff = stateful_out.csv
+    # InterfaceQpUserObjectBase does not join per-thread QP values.
+    max_threads = 1
+    requirement = 'The system shall maintain independent material histories on the two sides of an internal sideset and evaluate the materials required by an interface user object on each side.'
+  []
+  [discrete]
+    type = CSVDiff
+    input = discrete.i
+    csvdiff = discrete_out.csv
+    max_threads = 1
+    requirement = 'The system shall allow a material on the neighbor side of an interface to invoke a discrete material on that side by name.'
+  []
+  [discrete_both]
+    type = CSVDiff
+    input = discrete.i
+    cli_args = 'Materials/equation_neighbor/boundary_side=both Materials/root/boundary_side=both'
+    csvdiff = discrete_out.csv
+    # Finish both recovery steps before reusing the same CSV and checkpoint files.
+    prereq = discrete
+    max_threads = 1
+    requirement = 'The system shall use the same input name to retrieve the discrete material on each side of an interface when both sides are selected.'
+  []
+  [missing_discrete]
+    type = RunException
+    input = discrete.i
+    cli_args = 'Materials/root/material=equation'
+    expect_err = 'Unable to locate active neighbor material: equation\.'
+    requirement = 'The system shall reject a missing material name even when a neighbor-only material has that name followed by _neighbor.'
+  []
+  [exterior]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/unused/boundary=right'
+    expect_err = 'The neighbor and both options require an internal sideset'
+    requirement = 'The system shall reject a neighbor material on an exterior boundary.'
+  []
+  [no_boundary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/extra/type=StatefulMaterial Materials/extra/block=0 Materials/extra/boundary_side=both'
+    expect_err = 'A boundary restriction is required to select a side'
+    requirement = 'The system shall reject a boundary side selection without a boundary restriction.'
+  []
+  [missing_primary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/inactive=primary'
+    expect_err = "is not defined on boundary"
+    requirement = 'The system shall report a missing primary property even if a neighbor material supplies a property with the same name.'
+  []
+  [missing_neighbor]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/inactive=neighbor'
+    expect_err = "is not defined on the neighbor side of boundary"
+    requirement = 'The system shall report a missing neighbor property even if a primary material supplies a property with the same name.'
+  []
+  [duplicate_primary]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/neighbor/boundary_side=both'
+    expect_err = "Multiple materials supply primary property 'diffusivity'"
+    requirement = 'The system shall reject a material evaluated on both sides if another material already supplies the same property on the primary side.'
+  []
+  [duplicate_neighbor]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Materials/primary/boundary_side=both'
+    expect_err = "Multiple materials supply neighbor property 'diffusivity'"
+    requirement = 'The system shall reject multiple materials supplying the same neighbor property on the same sideset.'
+  []
+  [adaptive_history]
+    type = RunException
+    input = stateful.i
+    cli_args = 'Adaptivity/steps=1'
+    expect_err = 'Stateful neighbor boundary materials require a fixed, conforming interface'
+    capabilities = 'amr'
+    requirement = 'The system shall reject adaptive mesh refinement with stateful neighbor boundary materials.'
+  []
+  [debug]
+    type = RunApp
+    input = stateful.i
+    max_threads = 1
+    cli_args = 'Debug/show_material_props=true Debug/show_boundary_restriction_groups=true Outputs/file_base=debug'
+    expect_out = "(?=[\s\S]*Active Neighboring Materials:[\s\S]*Boundary: interface[\s\S]*Material Name:\s+neighbor)"
+                 "[\s\S]*Boundary-Restriction Groups[\s\S]*StatefulMaterial/neighbor"
+    requirement = 'The system shall list neighbor-only boundary materials in the material and boundary restriction debug output.'
+  []
+[]

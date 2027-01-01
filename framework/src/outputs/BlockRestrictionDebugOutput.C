@@ -601,7 +601,13 @@ BlockRestrictionDebugOutput::printBoundaryRestrictionGroups() const
   addWarehouseBoundaryRestrictionObjects(
       groups, _problem_ptr->getInitialConditionWarehouse(), false);
   addWarehouseBoundaryRestrictionObjects(groups, _nl.getConstraintWarehouse(), false);
-  addWarehouseBoundaryRestrictionObjects(groups, _problem_ptr->getMaterialWarehouse(), false);
+  const auto & materials = _problem_ptr->getMaterialWarehouse();
+  addWarehouseBoundaryRestrictionObjects(groups, materials, false);
+  // A neighbor-only material has no primary object in the aggregate warehouse.
+  for (const auto & material : materials[Moose::NEIGHBOR_MATERIAL_DATA].getObjects())
+    if (material->boundaryRestricted() &&
+        material->getParam<MooseEnum>("boundary_side") == "neighbor")
+      addBoundaryRestrictionObject(groups, *material, false);
 
   std::stringstream out;
   for (const auto & group : groups)

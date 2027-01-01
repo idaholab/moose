@@ -17,6 +17,12 @@ Material::validParams()
   InputParameters params = MaterialBase::validParams();
   params += MaterialPropertyInterface::validParams();
   params.addParam<MooseEnum>(
+      "boundary_side",
+      MooseEnum("primary neighbor both", "primary"),
+      "Side of the boundary on which to evaluate this material. The primary side carries the "
+      "boundary ID. The neighbor and both options require an internal sideset. "
+      "This parameter does not apply to block-restricted materials.");
+  params.addParam<MooseEnum>(
       "constant_on",
       MooseEnum(getConstantTypeEnumOptions(), "none"),
       "When ELEMENT, MOOSE will only call computeQpProperties() for the 0th "
@@ -45,6 +51,9 @@ Material::Material(const InputParameters & parameters)
     _constant_option(computeConstantOption()),
     _ghostable(true)
 {
+  if (!boundaryRestricted() && isParamSetByUser("boundary_side"))
+    paramError("boundary_side", "A boundary restriction is required to select a side.");
+
   // 1. Fill in the MooseVariable dependencies
   // 2. For ghost calculations we need to check and see whether this has any finite element
   // variables. If it does, then this material doesn't support ghost calculations

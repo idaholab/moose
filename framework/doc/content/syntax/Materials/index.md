@@ -249,19 +249,124 @@ Please refer to the [syntax page for FunctorMaterials](FunctorMaterials/index.md
 
 ### Evaluation of Material Properties on Element Faces id=evaluation-of-material-properties-on-element-faces
 
-MOOSE creates three copies of a *non-boundary restricted* material for evaluations on quadrature points of elements, element faces on both the current element side and the neighboring element side.
-The name of the element interior material is the material name from the input file, while the name of the element face material is the material name appended with `_face` and the name of the neighbor face material is the material name appended with `_neighbor`.
-The element material can be identified in a material with its member variable `_bnd=false`.
-The other two copies have `_bnd=true`.
-The element face material and neighbor face material differentiate with each other by the value of another member variable `_neighbor`.
-If a material declares multiple material properties and some of them are not needed on element faces, users can switch off their declaration and evaluation based on member variable `_bnd`.
+In a discontinuous Galerkin (DG) method, the numerical flux may require material properties
+on both sides of nearly every internal face. A continuous Galerkin (CG) formulation with
+interface terms may require certain material properties only on selected internal sidesets.
+For example, in a cohesive zone model, the displacement can be continuous within each grain
+and discontinuous across grain boundaries.
+
+An *internal side* is a face shared by two neighboring elements. An *internal sideset* is a
+collection of internal sides identified by a boundary ID. Let $\mathcal{F}_h^{\mathrm{int}}$
+denote the set of all internal faces of a mesh $\mathcal{T}_h$. An internal sideset
+$\mathcal{F}_h^\Gamma$ satisfies
+
+!equation
+\mathcal{F}_h^\Gamma \subseteq \mathcal{F}_h^{\mathrm{int}}.
+
+A [DGKernel](syntax/DGKernels/index.md) and an [InterfaceKernel](syntax/InterfaceKernels/index.md)
+can act on the same face. For the interface kernel, the element side carrying the boundary ID
+is the *primary* side. The DG kernel may visit the face with the element and neighbor reversed.
+
+The following sections describe standard finite element materials evaluated on the CPU.
+
+#### Block-restricted materials
+
+A block-restricted material can supply properties in the interior and on the faces of elements
+in the selected blocks. For a material named `material` in the input file, MOOSE creates
+three copies that evaluate properties at the corresponding quadrature points.
+
+| Material copy | Evaluation location | `_bnd` | `_neighbor` |
+| :- | :- | :- | :- |
+| `material` | Element interior | `false` | `false` |
+| `material_face` | Element face | `true` | `false` |
+| `material_neighbor` | Neighbor face | `true` | `true` |
+
+For properties needed only in the element interior, guard their declaration and computation
+with `if (!_bnd)`.
+
+#### Boundary-restricted materials id=boundary-materials-on-internal-sidesets
+
+A material restricted by [!param](/Materials/ADParsedMaterial/boundary) supplies properties
+only on the specified sidesets. MOOSE creates a copy for each requested side and no volume
+copy. The `neighbor` and `both` options require an internal sideset.
+
+| [!param](/Materials/ADParsedMaterial/boundary_side) | Primary side | Neighbor side |
+| :- | :- | :- |
+| `primary` (default) | Yes | No |
+| `neighbor` | No | Yes |
+| `both` | Yes | Yes |
+
+In this example, the gas side carries the boundary ID. The solid reaction rate uses the value of
+`w` on the neighboring solid element.
+
+!listing test/tests/interfacekernels/nonconforming/fine_primary.i block=Materials/solid_rate
+
+#### Material property access and storage
+
+`DGKernel` and `InterfaceKernel` use the same accessors and storage on each side. They differ
+in which materials MOOSE evaluates during reinitialization. The table lists the accessors for
+non-AD properties and the corresponding `MaterialPropertyStorage` members of `FEProblemBase`.
+
+| Consumer | Evaluation location | Material provider | Accessor | Storage |
+| :- | :- | :- | :- | :- |
+| `Kernel` | Element interior | Block-restricted | `getMaterialProperty` | `_material_props` |
+| `IntegratedBC` | Element face | Block- or boundary-restricted | `getMaterialProperty` | `_bnd_material_props` |
+| `DGKernel` | Element face | Block-restricted | `getMaterialProperty` | `_bnd_material_props` |
+| `DGKernel` | Neighbor face | Block-restricted | `getNeighborMaterialProperty` | `_neighbor_material_props` |
+| `InterfaceKernel` | Primary face | Block- or boundary-restricted | `getMaterialProperty` | `_bnd_material_props` |
+| `InterfaceKernel` | Neighbor face | Block- or boundary-restricted | `getNeighborMaterialProperty` | `_neighbor_material_props` |
+| `InterfaceKernel` | Interface | `InterfaceMaterial` | `getMaterialProperty` | `_bnd_material_props` |
+
+Each `MaterialPropertyStorage` maintains stateful properties and provides one `MaterialData`
+object per thread. A material declares a property and a consumer obtains a reference to it
+through the same `MaterialData` object. Reinitialization fills in the values at the current
+quadrature points.
+
+Objects such as [DomainUserObject](syntax/UserObjects/index.md#domain-user-object-side-execution)
+use `ThreeMaterialPropertyInterface` to access all three locations. They use `getMaterialProperty`
+for the element interior, `getFaceMaterialProperty` for the element face, and
+`getNeighborMaterialProperty` for the neighbor face.
+
+#### Material evaluation on internal sides and sidesets
+
+For a DG kernel, MOOSE evaluates only block-restricted materials on both sides of the face,
+even when the face belongs to a sideset. For an interface kernel, MOOSE evaluates the
+block-restricted materials on each side before the boundary-restricted materials for that
+side. A boundary-restricted material can therefore depend on a block-restricted material
+on the same side. If both materials compute a property with the same name on that side,
+the boundary-restricted value takes precedence during interface evaluation.
+
+For example, suppose the two kernels use the same orientation. Block-restricted materials
+supply a stateless property `k` with values 10 on the primary face and 20 on the neighbor face.
+Now add a [GenericConstantMaterial](GenericConstantMaterial.md) on the sideset that supplies
+`k = 200` with [!param](/Materials/GenericConstantMaterial/boundary_side) set to `neighbor`.
+Only the interface kernel reads the new neighbor value.
+
+| Consumer | Accessor | Without the boundary material | With the boundary material |
+| :- | :- | -: | -: |
+| `DGKernel` | `getMaterialProperty<Real>("k")` | 10 | 10 |
+| `DGKernel` | `getNeighborMaterialProperty<Real>("k")` | 20 | 20 |
+| `InterfaceKernel` | `getMaterialProperty<Real>("k")` | 10 | 10 |
+| `InterfaceKernel` | `getNeighborMaterialProperty<Real>("k")` | 20 | 200 |
+
+#### Stateful properties on faces
+
+The primary and neighbor faces use separate storage and can maintain independent histories.
+Within each storage, block- and boundary-restricted materials share the history of a given
+property on the same element and local side, regardless of the boundary ID.
+Use distinct property names for independent values or histories on the same side.
+Stateful boundary-restricted materials on the neighbor side require a fixed, conforming interface.
 
 ### Interface Material Objects id=interface-material-objects
 
-MOOSE allows a material to be defined on an internal boundary of a mesh with a specific material type `InterfaceMaterial`.
-Material properties declared in interface materials are available on both sides of the boundary.
-Interface materials allows users to evaluate the properties on element faces based on quantities on both sides of the element face.
-Interface materials are often used along with [InterfaceKernel](syntax/InterfaceKernels/index.md).
+Set [!param](/Materials/ADParsedMaterial/boundary_side) to `both` to evaluate a constitutive
+model independently on each side. The two copies use the same property names but each uses
+its own side's inputs.
+
+Use an `InterfaceMaterial` to compute a quantity that depends on both sides, such as a cohesive
+traction computed from the displacement jump. MOOSE evaluates the `InterfaceMaterial` after
+the materials on both sides. An interface kernel reads the resulting property with
+`getMaterialProperty`.
 
 ### Discrete Material Objects
 

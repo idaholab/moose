@@ -1252,22 +1252,22 @@ public:
                                 const std::deque<MaterialBase *> * const reinit_mats = nullptr);
 
   /**
-   * reinit materials on neighbor element (usually faces) on a boundary (internal or external)
-   * This specific routine helps us not reinit when don't need to
-   * @param boundary_id The boundary on which the face belongs
-   * @param blk_id The block id to which the element (who owns the face) belong
+   * Reinit materials on the neighbor face only when side properties are needed.
+   * @param boundary_id The boundary ID on the primary face
+   * @param blk_id The block ID of the neighbor element
    * @param tid The thread id
    * @param swap_stateful Whether to swap stateful material properties between \p MaterialData and
    * \p MaterialPropertyStorage
-   * @param reinit_mats specific list of materials to reinit. Used notably in the context of mortar
-   * with stateful elements
+   * @param reinit_block_mats Optional list of block-restricted materials to reinit
+   * @param reinit_boundary_mats Optional list of boundary-restricted materials to reinit
    */
-  void
-  reinitMaterialsNeighborOnBoundary(const BoundaryID boundary_id,
-                                    const SubdomainID blk_id,
-                                    const THREAD_ID tid,
-                                    const bool swap_stateful = true,
-                                    const std::deque<MaterialBase *> * const reinit_mats = nullptr);
+  void reinitMaterialsNeighborOnBoundary(
+      const BoundaryID boundary_id,
+      const SubdomainID blk_id,
+      const THREAD_ID tid,
+      const bool swap_stateful = true,
+      const std::deque<MaterialBase *> * const reinit_block_mats = nullptr,
+      const std::deque<MaterialBase *> * const reinit_boundary_mats = nullptr);
 
   /**
    * reinit materials on the neighboring element face
@@ -2382,6 +2382,11 @@ public:
    */
   const MooseObjectWarehouse<Function> & getFunctionWarehouse() { return _functions; }
 
+  /// Record a property read from the neighbor of an internal sideset for the integrity check.
+  void storeNeighborDelayedCheckMatProp(const std::string & requestor,
+                                        const BoundaryID boundary_id,
+                                        const std::string & name);
+
   /*
    * Return a reference to the material warehouse of *all* Material objects.
    */
@@ -3342,6 +3347,9 @@ protected:
 #endif
   ///@}
 
+  /// Neighbor requests, indexed by the boundary ID on the primary side.
+  std::map<BoundaryID, std::multimap<std::string, std::string>> _neighbor_mat_prop_requests;
+
   ///@{
   // Indicator Warehouses
   MooseObjectWarehouse<Indicator> _indicators;
@@ -3421,6 +3429,9 @@ protected:
    */
   void checkDependMaterialsHelper(
       const std::map<SubdomainID, std::vector<std::shared_ptr<MaterialBase>>> & materials_map);
+
+  /// Check the sideset geometry and the properties available on each side of an interface.
+  void checkInterfaceMaterials();
 
   /// Verify that there are no element type/coordinate type conflicts
   void checkCoordinateSystems();

@@ -95,6 +95,12 @@ MaterialPropertyDebugOutput::printMaterialMap() const
     }
   }
 
+  for (const auto & [id, objects] : warehouse[Moose::NEIGHBOR_MATERIAL_DATA].getBoundaryObjects())
+  {
+    active_neighbor << "    Boundary: " << mesh.getBoundaryName(id) << " (" << id << ")\n";
+    printMaterialProperties(active_neighbor, objects);
+  }
+
   // Active boundary materials
   {
     const auto & objects = warehouse.getBoundaryObjects();
