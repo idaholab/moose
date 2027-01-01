@@ -241,7 +241,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletConstantBC)
   InputParameters bc_params = _factory.getValidParams("MFEMVectorComponentDirichletBC");
   bc_params.set<VariableName>("variable") = "test_variable_name";
   bc_params.set<MFEMScalarCoefficientName>("coefficient") = "2.";
-  bc_params.set<unsigned int>("component") = 1;
+  bc_params.set<int>("component") = 1;
   bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
   auto & essential_bc =
       addObject<MFEMVectorComponentDirichletBC>("MFEMVectorComponentDirichletBC", "bc1", bc_params);
@@ -277,7 +277,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorComponentDirichletBC)
   InputParameters bc_params = _factory.getValidParams("MFEMVectorComponentDirichletBC");
   bc_params.set<VariableName>("variable") = "test_variable_name";
   bc_params.set<MFEMScalarCoefficientName>("coefficient") = "func1";
-  bc_params.set<unsigned int>("component") = 2;
+  bc_params.set<int>("component") = 2;
   bc_params.set<std::vector<BoundaryName>>("boundary") = {"1"};
   auto & essential_bc =
       addObject<MFEMVectorComponentDirichletBC>("MFEMVectorComponentDirichletBC", "bc1", bc_params);

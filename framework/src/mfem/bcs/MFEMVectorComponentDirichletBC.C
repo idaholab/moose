@@ -16,20 +16,16 @@ registerMooseObject("MooseApp", MFEMVectorComponentDirichletBC);
 InputParameters
 MFEMVectorComponentDirichletBC::validParams()
 {
-  InputParameters params = MFEMEssentialBC::validParams();
+  InputParameters params = MFEMScalarDirichletBC::validParams();
   params.addClassDescription(
       "Applies a Dirichlet condition to a single component of a vector variable.");
-  params.addRequiredParam<MFEMScalarCoefficientName>(
-      "coefficient", "The coefficient setting the values on the essential boundary");
-  params.addRequiredParam<unsigned int>("component",
-                                        "Vector component constrained by this BC (0-indexed).");
+  params.addRequiredRangeCheckedParam<int>(
+      "component", "component>=0", "Vector component constrained by this BC.");
   return params;
 }
 
 MFEMVectorComponentDirichletBC::MFEMVectorComponentDirichletBC(const InputParameters & parameters)
-  : MFEMEssentialBC(parameters),
-    _coef(getScalarCoefficient("coefficient")),
-    _component(getParam<unsigned int>("component"))
+  : MFEMScalarDirichletBC(parameters), _component(getParam<int>("component"))
 {
 }
 

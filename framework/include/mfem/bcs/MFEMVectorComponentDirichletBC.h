@@ -11,12 +11,12 @@
 
 #pragma once
 
-#include "MFEMEssentialBC.h"
+#include "MFEMScalarDirichletBC.h"
 
 /**
  * Applies a Dirichlet condition to a single component of a vector variable.
  */
-class MFEMVectorComponentDirichletBC : public MFEMEssentialBC
+class MFEMVectorComponentDirichletBC : public MFEMScalarDirichletBC
 {
 public:
   static InputParameters validParams();
@@ -28,11 +28,8 @@ public:
   int getComponent() const override { return static_cast<int>(_component); }
 
 protected:
-  /// Coefficient setting the values on the essential boundary
-  mfem::Coefficient & _coef;
-
   /// Vector component constrained by this BC
-  const unsigned int _component;
+  const int _component;
 };
 
 #endif
