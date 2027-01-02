@@ -128,6 +128,9 @@ class TestMMS(unittest.TestCase):
         self.assertIn("symbol_names = 'a k'", n)
         self.assertIn("symbol_values = '42 1.0'", n)
 
+
+class TestFParserPrinter(unittest.TestCase):
+
     def testRelationalConditions(self):
         x, y = Symbol("x"), Symbol("y")
 

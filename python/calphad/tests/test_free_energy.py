@@ -216,11 +216,11 @@ def _parse_material_blocks(text):
     current = None
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("[./") and stripped.endswith("]"):
-            current = stripped[3:-1]
-            blocks[current] = {}
-        elif stripped == "[../]":
+        if stripped == "[]":
             current = None
+        elif stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped[1:-1]
+            blocks[current] = {}
         elif current is not None and "=" in stripped:
             key, value = stripped.split("=", 1)
             blocks[current][key.strip()] = value.strip().strip("'")
@@ -305,6 +305,21 @@ class TestFreeEnergyFormatting(unittest.TestCase):
         self.assertNotIn("args", params)
         self.assertNotIn("function", params)
 
+    def testPhaseNameSanitized(self):
+        # A phase name may contain characters FParser rejects in an identifier, and
+        # the property name is referenced from downstream FParser expressions
+        block = free_energy.format_material_block("BCC-A2", "-10.0*T", ["T"])
+        blocks = _parse_material_blocks(block)
+        self.assertEqual(list(blocks.keys()), ["F_BCC_A2"])
+        self.assertEqual(blocks["F_BCC_A2"]["property_name"], "F_BCC_A2")
+
+        # A leading digit is already guarded by the 'F_' prefix
+        blocks = _parse_material_blocks(
+            free_energy.format_material_block("2PHASE", "-10.0*T", ["T"])
+        )
+        self.assertEqual(list(blocks.keys()), ["F_2PHASE"])
+        self.assertRegex(blocks["F_2PHASE"]["property_name"], _FPARSER_IDENT_RE)
+
     def testMainMissingArgs(self):
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -366,6 +381,8 @@ class TestFreeEnergyPycalphad(unittest.TestCase):
     def _assertValidBlock(self, params, expected_property):
         self.assertEqual(params["type"], "DerivativeParsedMaterial")
         self.assertEqual(params["property_name"], expected_property)
+        # Downstream materials name this property inside an FParser expression
+        self.assertRegex(params["property_name"], _FPARSER_IDENT_RE)
         self.assertIn("expression", params)
         self.assertIn("coupled_variables", params)
         self.assertNotIn("args", params)
@@ -428,6 +445,13 @@ class TestFreeEnergyPycalphad(unittest.TestCase):
                         "%s_0B" % phase: y_b,
                     }
                     actual_gm = _eval_fparser(params["expression"], env)
+                    # Both sides evaluate the same algebraic form in double precision
+                    # but group the terms differently, so only rounding separates
+                    # them. The relative part (1e-10, three decades above the 1e-16
+                    # machine epsilon) covers the Gibbs energies of order 1e4 J/mol
+                    # produced here; the absolute floor keeps the check meaningful
+                    # where the energy passes through zero and the relative bound
+                    # would collapse.
                     self.assertAlmostEqual(
                         actual_gm,
                         expected_gm,
@@ -441,16 +465,17 @@ class TestFreeEnergyPycalphad(unittest.TestCase):
         )
         self.assertEqual(
             set(blocks.keys()),
-            {"F_IONIC_LIQ", "F_BCC-A2", "F_2PHASE"},
+            {"F_IONIC_LIQ", "F_BCC_A2", "F_2PHASE"},
         )
         self._assertValidBlock(blocks["F_IONIC_LIQ"], "F_IONIC_LIQ")
         self.assertEqual(
             blocks["F_IONIC_LIQ"]["coupled_variables"],
             "P T IONIC_LIQ_0FE_POS2 IONIC_LIQ_1O_NEG2",
         )
-        self._assertValidBlock(blocks["F_BCC-A2"], "F_BCC-A2")
+        # The database phase is named BCC-A2; '-' is not valid in a property name
+        self._assertValidBlock(blocks["F_BCC_A2"], "F_BCC_A2")
         self.assertEqual(
-            blocks["F_BCC-A2"]["coupled_variables"],
+            blocks["F_BCC_A2"]["coupled_variables"],
             "T BCC_A2_0FE BCC_A2_0VA",
         )
         self._assertValidBlock(blocks["F_2PHASE"], "F_2PHASE")

@@ -48,7 +48,15 @@
   [evaluate]
     type = PythonUnitTest
     input = test_mms.py
+    test_case = TestMMS
     requirement = "The system shall include a tool for computing forcing functions for the method of manufactured solutions."
+    required_python_packages = 'sympy'
+  []
+  [fparser_relational]
+    type = PythonUnitTest
+    input = test_mms.py
+    test_case = TestFParserPrinter
+    requirement = "The system shall print relational and boolean operators in symbolic expressions using function parser syntax."
     required_python_packages = 'sympy'
   []
 []

@@ -29,10 +29,14 @@ if _MMS_DIR not in sys.path:
 from fparser import fparser
 
 
+def sanitize_identifier(raw):
+    """Replace every character FParser does not accept in an identifier with '_'."""
+    return re.sub(r"[^0-9A-Za-z_]", "_", raw)
+
+
 def site_fraction_name(phase_name, sublattice_index, species_name):
     """Build an FParser-valid identifier for a pycalphad site fraction."""
-    raw = "%s_%s%s" % (phase_name, sublattice_index, species_name)
-    name = re.sub(r"[^0-9A-Za-z_]", "_", raw)
+    name = sanitize_identifier("%s_%s%s" % (phase_name, sublattice_index, species_name))
     if not name or name[0].isdigit():
         name = "Y_" + name
     return name
@@ -76,14 +80,20 @@ def rename_variables(ast, variables, site_fraction_cls=None, symbol_cls=None):
 
 
 def format_material_block(phase, expression, variables):
-    """Format a MOOSE DerivativeParsedMaterial input block for a phase."""
+    """Format a MOOSE DerivativeParsedMaterial input block for a phase.
+
+    The phase name is sanitized because the exported property name is referenced from
+    FParser expressions in downstream materials, where it becomes a variable name in
+    the parsed expression. A character such as '-' would parse as an operator there.
+    """
+    name = "F_" + sanitize_identifier(phase)
     lines = [
-        "  [./F_%s]" % phase,
+        "  [%s]" % name,
         "    type = DerivativeParsedMaterial",
-        "    property_name = F_%s" % phase,
+        "    property_name = %s" % name,
         "    expression = '%s'" % expression,
         "    coupled_variables = '%s'" % " ".join(variables),
-        "  [../]",
+        "  []",
     ]
     return "\n".join(lines)
 
@@ -115,7 +125,7 @@ def main(argv=None):
             "Generate MOOSE input blocks for free energies from a supplied thermodynamic"
         )
         print("database (.tdb) file. Further documentation can be found at")
-        print("moose/modules/doc/content/python/CALPHAD_free_energies.md")
+        print("moose/python/doc/content/python/CALPHAD_free_energies.md")
         return 1
 
     from pycalphad import Database
