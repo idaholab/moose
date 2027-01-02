@@ -188,13 +188,20 @@ def git_authors(loc=None):
     Inputs:
       loc: File/directory to consider
     """
+    loc = loc or os.getcwd()
     if not os.path.exists(loc):
         raise OSError(
             "The supplied location must be a file or directory: {}".format(loc)
         )
-    loc = loc or os.getcwd()
+    abs_loc = os.path.abspath(loc)
+    cwd = abs_loc if os.path.isdir(abs_loc) else os.path.dirname(abs_loc)
+    target = "." if os.path.isdir(abs_loc) else os.path.basename(abs_loc)
+    # Explicit revision is required: when stdin is not a TTY (e.g. invoked from a
+    # subprocess), git shortlog without a revision reads from stdin instead of HEAD.
     out = mooseutils.check_output(
-        ["git", "shortlog", "-n", "-c", "-s", "--", loc], encoding="utf-8"
+        ["git", "shortlog", "-n", "-c", "-s", "HEAD", "--", target],
+        cwd=cwd,
+        encoding="utf-8",
     )
     names = list()
     for match in re.finditer(r"^\s*\d+\s*(?P<name>.*?)$", out, flags=re.MULTILINE):
@@ -224,7 +231,7 @@ def git_lines(filename, blank=False):
     return counts
 
 
-def git_committers(loc=os.getcwd(), *args):
+def git_committers(loc=None, *args):
     """
     Return the number of commits per author given a location
 
@@ -232,17 +239,24 @@ def git_committers(loc=os.getcwd(), *args):
        loc[str]: Filename/directory to consider
        args: Appended to 'git shortlog -s' command (e.g., '--merges', '--no-merges', etc.)
     """
+    loc = loc or os.getcwd()
     if not os.path.exists(loc):
         raise OSError(
             "The supplied location must be a file or directory: {}".format(loc)
         )
+    abs_loc = os.path.abspath(loc)
+    cwd = abs_loc if os.path.isdir(abs_loc) else os.path.dirname(abs_loc)
+    target = "." if os.path.isdir(abs_loc) else os.path.basename(abs_loc)
     cmd = ["git", "shortlog", "-s"]
     for argument in args:
-        cmd += argument
+        if isinstance(argument, (str, bytes)):
+            cmd.append(argument)
+        else:
+            cmd.extend(argument)
     # Explicit revision is required: when stdin is not a TTY (e.g. invoked from a
     # subprocess), git shortlog without a revision reads from stdin instead of HEAD.
-    cmd += ["HEAD", "--", loc]
-    committers = mooseutils.check_output(cmd, encoding="utf-8")
+    cmd += ["HEAD", "--", target]
+    committers = mooseutils.check_output(cmd, cwd=cwd, encoding="utf-8")
     counts = collections.defaultdict(int)
     for line in committers.splitlines():
         items = line.split("\t", 1)

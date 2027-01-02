@@ -62,6 +62,7 @@
   [gitutils]
     type = PythonUnitTest
     input = test_gitutils.py
+    issues = '#11189 #34375 #34376'
     requirement = "The system shall include utilities for executing version control system commands."
   []
   [run_executable]
@@ -87,5 +88,11 @@
     input = test_csvdiff.py
     requirement = "The system shall contain python utilities for reading compared csv files."
     issues = '#20032'
+  []
+  [text_diff]
+    type = PythonUnitTest
+    input = test_text_diff.py
+    issues = '#34374'
+    requirement = "The system shall include a utility for formatting text differences."
   []
 []

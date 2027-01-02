@@ -369,9 +369,9 @@ def text_diff(text, gold):
 
     # Perform diff
     result = list(difflib.ndiff(gold, text))
-    n = len(max(result, key=len))
+    n = len(max(result, key=len)) if result else 0
     msg = "\nThe supplied text differs from the gold as follows:\n{0}\n{1}\n{0}".format(
-        "~" * n, "\n".join(result).encode("utf-8")
+        "~" * n, "\n".join(result)
     )
     return msg
 
