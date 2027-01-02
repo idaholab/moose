@@ -1,0 +1,20 @@
+[Tests]
+  design = 'MFEMVectorComponentDirichletBC.md'
+  issues = '#34830'
+
+  [vector_component_dirichlet]
+    requirement = 'The system shall apply an essential Dirichlet boundary condition to a single '
+                  'component of an MFEM vector variable, leaving the other components untouched, '
+                  'with the boundary value given by'
+    [constant]
+      type = GoogleTest
+      unit_test = MFEMEssentialBCTest.MFEMVectorComponentDirichletConstantBC
+      detail = 'a constant coefficient,'
+    []
+    [function]
+      type = GoogleTest
+      unit_test = MFEMEssentialBCTest.MFEMVectorComponentDirichletBC
+      detail = 'and a function coefficient.'
+    []
+  []
+[]
