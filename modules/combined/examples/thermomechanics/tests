@@ -9,4 +9,14 @@
     design = 'ComputeThermalExpansionEigenstrain.md CylindricalRankTwoAux.md'
     issues = '#6038'
   []
+  [coated_channel_thermomechanics]
+    type = CSVDiff
+    input = 'coated_channel_thermomechanics.i'
+    csvdiff = 'coated_channel_thermomechanics_out.csv'
+    requirement = 'The system shall provide a three-dimensional example coupling heat conduction '
+                   'and solid mechanics to compute the stresses caused by thermal expansion '
+                   'mismatch between a graphite prism and a coolant channel coating.'
+    design = 'coated_channel_thermomechanics.md'
+    issues = '#34834'
+  []
 []
