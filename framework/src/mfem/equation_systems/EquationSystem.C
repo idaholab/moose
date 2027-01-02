@@ -245,7 +245,7 @@ EquationSystem::ApplyEssentialConstraint(const std::string & var_name,
 
       // Append to the global list so we can detect duplicate essential true DoFs below
       mfem::Array<int> ess_tdofs;
-      trial_gf.ParFESpace()->GetEssentialTrueDofs(ess_bdrs, ess_tdofs);
+      trial_gf.ParFESpace()->GetEssentialTrueDofs(ess_bdrs, ess_tdofs, bc->getComponent());
       global_ess_tdofs.Append(ess_tdofs);
     }
 
