@@ -1,0 +1,26 @@
+[Tests]
+  max_time = 100
+  [inherits]
+    type = RunCommand
+    command = 'true'
+  []
+  [overrides]
+    type = RunCommand
+    command = 'true'
+    max_time = 200
+  []
+  [group]
+    command = 'true'
+    max_time = 300
+    [required_from_group]
+      type = RunCommand
+    []
+  []
+  [ordered]
+    prereq = 'inherits overrides'
+    [after]
+      type = RunCommand
+      command = 'true'
+    []
+  []
+[]
