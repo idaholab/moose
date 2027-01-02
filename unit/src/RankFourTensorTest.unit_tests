@@ -1,0 +1,9 @@
+[Tests]
+  issues = '#33415'
+  design = 'Tensors.md'
+  [ADInvSymmDerivatives]
+    type = GoogleTest
+    unit_test = RankFourTensorTest.ADInvSymmDerivatives
+    requirement = 'The system shall preserve automatic differentiation derivatives when computing the symmetric inverse of a fourth-order tensor.'
+  []
+[]
