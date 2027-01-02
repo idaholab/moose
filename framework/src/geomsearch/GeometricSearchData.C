@@ -19,6 +19,7 @@
 #include "libmesh/elem.h"
 #include "libmesh/node.h"
 #include "libmesh/int_range.h"
+#include "libmesh/utility.h"
 
 GeometricSearchData::GeometricSearchData(SubProblem & subproblem, MooseMesh & mesh)
   : _subproblem(subproblem), _mesh(mesh), _first(true), _search_using_point_locator(false)
@@ -378,11 +379,14 @@ GeometricSearchData::updateQuadratureNodes(const BoundaryID secondary_id)
 }
 
 void
-GeometricSearchData::reinitQuadratureNodes(const BoundaryID /*secondary_id*/)
+GeometricSearchData::reinitQuadratureNodes(const BoundaryID secondary_id)
 {
-  // Regenerate the quadrature nodes
-  for (const auto & it : _secondary_to_qsecondary)
-    generateQuadratureNodes(it.first, it.second, /*reiniting=*/true);
+  // Regenerate the quadrature nodes of this boundary only. Regenerating all of them here would add
+  // the nodes of every other quadrature boundary again on each call, since the caller loops over
+  // all the quadrature boundaries.
+  generateQuadratureNodes(secondary_id,
+                          libmesh_map_find(_secondary_to_qsecondary, secondary_id),
+                          /*reiniting=*/true);
 }
 
 void

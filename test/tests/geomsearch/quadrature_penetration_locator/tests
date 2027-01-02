@@ -16,4 +16,29 @@
     group = 'geometric'
     requirement = "The system shall compute the distance between two overlapping boundaries using a constant monomial auxiliary variable in 1D."
   []
+
+  [adaptivity]
+    type = 'CSVDiff'
+    input = 'quadrature_penetration_adaptivity.i'
+    csvdiff = 'quadrature_penetration_adaptivity_out.csv'
+    group = 'geometric'
+    design = 'GeometricSearchData.md'
+    issues = '#34843'
+    requirement = "The system shall regenerate the quadrature nodes of two boundaries that are both "
+                  "searched from their quadrature points when the mesh is adaptively refined."
+  []
+
+  [adaptivity_displaced]
+    type = 'CSVDiff'
+    input = 'quadrature_penetration_adaptivity.i'
+    csvdiff = 'quadrature_penetration_adaptivity_out.csv'
+    prereq = 'adaptivity'
+    cli_args = "GlobalParams/displacements='disp_x disp_y'"
+    group = 'geometric'
+    design = 'GeometricSearchData.md'
+    issues = '#34843'
+    requirement = "The system shall regenerate the quadrature nodes of two boundaries of a displaced "
+                  "mesh that are both searched from their quadrature points when the mesh is "
+                  "adaptively refined."
+  []
 []
