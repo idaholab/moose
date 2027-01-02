@@ -164,6 +164,17 @@ SubChannel1PhaseProblem::validParams()
       "exactly with MUMPS; 'fieldsplit_lu' and 'fieldsplit_ilu' use a multiplicative field split "
       "with one split per field, whose diagonal block is factored exactly or with ILU(0). "
       "'fieldsplit_ilu' is the cheapest per iteration and scales best to large assemblies.");
+  // A fresh factorization converges in one FGMRES iteration and a reused one in a few (2.7 per
+  // solve on the 331-pin case of #34514), while a stale one needs tens (88 on the same case). 10
+  // lies between the two regimes; it was not tuned further. The field splits need far more
+  // iterations per solve, so at this value they are rebuilt for every solve.
+  params.addRangeCheckedParam<unsigned int>(
+      "monolithic_refactor_iterations",
+      10,
+      "monolithic_refactor_iterations > 0",
+      "FGMRES iteration count of a monolithic solve above which the next monolithic solve of the "
+      "block rebuilds the preconditioner. The preconditioner is otherwise kept across monolithic "
+      "solves and time steps.");
   params.addParam<MooseEnum>(
       "interpolation_scheme",
       schemes,
@@ -227,7 +238,7 @@ SubChannel1PhaseProblem::validParams()
       "mass_flow_equation_relaxation pressure_equation_relaxation crossflow_equation_relaxation "
       "mass_flow_relaxation pressure_relaxation crossflow_relaxation monolithic_gmres_restart "
       "monolithic_retry_maxit crossflow_pseudo_time_step crossflow_pseudo_time_damping "
-      "monolithic_preconditioner",
+      "monolithic_preconditioner monolithic_refactor_iterations",
       "Monolithic solver");
   params.addParamNamesToGroup(
       "implicit segregated interpolation_scheme enthalpy_interpolation_scheme", "Solution method");
@@ -283,6 +294,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
     _crossflow_pseudo_time_step(getParam<Real>("crossflow_pseudo_time_step")),
     _crossflow_pseudo_time_damping(getParam<bool>("crossflow_pseudo_time_damping")),
     _monolithic_preconditioner(getParam<MooseEnum>("monolithic_preconditioner")),
+    _monolithic_refactor_iterations(getParam<unsigned int>("monolithic_refactor_iterations")),
     _interpolation_scheme(getParam<MooseEnum>("interpolation_scheme")),
     _enthalpy_interpolation_scheme(isParamValid("enthalpy_interpolation_scheme")
                                        ? getParam<MooseEnum>("enthalpy_interpolation_scheme")
@@ -320,7 +332,8 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
                                           "crossflow_pseudo_time_step",
                                           "crossflow_pseudo_time_damping",
                                           "monolithic_retry_maxit",
-                                          "monolithic_preconditioner"})
+                                          "monolithic_preconditioner",
+                                          "monolithic_refactor_iterations"})
       if (params.isParamSetByUser(relaxation_param))
         paramError(relaxation_param,
                    "The '",
@@ -342,6 +355,7 @@ SubChannel1PhaseProblem::SubChannel1PhaseProblem(const InputParameters & params)
   // NOTE: The four quantities above are 0 for processor_id != 0
   _z_grid = _subchannel_mesh.getZGrid();
   _block_size = _n_cells / _n_blocks;
+  _monolithic_systems.resize(_n_blocks);
   // Pressure drop (lives on subchannel nodes)
   _DP.resize(_n_channels, _n_cells + 1);
   _DP.zero();
@@ -595,6 +609,8 @@ SubChannel1PhaseProblem::cleanUp()
 {
   PetscFunctionBegin;
   // We need to clean up the petsc matrices/vectors
+  for (auto & sys : _monolithic_systems)
+    LibmeshPetscCall(destroyMonolithicSystem(sys));
   // Mass conservation components
   LibmeshPetscCall(MatDestroy(&_mc_sumWij_mat));
   LibmeshPetscCall(VecDestroy(&_Wij_vec));
@@ -646,6 +662,14 @@ SubChannel1PhaseProblem::cleanUp()
   LibmeshPetscCall(VecDestroy(&_hc_sys_h_rhs));
 
   PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+void
+SubChannel1PhaseProblem::restoreSolutions()
+{
+  ExternalProblem::restoreSolutions();
+  for (auto & sys : _monolithic_systems)
+    LibmeshPetscCall(destroyMonolithicSystem(sys));
 }
 
 bool
@@ -2435,6 +2459,117 @@ SubChannel1PhaseProblem::addCrossflowDamping(
 }
 
 PetscErrorCode
+SubChannel1PhaseProblem::createMonolithicMatrix(
+    MonolithicSystem & sys,
+    const std::array<Mat, MonolithicSystem::n_fields * MonolithicSystem::n_fields> & sources,
+    const std::array<Vec, MonolithicSystem::n_fields> & rhs)
+{
+  PetscFunctionBegin;
+  constexpr PetscInt Q = MonolithicSystem::n_fields;
+
+  // The blocks copy the sparsity of the member matrices, which are shared by all axial blocks and
+  // still used after the solve, so the solve relaxes and damps its own copies
+  for (const auto i : make_range(Q * Q))
+    if (sources[i])
+      LibmeshPetscCall(MatDuplicate(sources[i], MAT_COPY_VALUES, &sys.blocks[i]));
+
+  // One set of index sets shared by the matrix rows and columns, the field split, and the blocks of
+  // the solution and right-hand side. PETSc locates matrix blocks by comparing index sets, which is
+  // a pointer comparison when the objects are shared and otherwise expands and sorts them on every
+  // matrix-vector product and preconditioner application. General index sets return their
+  // indices without expanding them.
+  PetscInt n_total = 0;
+  for (const auto f : make_range(Q))
+  {
+    PetscInt n;
+    LibmeshPetscCall(VecGetSize(rhs[f], &n));
+    LibmeshPetscCall(ISCreateStride(PETSC_COMM_SELF, n, n_total, 1, &sys.field_is[f]));
+    LibmeshPetscCall(ISToGeneral(sys.field_is[f]));
+    n_total += n;
+  }
+  LibmeshPetscCall(MatCreateNest(
+      PETSC_COMM_SELF, Q, sys.field_is.data(), Q, sys.field_is.data(), sys.blocks.data(), &sys.A));
+
+  // The Krylov solver works on contiguous vectors; nested vectors make every vector operation and
+  // field-split scatter pack and unpack the blocks.
+  LibmeshPetscCall(createPetscVector(sys.b, n_total));
+  LibmeshPetscCall(VecDuplicate(sys.b, &sys.x));
+  PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+PetscErrorCode
+SubChannel1PhaseProblem::createMonolithicSolver(MonolithicSystem & sys)
+{
+  PetscFunctionBegin;
+  constexpr PetscInt Q = MonolithicSystem::n_fields;
+  LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &sys.ksp));
+  LibmeshPetscCall(KSPSetOptionsPrefix(sys.ksp, "scm_monolithic_"));
+  LibmeshPetscCall(KSPSetType(sys.ksp, KSPFGMRES));
+  LibmeshPetscCall(KSPGMRESSetRestart(sys.ksp, _monolithic_gmres_restart));
+  LibmeshPetscCall(KSPSetOperators(sys.ksp, sys.A, sys.A));
+  LibmeshPetscCall(KSPSetTolerances(sys.ksp, _rtol, _atol, _dtol, _maxit));
+  // Start from the current iterate. As the crossflow damping vanishes near convergence, this keeps
+  // the monolithic linear solve short. rtol is applied to the residual of the initial iterate
+  // rather than to the right-hand side.
+  LibmeshPetscCall(KSPSetInitialGuessNonzero(sys.ksp, PETSC_TRUE));
+  LibmeshPetscCall(KSPConvergedDefaultSetUIRNorm(sys.ksp));
+  PC pc;
+  LibmeshPetscCall(KSPGetPC(sys.ksp, &pc));
+  if (_monolithic_preconditioner == "lu")
+  {
+    // An exact factorization of the monolithic matrix; MUMPS factors the nested matrix directly.
+    // FGMRES is kept so the solve can start from the current iterate, and converges in one
+    // iteration.
+    LibmeshPetscCall(PCSetType(pc, PCLU));
+    LibmeshPetscCall(PCFactorSetMatSolverType(pc, MATSOLVERMUMPS));
+  }
+  else
+  {
+    // A multiplicative field split with one split per field
+    LibmeshPetscCall(PCSetType(pc, PCFIELDSPLIT));
+    for (const auto f : make_range(Q))
+      LibmeshPetscCall(PCFieldSplitSetIS(pc, NULL, sys.field_is[f]));
+  }
+  LibmeshPetscCall(KSPSetFromOptions(sys.ksp));
+  if (_monolithic_preconditioner == "fieldsplit_lu")
+  {
+    // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
+    // The multiplicative split omits the blocks above the diagonal, so it is a block
+    // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
+    LibmeshPetscCall(KSPSetUp(sys.ksp));
+    PetscInt n_splits;
+    KSP * sub_ksp;
+    LibmeshPetscCall(PCFieldSplitGetSubKSP(pc, &n_splits, &sub_ksp));
+    for (const auto f : make_range(n_splits))
+    {
+      PC sub_pc;
+      LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
+      LibmeshPetscCall(PCSetType(sub_pc, PCLU));
+      // The split solvers exist only after the setup above, so their options, under the
+      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
+      LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
+    }
+    LibmeshPetscCall(PetscFree(sub_ksp));
+  }
+  PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+PetscErrorCode
+SubChannel1PhaseProblem::destroyMonolithicSystem(MonolithicSystem & sys)
+{
+  PetscFunctionBegin;
+  LibmeshPetscCall(KSPDestroy(&sys.ksp));
+  LibmeshPetscCall(MatDestroy(&sys.A));
+  for (auto & block : sys.blocks)
+    LibmeshPetscCall(MatDestroy(&block));
+  for (auto & is : sys.field_is)
+    LibmeshPetscCall(ISDestroy(&is));
+  LibmeshPetscCall(VecDestroy(&sys.b));
+  LibmeshPetscCall(VecDestroy(&sys.x));
+  PetscFunctionReturn(LIBMESH_PETSC_SUCCESS);
+}
+
+PetscErrorCode
 SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
 {
   PetscFunctionBegin;
@@ -2445,50 +2580,11 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       _console << s << std::endl;
   };
 
-  auto DupMatAssembled = [&](Mat src, Mat * dst)
-  {
-    if (src)
-    {
-      LibmeshPetscCall(MatDuplicate(src, MAT_COPY_VALUES, dst));
-      LibmeshPetscCall(MatAssemblyBegin(*dst, MAT_FINAL_ASSEMBLY));
-      LibmeshPetscCall(MatAssemblyEnd(*dst, MAT_FINAL_ASSEMBLY));
-    }
-    else
-      *dst = NULL;
-  };
-
-  auto DupVecCopy = [&](Vec src, Vec * dst)
-  {
-    LibmeshPetscCall(VecDuplicate(src, dst));
-    LibmeshPetscCall(VecCopy(src, *dst));
-  };
-
-  const PetscInt Q = 3; // [mass conservation, axial momentum, cross momentum]
+  constexpr PetscInt Q =
+      MonolithicSystem::n_fields; // [mass conservation, axial momentum, cross momentum]
 
   // small indexer
   auto Idx = [&](PetscInt r, PetscInt c) { return Q * r + c; };
-
-  // arrays that MUST be declared before lambdas use them
-  std::vector<Mat> mat_array(Q * Q, NULL);
-  std::vector<Vec> vec_array(Q, NULL);
-
-  // generic assembler for one governing equation row in the nested matrix
-  auto AssembleEquation = [&](PetscInt f,
-                              Mat A0,
-                              Mat A1,
-                              Mat A2,             // three blocks in row f (can be nullptr)
-                              Vec rhs,            // base RHS for equation f
-                              Vec rhs_add,        // optional extra RHS to add (can be nullptr)
-                              const char * label) // e.g. "Mass", "Lin mom", "Cross mom"
-  {
-    DupMatAssembled(A0, &mat_array[Idx(f, 0)]);
-    DupMatAssembled(A1, &mat_array[Idx(f, 1)]);
-    DupMatAssembled(A2, &mat_array[Idx(f, 2)]);
-    DupVecCopy(rhs, &vec_array[f]);
-    if (rhs_add)
-      LibmeshPetscCall(VecAXPY(vec_array[f], 1.0, rhs_add));
-    V(std::string(label) + " system assembled");
-  };
 
   // -----------------------------------------------------------------------------
   // Helper lambda that applies per-equation under-relaxation by modifying BOTH the
@@ -2545,33 +2641,42 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
 
   V("Starting nested system.");
 
-  // Populate nested matrix with the individual physics
-  // equation 0: Mass conservation
-  AssembleEquation(/*f=*/0,
-                   /*A0=*/_mc_axial_convection_mat,
-                   /*A1=*/_mc_density_pressure_mat,
-                   /*A2=*/_mc_sumWij_mat,
-                   /*rhs=*/_mc_axial_convection_rhs,
-                   /*rhs_add=*/nullptr,
-                   /*label=*/"Mass");
+  // Blocks of the nested matrix, row-major by equation (mass conservation, axial momentum, cross
+  // momentum) and field (mass flow, pressure, crossflow); NULL blocks are zero
+  const std::array<Mat, Q * Q> sources = {_mc_axial_convection_mat,
+                                          _mc_density_pressure_mat,
+                                          _mc_sumWij_mat,
+                                          _amc_sys_mdot_mat,
+                                          _amc_pressure_force_mat,
+                                          NULL,
+                                          NULL,
+                                          _cmc_pressure_force_mat,
+                                          _cmc_sys_Wij_mat};
+  // Right-hand side of each equation, and the part added to it
+  const std::array<Vec, Q> rhs = {
+      _mc_axial_convection_rhs, _amc_pressure_force_rhs, _cmc_sys_Wij_rhs};
+  const std::array<Vec, Q> rhs_add = {NULL, _amc_sys_mdot_rhs, _cmc_pressure_force_rhs};
 
-  // equation 1: Axial momentum conservation
-  AssembleEquation(/*f=*/1,
-                   /*A0=*/_amc_sys_mdot_mat,
-                   /*A1=*/_amc_pressure_force_mat,
-                   /*A2=*/nullptr,
-                   /*rhs=*/_amc_pressure_force_rhs,
-                   /*rhs_add=*/_amc_sys_mdot_rhs,
-                   /*label=*/"Lin mom");
-
-  // equation 2: Cross momentum conservation
-  AssembleEquation(/*f=*/2,
-                   /*A0=*/nullptr,
-                   /*A1=*/_cmc_pressure_force_mat,
-                   /*A2=*/_cmc_sys_Wij_mat,
-                   /*rhs=*/_cmc_sys_Wij_rhs,
-                   /*rhs_add=*/_cmc_pressure_force_rhs,
-                   /*label=*/"Cross mom");
+  auto & sys = _monolithic_systems[iblock];
+  if (!sys.A)
+  {
+    LibmeshPetscCall(createMonolithicMatrix(sys, sources, rhs));
+    V("Nested system created");
+  }
+  else
+    // The blocks keep their sparsity pattern, so a rebuilt preconditioner need not analyze it again
+    for (const auto i : make_range(Q * Q))
+      if (sources[i])
+        LibmeshPetscCall(MatCopy(sources[i], sys.blocks[i], UNKNOWN_NONZERO_PATTERN));
+  std::array<Vec, Q> vec_array{};
+  for (const auto f : make_range(Q))
+  {
+    LibmeshPetscCall(VecDuplicate(rhs[f], &vec_array[f]));
+    LibmeshPetscCall(VecCopy(rhs[f], vec_array[f]));
+    if (rhs_add[f])
+      LibmeshPetscCall(VecAXPY(vec_array[f], 1.0, rhs_add[f]));
+  }
+  V("Nested system assembled");
 
   // ===================== Crossflow damping ====================
   PetscScalar inv_dtau = 0.0;
@@ -2581,13 +2686,13 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
       Wij_iter, _Wij, first_node, last_node, _n_gaps));
   if (_crossflow_pseudo_time_damping)
     LibmeshPetscCall(addCrossflowDamping(
-        mat_array[Idx(2, 2)], mat_array[Idx(2, 1)], vec_array[2], Wij_iter, iblock, inv_dtau));
+        sys.blocks[Idx(2, 2)], sys.blocks[Idx(2, 1)], vec_array[2], Wij_iter, iblock, inv_dtau));
 
   V("Relax mdot: " + std::to_string(_mass_flow_equation_relaxation));
   V("Relax P: " + std::to_string(_pressure_equation_relaxation));
   V("Relax Wij: " + std::to_string(_crossflow_equation_relaxation));
 
-  relaxEquation(mat_array[Idx(0, 0)],
+  relaxEquation(sys.blocks[Idx(0, 0)],
                 vec_array[0],
                 _prod,
                 _mass_flow_equation_relaxation,
@@ -2598,7 +2703,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
                 });
   V("mdot relaxed");
 
-  relaxEquation(mat_array[Idx(1, 1)],
+  relaxEquation(sys.blocks[Idx(1, 1)],
                 vec_array[1],
                 _prodp,
                 _pressure_equation_relaxation,
@@ -2611,7 +2716,7 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
                 });
   V("P relaxed");
 
-  relaxEquation(mat_array[Idx(2, 2)],
+  relaxEquation(sys.blocks[Idx(2, 2)],
                 vec_array[2],
                 _Wij_vec,
                 _crossflow_equation_relaxation,
@@ -2623,87 +2728,33 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   V("Wij relaxed");
   V("Linear solver relaxed");
 
-  // ======================== Create and configure KSP =========================
-  // One set of index sets shared by the matrix rows and columns, the field split, and the blocks of
-  // the solution and right-hand side. PETSc locates matrix blocks by comparing index sets, which is
-  // a pointer comparison when the objects are shared and otherwise expands and sorts them on every
-  // matrix-vector product and preconditioner application. General index sets return their
-  // indices without expanding them.
-  std::vector<IS> field_is(Q);
-  PetscInt n_total = 0;
-  for (const auto f : make_range(Q))
-  {
-    PetscInt n;
-    LibmeshPetscCall(VecGetSize(vec_array[f], &n));
-    LibmeshPetscCall(ISCreateStride(PETSC_COMM_SELF, n, n_total, 1, &field_is[f]));
-    LibmeshPetscCall(ISToGeneral(field_is[f]));
-    n_total += n;
-  }
-  Mat A_nest;
-  LibmeshPetscCall(MatCreateNest(
-      PETSC_COMM_SELF, Q, field_is.data(), Q, field_is.data(), mat_array.data(), &A_nest));
-  V("Nested system created");
-
-  KSP ksp;
-  PC pc;
-  LibmeshPetscCall(KSPCreate(PETSC_COMM_SELF, &ksp));
-  LibmeshPetscCall(KSPSetOptionsPrefix(ksp, "scm_monolithic_"));
-  LibmeshPetscCall(KSPSetType(ksp, KSPFGMRES));
-  LibmeshPetscCall(KSPGMRESSetRestart(ksp, _monolithic_gmres_restart));
-  LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
-  LibmeshPetscCall(KSPGetPC(ksp, &pc));
-  LibmeshPetscCall(KSPSetTolerances(ksp, _rtol, _atol, _dtol, _maxit));
-  if (_monolithic_preconditioner == "lu")
-  {
-    // An exact factorization of the monolithic matrix; MUMPS factors the nested matrix directly.
-    // FGMRES is kept so the solve can start from the current iterate, and converges in one
-    // iteration.
-    LibmeshPetscCall(PCSetType(pc, PCLU));
-    LibmeshPetscCall(PCFactorSetMatSolverType(pc, MATSOLVERMUMPS));
-  }
+  // ======================== Configure KSP =========================
+  // The relaxation and damping changed the blocks in place, which the nested matrix does not see;
+  // its assembly raises its state so that the preconditioner sees the new values
+  LibmeshPetscCall(MatAssemblyBegin(sys.A, MAT_FINAL_ASSEMBLY));
+  LibmeshPetscCall(MatAssemblyEnd(sys.A, MAT_FINAL_ASSEMBLY));
+  if (!sys.ksp)
+    LibmeshPetscCall(createMonolithicSolver(sys));
   else
   {
-    // A multiplicative field split with one split per field
-    LibmeshPetscCall(PCSetType(pc, PCFIELDSPLIT));
-    for (const auto f : make_range(Q))
-      LibmeshPetscCall(PCFieldSplitSetIS(pc, NULL, field_is[f]));
-  }
-  LibmeshPetscCall(KSPSetFromOptions(ksp));
-  if (_monolithic_preconditioner == "fieldsplit_lu")
-  {
-    // The diagonal block of each split is factored exactly; the default of each split is ILU(0).
-    // The multiplicative split omits the blocks above the diagonal, so it is a block
-    // Gauss-Seidel step rather than an exact inverse of the monolithic matrix.
-    LibmeshPetscCall(KSPSetUp(ksp));
-    PetscInt n_splits;
-    KSP * sub_ksp;
-    LibmeshPetscCall(PCFieldSplitGetSubKSP(pc, &n_splits, &sub_ksp));
-    for (const auto f : make_range(n_splits))
-    {
-      PC sub_pc;
-      LibmeshPetscCall(KSPGetPC(sub_ksp[f], &sub_pc));
-      LibmeshPetscCall(PCSetType(sub_pc, PCLU));
-      // The split solvers exist only after the setup above, so their options, under the
-      // scm_monolithic_fieldsplit_<n>_ prefix, are read again to override the factorization
-      LibmeshPetscCall(KSPSetFromOptions(sub_ksp[f]));
-    }
-    LibmeshPetscCall(PetscFree(sub_ksp));
+    // The monolithic matrix changes little between consecutive solves, so the preconditioner stays
+    // good until FGMRES needs more iterations with it. PETSc keeps the iteration count of the last
+    // solve; a preconditioner that needed more than monolithic_refactor_iterations is rebuilt.
+    PetscInt last_iterations;
+    LibmeshPetscCall(KSPGetIterationNumber(sys.ksp, &last_iterations));
+    const bool refactor = last_iterations > _monolithic_refactor_iterations;
+    LibmeshPetscCall(KSPSetReusePreconditioner(sys.ksp, refactor ? PETSC_FALSE : PETSC_TRUE));
+    if (refactor)
+      V("Rebuilding the monolithic preconditioner");
   }
   V("Linear solver assembled");
 
   // ============================== Solve =====================================
-  // The Krylov solver works on contiguous vectors; nested vectors make every vector operation and
-  // field-split scatter pack and unpack the blocks.
-  Vec b_vec, x_vec;
-  LibmeshPetscCall(createPetscVector(b_vec, n_total));
-  LibmeshPetscCall(VecDuplicate(b_vec, &x_vec));
+  KSP ksp = sys.ksp;
+  Vec b_vec = sys.b, x_vec = sys.x;
+  const auto & field_is = sys.field_is;
   for (const auto f : make_range(Q))
     LibmeshPetscCall(VecISCopy(b_vec, field_is[f], SCATTER_FORWARD, vec_array[f]));
-  // Start from the current iterate. As the crossflow damping vanishes near convergence, this keeps
-  // the monolithic linear solve short. rtol is applied to the residual of the initial iterate
-  // rather than to the right-hand side.
-  LibmeshPetscCall(KSPSetInitialGuessNonzero(ksp, PETSC_TRUE));
-  LibmeshPetscCall(KSPConvergedDefaultSetUIRNorm(ksp));
   PetscReal rtol, atol, dtol;
   PetscInt maxit;
   LibmeshPetscCall(KSPGetTolerances(ksp, &rtol, &atol, &dtol, &maxit));
@@ -2763,13 +2814,14 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
 
     Vec b_w;
     LibmeshPetscCall(VecGetSubVector(b_vec, field_is[2], &b_w));
-    LibmeshPetscCall(shiftCrossflowDamping(mat_array[Idx(2, 2)], b_w, Wij_iter, delta_inv_dtau));
+    LibmeshPetscCall(shiftCrossflowDamping(sys.blocks[Idx(2, 2)], b_w, Wij_iter, delta_inv_dtau));
     LibmeshPetscCall(VecRestoreSubVector(b_vec, field_is[2], &b_w));
-    // The shift changes the cross-momentum block in place. The field split uses that block itself
-    // as its sub-operator, so the increased object state of the block makes the next solve
-    // rebuild the split preconditioner; resetting the operators also marks the monolithic solver
-    // for a new setup.
-    LibmeshPetscCall(KSPSetOperators(ksp, A_nest, A_nest));
+    // The shift changes the cross-momentum block in place, so the preconditioner is rebuilt for
+    // the shifted block. The nested matrix does not see the state change of its block, so its
+    // state is raised to make the preconditioner rebuild.
+    LibmeshPetscCall(PetscObjectStateIncrease((PetscObject)sys.A));
+    LibmeshPetscCall(KSPSetReusePreconditioner(ksp, PETSC_FALSE));
+    V("Rebuilding the monolithic preconditioner");
   }
   LibmeshPetscCall(VecDestroy(&Wij_iter));
   if (reason < 0)
@@ -2790,15 +2842,10 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
                ".");
   }
 
-  // destroy solver containers first
-  LibmeshPetscCall(VecDestroy(&b_vec));
-  LibmeshPetscCall(MatDestroy(&A_nest));
-  LibmeshPetscCall(KSPDestroy(&ksp));
-  for (const auto i : make_range(Q * Q))
-    LibmeshPetscCall(MatDestroy(&mat_array[i]));
-  for (const auto i : make_range(Q))
-    LibmeshPetscCall(VecDestroy(&vec_array[i]));
-  V("Solver elements destroyed");
+  // The retries lower the iteration cap, which the next solve reads back from the kept solver
+  LibmeshPetscCall(KSPSetTolerances(ksp, rtol, atol, dtol, maxit));
+  for (auto & vec : vec_array)
+    LibmeshPetscCall(VecDestroy(&vec));
 
   // ====================== Extract & scatter the solution =====================
   Vec sol_mdot, sol_p, sol_Wij;
@@ -2887,9 +2934,6 @@ SubChannel1PhaseProblem::implicitPetscSolve(int iblock)
   V("Solutions assigned to MOOSE variables.");
 
   // cleanup solution objects
-  LibmeshPetscCall(VecDestroy(&x_vec));
-  for (auto & is : field_is)
-    LibmeshPetscCall(ISDestroy(&is));
   LibmeshPetscCall(VecDestroy(&sol_mdot));
   LibmeshPetscCall(VecDestroy(&sol_p));
   LibmeshPetscCall(VecDestroy(&sol_Wij));
