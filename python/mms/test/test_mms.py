@@ -10,6 +10,7 @@
 
 import unittest
 import mms
+from sympy import Abs, And, Eq, Ne, Not, Or, Piecewise, Symbol, sin
 
 
 class TestMMS(unittest.TestCase):
@@ -126,6 +127,56 @@ class TestMMS(unittest.TestCase):
         self.assertIn("expression = '6*x*a*k'", n)
         self.assertIn("symbol_names = 'a k'", n)
         self.assertIn("symbol_values = '42 1.0'", n)
+
+
+class TestFParserPrinter(unittest.TestCase):
+
+    def testRelationalConditions(self):
+        x, y = Symbol("x"), Symbol("y")
+
+        # Powers and functions inside conditions must use FParser syntax
+        self.assertEqual(
+            mms.fparser(Piecewise((1, x**2 <= 0.5), (x**2, True))),
+            "if(x^2 <= 0.5,1,x^2)",
+        )
+        self.assertEqual(
+            mms.fparser(Piecewise((1, Abs(x**2 - 1) < 0.5), (0, True))),
+            "if(abs(x^2 - 1) < 0.5,1,0)",
+        )
+
+        # FParser compares equality with a single '=' and inequality with '!='
+        self.assertEqual(
+            mms.fparser(Piecewise((1, Eq(x**2, 2)), (x, True))),
+            "if(x^2 = 2,1,x)",
+        )
+        self.assertEqual(
+            mms.fparser(Piecewise((1, Ne(x**2, 2)), (x, True))),
+            "if(x^2 != 2,1,x)",
+        )
+
+        # Compound boolean combinations and lower-precedence operands
+        self.assertEqual(
+            mms.fparser(And(x**2 >= 1, y**3 < 8)),
+            "x^2 >= 1 & y^3 < 8",
+        )
+        self.assertEqual(
+            mms.fparser(Or(Eq(x**2, 1), Ne(y, 2))),
+            "x^2 = 1 | y != 2",
+        )
+        self.assertEqual(
+            mms.fparser(Not(And(x**2 < 1, y**3 < 8))),
+            "!(x^2 < 1 & y^3 < 8)",
+        )
+        self.assertEqual(
+            mms.fparser(Eq(x < 1, y < 1)),
+            "(x < 1) = (y < 1)",
+        )
+
+        # Relational nodes are handled directly (not recorded as unsupported)
+        _, not_supported, code = mms.FParserPrinter().doprint(Eq(x**2, 2))
+        self.assertEqual(not_supported, set())
+        self.assertEqual(code, "x^2 = 2")
+        self.assertEqual(mms.fparser(sin(x), assign_to="s"), "s = sin(x);")
 
 
 if __name__ == "__main__":
