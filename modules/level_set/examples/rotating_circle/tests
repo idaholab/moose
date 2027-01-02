@@ -1,6 +1,6 @@
 [Tests]
   issues = '#8465'
-  design = 'modules/level_set/index.md'
+  design = 'modules/level_set/example_rotate.md'
   [level_set_only]
     type = RunApp
     input = circle_rotate.i
@@ -8,19 +8,29 @@
     capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
     requirement = "The system shall include an example solution of a level set rotating circle problem."
   []
-  [level_set_supg]
-    type = RunApp
-    input = circle_rotate_supg.i
-    cli_args = Executioner/num_steps=2
-    capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
-    requirement = "The system shall include an example solution of a level set rotating circle problem with SUPG stabilization."
-  []
   [level_set_reinit]
     type = RunApp
     input = circle_rotate_parent.i
     cli_args = Executioner/num_steps=2
     capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
-    requirement = "The system shall include an example solution of a level set rotating circle problem with reinitialization."
+    requirement = "The system shall include an example solution of a level set rotating circle problem with SUPG stabilization and reinitialization."
 
+  []
+  [level_set_monolithic]
+    type = RunApp
+    input = circle_rotate_monolithic.i
+    issues = '#8464'
+    cli_args = Executioner/num_steps=2
+    capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+    requirement = "The system shall include an example solution of a level set rotating circle problem with the monolithic conservative level set."
+  []
+  [level_set_monolithic_full]
+    type = CSVDiff
+    input = circle_rotate_monolithic.i
+    issues = '#8464'
+    cli_args = 'Mesh/nx=24 Mesh/ny=24 Mesh/uniform_refine=0 h=0.08333333333333333 Postprocessors/cfl/outputs=none Outputs/exodus=false Outputs/file_base=circle_rotate_monolithic_full'
+    csvdiff = circle_rotate_monolithic_full.csv
+    capabilities = 'method=opt & superlu'
+    requirement = "The system shall solve the level set rotating circle example over its whole run on a coarse mesh with the monolithic conservative level set."
   []
 []

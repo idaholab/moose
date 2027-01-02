@@ -1,46 +1,27 @@
+# The mesh is n by n elements, of size h = 1 / n, and the interface width, epsilon, spans 0.75 elements.
+# Set n on the command line (n=128) to refine the mesh.
+n = 64
+epsilon = ${fparse 0.75 / n}
+
 [Mesh]
   type = GeneratedMesh
   dim = 2
+  xmin = 0
   xmax = 1
+  ymin = 0
   ymax = 1
-  nx = 16
-  ny = 16
-  uniform_refine = 2
-  elem_type = QUAD9
+  nx = ${n}
+  ny = ${n}
+[]
+
+[Variables]
+  [phi]
+  []
 []
 
 [AuxVariables]
   [velocity]
     family = LAGRANGE_VEC
-  []
-[]
-
-[AuxKernels]
-  [vec]
-    type = VectorFunctionAux
-    variable = velocity
-    function = velocity_func
-    execute_on = 'INITIAL TIMESTEP_END'
-  []
-[]
-
-[Variables]
-  [phi]
-    family = LAGRANGE
-    order = FIRST
-  []
-[]
-
-[Functions]
-  [phi_exact]
-    type = LevelSetOlssonBubble
-    epsilon = 0.01184
-    center = '0.5 0.75 0'
-    radius = 0.15
-  []
-  [velocity_func]
-    type = LevelSetOlssonVortex
-    reverse_time = 2
   []
 []
 
@@ -50,6 +31,34 @@
     function = phi_exact
     variable = phi
   []
+  [vel_ic]
+    type = VectorFunctionIC
+    variable = velocity
+    function = velocity_func
+  []
+[]
+
+[Functions]
+  [phi_exact]
+    type = LevelSetOlssonBubble
+    epsilon = ${epsilon}
+    center = '0.5 0.5 0'
+    radius = 0.15
+  []
+  [velocity_func]
+    type = ParsedVectorFunction
+    expression_x = '3'
+    expression_y = '3'
+  []
+[]
+
+[BCs]
+  [Periodic]
+    [all]
+      variable = phi
+      auto_direction = 'x y'
+    []
+  []
 []
 
 [Kernels]
@@ -57,18 +66,9 @@
     type = TimeDerivative
     variable = phi
   []
+
   [advection]
     type = LevelSetAdvection
-    velocity = velocity
-    variable = phi
-  []
-  [advection_supg]
-    type = LevelSetAdvectionSUPG
-    velocity = velocity
-    variable = phi
-  []
-  [time_supg]
-    type = LevelSetTimeDerivativeSUPG
     velocity = velocity
     variable = phi
   []
@@ -85,7 +85,7 @@
   [cfl]
     type = LevelSetCFLCondition
     velocity = velocity
-    execute_on = 'initial timestep_end'
+    execute_on = 'initial'
   []
 []
 
@@ -93,7 +93,7 @@
   type = Transient
   solve_type = PJFNK
   start_time = 0
-  end_time = 2
+  end_time = 1
   scheme = crank-nicolson
   petsc_options_iname = '-pc_type -sub_pc_type'
   petsc_options_value = 'asm      ilu'

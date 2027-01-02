@@ -20,7 +20,7 @@ public:
   static InputParameters validParams();
 
   LevelSetCFLCondition(const InputParameters & parameters);
-  void initialize() override {}
+  void initialize() override;
   void execute() override;
   void finalize() override;
   void threadJoin(const UserObject & user_object) override;

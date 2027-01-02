@@ -20,6 +20,9 @@
   []
   [marker]
   []
+  [normal]
+    family = LAGRANGE_VEC
+  []
 []
 
 [Kernels]
@@ -31,6 +34,7 @@
     type = LevelSetOlssonReinitialization
     variable = phi
     phi_0 = phi_0
+    normal = normal
     epsilon = 0.03
   []
 []
@@ -40,6 +44,11 @@
 []
 
 [UserObjects]
+  [normal]
+    type = LevelSetNodalNormal
+    level_set = phi_0
+    normal = normal
+  []
   [arnold]
     type = LevelSetOlssonTerminator
     tol = 1

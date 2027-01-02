@@ -13,7 +13,8 @@
 #include "ADKernelGrad.h"
 
 /**
- * Implements the re-initialization equation proposed by Olsson et. al. (2007).
+ * Implements the conservative re-initialization equation proposed by Olsson et. al. (2005), or
+ * the modified form of Olsson et. al. (2007).
  */
 class LevelSetOlssonReinitialization : public ADKernelGrad
 {
@@ -27,6 +28,9 @@ protected:
 
   /// Gradient of the level set variable at time, \tau = 0.
   const ADVariableGradient & _grad_levelset_0;
+
+  /// The interface normal, if given as a variable
+  const ADVectorVariableValue * const _normal;
 
   /// Interface thickness
   const PostprocessorValue & _epsilon;

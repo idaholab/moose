@@ -24,4 +24,29 @@
       detail = "without mesh adaptivity."
     []
   []
+
+  [old_residual]
+    issues = '#14909'
+    requirement = "The system shall recompute the old residual of the Crank-Nicolson method from the current solution"
+    [adapt_old_residual]
+      type = 'CSVDiff'
+      input = 'cranic_adapt_linear.i'
+      csvdiff = 'cranic_adapt_linear_out.csv'
+      detail = "when mesh adaptivity changes the mesh,"
+    []
+    [reexecute_old_residual]
+      type = 'CSVDiff'
+      input = 'cranic_reexecute.i'
+      csvdiff = 'cranic_reexecute_out.csv'
+      # A recovered FullSolveMultiApp starts its sub-app from the initial condition again
+      recover = false
+      detail = "when a transient is executed again on a system that has already solved, and"
+    []
+    [transfer_old_residual]
+      type = 'CSVDiff'
+      input = 'cranic_transfer.i'
+      csvdiff = 'cranic_transfer_out.csv'
+      detail = "when a transfer from a sub-application changes the solution after the solve."
+    []
+  []
 []

@@ -29,6 +29,12 @@ LevelSetCFLCondition::LevelSetCFLCondition(const InputParameters & parameters)
 }
 
 void
+LevelSetCFLCondition::initialize()
+{
+  _cfl_timestep = std::numeric_limits<Real>::max();
+}
+
+void
 LevelSetCFLCondition::execute()
 {
   // Compute maximum velocity

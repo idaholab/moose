@@ -1,6 +1,6 @@
 [Tests]
   issues = '#8465'
-  design = 'modules/level_set/index.md'
+  design = 'modules/level_set/example_vortex.md'
   [level_set_only]
     type = RunApp
     input = vortex.i
@@ -8,18 +8,36 @@
     capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
     requirement = "The level set module shall include an example solution of a rotating vortex problem."
   []
-  [level_set_supg]
-    type = RunApp
-    input = vortex_supg.i
-    cli_args = Executioner/num_steps=2
-    capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
-    requirement = "The level set module shall include an example solution of a rotating vortex problem with SUPG stabilization."
-  []
   [level_set_reinit]
     type = RunApp
     input = vortex_reinit.i
     cli_args = Executioner/num_steps=1
-    capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
+    capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
     requirement = "The level set module shall include an example solution of a rotating vortex problem with reinitialization."
+  []
+  [level_set_monolithic]
+    type = RunApp
+    input = vortex_monolithic.i
+    issues = '#8464'
+    cli_args = Executioner/num_steps=2
+    capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+    requirement = "The level set module shall include an example solution of a rotating vortex problem with the monolithic conservative level set."
+  []
+  [level_set_monolithic_full]
+    type = CSVDiff
+    input = vortex_monolithic.i
+    issues = '#8464'
+    cli_args = 'n=24 reverse_time=2 Postprocessors/cfl/outputs=none Outputs/exodus=false Outputs/file_base=vortex_monolithic_full'
+    csvdiff = vortex_monolithic_full.csv
+    capabilities = 'method=opt & superlu'
+    requirement = "The level set module shall solve the vortex example over a shorter reversal period on a coarse mesh with the monolithic conservative level set."
+  []
+  [level_set_reinit_adaptive]
+    type = RunApp
+    input = 'vortex_reinit.i vortex_reinit_adaptive.i'
+    issues = '#8464'
+    cli_args = Executioner/num_steps=1
+    capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+    requirement = "The level set module shall include an example solution of a rotating vortex problem with reinitialization and mesh adaptivity."
   []
 []

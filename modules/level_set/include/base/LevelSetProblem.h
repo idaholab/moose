@@ -21,6 +21,11 @@ public:
   static InputParameters validParams();
 
   LevelSetProblem(const InputParameters & parameters);
+  virtual void initialAdaptMesh() override;
   virtual bool adaptMesh() override;
   virtual void computeMarkers() override;
+
+private:
+  /// Whether initialAdaptMesh is running, so that computeMarkers also refines the sub-applications
+  bool _initial_adapt_mesh = false;
 };

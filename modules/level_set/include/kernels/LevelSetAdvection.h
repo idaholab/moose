@@ -16,7 +16,7 @@
  *
  * \psi_i \vec{v} \nabla u,
  * where \vec{v} is the interface velocity that is a set of
- * coupled variables.
+ * coupled variables, or \psi_i \nabla \cdot (\vec{v} u) in conservative form.
  */
 class LevelSetAdvection : public ADKernelValue
 {
@@ -30,4 +30,7 @@ protected:
 
   /// Velocity vector variable
   const ADVectorVariableValue & _velocity;
+
+  /// Velocity gradient, coupled only in conservative form for the divergence
+  const ADVectorVariableGradient * const _grad_velocity;
 };

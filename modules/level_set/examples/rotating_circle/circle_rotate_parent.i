@@ -68,6 +68,16 @@
     velocity = velocity
     variable = phi
   []
+  [advection_supg]
+    type = LevelSetAdvectionSUPG
+    velocity = velocity
+    variable = phi
+  []
+  [time_supg]
+    type = LevelSetTimeDerivativeSUPG
+    velocity = velocity
+    variable = phi
+  []
 []
 
 [Postprocessors]

@@ -1,48 +1,65 @@
 # Vortex
 
-A classic and challenging benchmark problem for the level set is the vortex problem. This problem is
-similar to the rotating bubble (see [Rotating Bubble Example](/example_rotate.md)). The
-problem involves initializing $u_h$ (see [Theory](/level_set/theory.md)) with a "bubble" of radius
-0.15 at $(0.5, 0.75)$ for $\Omega = [0,1]^2$.  This bubble is then advected with the a vortex
-velocity field (see [LevelSetOlssonVortex](/LevelSetOlssonVortex.md)), so that, at $t=2$,
-the bubble should return to its original position.
+The single vortex of [!cite](quezada2019monolithic) is a classic, challenging benchmark. A bubble of
+radius 0.15 at $(0.5, 0.75)$ in $\Omega = [0,1]^2$ is carried by
 
-The only significant difference between the [Rotating Bubble Example](/example_rotate.md)
-and this example is the velocity function; therefore, a detailed discussion of the varying input
-files is omitted.
+!equation
+\vec{v} = \left(-\sin^2(\pi x)\sin(2\pi y), \sin(2\pi x)\sin^2(\pi y)\right)\sin(2\pi t / T),
 
-As is the case for the [Rotating Bubble Example](/example_rotate.md) three scenarios are
-considered: the level set equation alone, with SUPG stabilization, and with reinitialization. The
-complete input files are located in the `modules/level_set/examples/vortex` directory of MOOSE.
+with $T = 8$. The vortex stretches the bubble into a filament until $t = 4$, when it is on average
+0.022 wide, 1.4 elements of the 64 by 64 mesh. The flow then reverses, and at $t = 8$ the bubble
+should return to its original position and shape. The input files are in
+`modules/level_set/examples/vortex`. The [mesh convergence example](level_set/example_convergence.md)
+compares the three methods with the published results on three meshes.
 
-Figures [vortex_out] through [vortex_reinit_out] show the results of the three scenarios. The
-solution quality of the reinitialization case (Figure [vortex_reinit_out]) is obviously lacking. The
-reasoning the solution is behaving in the manner is not fully understood, with respect to the level
-set module. This is an something that needs to be investigated further.
+`vortex.i` solves the level set equation alone, in its conservative form, with $\epsilon = 0.75h$.
 
-!media level_set/vortex_out.mp4
-       id=vortex_out
-       style=width:32%;margin-right:2%;float:left;
-       caption=Results from solving the vortex problem with the level set equation alone.
+!listing modules/level_set/examples/vortex/vortex.i block=/Kernels
+         id=vortex_plain link=False
+         caption=The kernels of `vortex.i`.
 
-!media level_set/vortex_out.mp4
-       id=vortex_supg_out
-       style=width:32%;margin-right:2%;float:left;
-       caption=Results from solving the vortex problem with the level set equation using SUPG
-               stabilization.
+`vortex_reinit.i` adds SUPG stabilization and re-initializes $u_h$ after each time step as in the
+[circle example](level_set/example_circle.md), here with $\epsilon = h/2$.
 
-!media level_set/vortex_reinit_out.mp4
-       id=vortex_reinit_out
-       style=width:32%;float:left;
-       caption=Results from solving the vortex problem with the level set equation with
-               reinitialization.
+!listing modules/level_set/examples/vortex/vortex_reinit.i block=/Kernels MultiApps
+         id=vortex_reinit link=False
+         caption=The kernels and re-initialization sub-application of `vortex_reinit.i`.
 
-The area comparison of the three methods is shown in Figure [area_comparison], again the
-reinitialization example is not performing as expected. The area results shown here indicates that
-reinitialization step as implemented in this module may be lacking. Additional work should be done to
-add additional stabilization and reinitialization schemes and uncover the inconsistencies seen here.
+!listing modules/level_set/examples/vortex/vortex_reinit_sub.i block=/Kernels UserObjects
+         id=vortex_reinit_sub link=False
+         caption=The kernels and interface normal of `vortex_reinit_sub.i`.
+
+`vortex_monolithic.i` solves the monolithic conservative level set of [!cite](quezada2019monolithic),
+with $\epsilon = 1.5h$ and four fixed-point iterations per step for the normal at the middle of the
+step (see [LevelSetDistancePenalty](/LevelSetDistancePenalty.md)).
+
+!listing modules/level_set/examples/vortex/vortex_monolithic.i block=FunctorMaterials UserObjects /Kernels Executioner
+         id=vortex_monolithic link=False
+         caption=The velocity, interface normal, kernels and executioner of `vortex_monolithic.i`.
+
+## Results
+
+!table id=vortex_results caption=The error of each method on the 64 by 64 mesh: the area where the
+       computed and exact bubbles differ (% of the bubble's area) when it is most stretched and when
+       it has returned, the change in the computed area at $t = 8$ and its largest change (%), and the
+       range of $u_h$ (not given for the monolithic method, whose $u_h$ is a distance).
+| Method | Error, $t = 4$ | Error, $t = 8$ | Area change | Largest area change | Range of $u_h$ |
+| :- | -: | -: | -: | -: | :-: |
+| Level set | 28.1 | 0.2 | 0.00 | 3.95 | $-0.99$ to 1.55 |
+| SUPG and reinitialization | 53.7 | 17.7 | 0.27 | 19.8 | $-0.04$ to 1.07 |
+| Monolithic | 26.8 | 23.2 | $-0.01$ | 7.38 | - |
 
 !media level_set/example_vortex_area.png
-       id=area_comparison
-       style=float:right;width:100%;
-       caption=Comparison of area inside the vortex during simulations.
+       id=vortex_area
+       style=width:60%;margin-left:auto;margin-right:auto;
+       caption=The change in the area of the computed bubble. The dotted line marks $t = 4$.
+
+The level set equation alone follows the filament, though $u_h$ oscillates from $-0.99$ to 1.55.
+Galerkin with Crank-Nicolson is nearly reversible, so it returns the bubble almost exactly; the return
+alone says little about how well a method follows the filament. With reinitialization, the restored
+profile, about three elements wide, is wider than the filament, which breaks into droplets by $t = 4$
+and returns as a ragged bubble, 17.7% off. The monolithic method keeps the filament whole except its
+thinnest part, the tail, and is the closest of the three at $t = 4$, 26.8% off. The tail falls below
+the zero contour, so the bubble returns 23.2% off.
+
+!bibtex bibliography

@@ -1,11 +1,19 @@
+# The mesh is n by n elements, of size h = 1 / n, and the interface width, epsilon, spans 0.75 elements.
+# Set n on the command line (n=128) to refine the mesh.
+n = 64
+epsilon = ${fparse 0.75 / n}
+
+# T, the period of the vortex of Quezada de Luna et al. (2019), eq. 20b: the bubble is most stretched at t = T / 2,
+# where the velocity reverses, and back to its initial shape at t = T
+reverse_time = 8
+
 [Mesh]
   type = GeneratedMesh
   dim = 2
   xmax = 1
   ymax = 1
-  nx = 16
-  ny = 16
-  uniform_refine = 2
+  nx = ${n}
+  ny = ${n}
   elem_type = QUAD9
 []
 
@@ -20,7 +28,8 @@
     type = VectorFunctionAux
     variable = velocity
     function = velocity_func
-    execute_on = 'INITIAL TIMESTEP_END'
+    # The velocity at the new time, for the new-time half of Crank-Nicolson's residual
+    execute_on = 'INITIAL TIMESTEP_BEGIN'
   []
 []
 
@@ -34,13 +43,14 @@
 [Functions]
   [phi_exact]
     type = LevelSetOlssonBubble
-    epsilon = 0.01184
+    epsilon = ${epsilon}
     center = '0.5 0.75 0'
     radius = 0.15
   []
   [velocity_func]
-    type = LevelSetOlssonVortex
-    reverse_time = 2
+    type = ParsedVectorFunction
+    expression_x = '-sin(pi * x)^2 * sin(2 * pi * y) * sin(2 * pi * t / ${reverse_time})'
+    expression_y = 'sin(2 * pi * x) * sin(pi * y)^2 * sin(2 * pi * t / ${reverse_time})'
   []
 []
 
@@ -61,6 +71,7 @@
     type = LevelSetAdvection
     velocity = velocity
     variable = phi
+    conservative_form = true
   []
 []
 
@@ -83,7 +94,9 @@
   type = Transient
   solve_type = PJFNK
   start_time = 0
-  end_time = 2
+  end_time = ${reverse_time}
+  # Cap the CFL step, unbounded where the velocity vanishes (t = 0, T / 2, T), at its value for the peak speed, about 1
+  dtmax = ${fparse 0.8 / n}
   scheme = crank-nicolson
   petsc_options_iname = '-pc_type -sub_pc_type'
   petsc_options_value = 'asm      ilu'

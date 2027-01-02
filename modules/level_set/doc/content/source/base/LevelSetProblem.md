@@ -1,13 +1,13 @@
 # LevelSetProblem
 
-This object specialize the MOOSE problem object to add a custom call to the execution of the transfers between
-MultiApps allowing for mesh adaptivity from the parent application to be applied to the sub-application. This is used
-within the level set module to allow the parent application to govern the adaptivity of the mesh for a sub-application
-that is performing level set reinitialization steps.
+This object specializes the MOOSE problem object with a custom call to execute the transfers between
+MultiApps, so that the mesh adaptivity of the parent application is applied to the sub-application. The
+level set module uses it to let the parent application govern the mesh adaptivity of a sub-application
+that performs level set reinitialization steps.
 
 ## Example Syntax
 
-The [LevelSetProblem](#) is invoked by setting the "type" parameter within the [Problem](Problem/index.md) of the
+The [LevelSetProblem](#) is set with the `type` parameter in the [Problem](Problem/index.md) block of the
 input file.
 
 !listing modules/level_set/test/tests/transfers/markers/multi_level/parent.i start=[Problem] end=[Executioner]

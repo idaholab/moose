@@ -1,11 +1,42 @@
 [Tests]
   [circle]
     type = RunApp
-    input = circle_16.i
+    input = circle.i
+    cli_args = Executioner/num_steps=2
+    issues = '#8465'
+    design = 'modules/level_set/example_circle.md'
     capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
     requirement = "The system shall include an example solution of a level set moving circle "
                   "problem."
-    issues = '#8465'
-    design = 'modules/level_set/index.md'
+  []
+  [circle_reinit]
+    type = RunApp
+    input = circle_reinit.i
+    cli_args = Executioner/num_steps=2
+    issues = '#8464'
+    design = 'modules/level_set/example_circle.md'
+    capabilities = 'method=opt' # Can be slow in debug and this is simply to make sure input file remains working
+    requirement = "The system shall include an example solution of a level set moving circle "
+                  "problem with SUPG stabilization and reinitialization."
+  []
+  [circle_monolithic]
+    type = RunApp
+    input = circle_monolithic.i
+    cli_args = Executioner/num_steps=2
+    issues = '#8464'
+    design = 'modules/level_set/example_circle.md'
+    capabilities = 'method=opt & superlu' # Can be slow in debug and this is simply to make sure input file remains working
+    requirement = "The system shall include an example solution of a level set moving circle "
+                  "problem with the monolithic conservative level set."
+  []
+  [circle_monolithic_full]
+    type = CSVDiff
+    input = circle_monolithic.i
+    cli_args = 'n=16 Postprocessors/cfl/outputs=none Outputs/exodus=false Outputs/file_base=circle_monolithic_full'
+    csvdiff = circle_monolithic_full.csv
+    issues = '#8464'
+    design = 'modules/level_set/example_circle.md'
+    capabilities = 'method=opt & superlu'
+    requirement = "The system shall solve the level set moving circle example over its whole run on a coarse mesh with the monolithic conservative level set."
   []
 []

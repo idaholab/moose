@@ -1,0 +1,10 @@
+[Tests]
+  design = 'LevelSetCFLCondition.md'
+  issues = '#8464'
+  [current_velocity]
+    type = CSVDiff
+    input = cfl_condition.i
+    csvdiff = cfl_condition_out.csv
+    requirement = "The level set module shall compute the Courant-Friedrichs-Lewy time step limit from the current velocity."
+  []
+[]

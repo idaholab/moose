@@ -1,0 +1,39 @@
+[Tests]
+  issues = '#8464'
+  design = 'modules/level_set/example_convergence.md'
+  [convergence]
+    requirement = "The level set module shall converge to a smooth exact solution of the level set equation in the L2 norm"
+    [plain_first]
+      type = MMSTest
+      input = test.py
+      test_case = TestPlainFirst
+      capabilities = 'method=opt' # Can be slow in debug
+      max_threads = 1
+      detail = "at second order with first-order Lagrange elements,"
+    []
+    [plain_second]
+      type = MMSTest
+      input = test.py
+      test_case = TestPlainSecond
+      capabilities = 'method=opt' # Can be slow in debug
+      max_threads = 1
+      detail = "at third order with second-order Lagrange elements,"
+    []
+    [supg_first]
+      type = MMSTest
+      input = test.py
+      test_case = TestSUPGFirst
+      capabilities = 'method=opt' # Can be slow in debug
+      max_threads = 1
+      detail = "at second order or better with first-order Lagrange elements and SUPG stabilization, and"
+    []
+    [supg_second]
+      type = MMSTest
+      input = test.py
+      test_case = TestSUPGSecond
+      capabilities = 'method=opt' # Can be slow in debug
+      max_threads = 1
+      detail = "at third order with second-order Lagrange elements and SUPG stabilization."
+    []
+  []
+[]

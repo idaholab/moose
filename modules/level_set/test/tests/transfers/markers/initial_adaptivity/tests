@@ -1,0 +1,10 @@
+[Tests]
+  issues = '#14909'
+  design = 'LevelSetMeshRefinementTransfer.md LevelSetProblem.md'
+  [test]
+    type = Exodiff
+    input = parent.i
+    exodiff = 'parent_out.e parent_out_sub0.e'
+    requirement = "The level set module shall refine the sub-application mesh in step with the initial adaptivity of the parent application when transferring refinement patterns."
+  []
+[]

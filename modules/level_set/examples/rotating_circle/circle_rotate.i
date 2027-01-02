@@ -61,6 +61,14 @@
   []
 []
 
+# The inflow half of each side needs phi; the bubble never nears the walls, so phi = 0 on all of them
+[BCs/walls]
+  type = DirichletBC
+  variable = phi
+  boundary = 'left right top bottom'
+  value = 0
+[]
+
 [Postprocessors]
   [area]
     type = LevelSetVolume
