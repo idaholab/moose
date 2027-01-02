@@ -9,7 +9,6 @@
 # https://www.gnu.org/licenses/lgpl-2.1.html
 
 import io
-import math
 import os
 import re
 import subprocess
@@ -19,6 +18,11 @@ import unittest
 from contextlib import redirect_stdout
 
 import sympy
+from sympy.parsing.sympy_parser import (
+    convert_xor,
+    parse_expr,
+    standard_transformations,
+)
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -33,181 +37,34 @@ except ImportError:
 
 
 _FPARSER_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_FPARSER_BUILTINS = {"if", "log", "exp", "exp2", "abs", "sqrt", "sin", "cos", "tan"}
+
+# 'if' is a Python keyword, so sympy cannot parse it as a function name; rename it
+# before parsing and map it onto the Piecewise it corresponds to.
+_FPARSER_IF_RE = re.compile(r"\bif\s*\(")
 
 
-def _tokenize_fparser(expression):
-    """Tokenize a restricted FParser expression into (kind, value) tuples."""
-    tokens = []
-    i = 0
-    n = len(expression)
-    while i < n:
-        c = expression[i]
-        if c.isspace():
-            i += 1
-            continue
-        if c.isdigit() or (c == "." and i + 1 < n and expression[i + 1].isdigit()):
-            m = re.match(
-                r"\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?",
-                expression[i:],
-            )
-            tokens.append(("NUM", float(m.group(0))))
-            i += len(m.group(0))
-            continue
-        if c.isalpha() or c == "_":
-            m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", expression[i:])
-            tokens.append(("ID", m.group(0)))
-            i += len(m.group(0))
-            continue
-        two = expression[i : i + 2]
-        if two in ("<=", ">=", "!="):
-            tokens.append(("OP", two))
-            i += 2
-            continue
-        if c in "+-*/^()&,|!<>=":
-            tokens.append(("OP", c))
-            i += 1
-            continue
-        raise ValueError("Unexpected character %r in expression" % (c,))
-    tokens.append(("EOF", None))
-    return tokens
+def _fparser_if(condition, true_value, false_value):
+    return sympy.Piecewise((true_value, condition), (false_value, True))
+
+
+def _sympify_fparser(expression):
+    """Parse a restricted FParser expression into a sympy expression.
+
+    Covers what pycalphad's models emit: '^' for exponentiation, 'if(c,t,f)'
+    conditionals, the ordering comparisons, and 'log'. Anything else raises, which
+    is the wanted outcome - a silently mis-parsed expression would pass the
+    numerical comparison below for the wrong reason.
+    """
+    return parse_expr(
+        _FPARSER_IF_RE.sub("_fparser_if(", expression),
+        local_dict={"_fparser_if": _fparser_if},
+        transformations=standard_transformations + (convert_xor,),
+    )
 
 
 def _eval_fparser(expression, env):
-    """Evaluate a restricted FParser arithmetic expression in Python.
-
-    Supports ``^``, ``if(c, t, f)``, ``&``, ``|``, ``!``, ``=``, ``!=``,
-    ``<``, ``<=``, ``>``, ``>=``, ``log``, ``exp``, ``exp2``, ``abs``, and ``sqrt``.
-    """
-    tokens = _tokenize_fparser(expression)
-    pos = [0]
-
-    def peek():
-        return tokens[pos[0]]
-
-    def consume(expected=None):
-        tok = tokens[pos[0]]
-        if expected is not None and tok[1] != expected:
-            raise ValueError("Expected %r, got %r" % (expected, tok))
-        pos[0] += 1
-        return tok
-
-    def parse_or():
-        val = parse_and()
-        while peek() == ("OP", "|"):
-            consume("|")
-            rhs = parse_and()
-            val = float(bool(val) or bool(rhs))
-        return val
-
-    def parse_and():
-        val = parse_eq()
-        while peek() == ("OP", "&"):
-            consume("&")
-            rhs = parse_eq()
-            val = float(bool(val) and bool(rhs))
-        return val
-
-    def parse_eq():
-        val = parse_rel()
-        while peek()[0] == "OP" and peek()[1] in ("=", "!="):
-            op = consume()[1]
-            rhs = parse_rel()
-            val = float(val == rhs if op == "=" else val != rhs)
-        return val
-
-    def parse_rel():
-        val = parse_add()
-        while peek()[0] == "OP" and peek()[1] in ("<", "<=", ">", ">="):
-            op = consume()[1]
-            rhs = parse_add()
-            if op == "<":
-                val = float(val < rhs)
-            elif op == "<=":
-                val = float(val <= rhs)
-            elif op == ">":
-                val = float(val > rhs)
-            else:
-                val = float(val >= rhs)
-        return val
-
-    def parse_add():
-        val = parse_mul()
-        while peek()[0] == "OP" and peek()[1] in ("+", "-"):
-            op = consume()[1]
-            rhs = parse_mul()
-            val = val + rhs if op == "+" else val - rhs
-        return val
-
-    def parse_mul():
-        val = parse_unary()
-        while peek()[0] == "OP" and peek()[1] in ("*", "/"):
-            op = consume()[1]
-            rhs = parse_unary()
-            val = val * rhs if op == "*" else val / rhs
-        return val
-
-    def parse_unary():
-        if peek() == ("OP", "+"):
-            consume("+")
-            return parse_unary()
-        if peek() == ("OP", "-"):
-            consume("-")
-            return -parse_unary()
-        if peek() == ("OP", "!"):
-            consume("!")
-            return float(not bool(parse_unary()))
-        return parse_pow()
-
-    def parse_pow():
-        base = parse_primary()
-        if peek() == ("OP", "^"):
-            consume("^")
-            exp_val = parse_unary()
-            return base**exp_val
-        return base
-
-    def parse_primary():
-        kind, val = peek()
-        if kind == "NUM":
-            consume()
-            return val
-        if kind == "ID":
-            consume()
-            if peek() == ("OP", "("):
-                consume("(")
-                args = []
-                if peek() != ("OP", ")"):
-                    args.append(parse_or())
-                    while peek() == ("OP", ","):
-                        consume(",")
-                        args.append(parse_or())
-                consume(")")
-                if val == "if":
-                    return args[1] if args[0] else args[2]
-                if val == "log":
-                    return math.log(args[0])
-                if val == "exp":
-                    return math.exp(args[0])
-                if val == "exp2":
-                    return 2.0 ** args[0]
-                if val == "abs":
-                    return abs(args[0])
-                if val == "sqrt":
-                    return math.sqrt(args[0])
-                raise ValueError("Unsupported function %r" % (val,))
-            return float(env[val])
-        if kind == "OP" and val == "(":
-            consume("(")
-            inner = parse_or()
-            consume(")")
-            return inner
-        raise ValueError("Unexpected token %r" % ((kind, val),))
-
-    result = parse_or()
-    if peek()[0] != "EOF":
-        raise ValueError("Trailing token %r" % (peek(),))
-    return result
+    """Evaluate a restricted FParser expression at the variable values in ``env``."""
+    return float(_sympify_fparser(expression).subs(env))
 
 
 def _parse_material_blocks(text):
@@ -396,10 +253,9 @@ class TestFreeEnergyPycalphad(unittest.TestCase):
         for var in coupled:
             self.assertRegex(var, _FPARSER_IDENT_RE)
 
-        # Every non-builtin identifier in expression must appear in coupled_variables
-        expr_ids = {
-            val for kind, val in _tokenize_fparser(expr) if kind == "ID"
-        } - _FPARSER_BUILTINS
+        # Every identifier in expression must appear in coupled_variables. Function
+        # names are not free symbols, so they need no exclusion list here.
+        expr_ids = {str(s) for s in _sympify_fparser(expr).free_symbols}
         self.assertTrue(
             expr_ids <= set(coupled),
             "Undeclared identifiers in expression: %s"
