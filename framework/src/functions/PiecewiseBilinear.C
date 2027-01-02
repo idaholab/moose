@@ -163,6 +163,7 @@ PiecewiseBilinear::parse(const std::string & data_file_name,
     ::mooseError(object_name, " : Error opening file '", data_file_name, "'.");
 
   std::size_t num_lines = 0;
+  std::size_t num_data_lines = 0;
   std::size_t num_cols = libMesh::invalid_uint;
   std::vector<Real> data;
 
@@ -171,6 +172,12 @@ PiecewiseBilinear::parse(const std::string & data_file_name,
   while (std::getline(file, line))
   {
     num_lines++;
+
+    // Skip comment lines
+    if (MooseUtils::trim(line).rfind('#', 0) == 0)
+      continue;
+
+    num_data_lines++;
     if (!MooseUtils::tokenizeAndConvert<double>(line, line_data, ", "))
       ::mooseError(object_name, " : Error parsing file '", data_file_name, "' on line ", num_lines);
 
@@ -189,15 +196,15 @@ PiecewiseBilinear::parse(const std::string & data_file_name,
   }
 
   x.resize(num_cols);
-  y.resize(num_lines - 1);
-  z.reshape(num_lines - 1, num_cols);
+  y.resize(num_data_lines - 1);
+  z.reshape(num_data_lines - 1, num_cols);
   std::size_t offset = 0;
 
   // Extract the first line's data (the x axis data)
   for (unsigned int j = 0; j < num_cols; ++j)
     x[j] = data[offset++];
 
-  for (unsigned int i = 0; i < num_lines - 1; ++i)
+  for (unsigned int i = 0; i < num_data_lines - 1; ++i)
   {
     // Extract the y axis entry for this line
     y[i] = data[offset++];

@@ -1,0 +1,8 @@
+# Verification data for TransformedFunction, not physical properties.
+# Natural log of an Arrhenius-type diffusivity, ln(D) = 1 - 0.2 Y + (0.5 + 0.1 Y) E, where
+# Y = 1e4 / T is the inverse temperature and E is an environmental condition.
+# First row: E values (columns). Following rows: Y, then ln(D) at each E.
+0, 1, 2
+5, 0, 1, 2
+10, -1, 0.5, 2
+20, -3, -0.5, 2
