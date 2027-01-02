@@ -321,6 +321,14 @@
     required_python_packages = 'deepdiff packaging'
     issues = '#33873'
   []
+  [schema_ignored_items]
+    type = PythonUnitTest
+    input = test_SchemaDiff.py
+    test_case = TestSchemaDiffIgnoredItems
+    requirement = "The system shall ignore exact keys, values, and DeepDiff paths in SchemaDiff without substring over-exclusion."
+    required_python_packages = 'deepdiff packaging xmltodict'
+    issues = '#33998'
+  []
   [test_show_last_results]
     type = PythonUnitTest
     input = test_Replay.py
