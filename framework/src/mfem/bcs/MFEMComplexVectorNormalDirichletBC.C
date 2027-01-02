@@ -29,9 +29,11 @@ MFEMComplexVectorNormalDirichletBC::MFEMComplexVectorNormalDirichletBC(
 }
 
 void
-MFEMComplexVectorNormalDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc)
+MFEMComplexVectorNormalDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc,
+                                            mfem::Array<int> & ess_tdofs)
 {
   gridfunc.ProjectBdrCoefficientNormal(_vec_coef_real, _vec_coef_imag, getBoundaryMarkers());
+  ess_tdofs.Append(getBoundaryTDofs(*gridfunc.ParFESpace()));
 }
 
 #endif

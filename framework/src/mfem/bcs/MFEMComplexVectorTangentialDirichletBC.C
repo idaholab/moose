@@ -29,9 +29,11 @@ MFEMComplexVectorTangentialDirichletBC::MFEMComplexVectorTangentialDirichletBC(
 }
 
 void
-MFEMComplexVectorTangentialDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc)
+MFEMComplexVectorTangentialDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc,
+                                                mfem::Array<int> & ess_tdofs)
 {
   gridfunc.ProjectBdrCoefficientTangent(_vec_coef_real, _vec_coef_imag, getBoundaryMarkers());
+  ess_tdofs.Append(getBoundaryTDofs(*gridfunc.ParFESpace()));
 }
 
 #endif

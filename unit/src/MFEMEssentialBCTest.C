@@ -27,6 +27,7 @@ public:
   mfem::common::RT_FESpace _vector_hdiv_fes;
   mfem::GridFunction _scalar_gridfunc, _vector_h1_gridfunc, _vector_hcurl_gridfunc,
       _vector_hdiv_gridfunc;
+  mfem::Array<int> _ess_tdofs;
   mfem::ConstantCoefficient _scalar_zero;
   mfem::VectorConstantCoefficient _vector_zero;
 
@@ -116,7 +117,7 @@ TEST_F(MFEMEssentialBCTest, MFEMScalarDirichletConstantBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_scalar_gridfunc);
+  essential_bc.ApplyBC(_scalar_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::GridFunctionCoefficient scalar_variable(&_scalar_gridfunc);
@@ -145,7 +146,7 @@ TEST_F(MFEMEssentialBCTest, MFEMScalarDirichletBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_scalar_gridfunc);
+  essential_bc.ApplyBC(_scalar_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::GridFunctionCoefficient scalar_variable(&_scalar_gridfunc);
@@ -175,7 +176,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorDirichletConstantBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_h1_gridfunc);
+  essential_bc.ApplyBC(_vector_h1_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_h1_gridfunc);
@@ -210,7 +211,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorDirichletBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_h1_gridfunc);
+  essential_bc.ApplyBC(_vector_h1_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_h1_gridfunc);
@@ -249,7 +250,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorNormalDirichletConstantBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_hdiv_gridfunc);
+  essential_bc.ApplyBC(_vector_hdiv_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_hdiv_gridfunc);
@@ -287,7 +288,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorNormalDirichletBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_hdiv_gridfunc);
+  essential_bc.ApplyBC(_vector_hdiv_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_hdiv_gridfunc);
@@ -327,7 +328,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorTangentialDirichletConstantBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_hcurl_gridfunc);
+  essential_bc.ApplyBC(_vector_hcurl_gridfunc, _ess_tdofs);
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_hcurl_gridfunc);
   mfem::Vector expected({1., 2., 3.});
@@ -366,7 +367,7 @@ TEST_F(MFEMEssentialBCTest, MFEMVectorTangentialDirichletBC)
   EXPECT_EQ(essential_bc.getTestVariableName(), "test_variable_name");
 
   // Test applying the BC
-  essential_bc.ApplyBC(_vector_hcurl_gridfunc);
+  essential_bc.ApplyBC(_vector_hcurl_gridfunc, _ess_tdofs);
 
   // Check the correct boundary values have been applied
   mfem::VectorGridFunctionCoefficient variable(&_vector_hcurl_gridfunc);

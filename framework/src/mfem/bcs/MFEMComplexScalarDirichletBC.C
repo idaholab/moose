@@ -38,9 +38,11 @@ MFEMComplexScalarDirichletBC::MFEMComplexScalarDirichletBC(const InputParameters
 }
 
 void
-MFEMComplexScalarDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc)
+MFEMComplexScalarDirichletBC::ApplyBC(mfem::ParComplexGridFunction & gridfunc,
+                                      mfem::Array<int> & ess_tdofs)
 {
   gridfunc.ProjectBdrCoefficient(_coef_real, _coef_imag, getBoundaryMarkers());
+  ess_tdofs.Append(getBoundaryTDofs(*gridfunc.ParFESpace()));
 }
 
 #endif
