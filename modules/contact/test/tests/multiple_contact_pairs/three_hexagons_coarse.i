@@ -66,7 +66,7 @@
 
 [Contact]
   [contact_pressure]
-    formulation = penalty
+    enforcement = penalty
     model = frictionless
     primary = '201 301 201'
     secondary = '102 102 301'

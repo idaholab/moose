@@ -165,7 +165,8 @@
     secondary = 10
     friction_coefficient = 0.1
     model = coulomb
-    formulation = mortar_penalty
+    discretization = mortar
+    enforcement = penalty
     penalty = 1e5
     penalty_friction = 1e4
     use_dual = false

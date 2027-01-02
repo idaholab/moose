@@ -20,7 +20,7 @@
     primary = 3
     secondary = 2
     penalty = 5e6
-    formulation = penalty
+    enforcement = penalty
     primary_secondary_jacobian = false
     normalize_penalty = true
   []

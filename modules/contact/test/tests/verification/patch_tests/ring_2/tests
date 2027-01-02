@@ -5,7 +5,7 @@
     type = 'CSVDiff'
     input = 'ring2_template1.i'
     csvdiff = 'ring2_glued_kin_check.csv ring2_glued_kin_check_cont_press_0001.csv ring2_glued_kin_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=glued Contact/leftright/formulation=kinematic Outputs/file_base=ring2_glued_kin_out Outputs/chkfile/file_base=ring2_glued_kin_check'
+    cli_args = 'Contact/leftright/model=glued Contact/leftright/enforcement=kinematic Outputs/file_base=ring2_glued_kin_out Outputs/chkfile/file_base=ring2_glued_kin_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1
@@ -18,7 +18,7 @@
     type = 'CSVDiff'
     input = 'ring2_template1.i'
     csvdiff = 'ring2_glued_pen_check.csv ring2_glued_pen_check_cont_press_0001.csv ring2_glued_pen_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=glued Contact/leftright/formulation=penalty Outputs/file_base=ring2_glued_pen_out Outputs/chkfile/file_base=ring2_glued_pen_check'
+    cli_args = 'Contact/leftright/model=glued Contact/leftright/enforcement=penalty Outputs/file_base=ring2_glued_pen_out Outputs/chkfile/file_base=ring2_glued_pen_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1
@@ -31,7 +31,7 @@
     type = 'CSVDiff'
     input = 'ring2_template1.i'
     csvdiff = 'ring2_frictionless_kin_check.csv ring2_frictionless_kin_check_cont_press_0001.csv ring2_frictionless_kin_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/formulation=kinematic Outputs/file_base=ring2_frictionless_kin_out Outputs/chkfile/file_base=ring2_frictionless_kin_check'
+    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/enforcement=kinematic Outputs/file_base=ring2_frictionless_kin_out Outputs/chkfile/file_base=ring2_frictionless_kin_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1
@@ -44,7 +44,7 @@
     type = 'CSVDiff'
     input = 'ring2_template1.i'
     csvdiff = 'ring2_frictionless_pen_check.csv ring2_frictionless_pen_check_cont_press_0001.csv ring2_frictionless_pen_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/formulation=penalty Outputs/file_base=ring2_frictionless_pen_out Outputs/chkfile/file_base=ring2_frictionless_pen_check'
+    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/enforcement=penalty Outputs/file_base=ring2_frictionless_pen_out Outputs/chkfile/file_base=ring2_frictionless_pen_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1
@@ -57,7 +57,7 @@
     type = 'CSVDiff'
     input = 'ring2_template2.i'
     csvdiff = 'ring2_frictionless_aug_check.csv ring2_frictionless_aug_check_cont_press_0001.csv ring2_frictionless_aug_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/formulation=augmented_lagrange Outputs/file_base=ring2_frictionless_aug_out Outputs/chkfile/file_base=ring2_frictionless_aug_check'
+    cli_args = 'Contact/leftright/model=frictionless Contact/leftright/enforcement=augmented_lagrange Outputs/file_base=ring2_frictionless_aug_out Outputs/chkfile/file_base=ring2_frictionless_aug_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1
@@ -71,7 +71,7 @@
     type = 'CSVDiff'
     input = 'ring2_template2.i'
     csvdiff = 'ring2_mu_0_2_aug_check.csv ring2_mu_0_2_aug_check_cont_press_0001.csv ring2_mu_0_2_aug_check_x_disp_0001.csv'
-    cli_args = 'Contact/leftright/model=coulomb Contact/leftright/formulation=augmented_lagrange Contact/leftright/friction_coefficient=0.2 Contact/leftright/al_incremental_slip_tolerance=1e-6 Contact/leftright/al_frictional_force_tolerance=5e-2 Outputs/file_base=ring2_mu_0_2_aug_out Outputs/chkfile/file_base=ring2_mu_0_2_aug_check'
+    cli_args = 'Contact/leftright/model=coulomb Contact/leftright/enforcement=augmented_lagrange Contact/leftright/friction_coefficient=0.2 Contact/leftright/al_incremental_slip_tolerance=1e-6 Contact/leftright/al_frictional_force_tolerance=5e-2 Outputs/file_base=ring2_mu_0_2_aug_out Outputs/chkfile/file_base=ring2_mu_0_2_aug_check'
     rel_err = 1e-5
     abs_zero = 1e-8
     max_parallel = 1

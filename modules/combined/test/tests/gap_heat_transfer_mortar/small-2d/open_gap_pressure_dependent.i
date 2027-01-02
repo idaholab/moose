@@ -141,7 +141,7 @@
     primary = moving_block_right
     secondary = fixed_block_left
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     correct_edge_dropping = true
   []
 []

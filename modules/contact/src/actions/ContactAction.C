@@ -22,6 +22,7 @@
 
 #include <set>
 #include <algorithm>
+#include <optional>
 #include <unordered_map>
 #include <limits>
 
@@ -129,6 +130,30 @@ ContactAction::validParams()
                         "will not be released if its tensile load is below "
                         "this value.  No tension release if negative.");
   params.addParam<MooseEnum>("model", ContactAction::getModelEnum(), "The contact model to use");
+  params.addParam<MooseEnum>("discretization",
+                             ContactAction::getDiscretizationEnum(),
+                             "Where the contact constraint is evaluated");
+  params.addParam<MooseEnum>(
+      "enforcement",
+      ContactAction::getEnforcementEnum(),
+      "How the contact constraint is enforced. Defaults to 'kinematic' for the "
+      "'node_to_segment' discretization and to 'lagrange_multiplier' for the 'mortar' "
+      "discretization.");
+  params.addParam<MooseEnum>("tangential_enforcement",
+                             ContactAction::getEnforcementEnum(),
+                             "How the tangential contact constraint of the 'coulomb' model is "
+                             "enforced. Defaults to 'enforcement'.");
+  params.addDeprecatedParam<MooseEnum>(
+      "formulation",
+      getFormulationEnum(/*with_default=*/false),
+      "The contact formulation",
+      "Use 'discretization' and 'enforcement' instead: kinematic, penalty, augmented_lagrange "
+      "and ranfs are 'discretization = node_to_segment' with the enforcement of the same name; "
+      "mortar is 'discretization = mortar' and 'enforcement = lagrange_multiplier'; "
+      "mortar_penalty is 'discretization = mortar' and 'enforcement = penalty' (or "
+      "'augmented_lagrange' with an AugmentedLagrangianContactProblem); tangential_penalty is "
+      "'discretization = node_to_segment', 'enforcement = kinematic' and "
+      "'tangential_enforcement = penalty'.");
   params.addParam<Real>("tangential_tolerance",
                         "Tangential distance to extend edges of contact surfaces");
   params.addParam<Real>("capture_tolerance",
@@ -321,7 +346,8 @@ ContactAction::validParams()
       "automatic_pairing_boundaries automatic_pairing_distance automatic_pairing_method",
       "Automatic Contact Pair Generation");
   // Contact formulation and model
-  params.addParamNamesToGroup("formulation model", "Contact Formulation");
+  params.addParamNamesToGroup("discretization enforcement formulation model",
+                              "Contact Formulation");
   // Penalty parameters
   params.addParamNamesToGroup(
       "penalty penalty_friction penalty_multiplier penalty_multiplier_friction "
@@ -364,11 +390,12 @@ ContactAction::ContactAction(const InputParameters & params)
   : Action(params),
     _boundary_pairs(getParam<BoundaryName, BoundaryName>("primary", "secondary")),
     _model(getParam<MooseEnum>("model").getEnum<ContactModel>()),
-    _formulation(getParam<MooseEnum>("formulation").getEnum<ContactFormulation>()),
     _lm_space(getParam<MooseEnum>("lm_space").getEnum<ContactLMSpace>()),
     _generate_mortar_mesh(getParam<bool>("generate_mortar_mesh")),
     _mortar_dynamics(getParam<bool>("mortar_dynamics"))
 {
+  selectFormulation();
+
   const auto & surface_blocks = getParam<std::vector<SubdomainName>>("primary_surface_blocks");
   if (!surface_blocks.empty())
   {
@@ -553,6 +580,143 @@ ContactAction::ContactAction(const InputParameters & params)
 
   // Remove repeated pairs from input file.
   removeRepeatedPairs();
+}
+
+void
+ContactAction::selectFormulation()
+{
+  struct SupportedPair
+  {
+    ContactDiscretization discretization;
+    ContactEnforcement enforcement;
+    ContactFormulation formulation;
+    // Set only if the tangential constraint is enforced differently from the normal constraint
+    std::optional<ContactEnforcement> tangential_enforcement = std::nullopt;
+
+    ContactEnforcement tangentialEnforcement() const
+    {
+      return tangential_enforcement.value_or(enforcement);
+    }
+  };
+  // Supported discretization and enforcement pairs and the formulation that sets up their objects.
+  // The first enforcement listed for a discretization is its default.
+  static const std::vector<SupportedPair> supported_pairs = {
+      {ContactDiscretization::NODE_TO_SEGMENT,
+       ContactEnforcement::KINEMATIC,
+       ContactFormulation::KINEMATIC},
+      {ContactDiscretization::NODE_TO_SEGMENT,
+       ContactEnforcement::PENALTY,
+       ContactFormulation::PENALTY},
+      {ContactDiscretization::NODE_TO_SEGMENT,
+       ContactEnforcement::AUGMENTED_LAGRANGE,
+       ContactFormulation::AUGMENTED_LAGRANGE},
+      {ContactDiscretization::NODE_TO_SEGMENT,
+       ContactEnforcement::RANFS,
+       ContactFormulation::RANFS},
+      {ContactDiscretization::NODE_TO_SEGMENT,
+       ContactEnforcement::KINEMATIC,
+       ContactFormulation::TANGENTIAL_PENALTY,
+       ContactEnforcement::PENALTY},
+      {ContactDiscretization::MORTAR,
+       ContactEnforcement::LAGRANGE_MULTIPLIER,
+       ContactFormulation::MORTAR},
+      {ContactDiscretization::MORTAR,
+       ContactEnforcement::PENALTY,
+       ContactFormulation::MORTAR_PENALTY},
+      {ContactDiscretization::MORTAR,
+       ContactEnforcement::AUGMENTED_LAGRANGE,
+       ContactFormulation::MORTAR_PENALTY}};
+
+  if (isParamValid("formulation"))
+  {
+    if (isParamSetByUser("discretization") || isParamSetByUser("enforcement") ||
+        isParamSetByUser("tangential_enforcement"))
+      paramError("formulation",
+                 "'formulation' cannot be combined with 'discretization', 'enforcement' or "
+                 "'tangential_enforcement'.");
+
+    _formulation = getParam<MooseEnum>("formulation").getEnum<ContactFormulation>();
+    // mortar_penalty selects penalty here; enforcement() gives augmented_lagrange once the problem
+    // is known to be an AugmentedLagrangianContactProblem
+    const auto pair =
+        std::find_if(supported_pairs.begin(),
+                     supported_pairs.end(),
+                     [this](const auto & pair) { return pair.formulation == _formulation; });
+    mooseAssert(pair != supported_pairs.end(), "Every formulation must be in supported_pairs");
+    _discretization = pair->discretization;
+    _enforcement = pair->enforcement;
+    return;
+  }
+
+  _discretization = getParam<MooseEnum>("discretization").getEnum<ContactDiscretization>();
+
+  const auto default_pair =
+      std::find_if(supported_pairs.begin(),
+                   supported_pairs.end(),
+                   [this](const auto & pair) { return pair.discretization == _discretization; });
+  _enforcement = isParamValid("enforcement")
+                     ? getParam<MooseEnum>("enforcement").getEnum<ContactEnforcement>()
+                     : default_pair->enforcement;
+
+  if (isParamValid("tangential_enforcement") && _model != ContactModel::COULOMB)
+    paramError("tangential_enforcement",
+               "The tangential enforcement can only be set for the 'coulomb' model.");
+  const auto tangential_enforcement =
+      isParamValid("tangential_enforcement")
+          ? getParam<MooseEnum>("tangential_enforcement").getEnum<ContactEnforcement>()
+          : _enforcement;
+
+  const auto enforcement_name = [](const ContactEnforcement enforcement)
+  {
+    auto name = getEnforcementEnum();
+    name = static_cast<int>(enforcement);
+    return MooseUtils::toLower(name);
+  };
+  const auto is_selected_normal_pair = [this](const SupportedPair & pair)
+  { return pair.discretization == _discretization && pair.enforcement == _enforcement; };
+
+  if (std::none_of(supported_pairs.begin(), supported_pairs.end(), is_selected_normal_pair))
+  {
+    std::vector<std::string> valid_enforcements;
+    for (const auto & pair : supported_pairs)
+      if (pair.discretization == _discretization && !pair.tangential_enforcement)
+        valid_enforcements.push_back(enforcement_name(pair.enforcement));
+    paramError("enforcement",
+               "The '",
+               enforcement_name(_enforcement),
+               "' enforcement is not supported with the '",
+               MooseUtils::toLower(getParam<MooseEnum>("discretization")),
+               "' discretization. Supported enforcements: ",
+               MooseUtils::join(valid_enforcements, ", "),
+               ".");
+  }
+
+  const auto selected_pair =
+      std::find_if(supported_pairs.begin(),
+                   supported_pairs.end(),
+                   [&](const auto & pair)
+                   {
+                     return is_selected_normal_pair(pair) &&
+                            pair.tangentialEnforcement() == tangential_enforcement;
+                   });
+  if (selected_pair == supported_pairs.end())
+  {
+    std::vector<std::string> valid_enforcements;
+    for (const auto & pair : supported_pairs)
+      if (is_selected_normal_pair(pair))
+        valid_enforcements.push_back(enforcement_name(pair.tangentialEnforcement()));
+    paramError("tangential_enforcement",
+               "The '",
+               enforcement_name(tangential_enforcement),
+               "' tangential enforcement is not supported with '",
+               enforcement_name(_enforcement),
+               "' enforcement of the '",
+               MooseUtils::toLower(getParam<MooseEnum>("discretization")),
+               "' discretization. Supported tangential enforcements: ",
+               MooseUtils::join(valid_enforcements, ", "),
+               ".");
+  }
+  _formulation = selected_pair->formulation;
 }
 
 void
@@ -1090,9 +1254,23 @@ ContactAction::addMortarContact()
 
   if (_current_task == "add_user_object")
   {
-    // check if the correct problem class is selected if AL parameters are provided
+    const bool is_al_problem =
+        dynamic_cast<AugmentedLagrangianContactProblemInterface *>(_problem.get());
     if (_formulation == ContactFormulation::MORTAR_PENALTY &&
-        !dynamic_cast<AugmentedLagrangianContactProblemInterface *>(_problem.get()))
+        enforcement() == ContactEnforcement::AUGMENTED_LAGRANGE && !is_al_problem)
+      paramError("enforcement",
+                 "Augmented Lagrange enforcement of mortar contact requires an "
+                 "AugmentedLagrangianContactProblem.");
+    // The mortar penalty objects perform augmented Lagrange iterations whenever the problem
+    // supports them
+    if (_formulation == ContactFormulation::MORTAR_PENALTY &&
+        enforcement() == ContactEnforcement::PENALTY && is_al_problem)
+      paramError("enforcement",
+                 "Penalty enforcement of mortar contact cannot be used with an "
+                 "AugmentedLagrangianContactProblem. Use 'augmented_lagrange' instead.");
+
+    // check if the correct problem class is selected if AL parameters are provided
+    if (_formulation == ContactFormulation::MORTAR_PENALTY && !is_al_problem)
     {
       const std::vector<std::string> params = {"penalty_multiplier",
                                                "penalty_multiplier_friction",
@@ -1581,6 +1759,8 @@ ContactAction::addNodeFaceContact()
 
   params.set<std::vector<VariableName>>("displacements") = displacements;
   params.set<bool>("use_displaced_mesh") = true;
+  if (_formulation != ContactFormulation::RANFS)
+    params.set<MooseEnum>("formulation") = static_cast<int>(_formulation);
   params.set<MooseEnum>("order") = Utility::enum_to_string<Order>(OrderWrapper{order});
 
   for (const auto & contact_pair : _boundary_pairs)
@@ -1679,9 +1859,9 @@ ContactAction::getProximityMethod()
 }
 
 MooseEnum
-ContactAction::getFormulationEnum()
+ContactAction::getFormulationEnum(const bool with_default)
 {
-  auto formulations = MooseEnum(getContactFormulationOptions(), "kinematic");
+  auto formulations = MooseEnum(getContactFormulationOptions(), with_default ? "kinematic" : "");
 
   formulations.addDocumentation(
       "ranfs",
@@ -1723,6 +1903,58 @@ ContactAction::getFormulationEnum()
   return formulations;
 }
 
+ContactEnforcement
+ContactAction::enforcement() const
+{
+  if (_formulation == ContactFormulation::MORTAR_PENALTY && isParamValid("formulation") &&
+      dynamic_cast<AugmentedLagrangianContactProblemInterface *>(_problem.get()))
+    return ContactEnforcement::AUGMENTED_LAGRANGE;
+  return _enforcement;
+}
+
+MooseEnum
+ContactAction::getDiscretizationEnum()
+{
+  auto discretizations = MooseEnum(getContactDiscretizationOptions(), "node_to_segment");
+  discretizations.addDocumentation(
+      "node_to_segment",
+      "The contact constraint is evaluated at the secondary nodes, each projected onto a primary "
+      "face.");
+  discretizations.addDocumentation(
+      "mortar",
+      "The contact constraint is evaluated as integrals over a mortar segment mesh built from the "
+      "primary and secondary faces. Provides a variationally consistent formulation.");
+  return discretizations;
+}
+
+MooseEnum
+ContactAction::getEnforcementEnum()
+{
+  auto enforcements = MooseEnum(getContactEnforcementOptions());
+  enforcements.addDocumentation(
+      "kinematic",
+      "Transfers the internal forces at secondary nodes to the corresponding primary face. "
+      "Provides exact enforcement without Lagrange multipliers or penalty terms.");
+  enforcements.addDocumentation(
+      "penalty",
+      "Interpenetration (and slip of sticking points) is penalized. Enforcement depends on the "
+      "penalty magnitude. High penalties can introduce ill conditioning of the system.");
+  enforcements.addDocumentation(
+      "augmented_lagrange",
+      "Penalty enforcement with augmented Lagrange updates of the contact forces, which enforces "
+      "the constraint up to user specified tolerances. Requires an "
+      "AugmentedLagrangianContactProblem.");
+  enforcements.addDocumentation(
+      "lagrange_multiplier",
+      "Lagrange multipliers provide exact enforcement. They introduce a saddle point character in "
+      "the system matrix which can have a negative impact on scalability with iterative solvers.");
+  enforcements.addDocumentation(
+      "ranfs",
+      "Reduced Active Nonlinear Function Set scheme. Provides exact enforcement without Lagrange "
+      "multipliers or penalty terms.");
+  return enforcements;
+}
+
 MooseEnum
 ContactAction::getSystemEnum()
 {
@@ -1746,9 +1978,6 @@ ContactAction::commonParameters()
   params.addParam<Real>(
       "normal_smoothing_distance",
       "Distance from edge in parametric coordinates over which to smooth contact normal");
-
-  params.addParam<MooseEnum>(
-      "formulation", ContactAction::getFormulationEnum(), "The contact formulation");
 
   params.addParam<MooseEnum>("model", ContactAction::getModelEnum(), "The contact model to use");
 

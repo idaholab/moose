@@ -77,7 +77,7 @@
   [dummy_name]
     primary = 3
     secondary = 2
-    formulation = penalty
+    enforcement = penalty
     penalty = 1e9
     tangential_tolerance = 1e-5
   []

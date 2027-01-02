@@ -42,7 +42,7 @@
     tangential_tolerance = 1e-3
     penalty = 1e+4
     model = frictionless
-    formulation = penalty
+    enforcement = penalty
   []
 []
 

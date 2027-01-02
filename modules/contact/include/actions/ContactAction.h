@@ -22,6 +22,9 @@ CreateMooseEnumClass(ContactFormulation,
                      TANGENTIAL_PENALTY,
                      MORTAR,
                      MORTAR_PENALTY);
+CreateMooseEnumClass(ContactDiscretization, NODE_TO_SEGMENT, MORTAR);
+CreateMooseEnumClass(
+    ContactEnforcement, KINEMATIC, PENALTY, AUGMENTED_LAGRANGE, LAGRANGE_MULTIPLIER, RANFS);
 CreateMooseEnumClass(ProximityMethod, NODE, CENTROID);
 CreateMooseEnumClass(ContactLMSpace, MATCH_DISPLACEMENT, LINEAR);
 
@@ -49,10 +52,34 @@ public:
 
   /**
    * Get contact formulation
+   * @param with_default Whether 'kinematic' is the default value
    * @return enum
    */
 
-  static MooseEnum getFormulationEnum();
+  static MooseEnum getFormulationEnum(const bool with_default = true);
+
+  /**
+   * Get contact discretization, i.e. where the contact constraint is evaluated
+   * @return enum
+   */
+  static MooseEnum getDiscretizationEnum();
+
+  /**
+   * Get contact enforcement, i.e. how the contact constraint is enforced
+   * @return enum
+   */
+  static MooseEnum getEnforcementEnum();
+
+  /// The contact discretization selected for this action
+  ContactDiscretization discretization() const { return _discretization; }
+
+  /**
+   * The normal contact enforcement selected for this action. With the deprecated 'mortar_penalty'
+   * formulation, this is augmented_lagrange if the problem is an AugmentedLagrangianContactProblem,
+   * which is known only once the problem exists.
+   */
+  ContactEnforcement enforcement() const;
+
   /**
    * Get contact system
    * @return enum
@@ -87,8 +114,14 @@ protected:
   /// Contact model type enum
   const ContactModel _model;
 
-  /// Contact formulation
-  const ContactFormulation _formulation;
+  /// Where the contact constraint is evaluated
+  ContactDiscretization _discretization;
+
+  /// How the contact constraint is enforced
+  ContactEnforcement _enforcement;
+
+  /// Contact formulation that sets up the objects for the selected discretization and enforcement
+  ContactFormulation _formulation;
 
   /// Finite element space to use for action-generated mortar Lagrange multiplier variables
   const ContactLMSpace _lm_space;
@@ -116,6 +149,12 @@ protected:
   std::map<std::pair<BoundaryName, BoundaryName>, const MortarInfo> _bnd_pair_to_mortar_info;
 
 private:
+  /**
+   * Set _discretization, _enforcement and _formulation from either the 'discretization',
+   * 'enforcement' and 'tangential_enforcement' parameters or the deprecated 'formulation'
+   * parameter
+   */
+  void selectFormulation();
   /**
    * Generate mesh and other Moose objects for Mortar contact
    */

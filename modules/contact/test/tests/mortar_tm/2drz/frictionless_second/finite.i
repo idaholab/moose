@@ -94,7 +94,7 @@ name = 'finite'
   [frictionless]
     primary = plank_right
     secondary = block_left
-    formulation = mortar
+    discretization = mortar
   []
 []
 

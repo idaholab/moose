@@ -172,7 +172,7 @@ offset = 0.00
   [mortar]
     primary = 'bottom_top'
     secondary = 'top_bottom'
-    formulation = mortar
+    discretization = mortar
     model = frictionless
   []
 []

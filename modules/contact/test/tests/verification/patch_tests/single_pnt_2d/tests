@@ -6,7 +6,7 @@
     input = 'single_point_2d.i'
     csvdiff = 'single_point_2d_out_glued_kin.csv'
     cli_args = 'Executioner/end_time=0.002 Contact/leftright/model=glued '
-               'Contact/leftright/formulation=kinematic'
+               'Contact/leftright/enforcement=kinematic'
     rel_err = 5e-4
     abs_zero = 3e-5
     max_parallel = 1
@@ -23,7 +23,7 @@
     csvdiff = 'single_point_2d_out_glued_pen.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/l_tol=1e-4 Executioner/nl_rel_tol=1e-8 '
                'Executioner/nl_abs_tol=1e-10
-    Contact/leftright/formulation=penalty '
+    Contact/leftright/enforcement=penalty '
                'Contact/leftright/penalty=2.0e12 Outputs/file_base=single_point_2d_out_glued_pen'
     rel_err = 5e-4
     abs_zero = 3e-5
@@ -40,7 +40,7 @@
     input = 'single_point_2d.i'
     csvdiff = 'single_point_2d_out_frictionless_kin.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/nl_rel_tol=1e-8 Executioner/nl_abs_tol=1e-10 '
-               'Contact/leftright/model=frictionless Contact/leftright/formulation=kinematic '
+               'Contact/leftright/model=frictionless Contact/leftright/enforcement=kinematic '
                'Outputs/file_base=single_point_2d_out_frictionless_kin'
     rel_err = 1e-5
     abs_zero = 1e-5
@@ -57,7 +57,7 @@
     input = 'single_point_2d.i'
     csvdiff = 'single_point_2d_out_frictionless_pen.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/nl_rel_tol=1e-8 Executioner/nl_abs_tol=1e-10 '
-               'Contact/leftright/model=frictionless Contact/leftright/formulation=penalty '
+               'Contact/leftright/model=frictionless Contact/leftright/enforcement=penalty '
                'Contact/leftright/penalty=5.0e12 '
                'Outputs/file_base=single_point_2d_out_frictionless_pen'
     rel_err = 1e-4
@@ -89,7 +89,7 @@
     input = 'single_point_2d.i'
     csvdiff = 'single_point_2d_out_fric_0_0_kin.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/nl_rel_tol=1e-8 Executioner/nl_abs_tol=1e-10 '
-               'Contact/leftright/model=coulomb Contact/leftright/formulation=kinematic '
+               'Contact/leftright/model=coulomb Contact/leftright/enforcement=kinematic '
                'Contact/leftright/friction_coefficient=0.0 '
                'Outputs/file_base=single_point_2d_out_fric_0_0_kin'
     rel_err = 1e-5
@@ -107,7 +107,7 @@
     input = 'single_point_2d.i'
     csvdiff = 'single_point_2d_out_fric_0_0_pen.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/nl_rel_tol=1e-8 Executioner/nl_abs_tol=1e-10 '
-               'Contact/leftright/model=coulomb Contact/leftright/formulation=penalty '
+               'Contact/leftright/model=coulomb Contact/leftright/enforcement=penalty '
                'Contact/leftright/friction_coefficient=0.0 Contact/leftright/penalty=8.0e12 '
                'Outputs/file_base=single_point_2d_out_fric_0_0_pen'
     rel_err = 1e-4
@@ -143,7 +143,7 @@
     input = 'single_point_2d_frictional.i'
     csvdiff = 'single_point_2d_out_frictional_0_2_pen.csv'
     cli_args = 'Executioner/end_time=0.002 Executioner/nl_rel_tol=1e-8 Executioner/nl_abs_tol=1e-10 '
-               'Contact/leftright/formulation=penalty
+               'Contact/leftright/enforcement=penalty
     Contact/leftright/model=coulomb '
                'Contact/leftright/friction_coefficient=0.2 Contact/leftright/penalty=5.0e11 '
                'Outputs/file_base=single_point_2d_out_frictional_0_2_pen'

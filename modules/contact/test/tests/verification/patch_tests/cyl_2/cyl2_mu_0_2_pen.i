@@ -337,7 +337,7 @@
     secondary = 3
     primary = 4
     model = coulomb
-    formulation = penalty
+    enforcement = penalty
     normalize_penalty = true
     tangential_tolerance = 1e-3
     friction_coefficient = 0.2

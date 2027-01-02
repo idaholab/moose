@@ -82,7 +82,8 @@
     penalty = 1000
     model = coulomb
     friction_coefficient = 0.5
-    formulation = tangential_penalty
+    enforcement = kinematic
+    tangential_enforcement = penalty
     tangential_tolerance = 0.1
   []
 []

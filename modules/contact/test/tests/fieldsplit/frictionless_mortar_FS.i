@@ -96,7 +96,7 @@ refine = 1
     secondary = 10
     primary = 20
     model = frictionless
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e6
   []
 []

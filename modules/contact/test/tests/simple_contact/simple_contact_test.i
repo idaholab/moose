@@ -26,7 +26,7 @@
     primary = 3
     secondary = 2
     penalty = 1e5
-    formulation = kinematic
+    formulation = kinematic # deprecated syntax, kept to test the 'formulation' mapping
   []
 []
 

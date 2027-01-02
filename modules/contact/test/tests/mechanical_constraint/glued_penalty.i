@@ -158,7 +158,7 @@
     primary = 2
     secondary = 3
     model = glued
-    formulation = penalty
+    enforcement = penalty
     penalty = 1e+7
   []
 []

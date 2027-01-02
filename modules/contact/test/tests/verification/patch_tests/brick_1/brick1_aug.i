@@ -362,7 +362,7 @@
     secondary = 3
     primary = 4
     tangential_tolerance = 1e-3
-    formulation = augmented_lagrange
+    enforcement = augmented_lagrange
     normalize_penalty = true
     penalty = 1e8
     model = frictionless

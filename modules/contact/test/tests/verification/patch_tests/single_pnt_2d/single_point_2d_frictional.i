@@ -232,7 +232,7 @@
     primary = 2
     secondary = 3
     model = coulomb
-    formulation = kinematic
+    enforcement = kinematic
     penalty = 1e12
     normalize_penalty = true
     friction_coefficient = '0.2'

@@ -97,7 +97,7 @@ refine = 1
     primary = 20
     model = coulomb
     friction_coefficient = 0.2
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e5
     c_tangential = 1e4
   []

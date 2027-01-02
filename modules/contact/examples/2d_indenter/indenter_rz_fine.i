@@ -103,7 +103,7 @@
     model = frictionless
     # Investigate von Mises stress at the edge
     correct_edge_dropping = true
-    formulation = mortar
+    discretization = mortar
     c_normal = 1e+2
   []
 []

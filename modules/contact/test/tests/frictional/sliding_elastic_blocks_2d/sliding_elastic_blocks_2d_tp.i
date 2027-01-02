@@ -239,7 +239,8 @@
     secondary = 3
     primary = 2
     model = coulomb
-    formulation = tangential_penalty
+    enforcement = kinematic
+    tangential_enforcement = penalty
     friction_coefficient = '0.25'
     penalty = 1e6
   []
